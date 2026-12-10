@@ -16,7 +16,7 @@ If you discover a security vulnerability in **UrbanNexaAI**, please **do not** o
 | **Passwords** | Argon2id (`argon2-cffi`) with automatic legacy hash upgrade |
 | **Tokens & Sessions** | RS256 JWT (`900s` TTL) + HTTP-only `SameSite=Lax` rotating refresh cookies with replay detection |
 | **Admin MFA** | RFC 6238 TOTP mandatory for `admin` in `production` (`ADMIN_MFA_REQUIRED`) |
-| **Authorization** | Deny-by-default RBAC (`app/api/permissions.py`) + ownership guards |
+| **Authorization** | Deny-by-default RBAC (`app/api/permissions.py`, [docs/RBAC_MATRIX.md](./docs/RBAC_MATRIX.md)) + ownership guards |
 | **Secrets Encryption** | Integration credentials encrypted at rest using Fernet (`INTEGRATION_SECRETS_KEY`) |
 | **HTTP Hardening** | `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy: no-referrer`, CSRF `Origin` check, HSTS in production |
 | **Secret Scanning** | `python scripts/secret_scan.py` checks Git-tracked files for credentials and unignored `.env`/`.sqlite*`/`.key` files |

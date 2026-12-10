@@ -173,6 +173,12 @@ class Settings(BaseSettings):
         return self
 
     @model_validator(mode="after")
+    def validate_cors_origins_safety(self):
+        if self.app_env.lower() in {"prod", "production"} and "*" in self.cors_origin_list:
+            raise ValueError("Wildcard CORS origin '*' is not permitted when credentials are enabled in production.")
+        return self
+
+    @model_validator(mode="after")
     def validate_smtp_transport(self):
         if self.smtp_use_ssl and self.smtp_starttls:
             raise ValueError("Set only one SMTP transport mode: SMTP_USE_SSL or SMTP_STARTTLS.")
