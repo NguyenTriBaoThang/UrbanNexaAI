@@ -49,7 +49,7 @@
 | `M0-08` | `P0` | Bảo toàn tài sản | 01 Khảo sát & Git | M0 SecOps (`@NguyenTriBaoThang`) | `M0-02` | `M0`, `P0` | **Đạt** (`LICENSE`, `NOTICE`, `M0-08-asset-manifest.md`, `secret_scan.py`) |
 | `M0-09` | `P0` | README mới | 02 Tài liệu & Thiết kế | M0 Docs (`@NguyenTriBaoThang`) | `M0-04`, `M0-05` | `M0`, `P0` | **Đạt** (`README.md` chuẩn hóa + gắn đủ logo, banner, 7 sơ đồ, link kiểm chứng) |
 | `M0-10` | `P0` | Technical Document | 02 Tài liệu & Thiết kế | M0 Architect (`@NguyenTriBaoThang`) | `M0-02`, `M0-04` | `M0`, `P0` | **Đạt** (`docs/TECHNICAL_DOCUMENT.md` v1.0.0-m0) |
-| `M0-11` | `P0` | Sơ đồ kiến trúc | 02 Tài liệu & Thiết kế | M0 Architect (`@NguyenTriBaoThang`) | `M0-10` | `M0`, `P0`, `contract` | `Chưa làm` |
+| `M0-11` | `P0` | Sơ đồ kiến trúc | 02 Tài liệu & Thiết kế | M0 Architect (`@NguyenTriBaoThang`) | `M0-10` | `M0`, `P0`, `contract` | **Đạt** (`ARCHITECTURE.md` component, dependency, ERD & 2 sequences) |
 | `M0-12` | `P0` | Đặc tả API | 02 Tài liệu & Thiết kế | M0 API Lead (`@NguyenTriBaoThang`) | `M0-11` | `M0`, `P0`, `contract` | `Chưa làm` |
 | `M0-13` | `P0` | Đặc tả dữ liệu | 02 Tài liệu & Thiết kế | M0 Data Lead (`@NguyenTriBaoThang`) | `M0-11` | `M0`, `P0`, `contract` | `Chưa làm` |
 | `M0-14` | `P0` | Quyết định kỹ thuật (ADR) | 02 Tài liệu & Thiết kế | M0 Architect (`@NguyenTriBaoThang`) | `M0-10` | `M0`, `P0`, `contract` | `Chưa làm` |

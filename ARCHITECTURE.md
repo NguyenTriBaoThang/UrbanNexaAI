@@ -1,304 +1,178 @@
-# Local Explorer AI — System Architecture Specification
+# UrbanNexaAI — System Architecture Specification
 
 > **Living Architecture Specification (Synchronized with Repository State)**  
-> **Repository:** [UrbanNexaAI](https://github.com/NguyenTriBaoThang/UrbanNexaAI) (originated from [LocalExplorerAI](https://github.com/NguyenTriBaoThang/LocalExplorerAI)) · **Last Synchronized:** December 2026 · **Branch:** `main`
+> **Repository:** [UrbanNexaAI](https://github.com/NguyenTriBaoThang/UrbanNexaAI) (originated from [LocalExplorerAI](https://github.com/NguyenTriBaoThang/LocalExplorerAI)) · **Last Synchronized:** `2026-12-10` · **Branch:** `main` · **Version:** `1.0.0-m0`
 
 ---
 
 ## 1. Architecture Overview
 
-**Local Explorer AI** is an intelligent urban discovery, slot-aware itinerary planning, and experience commerce platform focused on Ho Chi Minh City. Traditional map solutions treat places as static coordinates on a 2D map. Local Explorer AI introduces a **four-layer temporal-spatial hierarchy**:
+**UrbanNexaAI** (*An Intelligent GeoAI Platform for Urban Discovery, Context-Aware Recommendations, and Slot-Aware Itinerary Optimization*) structures urban tourism around a **four-layer temporal-spatial hierarchy**:
 
 ```text
-Physical POI (Geographic Point)
+Physical POI (PostGIS Point SRID 4326 + Target H3 R9)
    └── Experience (Curated Activity)
-         └── ExperienceSlot (Time Window + Capacity + Status)
-               └── Itinerary / Booking (Feasible Route + 15-min Seat Hold)
+         └── ExperienceSlot (Time Window + Capacity + Version)
+               └── Feasible Itinerary / Booking (Route Legs + 15-min Seat Hold)
 ```
 
-The system operates across three core domains:
-1. **B2C Traveler Discovery & Smart Planning:** Multi-turn conversational AI Concierge, deterministic heuristic route optimization, 3D WebGL Digital Twin, and secure booking holds with VNPay / MoMo payments.
-2. **B2B Experience Provider & Operator Platform:** Dedicated Partner Portal, slot capacity management, AI Slot Assistant, B2B tour quote generation, rate cards, and financial margin guardrails.
-3. **Platform Governance & GeoAI Intelligence:** Admin moderation, fuzzy duplicate POI detection, RBAC with MFA, audit logging, Meshy 3D generative model worker, and versioned AI prompt workflows.
+![UrbanNexaAI System Architecture](./assets/diagrams/system-architecture.jpg)
 
 ---
 
 ## 2. High-Level Monorepo Structure
 
 ```text
-LocalExplorerAI/
+UrbanNexaAI/
 ├── apps/
-│   ├── web/           # Public traveler SPA (React 18.3, Vite 6, TypeScript 5.6, Leaflet, Three.js)
-│   ├── portal/        # Dedicated Partner & Admin Portal (React 18.3, Vite 6, Tailwind)
-│   └── api/           # Backend API (FastAPI 0.142+, Python 3.12+, Uvicorn, SQLAlchemy 2.0)
-├── docs-site/         # Static documentation & showcase portal (React, Vite, GitHub Pages)
-├── models/            # Versioned ML models (XGBoost Ranker, Quote Win Model, E5, Flood Risk)
-├── data/              # Portable catalogs, raw datasets, experimental benchmarks
-├── scripts/           # DB seed scripts, crawler, ML training pipelines, test runners
-└── docker-compose.yml # Container orchestration (API, Web, Portal, PostgreSQL+PostGIS, Redis)
+│   ├── web/           # Traveler SPA (React 18.3, Vite 6, TypeScript 5.6, Leaflet, Three.js :8080)
+│   ├── portal/        # Partner, Operator & Admin Portal (React 18.3, Vite 6, Tailwind :8081)
+│   └── api/           # FastAPI Backend (Python 3.12+, Uvicorn, SQLAlchemy 2.0, Alembic :8000)
+├── docs/              # Technical Document, API/Data specs, M0 baseline & governance records
+├── docs-site/         # Static documentation portal (Vite + React, GitHub Pages)
+├── models/            # Versioned ML artifacts & metadata (ai-ranker, quote-win, e5, flood-risk)
+├── models_3d/         # 3D landmark calibration registry (calibration.json)
+├── data/ & Places/    # Curated/staged catalogs, OSM extracts, training & demo datasets
+├── scripts/           # DB ops, secret scan, GitHub backlog sync & ML pipelines
+└── docker-compose.yml # Orchestration (web :8080, portal :8081, api :8000, worker, postgis, redis)
 ```
 
 ---
 
-## 3. End-to-End System Architecture (Diagram 1)
+## 3. Component & Dependency Architecture
+
+### 3.1 User / Admin → FastAPI → Domain Modules → PostGIS, Worker & Providers
 
 ```mermaid
 flowchart TB
-    subgraph Clients["Presentation Layer (Frontends)"]
-        WebClient["Traveler SPA (apps/web :8080)\nReact 18.3 · Vite 6 · Three.js · Leaflet"]
-        PortalClient["Partner & Admin Portal (apps/portal :8081)\nReact 18.3 · Vite 6 · Tailwind"]
-        DocsClient["Docs Site (docs-site :5173)\nGitHub Pages Static Showcase"]
+    subgraph Actors["Clients & Presentation Layer"]
+        Traveler["User / Traveler\n(apps/web :8080)"]
+        Staff["Admin / Partner / Operator\n(apps/portal :8081)"]
     end
 
-    subgraph Security["API Gateway & Hardening (apps/api :8000)"]
-        ReqIdMW["X-Request-ID Middleware & JSON Logger"]
-        CorsMW["CORSMiddleware (Configured Origins)"]
-        SecHeaders["Security Headers (nosniff, DENY, HSTS)"]
-        CsrfMW["CSRF Origin Verification (Lax Cookies)"]
-        RateLimitMW["Rate Limit Guard (Redis / Local Fallback)"]
+    subgraph Gateway["FastAPI API Gateway & Security Middleware (apps/api :8000)"]
+        MW["X-Request-ID · CORS · Security Headers · CSRF Origin · Rate Limit · RS256/RBAC Guards"]
     end
 
-    subgraph Routers["FastAPI Routers (33 Modular Routers)"]
-        AuthRouter["auth · mfa · rbac"]
-        CatalogRouter["catalog · places_admin · site_content"]
-        PlannerRouter["planner · routing · trips"]
-        AIRouter["ai · chat · recommendations"]
-        MLRouter["ml · models_3d · landmark_stories"]
-        OperatorRouter["operator · operator_quotes · operator_rate_cards · operator_reconcile · public_quotes"]
-        CommerceRouter["bookings · reviews · place_reviews"]
-        OpsRouter["health · ops · push_notifications · meshy · admin_bot"]
+    subgraph Modules["FastAPI Domain Modules (M1–M5)"]
+        Catalog["catalog / places_admin / admin (M1)\nPOI, Experience, Slot, Staging QA, H3"]
+        Routing["routing (M2)\nDirections, Distance Matrix, Weather/Flood"]
+        Chat["chat / ai / trips / ml (M3)\nConcierge, Prompt v3.2.0, E5/Ranker"]
+        Geo3D["models_3d / meshy / stories (M4)\nGLB Registry, Calibration, 3D Assets"]
+        Planner["planner / bookings / operator (M5)\nHeuristic Solver, Seat Hold, B2B Quotes"]
     end
 
-    subgraph CoreServices["Domain Services Layer"]
-        HeuristicSolver["Deterministic Heuristic Planner\n(planner_service.py)"]
-        TripRules["Trip Rules Engine & Feasibility\n(trip_rules/)"]
-        PromptService["Structured Prompt Runner\n(v3.2.0 Prompt Catalog - 20 workflows)"]
-        QuoteEngine["Tour Quoting & Pricing Engine\n(quote_service.py & cost_engine.py)"]
-        RankerService["Active Ranker Service\n(rule-baseline-v1 & ML Gate)"]
-        BookingService["Seat Hold & Ticket Engine\n(booking_service.py)"]
-        SessionService["Auth & Session Runtime\n(session_service.py & RS256 JWT)"]
-        MeshyWorker["Meshy 3D Asset Worker\n(background asyncio task)"]
-        OutboxWorker["Notification Outbox Worker\n(worker.py: Email & Web Push)"]
+    subgraph Persistence["Storage, Workers & External Providers"]
+        PostGIS[("PostgreSQL 16 + PostGIS 3.4\n(SRID 4326 · SQLite in local dev)")]
+        Redis[("Redis 7\nRate Limits & Worker Heartbeat")]
+        Worker["Background Workers\n(scripts/worker.py Outbox · Meshy Poller)"]
+        Providers["External Providers\n(Goong · OpenAI/Gemini · Open-Meteo · VNPay/MoMo · Meshy · Telegram/Zalo)"]
     end
 
-    subgraph Persistence["Storage & Intelligence Layer"]
-        Postgres[("PostgreSQL 16 + PostGIS 3.4\n(or SQLite in local dev)")]
-        RedisCache[("Redis 7.0 (Optional)\nRate Limiting & Auth State")]
-        ModelStorage[("Local Model Registry\nmodels/ai-ranker, models/quote-win")]
-        PromptsStorage[("Prompt Catalog\napps/api/app/prompts/v3_2_0/")]
-    end
+    Traveler --> MW
+    Staff --> MW
+    MW --> Catalog
+    MW --> Routing
+    MW --> Chat
+    MW --> Geo3D
+    MW --> Planner
 
-    subgraph External["External Services & Gateways"]
-        GoongAPI["Goong Maps API\n(Directions & Geocoding)"]
-        OpenMeteo["Open-Meteo API\n(Weather & PM2.5 AQI)"]
-        LLMProvider["OpenAI / Gemini API\n(Structured JSON via Instructor)"]
-        PaymentGateways["VNPay & MoMo\n(Payment IPN Gateways)"]
-        TelegramZalo["Telegram Bot & Zalo Poller"]
-        MeshyAI["Meshy.ai API\n(Text/Image to 3D GLB)"]
-    end
+    %% Explicit cross-module dependencies (acyclic)
+    Planner -->|"reads verified POIs & open slots"| Catalog
+    Planner -->|"requests distance/ETA matrix"| Routing
+    Planner -->|"requests candidate scores"| Chat
+    Chat -->|"extracts trip & calls solver"| Planner
+    Chat -->|"searches POIs & experiences"| Catalog
+    Geo3D -->|"links 3D assets to POI IDs"| Catalog
 
-    Clients --> Security
-    Security --> Routers
-    Routers --> CoreServices
+    Catalog --> PostGIS
+    Routing --> PostGIS
+    Chat --> PostGIS
+    Geo3D --> PostGIS
+    Planner --> PostGIS
 
-    CoreServices --> Postgres
-    CoreServices --> RedisCache
-    CoreServices --> ModelStorage
-    CoreServices --> PromptsStorage
+    MW --> Redis
+    Planner -->|"enqueues email/push outbox"| PostGIS
+    Catalog -->|"enqueues provider notices"| PostGIS
+    Worker -->|"polls NotificationDelivery & MeshyJob"| PostGIS
+    Worker -->|"publishes heartbeat"| Redis
 
-    CoreServices --> GoongAPI
-    CoreServices --> OpenMeteo
-    CoreServices --> LLMProvider
-    CoreServices --> PaymentGateways
-    CoreServices --> TelegramZalo
-    CoreServices --> MeshyAI
+    Routing --> Providers
+    Chat --> Providers
+    Geo3D --> Providers
+    Planner --> Providers
+    Worker --> Providers
 ```
+
+### 3.2 Explicit Dependency Matrix
+
+| Module | Owner | Depends On | Exposes To | Forbidden Dependencies |
+|---|---|---|---|---|
+| **M0 Core (`auth`, `core`, `db`)** | `M0` | PostGIS, Redis | `M1`–`M5` | Must never depend on `M1`–`M5` domain routers |
+| **M1 (`catalog`, `places_admin`, `admin`)** | `M1` | `M0` Core, PostGIS | `M2`, `M3`, `M4`, `M5` | Must not call `planner` or `bookings` |
+| **M2 (`routing`, `open_meteo`, `flood`)** | `M2` | `M0` Core, External Providers (Goong/Open-Meteo) | `M5` (`planner`), `M3` (`chat`) | Must not mutate POI/booking state |
+| **M3 (`chat`, `ai`, `trips`, `ml`)** | `M3` | `M0` Core, `M1` (`catalog`), `M5` (`planner` service), LLM Providers | `Traveler Web`, `Portal` | Must not bypass solver feasibility checks |
+| **M4 (`models_3d`, `meshy`, `landmark_stories`)** | `M4` | `M0` Core, `M1` (`poi_id` ref), Meshy.ai | `Traveler Web (/map-3d)`, `Portal` | Must not alter slot/booking inventory |
+| **M5 (`planner`, `bookings`, `operator*`, `provider`)** | `M5` | `M0` Core, `M1` (POI/Slots), `M2` (Matrix), `M3` (Ranker Gate), VNPay/MoMo, Worker | `Traveler Web`, `Portal` | Single-writer on slot capacity (`version` lock) |
 
 ---
 
-## 4. AI Concierge & Chat Workflow (Diagram 2)
+## 4. Core Entity-Relationship Diagram (ERD)
 
-The AI Concierge accepts natural Vietnamese travel prompts, extracts structured constraints using prompt-driven workflows, and seamlessly transitions into the heuristic route planner.
-
-```mermaid
-sequenceDiagram
-    autonumber
-    actor Traveler as Traveler
-    participant Web as Web Client (/chat)
-    participant ChatAPI as API (/api/chat & /api/trips)
-    participant RouterPrompt as Chat Intent Router (v3.2.0)
-    participant ParserPrompt as Conversation Parser (v3.2.0)
-    participant Planner as Heuristic Solver
-    participant DB as Database Catalog
-
-    Traveler->>Web: Enter query (e.g. "2 người đi làm gốm Quận 1 từ 9h-16h ngân sách 1tr")
-    Web->>ChatAPI: POST /api/trips/stream or /api/chat/message
-    ChatAPI->>RouterPrompt: Classify message intent (planning / weather / general)
-    RouterPrompt-->>ChatAPI: Intent = "planning"
-    ChatAPI->>ParserPrompt: Extract constraints (group_size, budget, hours, intents, mode)
-    ParserPrompt-->>ChatAPI: Structured constraints JSON
-    
-    alt Missing essential constraints (e.g. no time range)
-        ChatAPI-->>Web: SSE Event: 'clarification' (Question in Vietnamese)
-        Web-->>Traveler: Render interactive clarification chip
-    else Constraints complete
-        ChatAPI->>DB: Query available ExperienceSlots matching time/group
-        DB-->>ChatAPI: Candidate experiences & slots
-        ChatAPI->>Planner: Solve feasible itinerary matching constraints
-        Planner-->>ChatAPI: Feasible stops & road legs
-        ChatAPI-->>Web: SSE Event: 'plan_created' (Itinerary v1 preview)
-        Web-->>Traveler: Render Itinerary, Timeline & 3D Route Map
-    end
-```
-
----
-
-## 5. Smart Route Planning & Multi-Objective Optimization (Diagram 3)
-
-The planning engine prioritizes **hard physical and temporal feasibility** before applying multi-objective ranking.
-
-```mermaid
-flowchart TD
-    Start["User Request:\nStart time, Return deadline, Budget, Group Size, Travel Mode, Locked Stops"] --> Filter1
-
-    subgraph Stage1["Stage 1: Hard Feasibility Filtering (Deterministic)"]
-        Filter1["Filter 1: Date & Opening Hours Feasibility"] --> Filter2
-        Filter2["Filter 2: Capacity & Available Slots (available_reported >= group_size)"] --> Filter3
-        Filter3["Filter 3: Budget Constraint (Total Stop Cost <= budget_vnd)"] --> Filter4
-        Filter4["Filter 4: Inbound & Outbound Feasibility (Arrival & Return deadlines)"]
-    end
-
-    Filter4 --> Stage2
-
-    subgraph Stage2["Stage 2: Spatial & Distance Estimation"]
-        Spatial1["Matrix Distance Calculation\n(Haversine baseline or Goong Directions cache)"]
-        Spatial2["Locked Stops Preservation\n(Never reorder or prune user-pinned stops)"]
-        Spatial1 --> SpatialMerge["Candidate Route Legs Formed"]
-        Spatial2 --> SpatialMerge
-    end
-
-    Stage2 --> Stage3
-
-    subgraph Stage3["Stage 3: Multi-Objective Candidate Scoring"]
-        Score1["Intent Alignment Score\n(Weight matches: Culture, Food, Craft, Relaxation)"]
-        Score2["Travel Friction Minimization\n(Avoid backtracking & peak heat midday travel)"]
-        Score3["Active Ranker Tie-Breaking\n(rule-baseline-v1 or approved ML Ranker)"]
-        Score1 --> AggregateScore["Total Candidate Utility"]
-        Score2 --> AggregateScore
-        Score3 --> AggregateScore
-    end
-
-    Stage3 --> Output["Generated Itinerary\n(Numbered stops, arrival/departure timestamps, road polylines, cost breakdown)"]
-```
-
----
-
-## 6. AI & Machine Learning Inference Architecture (Diagram 4)
-
-Local Explorer AI separates **heuristic baseline validation** from **experimental machine learning models**. Unverified models cannot bypass hard planning constraints.
-
-```mermaid
-flowchart LR
-    CandidateInput["Candidate Experiences\n(Passing Stage 1 Feasibility)"] --> FeatureExtractor
-
-    subgraph FeatureEngineering["Feature Engineering (ranker-features-v2)"]
-        FeatureExtractor["Extract 15 Features:\n- intent_match_score\n- price_ratio_budget\n- duration_fit\n- capacity_ratio\n- distance_from_prev_km\n- is_indoor / weather_match\n- provider_reputation\n- ..."]
-    end
-
-    FeatureEngineering --> GateCheck
-
-    subgraph MLGate["Model Integrity & Safety Gate"]
-        GateCheck{"Check Model Eligibility:\n1. Model SHA-256 match?\n2. dataset_status == verified_human_labeled?\n3. deployment_eligible == True?\n4. ENABLE_BOOTSTRAP_RANKER flag?"}
-    end
-
-    GateCheck -- "No / Default" --> RuleBaseline["rule-baseline-v1 (Active Production Ranker)\nDeterministic weighted scoring\nZero overhead · Fully explainable"]
-    GateCheck -- "Yes & Flag Enabled" --> XGBRanker["bootstrap_xgboost_pilot (Experimental)\nXGBRanker (15 features)\nDisplays 'Weak-label pilot' badge"]
-
-    RuleBaseline --> RankedOutput["Ranked Candidates with Provenance & XAI Explanations"]
-    XGBRanker --> RankedOutput
-```
-
----
-
-## 7. Booking Holds & Payment Architecture (Diagram 5)
-
-Seat reservations follow a strict two-phase commit: a **15-minute temporary hold** followed by provider approval or online payment webhook.
-
-```mermaid
-sequenceDiagram
-    autonumber
-    actor Traveler as Traveler
-    participant Web as Web Client (/itinerary)
-    participant BookingAPI as API (/api/bookings)
-    participant DB as PostgreSQL Database
-    participant Outbox as Notification Outbox
-    participant Gateway as Payment Gateway (VNPay / MoMo)
-
-    Traveler->>Web: Request booking for selected slot
-    Web->>BookingAPI: POST /api/bookings (slot_id, group_size)
-    BookingAPI->>DB: Check slot availability with optimistic concurrency (version)
-    alt Slot full or locked
-        BookingAPI-->>Web: HTTP 409: SLOT_UNAVAILABLE
-    else Slot available
-        BookingAPI->>DB: Decrement available_reported, create Booking(status='held', expires_at=now+15min)
-        BookingAPI-->>Web: Booking confirmed with 15-minute countdown
-    end
-
-    Traveler->>Web: Select payment (VNPay / MoMo)
-    Web->>BookingAPI: POST /api/bookings/{id}/payment-url
-    BookingAPI->>Gateway: Create signed transaction (HMAC-SHA512 / HMAC-SHA256)
-    Gateway-->>BookingAPI: Payment gateway redirect URL
-    BookingAPI-->>Web: Redirect traveler to payment page
-
-    Traveler->>Gateway: Complete payment
-    Gateway->>BookingAPI: Asynchronous IPN Callback (POST /api/bookings/payment/vnpay-ipn)
-    BookingAPI->>BookingAPI: Verify cryptographic signature
-    BookingAPI->>DB: Update Booking(status='confirmed'), PaymentTransaction(status='completed')
-    BookingAPI->>Outbox: Enqueue confirmation email & Web Push notification
-    BookingAPI-->>Gateway: Return IPN response (RspCode: 00)
-    Outbox->>Traveler: Deliver ticket & calendar hold
-```
-
----
-
-## 8. Core Data Model (Diagram 6)
+> Aligned with SQLAlchemy models in `apps/api/app/models/entities.py`, `auth_entities.py`, and `trip_entities.py`.
 
 ```mermaid
 erDiagram
-    User ||--o{ Itinerary : owns
     User ||--o{ AuthSession : maintains
+    User ||--o{ Itinerary : owns
     User ||--o{ Booking : places
-    User ||--o{ Review : writes
+    User ||--o{ Trip : starts
+    User ||--o{ AuditLog : triggers
+    User ||--o{ NotificationDelivery : receives
+
+    Provider ||--o{ User : employs
     Provider ||--o{ POI : operates
     Provider ||--o{ Experience : offers
+
+    PlaceImportBatch ||--o{ PlaceImportCandidate : contains
+    PlaceImportCandidate }o--o| POI : promotes_to
+
     POI ||--o{ Experience : hosts
+    POI ||--o{ MeshyJob : generates_3d
+    POI ||--o{ LandmarkStory : narrates
+    POI ||--o{ PlaceReview : receives
+
     Experience ||--o{ ExperienceSlot : schedules
-    Itinerary ||--o{ ItineraryStop : contains
-    Itinerary ||--o{ ItineraryVersion : records
-    Itinerary ||--o{ Collaboration : shares
     ExperienceSlot ||--o{ ItineraryStop : allocates
     ExperienceSlot ||--o{ Booking : reserves
+
+    Itinerary ||--o{ ItineraryStop : contains
+    Itinerary ||--o{ ItineraryVersion : versions
+    Itinerary ||--o{ ItineraryEditProposal : proposes
     Booking ||--o{ PaymentTransaction : settles
-    OperatorOrg ||--o{ TourTemplate : designs
+    Booking ||--o{ BookingEvent : logs
+
+    Trip ||--o{ TripMessage : records
+    Trip ||--o{ TripItinerary : produces
+    Trip ||--o{ TripProposal : replans
+
+    OperatorOrg ||--o{ User : members
     OperatorOrg ||--o{ RateCard : maintains
+    RateCard ||--o{ RateCardItem : prices
+    OperatorOrg ||--o{ TourTemplate : templates
     OperatorOrg ||--o{ Quote : issues
-    Quote ||--o{ QuoteRevision : revisions
-    POI ||--o{ MeshyJob : renders_3d
+    Quote ||--o{ QuoteRevision : revises
+    Quote ||--o{ CostActual : reconciles
+    Quote ||--o{ PaymentTransaction : collects_deposit
 
     User {
         string id PK
         string email UK
-        string role "traveler | provider | admin | operator"
-        string password_hash
+        string role "traveler | provider | operator | admin"
+        string provider_id FK
+        string operator_org_id FK
         boolean mfa_enabled
         int token_version
-    }
-
-    Provider {
-        string id PK
-        string name
-        string verification_status "simulated | verified | suspended"
-        string portal_access_key
     }
 
     POI {
@@ -308,6 +182,7 @@ erDiagram
         string district
         float latitude
         float longitude
+        geometry geom "PostGIS Point SRID 4326"
         string category
         string verification_status
     }
@@ -319,7 +194,6 @@ erDiagram
         string title
         bigint price_vnd
         int duration_min
-        boolean is_hands_on
         boolean is_indoor
         json intent_tags
     }
@@ -331,8 +205,23 @@ erDiagram
         datetime end_at
         int capacity_total
         int available_reported
-        string status "open | held | booked | cancelled"
+        string status "open | full | tentative | cancelled"
         int version "optimistic lock"
+    }
+
+    PlaceImportBatch {
+        string id PK
+        string source_name
+        string source_sha256
+        int record_count
+    }
+
+    PlaceImportCandidate {
+        string id PK
+        string batch_id FK
+        string status "pending | approved | rejected"
+        string matched_poi_id FK
+        float similarity_score
     }
 
     Itinerary {
@@ -342,8 +231,7 @@ erDiagram
         datetime end_at
         int group_size
         bigint budget_vnd
-        string travel_mode
-        string status
+        string status "feasible | infeasible"
         int current_version
     }
 
@@ -351,82 +239,157 @@ erDiagram
         string id PK
         string user_id FK
         string slot_id FK
-        int group_size
-        string status "held | confirmed | cancelled | expired"
-        datetime held_until
-        bigint total_price_vnd
+        int quantity
+        string status "pending_provider | awaiting_payment | confirmed | cancelled | expired"
+        datetime hold_expires_at
+        bigint amount_vnd
     }
 
-    Quote {
+    PaymentTransaction {
         string id PK
-        string operator_org_id FK
-        string customer_name
-        string destination
-        int pax
-        bigint cost_vnd
-        bigint quoted_price_vnd
-        string status "draft | sent | won | lost"
+        string booking_id FK
+        string quote_id FK
+        string provider "vnpay | momo"
+        string provider_reference UK
+        string status "created | pending | succeeded | failed"
+        bigint amount_vnd
+    }
+
+    AuditLog {
+        string id PK
+        string actor_id FK
+        string action
+        string entity_type
+        string entity_id
+        json payload
     }
 ```
 
 ---
 
-## 9. Deployment Architecture (Diagram 7)
+## 5. Sequence Diagrams
+
+### 5.1 Sequence 1 — Chọn lịch, Tối ưu tuyến & Giữ chỗ (Itinerary Selection & Booking)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor User as Traveler
+    participant Web as apps/web (:8080)
+    participant API as FastAPI Gateway (:8000)
+    participant Chat as chat / trips (M3)
+    participant Catalog as catalog (M1)
+    participant Routing as routing (M2)
+    participant Planner as planner / bookings (M5)
+    participant DB as PostGIS / SQLite
+    participant Provider as Goong / VNPay-MoMo
+    participant Worker as Outbox Worker
+
+    User->>Web: Nhập yêu cầu hoặc chọn tham số Planner
+    Web->>API: POST /api/trips (SSE) hoặc POST /api/itineraries/preview
+    API->>Chat: Trích xuất ràng buộc (thời gian, ngân sách, sở thích, số người)
+    Chat->>Planner: Yêu cầu lập lịch khả thi
+    Planner->>Catalog: Lấy POI đã duyệt & ExperienceSlot còn chỗ
+    Catalog->>DB: SELECT pois, experiences, experience_slots
+    DB-->>Catalog: Danh sách slot khả dụng
+    Planner->>Routing: Tính ma trận thời gian/khoảng cách (m/s)
+    Routing->>Provider: Goong Directions / Cache (hoặc Mock)
+    Provider-->>Routing: Travel-time matrix & polylines
+    Planner->>Planner: Lọc cứng khung giờ/ngân sách + chấm điểm (rule-baseline-v1)
+    Planner->>DB: Lưu Itinerary & ItineraryVersion
+    Planner-->>Web: Trả PlanPreview / SSE itinerary + reason codes
+    Web-->>User: Hiển thị lịch trình, bản đồ lộ trình & nút đặt chỗ
+
+    User->>Web: Chọn điểm dừng & bấm Giữ chỗ (15 phút)
+    Web->>API: POST /api/bookings (itinerary_id, stop_id, slot_id, quantity)
+    API->>Planner: Kiểm tra email xác minh & khóa lạc quan (slot.version)
+    Planner->>DB: Cập nhật available_reported, tạo Booking (hold 15m)
+    Planner-->>Web: 201 Booking (awaiting_payment)
+    User->>Web: Thanh toán Sandbox (VNPay / MoMo)
+    Web->>API: POST /api/bookings/{id}/checkout
+    API->>Provider: Tạo phiên thanh toán ký HMAC
+    Provider-->>API: IPN Callback (/api/payments/{provider}/ipn)
+    API->>DB: Xác nhận Booking + ghi NotificationDelivery outbox
+    Worker->>DB: Quét outbox (FOR UPDATE SKIP LOCKED)
+    Worker-->>User: Gửi email / Web Push xác nhận
+```
+
+### 5.2 Sequence 2 — Publish POI (Staging Intake → Admin QA → H3/PostGIS → Audit)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Admin as Admin / Data Steward
+    participant Portal as apps/portal (:8081)
+    participant API as FastAPI Gateway (:8000)
+    participant PlacesAdmin as places_admin / admin (M1)
+    participant DB as PostGIS / SQLite
+    participant Worker as Outbox Worker
+
+    Note over Admin,DB: Nguồn dữ liệu: OSM Overpass, nguồn chính thống hoặc Places/Sai_Gon_Places.xlsx
+    Admin->>Portal: Mở Admin → Staging Places / Import Batch
+    Portal->>API: GET /api/admin/place-imports/{batch_id}/candidates
+    API->>PlacesAdmin: Kiểm tra quyền RBAC (admin:places + MFA)
+    PlacesAdmin->>DB: Truy vấn PlaceImportCandidate & so khớp trùng lặp (similarity >= 0.88)
+    DB-->>Portal: Danh sách ứng viên kèm cảnh báo trùng & tọa độ
+
+    Admin->>Portal: Chuẩn hóa địa chỉ, danh mục, giờ mở cửa, (M1: gán ô H3 Res 9) & bấm Approve
+    Portal->>API: POST /api/admin/place-imports/{batch_id}/candidates/{id}/promote
+    API->>PlacesAdmin: Kiểm chứng tính đầy đủ tọa độ SRID 4326 & chính sách fail-closed
+    PlacesAdmin->>DB: Tạo/Cập nhật POI & Experience (status=verified)
+    PlacesAdmin->>DB: Ghi AuditLog (actor_id, action="place_import.promote", before/after diff)
+    PlacesAdmin-->>Portal: 200 Promoted POI
+
+    Note over Portal,Worker: Luồng đối tác gửi POI mới cũng đi qua hàng đợi duyệt tương tự
+    API->>DB: Ghi NotificationDelivery báo kết quả duyệt cho đối tác (nếu có)
+    Worker->>DB: Đọc outbox & gửi thông báo
+    Portal-->>Admin: Cập nhật trạng thái Đã Publish trên bản đồ & Production Catalog
+```
+
+---
+
+## 6. Smart Route Planning & ML Gate
+
+```mermaid
+flowchart LR
+    Req["PlanRequest\n(start_at, end_at, budget_vnd, group_size, locked_stops)"] --> Stage1["Stage 1: Hard Feasibility\nOpening hours · Slot capacity · Budget · Return deadline"]
+    Stage1 --> Stage2["Stage 2: Travel-Time Matrix (M2)\nGoong / TTL Cache / Mock (meters & seconds)"]
+    Stage2 --> Stage3["Stage 3: Candidate Ranking Gate (M3)\nDefault: rule-baseline-v1\nOpt-in: bootstrap_xgboost_pilot (blocked unless verified gate passes)"]
+    Stage3 --> Out["Feasible Itinerary\n(ItineraryStop + Road Segments + Reason Codes)"]
+```
+
+---
+
+## 7. Deployment Architecture
 
 ```mermaid
 flowchart TB
-    Internet["Public Internet / Client Browsers"] --> ReverseProxy
+    Internet["Public Internet"] --> Proxy["Reverse Proxy / HTTPS Termination"]
 
-    subgraph ProductionHost["Production Host / Container Cluster (Docker Compose)"]
-        ReverseProxy["Nginx Reverse Proxy / SSL Termination (:80 / :443)"]
-
-        subgraph Containers["Application Services"]
-            WebContainer["web container (:8080)\napps/web (Nginx static build)"]
-            PortalContainer["portal container (:5174)\napps/portal (Nginx static build)"]
-            APIContainer["api container (:8000)\napps/api (Uvicorn ASGI workers)"]
-            WorkerContainer["outbox worker container\n(apps/api/app/worker.py)"]
-        end
-
-        subgraph DataStores["State & Storage"]
-            PostgresDB[("postgres container (:5432)\nPostgreSQL 16 + PostGIS 3.4\nPersistent Volume: pgdata")]
-            RedisDB[("redis container (:6379)\nRedis 7.0 In-Memory\nRate limiting & cache")]
-        end
-
-        ReverseProxy -- "/ (frontend)" --> WebContainer
-        ReverseProxy -- "/portal" --> PortalContainer
-        ReverseProxy -- "/api/*" --> APIContainer
-
-        APIContainer --> PostgresDB
-        APIContainer --> RedisDB
-        WorkerContainer --> PostgresDB
+    subgraph Stack["Docker Compose Stack (docker-compose.yml / .prod.yml)"]
+        WebC["web (:8080)\napps/web Nginx"]
+        PortalC["portal (:8081)\napps/portal Nginx"]
+        APIC["api (:8000)\nFastAPI Uvicorn"]
+        WorkerC["worker\npython -m scripts.worker"]
+        PostgresDB[("db (:5432)\nPostgreSQL 16 + PostGIS 3.4")]
+        RedisDB[("redis (:6379)\nRedis 7-alpine")]
     end
 
-    subgraph CloudServices["External Cloud APIs"]
-        GoongCloud["Goong Cloud API"]
-        PaymentCloud["VNPay / MoMo Gateways"]
-        OpenAICloud["OpenAI / Gemini LLMs"]
-        MeshyCloud["Meshy.ai 3D Cloud"]
-    end
-
-    APIContainer --> GoongCloud
-    APIContainer --> PaymentCloud
-    APIContainer --> OpenAICloud
-    APIContainer --> MeshyCloud
+    Pages["GitHub Pages\n(docs-site/dist)"] -. "CI Deploy" .-> Internet
+    Proxy --> WebC
+    Proxy --> PortalC
+    Proxy --> APIC
+    APIC --> PostgresDB
+    APIC --> RedisDB
+    WorkerC --> PostgresDB
+    WorkerC --> RedisDB
 ```
 
 ---
 
-## 10. Security & Hardening Architecture
+## 8. Security & Hardening Summary
 
-1. **Authentication:**
-   - Stateless **RS256 JWT access tokens** (15-min TTL) in HTTP-only, `SameSite=Lax` cookies (`le_at`).
-   - Sliding session **opaque refresh tokens** in HTTP-only cookies (`le_rt`) with automatic reuse detection and immediate family revocation.
-   - Password hashing via **Argon2id** (`argon2-cffi`) with automatic legacy re-hash migration.
-   - Two-Factor Authentication (**TOTP RFC 6238**) with encrypted backup recovery codes.
-2. **Access Control (RBAC):**
-   - Granular, system-defined permissions registry (`app.api.permissions.P`).
-   - Role-to-permission mapping backed by database with cached matrix (`sync_catalog`).
-   - Strict role isolation: `traveler`, `provider`, `operator`, `admin`.
-3. **Data Protection:**
-   - Integration secrets (API keys, payment secrets) encrypted at rest using **Fernet AES-128-CBC** (`INTEGRATION_SECRETS_KEY`).
-   - Audit logging (`AuditLog` table) recording actor, IP, user-agent, and JSON diffs for all sensitive operations.
+- **Authentication & Sessions:** RS256 JWT access tokens (`900s`) + HTTP-only `SameSite=Lax` rotating refresh cookies with replay theft detection (`token_version`).
+- **Passwords & MFA:** Argon2id password hashing; RFC 6238 TOTP two-factor authentication mandatory for `admin` in production.
+- **RBAC & Guards:** Deny-by-default permissions (`app/api/permissions.py`) across `traveler`, `provider`, `operator`, and `admin`, plus resource ownership enforcement.
+- **HTTP & Secret Protection:** `X-Request-ID` tracing, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Cache-Control: no-store` on `/api/auth`, CSRF `Origin` checks, Fernet-encrypted integration secrets, and CI secret scanning (`scripts/secret_scan.py`).
