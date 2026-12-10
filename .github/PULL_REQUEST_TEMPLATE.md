@@ -19,9 +19,13 @@
 - [ ] `ci` / `build` / `chore`: CI/CD, dependencies, or tooling
 
 ## Contract & Cross-Module Impact
-- [ ] No breaking change to shared schemas, API contracts, or shared frontend store.
-- [ ] Modifies shared contract (`M1`–`M5`) — ADR included and affected module owners tagged for review.
-- [ ] Backward-compatible legacy endpoints preserved where required.
+- [ ] No breaking change to shared schemas, API contracts (`M1`–`M5`), or shared frontend store.
+- [ ] Modifies shared contract (`M1`–`M5`) — **all 4 breaking-change gates completed** ([GOVERNANCE.md](../docs/contracts/GOVERNANCE.md)):
+  - [ ] Architecture Decision Record added/updated under `docs/adr/`.
+  - [ ] Affected module `@CODEOWNERS` tagged for review.
+  - [ ] Explicit version bumped (`contract_version`, `data_version`, `network_version`, or `version`).
+  - [ ] Expand/contract Alembic migration and backward-compatible window included (`ADR-007`).
+- [ ] 5-module mock contract tests pass (`test_cross_module_contracts.py` & `test-module-contracts.mjs`).
 
 ## Verification & Test Evidence
 <!-- Paste exact commands run and observed results (counts, exit codes). -->

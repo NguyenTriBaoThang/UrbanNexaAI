@@ -79,11 +79,22 @@ def dispatch_mock_request(
 
     if method == "GET" and clean_path == "/api/experiences":
         m1 = fixtures["m1_poi_slot"]
-        return 200, [{"id": m1["experience_id"], "poi_id": m1["poi_id"], "title": m1["name"], "verification_status": m1["verification_status"]}]
+        return 200, [
+            {
+                "id": m1["experience_id"],
+                "poi_id": m1["poi_id"],
+                "title": m1["name"],
+                "verification_status": m1["verification_status"],
+            }
+        ]
 
     # M2 Routing & Matrix mock endpoints
     if method == "GET" and clean_path == "/api/routing/capabilities":
-        return 200, {"provider": "mock", "modes": ["walking", "motorcycle", "driving", "transit"], "network_version": fixtures["m2_matrix_result"]["network_version"]}
+        return 200, {
+            "provider": "mock",
+            "modes": ["walking", "motorcycle", "driving", "transit"],
+            "network_version": fixtures["m2_matrix_result"]["network_version"],
+        }
     if method == "POST" and clean_path in {"/api/routing/matrix", "/api/routing/road"}:
         return 200, fixtures["m2_matrix_result"]
 
@@ -102,12 +113,25 @@ def dispatch_mock_request(
     if method == "GET" and clean_path == "/api/models-3d/calibration":
         m4 = fixtures["m4_geoviz_registry"]
         return 200, {m4["model_id"]: m4}
+    if method == "GET" and clean_path == "/api/journey/pilot":
+        return 200, {
+            "pilot_wards": fixtures.get("pilot_wards", []),
+            "ready_experiences": len(fixtures.get("pilot_catalog_pois", [])),
+            "featured_model_id": fixtures["m4_geoviz_registry"]["model_id"],
+        }
 
     # M5 Planner & Booking mock endpoints
     if method == "POST" and clean_path in {"/api/itineraries/preview", "/api/itineraries/plan"}:
         return 200, fixtures["m5_plan_preview"]
     if method == "GET" and clean_path.startswith("/api/itineraries/"):
         return 200, fixtures["m5_plan_preview"]
+    if method == "GET" and clean_path == "/api/payments/status":
+        return 200, {
+            "provider": "vnpay",
+            "environment": "sandbox",
+            "payment_live_approved": False,
+            "checkout_enabled": False,
+        }
     if method == "POST" and clean_path == "/api/bookings":
         resp = (201, {"id": "bk-mock-001", "status": "awaiting_payment", "hold_minutes": 15, "input": body or {}})
         if idempotency_key:
@@ -129,6 +153,7 @@ class MockContractHandler(BaseHTTPRequestHandler):
 
     def _handle(self, method: str) -> None:
         req_id = resolve_request_id(self.headers.get("X-Request-ID"))
+        trace_id = resolve_request_id(self.headers.get("X-Trace-ID") or req_id)
         idemp = self.headers.get("Idempotency-Key")
         body = None
         length = int(self.headers.get("Content-Length", "0") or 0)
@@ -137,19 +162,32 @@ class MockContractHandler(BaseHTTPRequestHandler):
             try:
                 body = json.loads(raw)
             except json.JSONDecodeError:
-                self._send(400, {"error": {"code": "INVALID_JSON", "message": "Invalid JSON body.", "details": [], "request_id": req_id}}, req_id)
+                self._send(
+                    400,
+                    {
+                        "error": {
+                            "code": "INVALID_JSON",
+                            "message": "Invalid JSON body.",
+                            "details": [],
+                            "request_id": req_id,
+                        }
+                    },
+                    req_id,
+                    trace_id,
+                )
                 return
 
         status, payload = dispatch_mock_request(method, self.path, body=body, idempotency_key=idemp)
         if isinstance(payload, dict) and "error" in payload:
             payload = {"error": {**payload["error"], "request_id": req_id}}
-        self._send(status, payload, req_id)
+        self._send(status, payload, req_id, trace_id)
 
-    def _send(self, status: int, payload: dict | list, req_id: str) -> None:
+    def _send(self, status: int, payload: dict | list, req_id: str, trace_id: str) -> None:
         encoded = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("X-Request-ID", req_id)
+        self.send_header("X-Trace-ID", trace_id)
         self.send_header("Content-Length", str(len(encoded)))
         self.end_headers()
         self.wfile.write(encoded)

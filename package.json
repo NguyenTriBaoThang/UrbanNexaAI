@@ -19,7 +19,8 @@
     "build:docs": "npm --prefix docs-site run build",
     "lint:api": "cd apps/api && ruff check app/ tests/ --select E9,F63,F7,F82",
     "test:api": "cd apps/api && pytest -p no:cacheprovider -q",
-    "test:contract": "cd apps/api && pytest -p no:cacheprovider -v tests/test_api_contract.py tests/test_module_boundaries.py",
+    "test:contract": "cd apps/api && pytest -p no:cacheprovider -v tests/test_api_contract.py tests/test_module_boundaries.py tests/test_cross_module_contracts.py",
+    "test:contract:modules": "node packages/shared/scripts/test-module-contracts.mjs",
     "mock:api": "python scripts/mock_api_server.py --port 8010",
     "scan:secrets": "python scripts/secret_scan.py"
   },

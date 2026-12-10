@@ -6,7 +6,7 @@
 | **OpenAPI Snapshot** | [docs/openapi.json](./openapi.json) (229 paths · 268 operations · 146 schemas) |
 | **Interactive Swagger** | `GET /docs` · `GET /openapi.json` |
 | **Base URLs** | Local: `http://localhost:8000` · Target Prod: `https://api.urbannexa.ai` |
-| **Contract Fixtures & Mock** | [docs/contracts/fixtures/m0_contracts.json](./contracts/fixtures/m0_contracts.json) · `scripts/mock_api_server.py` |
+| **Contract Fixtures, Governance & Mock** | [docs/contracts/module_contracts.json](./contracts/module_contracts.json) · [GOVERNANCE.md](./contracts/GOVERNANCE.md) · [m0_contracts.json](./contracts/fixtures/m0_contracts.json) · `scripts/mock_api_server.py` |
 
 ---
 
@@ -35,7 +35,7 @@
 - **Payload & Optimistic Versioning:**
   - Mutable plans/slots use integer `version` / `current_version` for optimistic concurrency (`409` on stale update).
   - Cross-module `M1`–`M5` payloads include `data_version`, `network_version`, or `session_revision` where applicable.
-  - Breaking contract changes require an ADR (`M0-14`), version bump, and migration window.
+  - Breaking contract changes require **all 4 gates** ([GOVERNANCE.md](./contracts/GOVERNANCE.md)): an ADR (`M0-14`), affected `@CODEOWNERS` review, explicit version bump (`contract_version` / `data_version` / `network_version`), and expand/contract migration (`ADR-007`).
 
 ### 2.3 Rate-Limit Headers
 When `RATE_LIMIT_ENABLED=true`, responses include:

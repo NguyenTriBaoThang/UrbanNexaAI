@@ -14,7 +14,11 @@
 /Makefile                                       @NguyenTriBaoThang
 /docker-compose*.yml                            @NguyenTriBaoThang
 /docs/                                          @NguyenTriBaoThang
+/docs/contracts/                                @NguyenTriBaoThang
+/docs/adr/                                      @NguyenTriBaoThang
 /docs-site/                                     @NguyenTriBaoThang
+/packages/shared/                               @NguyenTriBaoThang
+/scripts/mock_api_server.py                     @NguyenTriBaoThang
 /apps/api/app/core/                             @NguyenTriBaoThang
 /apps/api/app/auth/                             @NguyenTriBaoThang
 /apps/api/app/main.py                           @NguyenTriBaoThang

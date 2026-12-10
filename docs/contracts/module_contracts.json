@@ -1,0 +1,134 @@
+{
+  "contract_version": "1.0.0-m0",
+  "schema_head_revision": "0031_m0_frame_schema",
+  "fixtures_file": "docs/contracts/fixtures/m0_contracts.json",
+  "breaking_change_policy": {
+    "require_adr": true,
+    "adr_directory": "docs/adr",
+    "require_codeowner_review": true,
+    "codeowners_file": ".github/CODEOWNERS",
+    "require_version_bump": true,
+    "version_fields": ["contract_version", "data_version", "network_version", "session_revision", "version"],
+    "require_migration_window": true,
+    "migration_adr": "docs/adr/ADR-007-database-and-legacy-migration.md"
+  },
+  "shared_store": {
+    "source": "packages/shared/src/store.ts",
+    "fields": ["selectedPOIId", "selectedEntranceId", "selectedPlanId", "planVersion", "selectedLegId"]
+  },
+  "modules": {
+    "M1": {
+      "module": "M1",
+      "domain_key": "catalog",
+      "name": "POI Data Layer, Staging QA & H3 Indexing",
+      "owner_role": "M1 Data Lead",
+      "codeowner_handle": "@NguyenTriBaoThang",
+      "owned_tables": ["pois", "poi_entrances", "poi_footprints", "experiences", "experience_slots", "evidence", "place_import_batches"],
+      "consumed_modules": ["M0"],
+      "live_openapi_endpoints": [
+        "GET /api/pois",
+        "GET /api/pois/{poi_id}",
+        "GET /api/experiences",
+        "GET /api/experiences/{experience_id}/slots",
+        "GET /api/admin/place-imports",
+        "GET /api/admin/places"
+      ],
+      "mock_contract_endpoints": [
+        "GET /api/pois",
+        "GET /api/pois/{poi_id}",
+        "GET /api/pois/{poi_id}/entrances",
+        "GET /api/experiences"
+      ],
+      "fixtures": ["pilot_wards", "m1_poi_slot", "pilot_catalog_pois", "pilot_entrances"]
+    },
+    "M2": {
+      "module": "M2",
+      "domain_key": "routing",
+      "name": "Smart Routing, Distance Matrix & Flood Risk",
+      "owner_role": "M2 Routing Lead",
+      "codeowner_handle": "@NguyenTriBaoThang",
+      "owned_tables": ["routing_cache", "flood_risk_predictions"],
+      "consumed_modules": ["M0"],
+      "live_openapi_endpoints": [
+        "GET /api/routing/capabilities",
+        "POST /api/routing/road",
+        "GET /api/geocoding/forward"
+      ],
+      "mock_contract_endpoints": [
+        "GET /api/routing/capabilities",
+        "POST /api/routing/matrix",
+        "POST /api/routing/road"
+      ],
+      "fixtures": ["m2_route_request", "m2_matrix_result"]
+    },
+    "M3": {
+      "module": "M3",
+      "domain_key": "chat",
+      "name": "AI Concierge, Prompt Workflows & Personalization",
+      "owner_role": "M3 AI/ML Lead",
+      "codeowner_handle": "@NguyenTriBaoThang",
+      "owned_tables": ["trips", "trip_messages", "experience_ranker_models"],
+      "consumed_modules": ["M0", "M1", "M2", "M4", "M5"],
+      "live_openapi_endpoints": [
+        "GET /api/chat/status",
+        "POST /api/chat/message",
+        "GET /api/ai/prompts",
+        "GET /api/trips",
+        "POST /api/trips"
+      ],
+      "mock_contract_endpoints": [
+        "GET /api/chat/status",
+        "POST /api/chat/message",
+        "POST /api/trips/structured"
+      ],
+      "fixtures": ["m3_structured_trip_request", "m3_chat_mock_reply"]
+    },
+    "M4": {
+      "module": "M4",
+      "domain_key": "geoviz",
+      "name": "3D GeoViz, Landmarks & Traveler Map Shell",
+      "owner_role": "M4 GeoViz Lead",
+      "codeowner_handle": "@NguyenTriBaoThang",
+      "owned_tables": ["landmark_stories", "meshy_jobs", "geoviz_calibrations"],
+      "consumed_modules": ["M0", "M1"],
+      "live_openapi_endpoints": [
+        "GET /api/models-3d/calibration",
+        "GET /api/models-3d/calibration/{model_id}",
+        "GET /api/landmark-stories/{model_id}",
+        "GET /api/journey/pilot",
+        "GET /api/journey/landmarks/{model_id}"
+      ],
+      "mock_contract_endpoints": [
+        "GET /api/models-3d/calibration",
+        "GET /api/journey/pilot"
+      ],
+      "fixtures": ["m4_geoviz_registry"]
+    },
+    "M5": {
+      "module": "M5",
+      "domain_key": "planner",
+      "name": "Slot-Aware Itinerary Planner, Bookings & B2B Quotes",
+      "owner_role": "M5 Planner/Booking Lead",
+      "codeowner_handle": "@NguyenTriBaoThang",
+      "owned_tables": ["itineraries", "itinerary_versions", "itinerary_stops", "itinerary_legs", "bookings", "payment_transactions", "quotes"],
+      "consumed_modules": ["M0", "M1", "M2", "M3"],
+      "live_openapi_endpoints": [
+        "POST /api/itineraries/preview",
+        "POST /api/itineraries/plan",
+        "POST /api/itineraries/confirm",
+        "GET /api/itineraries/{itinerary_id}",
+        "POST /api/bookings",
+        "GET /api/payments/status",
+        "GET /api/public/quotes/{token}"
+      ],
+      "mock_contract_endpoints": [
+        "POST /api/itineraries/preview",
+        "POST /api/itineraries/plan",
+        "GET /api/itineraries/{itinerary_id}",
+        "POST /api/bookings",
+        "GET /api/payments/status"
+      ],
+      "fixtures": ["m5_plan_preview"]
+    }
+  }
+}
