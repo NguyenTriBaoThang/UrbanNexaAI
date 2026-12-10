@@ -150,6 +150,11 @@ class Settings(BaseSettings):
     ranker_model_dir: str | None = Field(default_factory=_default_ranker_model_dir)
     enable_bootstrap_ranker: bool = False
     flood_model_dir: str | None = None
+    # Observability & PII safety defaults (M0-28): never log raw GPS coordinates or user prompts by default.
+    observability_debug_sensitive_logs: bool = False
+    log_retention_days: int = Field(default=30, ge=1, le=3650)
+    metrics_retention_days: int = Field(default=90, ge=1, le=3650)
+    audit_log_retention_days: int = Field(default=365, ge=30, le=3650)
 
     # Tests must never pick up machine credentials or contact configured live integrations.
     model_config = SettingsConfigDict(env_file=None if os.environ.get("APP_ENV") == "test" else (str(_REPO_ROOT_ENV), str(_API_DIR_ENV), ".env"), extra="ignore")

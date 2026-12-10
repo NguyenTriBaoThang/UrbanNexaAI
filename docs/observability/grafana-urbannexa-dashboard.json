@@ -1,0 +1,107 @@
+{
+  "title": "UrbanNexaAI - System Observability (M0-M5)",
+  "uid": "urbannexa-m0-observability",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "tags": ["urbannexa", "m0", "slo", "observability"],
+  "time": { "from": "now-15m", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "title": "HTTP p95 Latency (Overall)",
+      "type": "stat",
+      "datasource": "Prometheus",
+      "targets": [
+        {
+          "expr": "urbannexa_http_request_duration_ms{quantile=\"0.95\"}",
+          "legendFormat": "p95 ms"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "thresholds": {
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 450 },
+              { "color": "red", "value": 800 }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": 2,
+      "title": "HTTP 5xx Server Error Rate",
+      "type": "stat",
+      "datasource": "Prometheus",
+      "targets": [
+        {
+          "expr": "urbannexa_http_server_error_rate * 100",
+          "legendFormat": "5xx %"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "thresholds": {
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 0.5 },
+              { "color": "red", "value": 1.0 }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": 3,
+      "title": "Latency Quantiles (p50 / p95 / p99)",
+      "type": "timeseries",
+      "datasource": "Prometheus",
+      "targets": [
+        {
+          "expr": "urbannexa_http_request_duration_ms{quantile=\"0.50\"}",
+          "legendFormat": "p50"
+        },
+        {
+          "expr": "urbannexa_http_request_duration_ms{quantile=\"0.95\"}",
+          "legendFormat": "p95"
+        },
+        {
+          "expr": "urbannexa_http_request_duration_ms{quantile=\"0.99\"}",
+          "legendFormat": "p99"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Module p95 Latency Breakdown (M0-M5)",
+      "type": "bargauge",
+      "datasource": "Prometheus",
+      "targets": [
+        {
+          "expr": "urbannexa_module_p95_ms",
+          "legendFormat": "{{module}}"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Lifetime Request & 5xx Totals",
+      "type": "timeseries",
+      "datasource": "Prometheus",
+      "targets": [
+        {
+          "expr": "rate(urbannexa_http_requests_total[5m])",
+          "legendFormat": "requests/sec"
+        },
+        {
+          "expr": "rate(urbannexa_http_errors_5xx_total[5m])",
+          "legendFormat": "5xx/sec"
+        }
+      ]
+    }
+  ]
+}

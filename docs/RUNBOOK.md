@@ -10,12 +10,15 @@ Reference procedures for health checks, troubleshooting common errors, PostgreSQ
 |---|---|---|---|
 | `GET /health` | Public | Process liveness | `200 {"status": "ok"}` |
 | `GET /ready` | Public | DB + Redis readiness | `200 {"status": "ready", "database": "ok", ...}` |
-| `GET /api/ops/status` | Admin / `ops:read` service key | Outbox counts, Redis worker heartbeat, active events | `200` with `notifications`, `worker` |
+| `GET /api/ops/status` | Admin / `ops:read` service key | Outbox counts, Redis worker heartbeat, active events, telemetry summary | `200` with `notifications`, `worker`, `telemetry` |
+| `GET /api/ops/metrics` | Admin / `ops:read` | Sliding-window `p50`/`p95`/`p99` latencies, error rates, `M0`–`M5` breakdown | `200` telemetry JSON |
+| `GET /api/ops/metrics/prometheus` | Admin / `ops:read` | Prometheus scrape metrics (`urbannexa_http_*`, `urbannexa_module_p95_ms`) | `200` `text/plain` |
+| `GET /api/ops/observability/sample` | Admin / `ops:read` | Redacted sample log & active retention/privacy policy | `200` sample & policy |
 | `GET /api/ops/jobs` | Admin / `ops:read` | `OpsJobRun` worker history | `200` list |
 | `GET /api/payments/status` | Public | Active payment provider & readiness flag | `200` (`checkout_enabled`, `environment`) |
 | `GET /api/chat/status` | Public | LLM / offline fallback availability | `200` (`assistant_mode`) |
 
-> **Incident Tracing:** Capture the `X-Request-ID` HTTP response header (or `error.request_id` JSON field) and filter structured JSON logs in `api` container stdout by `request_id`.
+> **Incident Tracing & Privacy:** Capture `X-Request-ID` / `X-Trace-ID` headers and filter container JSON logs by `trace_id`. Raw personal GPS and user prompts are masked by default ([OBSERVABILITY.md](./OBSERVABILITY.md)).
 
 ---
 

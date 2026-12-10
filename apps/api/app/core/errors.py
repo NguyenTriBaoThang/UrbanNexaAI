@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.auth import AuthError
-from app.core.request_context import current_request_id
+from app.core.request_context import current_request_id, current_trace_id
 
 _error_logger = logging.getLogger("urbannexa.errors")
 
@@ -44,6 +44,11 @@ def resolve_request_id(request: Request) -> str:
     return getattr(request.state, "request_id", None) or current_request_id.get() or str(uuid4())
 
 
+def resolve_trace_id(request: Request) -> str:
+    """Read trace correlation ID from request state, ContextVar, or request ID."""
+    return getattr(request.state, "trace_id", None) or current_trace_id.get() or resolve_request_id(request)
+
+
 def build_error_payload(
     request_id: str,
     code: str,
@@ -72,8 +77,10 @@ def error_response(
     diagnostics: dict[str, Any] | None = None,
 ) -> JSONResponse:
     request_id = resolve_request_id(request)
+    trace_id = resolve_trace_id(request)
     response_headers = dict(headers) if headers else {}
     response_headers.setdefault("X-Request-ID", request_id)
+    response_headers.setdefault("X-Trace-ID", trace_id)
     return JSONResponse(
         status_code=status_code,
         headers=response_headers,

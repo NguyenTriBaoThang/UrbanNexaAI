@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | **Contract Version** | `1.0.0-m0` (API OpenAPI `0.1.0`) |
-| **OpenAPI Snapshot** | [docs/openapi.json](./openapi.json) (226 paths · 265 operations · 146 schemas) |
+| **OpenAPI Snapshot** | [docs/openapi.json](./openapi.json) (229 paths · 268 operations · 146 schemas) |
 | **Interactive Swagger** | `GET /docs` · `GET /openapi.json` |
 | **Base URLs** | Local: `http://localhost:8000` · Target Prod: `https://api.urbannexa.ai` |
 | **Contract Fixtures & Mock** | [docs/contracts/fixtures/m0_contracts.json](./contracts/fixtures/m0_contracts.json) · `scripts/mock_api_server.py` |
@@ -25,10 +25,10 @@
 
 ## 2. Correlation (`X-Request-ID`), Versioning & Rate Limits
 
-### 2.1 `X-Request-ID`
-- Clients may send `X-Request-ID` matching `^[A-Za-z0-9._:-]{1,96}$`.
-- If omitted or invalid, FastAPI generates a UUIDv4.
-- Every response (including `4xx`/`5xx` and rate-limit responses) returns the `X-Request-ID` header and embeds `request_id` inside `error`.
+### 2.1 `X-Request-ID` & `X-Trace-ID`
+- Clients may send `X-Request-ID` matching `^[A-Za-z0-9._:-]{1,96}$`, plus `X-Trace-ID` (or W3C `traceparent`) for cross-module `M0`–`M5` tracing ([OBSERVABILITY.md](./OBSERVABILITY.md)).
+- If omitted or invalid, FastAPI generates a UUIDv4 / fallback trace ID.
+- Every response (including `4xx`/`5xx` and rate-limit responses) returns `X-Request-ID` and `X-Trace-ID` headers and embeds `request_id` inside `error`.
 
 ### 2.2 Versioning & Compatibility Policy
 - **Route Prefix:** Existing `/api/*` endpoints remain mounted and **backward-compatible** throughout `M1`–`M5`.

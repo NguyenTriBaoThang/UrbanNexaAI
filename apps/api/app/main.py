@@ -20,12 +20,13 @@ from app.core.client_ip import client_ip, request_scheme
 from app.core.config import settings
 from app.core.errors import error_response, register_core_exception_handlers
 from app.core.logging import configure_logging
-from app.core.request_context import current_request_id
+from app.core.observability import metrics_registry, resolve_module_for_path, sanitize_route_template
+from app.core.request_context import current_module, current_request_id, current_trace_id, extract_trace_id
 from app.services.auth_runtime import token_service
 from app.services.prompt_service import InvalidStructuredOutput
 from app.services.rate_limit import check_rate_limit
 
-configure_logging()
+configure_logging(debug_sensitive_logs=settings.observability_debug_sensitive_logs)
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
@@ -44,7 +45,14 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="UrbanNexaAI API", version="0.1.0", description="UrbanNexaAI: An Intelligent GeoAI Platform for Urban Discovery, Context-Aware Recommendations, and Slot-Aware Itinerary Optimization.", openapi_url="/openapi.json", lifespan=lifespan)
-app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origin_list, allow_credentials=True, allow_methods=["*"], allow_headers=["*"], expose_headers=["X-Request-ID"])
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origin_list,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+    expose_headers=["X-Request-ID", "X-Trace-ID"],
+)
 _request_logger = logging.getLogger("urbannexa.request")
 
 
@@ -64,8 +72,18 @@ def _client_ip(request: Request) -> str:
 async def request_id_middleware(request: Request, call_next):
     supplied = request.headers.get("X-Request-ID", "")
     request_id = supplied if _REQUEST_ID.fullmatch(supplied) else str(uuid4())
+    trace_id = extract_trace_id(
+        request.headers.get("X-Trace-ID"),
+        request.headers.get("traceparent"),
+        request_id,
+    )
+    module_name = resolve_module_for_path(request.url.path)
     request.state.request_id = request_id
+    request.state.trace_id = trace_id
+    request.state.module = module_name
     request_context_token = current_request_id.set(request_id)
+    trace_context_token = current_trace_id.set(trace_id)
+    module_context_token = current_module.set(module_name)
     started = time.perf_counter()
     status_code = 500
     try:
@@ -86,26 +104,45 @@ async def request_id_middleware(request: Request, call_next):
                 response = JSONResponse(status_code=503, content={"error": {"code": "RATE_LIMIT_STORE_UNAVAILABLE", "message": "Request protection is temporarily unavailable.", "request_id": request_id}})
                 response.headers["Retry-After"] = "5"
                 response.headers["X-Request-ID"] = request_id
+                response.headers["X-Trace-ID"] = trace_id
                 status_code = response.status_code
                 return response
             if not allowed:
                 response = JSONResponse(status_code=429, content={"error": {"code": "RATE_LIMITED", "message": "Too many requests; retry shortly.", "request_id": request_id}})
                 response.headers["Retry-After"] = "60"
                 response.headers["X-Request-ID"] = request_id
+                response.headers["X-Trace-ID"] = trace_id
                 status_code = response.status_code
                 return response
             request.state.rate_limit_remaining = remaining
         response = await call_next(request)
         status_code = response.status_code
         response.headers["X-Request-ID"] = request_id
+        response.headers["X-Trace-ID"] = trace_id
         if settings.rate_limit_enabled and hasattr(request.state, "rate_limit_remaining"):
             response.headers["X-RateLimit-Remaining"] = str(request.state.rate_limit_remaining)
         return response
     finally:
-        _request_logger.info(json.dumps({
-            "request_id": request_id, "method": request.method, "path": _request_log_path(request.url.path),
-            "status": status_code, "duration_ms": round((time.perf_counter() - started) * 1000, 2),
-        }, separators=(",", ":")))
+        duration_ms = round((time.perf_counter() - started) * 1000, 2)
+        matched_route = getattr(request.scope.get("route"), "path", None)
+        safe_path = sanitize_route_template(_request_log_path(request.url.path), matched_route)
+        metrics_registry.record(module=module_name, status_code=status_code, duration_ms=duration_ms)
+        _request_logger.info(
+            json.dumps(
+                {
+                    "request_id": request_id,
+                    "trace_id": trace_id,
+                    "module": module_name,
+                    "method": request.method,
+                    "path": safe_path,
+                    "status": status_code,
+                    "duration_ms": duration_ms,
+                },
+                separators=(",", ":"),
+            )
+        )
+        current_module.reset(module_context_token)
+        current_trace_id.reset(trace_context_token)
         current_request_id.reset(request_context_token)
 
 
