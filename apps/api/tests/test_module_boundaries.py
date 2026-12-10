@@ -26,7 +26,7 @@ def test_backend_module_boundaries_respected():
             continue
         rel = py_file.relative_to(APP_ROOT.parent).as_posix()
         src_mod = classify_app_file(rel)
-        if rel == "app/main.py" or rel == "app/modules.py":
+        if rel in {"app/main.py", "app/modules.py", "app/api/router.py"}:
             continue
 
         tree = ast.parse(py_file.read_text(encoding="utf-8"), filename=rel)

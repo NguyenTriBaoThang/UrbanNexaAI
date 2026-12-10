@@ -1,14 +1,50 @@
-from fastapi import Depends
+from dataclasses import dataclass
+from typing import Annotated
+
+from fastapi import Depends, Query, Request
 from sqlalchemy.orm import Session
 
-from app.adapters.llm.provider import NotConfiguredLLMProvider, OpenAICompatibleLLMProvider, StructuredOutputProvider
-from app.core.config import settings
+from app.adapters.llm.provider import (
+    NotConfiguredLLMProvider,
+    OpenAICompatibleLLMProvider,
+    StructuredOutputProvider,
+)
+from app.core.config import Settings, get_settings, settings
+from app.core.request_context import current_request_id
 from app.db.session import get_db
+from app.services.integration_config import (
+    IntegrationSecretConfigurationError,
+    resolve_integration_value,
+)
 from app.services.planner_service import PlannerService
-from app.services.integration_config import IntegrationSecretConfigurationError, resolve_integration_value
 
 
-def get_planner_service(db: Session = Depends(get_db)) -> PlannerService:
+@dataclass(frozen=True, slots=True)
+class PaginationParams:
+    """Validated limit/offset/cursor query contract matching docs/API_CONTRACT.md."""
+
+    limit: int
+    offset: int
+    cursor: str | None = None
+
+
+def get_app_settings() -> Settings:
+    return get_settings()
+
+
+def get_request_id(request: Request) -> str:
+    return getattr(request.state, "request_id", None) or current_request_id.get() or ""
+
+
+def get_pagination(
+    limit: int = Query(default=20, ge=1, le=100, description="Page size (1-100)."),
+    offset: int = Query(default=0, ge=0, description="Zero-based row offset."),
+    cursor: str | None = Query(default=None, max_length=128, description="Optional opaque keyset cursor."),
+) -> PaginationParams:
+    return PaginationParams(limit=limit, offset=offset, cursor=cursor)
+
+
+def get_planner_service(db: Annotated[Session, Depends(get_db)]) -> PlannerService:
     return PlannerService(db)
 
 
@@ -35,7 +71,7 @@ def resolve_llm_config(db: Session) -> tuple[str, str, str] | None:
     return api_key.strip(), base_url.strip(), model.strip()
 
 
-def get_llm_provider(db: Session = Depends(get_db)) -> StructuredOutputProvider:
+def get_llm_provider(db: Annotated[Session, Depends(get_db)]) -> StructuredOutputProvider:
     config = resolve_llm_config(db)
     if config is None:
         return NotConfiguredLLMProvider()

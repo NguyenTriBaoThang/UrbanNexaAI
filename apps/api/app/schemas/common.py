@@ -1,11 +1,40 @@
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Generic, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+T = TypeVar("T")
 
 
 class ORMModel(BaseModel):
     model_config = ConfigDict(from_attributes=True)
+
+
+class PagedResponse(BaseModel, Generic[T]):
+    """Standardized pagination envelope for M1-M5 collection endpoints."""
+
+    items: list[T]
+    total: int = Field(ge=0)
+    limit: int = Field(ge=1, le=100)
+    offset: int = Field(ge=0)
+    next_cursor: str | None = None
+
+
+def build_paged_response(
+    items: list[T],
+    *,
+    total: int,
+    limit: int,
+    offset: int,
+    next_cursor: str | None = None,
+) -> PagedResponse[T]:
+    return PagedResponse[T](
+        items=items,
+        total=max(total, 0),
+        limit=limit,
+        offset=offset,
+        next_cursor=next_cursor,
+    )
 
 
 class ErrorDetail(BaseModel):

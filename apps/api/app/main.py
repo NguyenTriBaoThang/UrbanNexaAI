@@ -9,22 +9,23 @@ from urllib.parse import urlsplit
 from uuid import uuid4
 
 from fastapi import Depends, FastAPI, Request
-from fastapi.exceptions import RequestValidationError
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from starlette.exceptions import HTTPException as StarletteHTTPException
+from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import admin, admin_bot, ai, analytics, auth, bookings, catalog, chat, collaboration, health, mfa, ml, models_3d, ops, place_reviews, places_admin, planner, provider, push_notifications, rbac, reviews, routing, site_content, trips, journey, recommendations, landmark_stories, meshy, operator, operator_rate_cards, operator_quotes, operator_reconcile, public_quotes
 from app.adapters.llm.provider import LLMNotConfigured, LLMProviderError
 from app.api.auth_cookies import ACCESS_NAMES, REFRESH_NAMES
 from app.api.guards import public
-from app.auth import AuthError
-from app.core.config import settings
-from app.core.request_context import current_request_id
+from app.api.router import register_module_routers
 from app.core.client_ip import client_ip, request_scheme
-from app.services.prompt_service import InvalidStructuredOutput
+from app.core.config import settings
+from app.core.errors import error_response, register_core_exception_handlers
+from app.core.logging import configure_logging
+from app.core.request_context import current_request_id
 from app.services.auth_runtime import token_service
+from app.services.prompt_service import InvalidStructuredOutput
 from app.services.rate_limit import check_rate_limit
+
+configure_logging()
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
@@ -43,9 +44,6 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="UrbanNexaAI API", version="0.1.0", description="UrbanNexaAI: An Intelligent GeoAI Platform for Urban Discovery, Context-Aware Recommendations, and Slot-Aware Itinerary Optimization.", openapi_url="/openapi.json", lifespan=lifespan)
-app.include_router(journey.router)
-app.include_router(landmark_stories.router)
-app.include_router(meshy.router)
 app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origin_list, allow_credentials=True, allow_methods=["*"], allow_headers=["*"], expose_headers=["X-Request-ID"])
 _request_logger = logging.getLogger("urbannexa.request")
 
@@ -153,48 +151,21 @@ async def origin_check_middleware(request: Request, call_next):
     return await call_next(request)
 
 
-def error_response(request: Request, code: str, message: str, details: list | None = None, status_code: int = 400, headers: dict | None = None, diagnostics: dict | None = None):
-    error = {"code": code, "message": message, "details": details or [], "request_id": getattr(request.state, "request_id", str(uuid4()))}
-    if diagnostics:
-        error["diagnostics"] = diagnostics
-    return JSONResponse(status_code=status_code, headers=headers, content={"error": error})
-
-
-@app.exception_handler(AuthError)
-async def auth_error_handler(request: Request, exc: AuthError):
-    return error_response(request, exc.code, exc.message, status_code=exc.status_code, headers=getattr(exc, "headers", None))
-
-
-@app.exception_handler(StarletteHTTPException)
-async def http_error_handler(request: Request, exc: StarletteHTTPException):
-    detail = exc.detail if isinstance(exc.detail, dict) else {}
-    return error_response(
-        request,
-        detail.get("code", "HTTP_ERROR"),
-        detail.get("message", str(exc.detail)),
-        status_code=exc.status_code,
-        diagnostics=detail.get("diagnostics"), headers=exc.headers,
-    )
-
-
-@app.exception_handler(RequestValidationError)
-async def validation_error_handler(request: Request, exc: RequestValidationError):
-    details = [{"field": ".".join(str(part) for part in error["loc"]), "message": error["msg"]} for error in exc.errors()]
-    return error_response(request, "VALIDATION_ERROR", "Request validation failed.", details, 422)
+register_core_exception_handlers(app)
 
 
 @app.exception_handler(LLMNotConfigured)
-async def llm_not_configured_handler(request: Request, exc: LLMNotConfigured):
+async def llm_not_configured_handler(request: Request, exc: LLMNotConfigured) -> JSONResponse:
     return error_response(request, "LLM_NOT_CONFIGURED", str(exc), status_code=503)
 
 
 @app.exception_handler(LLMProviderError)
-async def llm_provider_error_handler(request: Request, exc: LLMProviderError):
+async def llm_provider_error_handler(request: Request, exc: LLMProviderError) -> JSONResponse:
     return error_response(request, "LLM_PROVIDER_ERROR", str(exc), status_code=502)
 
 
 @app.exception_handler(InvalidStructuredOutput)
-async def invalid_output_handler(request: Request, exc: InvalidStructuredOutput):
+async def invalid_output_handler(request: Request, exc: InvalidStructuredOutput) -> JSONResponse:
     return error_response(request, "INVALID_MODEL_OUTPUT", str(exc), status_code=502)
 
 
@@ -203,34 +174,4 @@ def root():
     return {"name": "UrbanNexaAI API", "docs": "/docs", "data_mode": "real" if settings.real_data_only else "mixed"}
 
 
-app.include_router(health.router)
-app.include_router(ops.router)
-app.include_router(push_notifications.router)
-app.include_router(auth.router)
-app.include_router(mfa.router)
-app.include_router(provider.router)
-app.include_router(operator.router)
-app.include_router(operator_rate_cards.router)
-app.include_router(operator_quotes.router)
-app.include_router(operator_reconcile.router)
-app.include_router(public_quotes.router)
-app.include_router(bookings.router)
-app.include_router(collaboration.router)
-app.include_router(admin.router)
-app.include_router(rbac.router)
-app.include_router(catalog.router)
-app.include_router(planner.router)
-app.include_router(recommendations.router)
-app.include_router(chat.router)
-app.include_router(ai.router)
-app.include_router(ml.router)
-app.include_router(routing.router)
-app.include_router(admin_bot.router)
-app.include_router(places_admin.router)
-app.include_router(site_content.router)
-app.include_router(analytics.router)
-app.include_router(reviews.router)
-app.include_router(trips.router)
-app.include_router(place_reviews.router)
-
-app.include_router(models_3d.router, prefix="/api")
+register_module_routers(app)

@@ -1,10 +1,13 @@
-from fastapi import APIRouter, HTTPException, Depends
-from sqlalchemy import text
+from typing import Annotated
 
-from app.core.config import settings
-from app.db.session import engine
-from app.services.rate_limit import ping_redis
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
 from app.api.guards import public
+from app.core.config import settings
+from app.db.session import get_db
+from app.services.rate_limit import ping_redis
 
 router = APIRouter(tags=["health"])
 
@@ -15,15 +18,20 @@ def health() -> dict[str, str]:
 
 
 @router.get("/ready", dependencies=[Depends(public('readiness probe'))])
-def readiness() -> dict[str, str]:
-    checks = {"database": "ok", "redis": "not_required"}
+def readiness(db: Annotated[Session, Depends(get_db)]) -> dict[str, str]:
+    checks = {"database": "ok", "redis": "not_required", "timezone": settings.default_timezone}
     try:
-        with engine.connect() as connection:
-            connection.execute(text("SELECT 1"))
+        db.execute(text("SELECT 1"))
     except Exception as exc:
-        raise HTTPException(status_code=503, detail={"code": "DATABASE_UNAVAILABLE", "message": "Database readiness check failed."}) from exc
+        raise HTTPException(
+            status_code=503,
+            detail={"code": "DATABASE_UNAVAILABLE", "message": "Database readiness check failed."},
+        ) from exc
     if settings.rate_limit_enabled:
         if not ping_redis():
-            raise HTTPException(status_code=503, detail={"code": "REDIS_UNAVAILABLE", "message": "Rate limiting dependency is unavailable."})
+            raise HTTPException(
+                status_code=503,
+                detail={"code": "REDIS_UNAVAILABLE", "message": "Rate limiting dependency is unavailable."},
+            )
         checks["redis"] = "ok"
     return {"status": "ready", **checks}
