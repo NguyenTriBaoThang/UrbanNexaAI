@@ -1,0 +1,37 @@
+name: "Bug Report"
+description: "Report a defect and distinguish pre-existing baseline defects from regressions."
+title: "[Bug] Short summary"
+labels: ["bug", "P0"]
+body:
+  - type: dropdown
+    id: origin
+    attributes:
+      label: Bug Classification
+      options:
+        - "Regression (new defect after baseline 70c5409)"
+        - "Pre-existing baseline issue"
+    validations:
+      required: true
+  - type: dropdown
+    id: module
+    attributes:
+      label: Affected Area
+      options:
+        - "M0 - Core / Auth / CI / Docs"
+        - "M1 - POI Catalog / Admin QA / H3"
+        - "M2 - Routing / Distance Matrix"
+        - "M3 - AI Concierge / ML Ranker"
+        - "M4 - 3D GeoViz / Map UI"
+        - "M5 - Planner / Booking / Payments / B2B Quotes"
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to Reproduce & Expected vs Actual Behavior
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Environment, Commit Hash & Error Logs

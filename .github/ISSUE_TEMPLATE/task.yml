@@ -1,0 +1,57 @@
+name: "Work Package Task (M0–M5)"
+description: "Create a tracked task linked to Work Package M0–M5 and its acceptance criteria."
+title: "[M0-XX] Task title"
+labels: ["P0"]
+body:
+  - type: input
+    id: task_id
+    attributes:
+      label: Task Code
+      description: "Document task code (e.g., M0-07, M1-01, M2-03, M3-02, M4-01, M5-04)."
+      placeholder: "M0-XX"
+    validations:
+      required: true
+  - type: dropdown
+    id: milestone
+    attributes:
+      label: Milestone / Module
+      options:
+        - "M0 - Shared Core Foundation"
+        - "M1 - POI Data Layer & QA"
+        - "M2 - Smart Routing & Matrix"
+        - "M3 - AI Concierge & ML Ranker"
+        - "M4 - 3D GeoViz & Map UI"
+        - "M5 - Planner, Booking & B2B Quotes"
+        - "Release - System E2E"
+    validations:
+      required: true
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priority
+      options:
+        - "P0 (Required for Urban Acceptance)"
+        - "P1 (Post-Baseline Enhancement)"
+        - "P2 (Inter-Province / EV Expansion)"
+    validations:
+      required: true
+  - type: input
+    id: dependencies
+    attributes:
+      label: Dependencies / Blocked By
+      description: "List prerequisite task IDs or contracts (e.g., M0-04, M0-12)."
+      placeholder: "None"
+  - type: textarea
+    id: scope
+    attributes:
+      label: Work Scope
+      description: "Describe concrete deliverables and affected modules."
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance Criteria & Evidence
+      description: "List tests, docs, PR links, or screenshots required to mark Đạt."
+    validations:
+      required: true
