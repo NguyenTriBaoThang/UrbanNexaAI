@@ -1,6 +1,7 @@
-import { createContext, useCallback, useContext, useEffect, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
+import { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import type { ChatConstraints } from './types'
 import type { ChatTripSpec, Hub, Itinerary as ChatItinerary, Place as ChatPlace } from './api/trips'
+import { sharedSelectionStore, type SharedSelectionState } from './lib/sharedState'
 
 export type SelectedExperience = { id: string; name: string; poiId: string }
 export type ChatTripRouteEndpoint = { name: string; latitude: number; longitude: number; source: 'arrival_hub' | 'stay' | 'first_activity' | 'last_activity' }
@@ -122,6 +123,12 @@ export function chatContext(trip: TripDraft, previous: ChatConstraints | null): 
 const Context = createContext<{
   trip: TripDraft; setTrip: Dispatch<SetStateAction<TripDraft>>
   assistant: AssistantDraft; setAssistant: Dispatch<SetStateAction<AssistantDraft>>
+  selection: SharedSelectionState
+  selectPOI: (poiId: string | null, entranceId?: string | null) => void
+  selectEntrance: (entranceId: string | null) => void
+  selectPlan: (planId: string | null, version?: number | null) => void
+  setPlanVersion: (version: number | null) => void
+  selectLeg: (legId: string | null) => void
   applyConstraints: (constraints: ChatConstraints) => void
   syncChatTrip: (tripId: number, spec: ChatTripSpec, destinationName?: string | null) => void
   syncChatItinerary: (itinerary: ChatItinerary | null, places: Record<string, ChatPlace>, hub?: Hub | null) => void
@@ -160,6 +167,7 @@ export function JourneyProvider({ children, owner }: { children: ReactNode; owne
   })
   // Conversations live only in this tab's memory; we persist explicit trip choices.
   const [assistant, setAssistant] = useState<AssistantDraft>(newAssistant)
+  const selection = useSyncExternalStore(sharedSelectionStore.subscribe, sharedSelectionStore.getSnapshot)
   useEffect(() => { try { sessionStorage.setItem(storageKey, JSON.stringify(trip)) } catch { /* optional storage */ } }, [storageKey, trip])
   const applyConstraints = useCallback((constraints: ChatConstraints) => {
     setAssistant((current) => ({ ...current, constraints }))
@@ -219,8 +227,35 @@ export function JourneyProvider({ children, owner }: { children: ReactNode; owne
       ? current.selected.filter((selected) => selected.id !== item.id)
       : [...current.selected, item].slice(0, 6),
   })), [])
-  const reset = useCallback(() => { setTrip(newTrip()); setAssistant(newAssistant()) }, [])
-  return <Context.Provider value={{ trip, setTrip, assistant, setAssistant, applyConstraints, syncChatTrip, syncChatItinerary, toggleChatRouteStop, toggleExperience, reset }}>{children}</Context.Provider>
+  const reset = useCallback(() => {
+    setTrip(newTrip())
+    setAssistant(newAssistant())
+    sharedSelectionStore.reset()
+  }, [])
+  return (
+    <Context.Provider
+      value={{
+        trip,
+        setTrip,
+        assistant,
+        setAssistant,
+        selection,
+        selectPOI: sharedSelectionStore.selectPOI,
+        selectEntrance: sharedSelectionStore.selectEntrance,
+        selectPlan: sharedSelectionStore.selectPlan,
+        setPlanVersion: sharedSelectionStore.setPlanVersion,
+        selectLeg: sharedSelectionStore.selectLeg,
+        applyConstraints,
+        syncChatTrip,
+        syncChatItinerary,
+        toggleChatRouteStop,
+        toggleExperience,
+        reset,
+      }}
+    >
+      {children}
+    </Context.Provider>
+  )
 }
 export function useJourney() {
   const value = useContext(Context)

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Box, CalendarCheck, Compass, Database, Navigation, Sparkles } from 'lucide-react'
 import { Badge, Button, Card, CardHeader, MapShell, Modal, PageHeader, type PortalMapLayer } from '../../components/ui'
+import { PAGE7_PILOT_MOCK, useSharedSelection } from '../../lib/sharedState'
 
 type PortalModuleSpec = {
   code: 'M1' | 'M2' | 'M3' | 'M4' | 'M5'
@@ -63,6 +64,7 @@ const PORTAL_MODULES: PortalModuleSpec[] = [
 export function AdminModuleHubPage() {
   const [layer, setLayer] = useState<PortalMapLayer>('h3')
   const [selected, setSelected] = useState<PortalModuleSpec | null>(null)
+  const { selection, selectPOI, selectPlan, selectLeg, resetSelection } = useSharedSelection()
 
   return (
     <div className="space-y-6">
@@ -91,20 +93,35 @@ export function AdminModuleHubPage() {
         onLayerChange={setLayer}
       >
         <div className="grid gap-4 p-6 sm:grid-cols-2 lg:grid-cols-4">
-          {[
-            { ward: 'Bến Thành', h3: '8965b566323ffff', mode: layer },
-            { ward: 'Tân Định', h3: '8965b566253ffff', mode: layer },
-            { ward: 'Sài Gòn', h3: '8965b56636bffff', mode: layer },
-            { ward: 'Cầu Ông Lãnh', h3: '8965b566347ffff', mode: layer },
-          ].map((cell) => (
-            <div key={cell.ward} className="rounded-xl border border-slate-800 bg-[#0B192C] p-4">
-              <div className="flex items-center justify-between text-xs text-emerald-400">
-                <span className="inline-flex items-center gap-1 font-semibold"><Compass className="h-3.5 w-3.5" /> {cell.ward}</span>
-                <span>{cell.mode.toUpperCase()}</span>
-              </div>
-              <p className="mt-2 font-mono text-xs text-slate-300">{cell.h3}</p>
-            </div>
-          ))}
+          {PAGE7_PILOT_MOCK.map((cell) => {
+            const active = selection.selectedPOIId === cell.poi_id
+            return (
+              <button
+                key={cell.poi_id}
+                type="button"
+                onClick={() => selectPOI(cell.poi_id, cell.entrance_id)}
+                className={`rounded-xl border p-4 text-left transition ${active ? 'border-emerald-400 bg-emerald-950/60' : 'border-slate-800 bg-[#0B192C] hover:border-slate-600'}`}
+              >
+                <div className="flex items-center justify-between text-xs text-emerald-400">
+                  <span className="inline-flex items-center gap-1 font-semibold"><Compass className="h-3.5 w-3.5" /> {cell.ward}</span>
+                  <span>{layer.toUpperCase()}</span>
+                </div>
+                <p className="mt-1.5 text-xs font-medium text-white">{cell.name}</p>
+                <p className="mt-1 font-mono text-[11px] text-slate-300">{cell.h3}</p>
+              </button>
+            )
+          })}
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 bg-[#0B192C] px-6 py-3 text-xs text-slate-300">
+          <span className="font-mono">
+            Store: POI={selection.selectedPOIId ?? 'null'} | Ent={selection.selectedEntranceId ?? 'null'} | Plan={selection.selectedPlanId ?? 'null'} (v{selection.planVersion ?? '-'}) | Leg={selection.selectedLegId ?? 'null'}
+          </span>
+          <div className="flex gap-2">
+            <Button size="sm" variant="secondary" onClick={() => { selectPlan('itin-mock-001', 1); selectLeg('leg-1-buu-dien-to-dinh') }}>
+              Nạp Plan & Leg mẫu
+            </Button>
+            <Button size="sm" variant="ghost" onClick={resetSelection}>Reset</Button>
+          </div>
         </div>
       </MapShell>
 

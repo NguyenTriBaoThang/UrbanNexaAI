@@ -1,7 +1,8 @@
 """Lightweight UrbanNexaAI contract mock server for M0-M5 parallel development.
 
 Serves contract fixtures from docs/contracts/fixtures/m0_contracts.json and docs/openapi.json
-with standard X-Request-ID propagation, error envelopes, and Idempotency-Key handling.
+covering catalog POIs/entrances, route matrix/road, itinerary preview/plan, AI chat,
+3D GeoViz registry, and idempotent booking holds with X-Request-ID propagation.
 """
 
 from __future__ import annotations
@@ -11,6 +12,7 @@ import json
 import re
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -31,9 +33,16 @@ def resolve_request_id(supplied: str | None) -> str:
     return str(uuid4())
 
 
-def dispatch_mock_request(method: str, path: str, body: dict | None = None, idempotency_key: str | None = None) -> tuple[int, dict]:
+def dispatch_mock_request(
+    method: str,
+    path: str,
+    body: dict | None = None,
+    idempotency_key: str | None = None,
+) -> tuple[int, dict | list]:
     fixtures = load_fixtures()
-    clean_path = path.split("?", 1)[0]
+    parsed_url = urlsplit(path)
+    clean_path = parsed_url.path
+    query = parse_qs(parsed_url.query)
 
     if method == "POST" and idempotency_key:
         cache_key = f"{method}:{clean_path}:{idempotency_key}"
@@ -45,22 +54,60 @@ def dispatch_mock_request(method: str, path: str, body: dict | None = None, idem
     if method == "GET" and clean_path == "/health":
         return 200, {"status": "ok"}
     if method == "GET" and clean_path == "/ready":
-        return 200, {"status": "ready", "database": "mock", "redis": "mock"}
+        return 200, {"status": "ready", "database": "mock", "redis": "mock", "timezone": "Asia/Ho_Chi_Minh"}
     if method == "GET" and clean_path == "/openapi.json" and OPENAPI_PATH.is_file():
         return 200, json.loads(OPENAPI_PATH.read_text(encoding="utf-8"))
 
-    # Legacy compatibility + M1-M5 mock contract endpoints
+    # M1 Catalog mock endpoints
+    pilot_pois = fixtures.get("pilot_catalog_pois") or [fixtures["m1_poi_slot"]]
     if method == "GET" and clean_path == "/api/pois":
-        return 200, [fixtures["m1_poi_slot"]]
+        category = (query.get("category") or [""])[0].strip().lower()
+        items = [p for p in pilot_pois if not category or p.get("category", "").lower() == category]
+        return 200, items
+
+    if method == "GET" and clean_path.startswith("/api/pois/") and clean_path.endswith("/entrances"):
+        poi_id = clean_path.split("/")[3]
+        entrances = [e for e in fixtures.get("pilot_entrances", []) if e.get("poi_id") == poi_id]
+        return 200, entrances
+
+    if method == "GET" and clean_path.startswith("/api/pois/"):
+        poi_id = clean_path.split("/")[3]
+        match = next((p for p in pilot_pois if p.get("id") == poi_id or p.get("poi_id") == poi_id), None)
+        if match:
+            return 200, match
+        return 404, {"error": {"code": "HTTP_ERROR", "message": f"Mock POI not found: {poi_id}", "details": []}}
+
+    if method == "GET" and clean_path == "/api/experiences":
+        m1 = fixtures["m1_poi_slot"]
+        return 200, [{"id": m1["experience_id"], "poi_id": m1["poi_id"], "title": m1["name"], "verification_status": m1["verification_status"]}]
+
+    # M2 Routing & Matrix mock endpoints
+    if method == "GET" and clean_path == "/api/routing/capabilities":
+        return 200, {"provider": "mock", "modes": ["walking", "motorcycle", "driving", "transit"], "network_version": fixtures["m2_matrix_result"]["network_version"]}
+    if method == "POST" and clean_path in {"/api/routing/matrix", "/api/routing/road"}:
+        return 200, fixtures["m2_matrix_result"]
+
+    # M3 Chat & Structured Trip mock endpoints
+    if method == "GET" and clean_path == "/api/chat/status":
+        return 200, {"assistant_mode": "mock_offline", "llm_configured": False, "fallback_enabled": True}
+    if method == "POST" and clean_path == "/api/chat/message":
+        reply = dict(fixtures["m3_chat_mock_reply"])
+        if isinstance(body, dict) and body.get("message"):
+            reply["echo_prompt"] = body["message"]
+        return 200, reply
+    if method == "POST" and clean_path == "/api/trips/structured":
+        return 200, {"status": "ok", "request": fixtures["m3_structured_trip_request"]}
+
+    # M4 3D GeoViz mock endpoints
     if method == "GET" and clean_path == "/api/models-3d/calibration":
         m4 = fixtures["m4_geoviz_registry"]
         return 200, {m4["model_id"]: m4}
-    if method == "POST" and clean_path == "/api/routing/matrix":
-        return 200, fixtures["m2_matrix_result"]
-    if method == "POST" and clean_path == "/api/itineraries/preview":
+
+    # M5 Planner & Booking mock endpoints
+    if method == "POST" and clean_path in {"/api/itineraries/preview", "/api/itineraries/plan"}:
         return 200, fixtures["m5_plan_preview"]
-    if method == "POST" and clean_path == "/api/trips/structured":
-        return 200, {"status": "ok", "request": fixtures["m3_structured_trip_request"]}
+    if method == "GET" and clean_path.startswith("/api/itineraries/"):
+        return 200, fixtures["m5_plan_preview"]
     if method == "POST" and clean_path == "/api/bookings":
         resp = (201, {"id": "bk-mock-001", "status": "awaiting_payment", "hold_minutes": 15, "input": body or {}})
         if idempotency_key:

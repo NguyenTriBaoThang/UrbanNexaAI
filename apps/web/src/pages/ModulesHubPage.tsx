@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { Button, Card, Modal } from '../components/common/UIKit'
 import { MapShell, type MapShellLayer } from '../components/map/MapShell'
 import { useTranslation } from '../i18n'
+import { PAGE7_PILOT_MOCK, useSharedSelection } from '../lib/sharedState'
 
 type ModuleCardSpec = {
   code: 'M1' | 'M2' | 'M3' | 'M4' | 'M5'
@@ -87,18 +88,12 @@ const MODULES: ModuleCardSpec[] = [
   },
 ]
 
-const PILOT_WARDS = [
-  { name: 'Bến Thành', h3: '8965b566323ffff', coords: '10.7721, 106.6983' },
-  { name: 'Tân Định', h3: '8965b566253ffff', coords: '10.7891, 106.6908' },
-  { name: 'Sài Gòn', h3: '8965b56636bffff', coords: '10.7769, 106.7009' },
-  { name: 'Cầu Ông Lãnh', h3: '8965b566347ffff', coords: '10.7642, 106.6941' },
-]
-
 export function ModulesHubPage() {
   const { t, locale } = useTranslation()
   const isVi = locale === 'vi'
   const [layer, setLayer] = useState<MapShellLayer>('3d')
   const [activeModal, setActiveModal] = useState<ModuleCardSpec | null>(null)
+  const { selection, selectPOI, selectPlan, setPlanVersion, selectLeg, resetSelection } = useSharedSelection()
 
   return (
     <div className="page-wrap" style={{ paddingTop: 28, paddingBottom: 64 }}>
@@ -133,17 +128,53 @@ export function ModulesHubPage() {
               </span>
             </div>
             <div className="modules-hub-grid">
-              {PILOT_WARDS.map((ward) => (
-                <Card key={ward.name} padded className="bg-[var(--surface-primary)]">
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-                    <strong style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                      <MapPin size={15} className="text-emerald" /> {ward.name}
-                    </strong>
-                    <span style={{ fontSize: 11, fontFamily: 'monospace', color: 'var(--tx-cyan)' }}>{ward.h3}</span>
-                  </div>
-                  <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>WGS84: {ward.coords}</div>
-                </Card>
-              ))}
+              {PAGE7_PILOT_MOCK.pois.map((item) => {
+                const isSelected = selection.selectedPOIId === item.poi_id
+                return (
+                  <Card key={item.poi_id} padded className="bg-[var(--surface-primary)]">
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+                      <strong style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                        <MapPin size={15} className="text-emerald" /> {item.ward}
+                      </strong>
+                      <span style={{ fontSize: 11, fontFamily: 'monospace', color: 'var(--tx-cyan)' }}>{item.h3_r9}</span>
+                    </div>
+                    <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 4 }}>{item.name}</div>
+                    <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 10 }}>
+                      Entrance: <code>{item.entrance_id}</code> · {item.coords}
+                    </div>
+                    <Button
+                      variant={isSelected ? 'primary' : 'secondary'}
+                      size="sm"
+                      onClick={() => selectPOI(item.poi_id, item.entrance_id)}
+                    >
+                      {isSelected ? (isVi ? 'Đang chọn (Shared Store)' : 'Selected (Shared Store)') : (isVi ? 'Chọn POI & Cổng' : 'Select POI & Gate')}
+                    </Button>
+                  </Card>
+                )
+              })}
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingTop: 8, borderTop: '1px solid var(--border-subtle)' }}>
+              <div style={{ fontSize: 12.5, fontFamily: 'monospace', color: 'var(--text-secondary)' }}>
+                Store: POI={selection.selectedPOIId ?? 'null'} · Ent={selection.selectedEntranceId ?? 'null'} · Plan={selection.selectedPlanId ?? 'null'} (v{selection.planVersion ?? '-'}) · Leg={selection.selectedLegId ?? 'null'}
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    selectPlan(PAGE7_PILOT_MOCK.planPreview.itinerary_id, PAGE7_PILOT_MOCK.planPreview.version)
+                    selectLeg(PAGE7_PILOT_MOCK.planPreview.leg_id)
+                  }}
+                >
+                  {isVi ? 'Nạp Plan & Leg mẫu (Trang 7)' : 'Load Sample Plan & Leg'}
+                </Button>
+                <Button size="sm" variant="secondary" onClick={() => setPlanVersion((selection.planVersion ?? 1) + 1)}>
+                  {isVi ? 'Tăng Version +1' : 'Bump Version +1'}
+                </Button>
+                <Button size="sm" variant="ghost" onClick={resetSelection}>
+                  Reset Store
+                </Button>
+              </div>
             </div>
           </div>
         </MapShell>

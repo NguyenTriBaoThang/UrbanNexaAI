@@ -31,7 +31,7 @@ def test_request_id_and_standard_error_envelope(client):
     assert not_found.status_code == 404
     assert not_found.headers["X-Request-ID"] == "m0-contract-404"
     err = not_found.json()["error"]
-    assert set(("code", "message", "details", "request_id")).issubset(err.keys())
+    assert {"code", "message", "details", "request_id"}.issubset(err.keys())
     assert err["request_id"] == "m0-contract-404"
 
     unauth = client.get("/api/bookings")
@@ -70,6 +70,19 @@ def test_m0_m5_contract_fixtures_and_mock_dispatcher():
 
     status, pois = mock_api_server.dispatch_mock_request("GET", "/api/pois")
     assert status == 200 and isinstance(pois, list) and pois[0]["h3_r9"]
+    assert len(pois) >= 4
+
+    s_ent, ents = mock_api_server.dispatch_mock_request("GET", "/api/pois/poi-buu-dien-trung-tam/entrances")
+    assert s_ent == 200 and ents[0]["entrance_id"] == "ent-buu-dien-main-gate"
+
+    s_mat, mat = mock_api_server.dispatch_mock_request("POST", "/api/routing/matrix")
+    assert s_mat == 200 and mat["cells"][0]["distance_m"] == 620 and mat["cells"][0]["duration_s"] == 480
+
+    s_plan, plan = mock_api_server.dispatch_mock_request("POST", "/api/itineraries/preview")
+    assert s_plan == 200 and plan["stops"][1]["slot_id"] is None and plan["legs"][0]["id"] == "leg-1-buu-dien-to-dinh"
+
+    s_chat, chat = mock_api_server.dispatch_mock_request("POST", "/api/chat/message", body={"message": "Saigon walk"})
+    assert s_chat == 200 and chat["session_revision"] == 2 and chat["echo_prompt"] == "Saigon walk"
 
     s1, b1 = mock_api_server.dispatch_mock_request("POST", "/api/bookings", body={"slot_id": "s1"}, idempotency_key="idem-1")
     s2, b2 = mock_api_server.dispatch_mock_request("POST", "/api/bookings", body={"slot_id": "s2"}, idempotency_key="idem-1")

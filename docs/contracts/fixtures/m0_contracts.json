@@ -28,6 +28,88 @@
     "capacity_total": 12,
     "available_reported": 8
   },
+  "pilot_catalog_pois": [
+    {
+      "id": "poi-buu-dien-trung-tam",
+      "name": "Bưu điện Trung tâm Sài Gòn",
+      "ward": "Sài Gòn",
+      "district": "Quận 1",
+      "latitude": 10.7798,
+      "longitude": 106.6999,
+      "h3_r9": "8965b566a3fffff",
+      "category": "heritage",
+      "verification_status": "verified",
+      "data_revision": 1
+    },
+    {
+      "id": "poi-dinh-doc-lap",
+      "name": "Dinh Độc Lập",
+      "ward": "Bến Thành",
+      "district": "Quận 1",
+      "latitude": 10.777,
+      "longitude": 106.6953,
+      "h3_r9": "8965b56632bffff",
+      "category": "heritage",
+      "verification_status": "verified",
+      "data_revision": 1
+    },
+    {
+      "id": "poi-ben-thanh-market",
+      "name": "Chợ Bến Thành",
+      "ward": "Bến Thành",
+      "district": "Quận 1",
+      "latitude": 10.7721,
+      "longitude": 106.6983,
+      "h3_r9": "8965b566323ffff",
+      "category": "food",
+      "verification_status": "verified",
+      "data_revision": 1
+    },
+    {
+      "id": "poi-tan-dinh-church",
+      "name": "Nhà thờ Tân Định",
+      "ward": "Tân Định",
+      "district": "Quận 1",
+      "latitude": 10.7891,
+      "longitude": 106.6908,
+      "h3_r9": "8965b566253ffff",
+      "category": "heritage",
+      "verification_status": "verified",
+      "data_revision": 1
+    },
+    {
+      "id": "poi-bao-tang-my-thuat",
+      "name": "Bảo tàng Mỹ thuật TP.HCM",
+      "ward": "Cầu Ông Lãnh",
+      "district": "Quận 1",
+      "latitude": 10.7699,
+      "longitude": 106.6992,
+      "h3_r9": "8965b566347ffff",
+      "category": "culture",
+      "verification_status": "verified",
+      "data_revision": 1
+    }
+  ],
+  "pilot_entrances": [
+    {
+      "entrance_id": "ent-buu-dien-main-gate",
+      "poi_id": "poi-buu-dien-trung-tam",
+      "label": "Cổng chính Công xã Paris",
+      "access_type": "main",
+      "latitude": 10.7798,
+      "longitude": 106.6999,
+      "is_primary": true
+    },
+    {
+      "entrance_id": "ent-dinh-main-gate",
+      "poi_id": "poi-dinh-doc-lap",
+      "label": "Cổng chính Nam Kỳ Khởi Nghĩa",
+      "access_type": "ticket_gate",
+      "latitude": 10.777,
+      "longitude": 106.6956,
+      "is_primary": true
+    }
+  ],
   "m2_route_request": {
     "origins": [{ "id": "poi-buu-dien-trung-tam", "latitude": 10.7798, "longitude": 106.6999 }],
     "destinations": [{ "id": "poi-dinh-doc-lap", "latitude": 10.7770, "longitude": 106.6953 }],
@@ -66,6 +148,13 @@
     "travel_mode": "motorcycle",
     "interests": ["heritage", "coffee", "craft"]
   },
+  "m3_chat_mock_reply": {
+    "conversation_id": "conv-pilot-001",
+    "session_revision": 2,
+    "assistant_mode": "mock_offline",
+    "message": "Mình gợi ý lộ trình 2 điểm buổi sáng: 09:00 Bưu điện Trung tâm Sài Gòn (slot mở), đi bộ 620 m (8 phút) đến Dinh Độc Lập lúc 10:38.",
+    "suggested_itinerary_id": "itin-mock-001"
+  },
   "m4_geoviz_registry": {
     "model_id": "nhathoducba",
     "poi_id": "exp-sai-gon-nha-tho-uc-ba-sai-gon",
@@ -90,6 +179,7 @@
     "total_travel_s": 960,
     "stops": [
       {
+        "stop_id": "stop-1-buu-dien",
         "order": 1,
         "poi_id": "poi-buu-dien-trung-tam",
         "entrance_id": "ent-buu-dien-main-gate",
@@ -97,6 +187,29 @@
         "slot_id": "slot-20261215-0900",
         "arrival_at": "2026-12-15T09:00:00+07:00",
         "departure_at": "2026-12-15T10:30:00+07:00"
+      },
+      {
+        "stop_id": "stop-2-dinh-doc-lap",
+        "order": 2,
+        "poi_id": "poi-dinh-doc-lap",
+        "entrance_id": "ent-dinh-main-gate",
+        "stop_type": "poi_visit",
+        "slot_id": null,
+        "arrival_at": "2026-12-15T10:38:00+07:00",
+        "departure_at": "2026-12-15T12:00:00+07:00"
+      }
+    ],
+    "legs": [
+      {
+        "id": "leg-1-buu-dien-to-dinh",
+        "from_stop_id": "stop-1-buu-dien",
+        "to_stop_id": "stop-2-dinh-doc-lap",
+        "travel_mode": "walking",
+        "departure_at": "2026-12-15T10:30:00+07:00",
+        "distance_m": 620,
+        "duration_s": 480,
+        "status": "ok",
+        "network_version": "hcmc-pilot-2026.12"
       }
     ]
   }
