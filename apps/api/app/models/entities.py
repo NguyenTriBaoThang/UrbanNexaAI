@@ -15,16 +15,15 @@ from sqlalchemy import (
     JSON,
     String,
     Text,
-    TypeDecorator,
     UniqueConstraint,
     false,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
-from geoalchemy2 import Geometry
 
 from app.core.enums import ItineraryStatus, PriceBasis, SlotStatus, VerificationStatus
 from app.db.base import Base
+from app.db.spatial import PointGeometry, SRID_WGS84  # noqa: F401
 from app.db.types import UTCDateTime
 
 
@@ -47,23 +46,6 @@ class LandmarkStory(Base):
     workflow: Mapped[str] = mapped_column(String(20), default="draft", nullable=False)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, nullable=False)
     published_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
-
-
-class PointGeometry(TypeDecorator):
-    """PostGIS POINT in production; plain text in SQLite's non-spatial tests."""
-
-    impl = String
-    cache_ok = True
-
-    def load_dialect_impl(self, dialect):
-        if dialect.name == "postgresql":
-            return dialect.type_descriptor(Geometry("POINT", srid=4326, spatial_index=False))
-        return dialect.type_descriptor(String())
-
-    def process_bind_param(self, value, dialect):
-        if value is not None and dialect.name != "postgresql":
-            return getattr(value, "data", value)
-        return value
 
 
 def provider_slug_default(context) -> str:

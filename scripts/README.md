@@ -1,6 +1,6 @@
-# Local Explorer AI — System scripts directory
+# UrbanNexaAI — System scripts directory
 
-The scripts/ directory contains automation for data collection, image processing, machine-learning model training, database operations, and system testing for **Local Explorer AI**.
+The scripts/ directory contains automation for data collection, image processing, machine-learning model training, database operations, and system testing for **UrbanNexaAI**.
 
 ---
 
@@ -73,7 +73,7 @@ The verified flood template is `data/training/flood_risk_verified_template.csv`.
 ### Back up PostgreSQL
 
 ~~~powershell
-./scripts/backup-postgres.ps1
+./scripts/backup-postgres.ps1 -OutputDirectory G:\Backups\UrbanNexaAI
 ~~~
 
 ### Train/benchmark the Experience Ranker

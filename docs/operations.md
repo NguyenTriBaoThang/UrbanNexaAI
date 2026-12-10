@@ -30,8 +30,8 @@ For example, after PostgreSQL/Redis are reachable and the production environment
 Install PostgreSQL client tools (`pg_dump`, `pg_restore`) matching or newer than the server major version. Set `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, and provide `PGPASSWORD` through a secret manager or `.pgpass` (never place a password in shell history). Examples:
 
 ```powershell
-./scripts/backup-postgres.ps1 -OutputDirectory G:\Backups\LocalExplorer
-./scripts/restore-postgres.ps1 -BackupFile G:\Backups\LocalExplorer\local-explorer-local_explorer-20261004-120000Z.dump -TargetDatabase local_explorer_restore_test
+./scripts/backup-postgres.ps1 -OutputDirectory G:\Backups\UrbanNexaAI
+./scripts/restore-postgres.ps1 -BackupFile G:\Backups\UrbanNexaAI\urbannexa-urbannexa-20261004-120000Z.dump -TargetDatabase urbannexa_restore_test
 ```
 
 Linux/container operators can use `bash scripts/backup-postgres.sh <existing-output-directory>` and `bash scripts/restore-postgres.sh <backup.dump> <target-database>`. The restore script validates the archive then uses `pg_restore --clean --if-exists`: it overwrites restored objects in the target database. Type the exact target name when prompted, and restore to an isolated database first. Backups are not encrypted by these scripts; store them in encrypted, access-controlled, off-host storage, define retention, and regularly rehearse restoration. These scripts create PostgreSQL logical dumps only; they do not back up Redis, uploaded media, model artifacts, or external secrets.

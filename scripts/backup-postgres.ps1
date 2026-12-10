@@ -13,7 +13,7 @@ if (-not (Get-Command pg_dump -ErrorAction SilentlyContinue)) { throw "pg_dump i
 $resolvedOutput = [System.IO.Path]::GetFullPath($OutputDirectory)
 New-Item -ItemType Directory -Path $resolvedOutput -Force | Out-Null
 $stamp = (Get-Date).ToUniversalTime().ToString("yyyyMMdd-HHmmssZ")
-$backupPath = Join-Path $resolvedOutput ("local-explorer-{0}-{1}.dump" -f $env:PGDATABASE, $stamp)
+$backupPath = Join-Path $resolvedOutput ("urbannexa-{0}-{1}.dump" -f $env:PGDATABASE, $stamp)
 if (Test-Path -LiteralPath $backupPath) { throw "Refusing to overwrite existing backup: $backupPath" }
 $partialPath = "$backupPath.partial"
 & pg_dump --format=custom --no-owner --no-acl --file $partialPath

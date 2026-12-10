@@ -9,7 +9,7 @@ if [[ $# -ne 1 ]]; then echo "Usage: scripts/backup-postgres.sh <existing-output
 mkdir -p -- "$1"
 out_dir="$(cd -- "$1" && pwd)"
 stamp="$(date -u +%Y%m%d-%H%M%SZ)"
-target="$out_dir/local-explorer-${PGDATABASE}-${stamp}.dump"
+target="$out_dir/urbannexa-${PGDATABASE}-${stamp}.dump"
 partial="$target.partial"
 if [[ -e "$target" ]]; then echo "Refusing to overwrite $target" >&2; exit 2; fi
 pg_dump --format=custom --no-owner --no-acl --file="$partial"

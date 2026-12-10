@@ -4,6 +4,7 @@ import os
 import re
 from typing import Literal
 from urllib.parse import urlparse
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from pydantic import Field, model_validator
@@ -36,6 +37,8 @@ class Settings(BaseSettings):
     meshy_daily_credits: int = 120
     meshy_storage_dir: str = ""
     app_env: str = "development"
+    default_timezone: str = "Asia/Ho_Chi_Minh"
+    spatial_srid: int = Field(default=4326, ge=1)
     auto_verify_email: bool = False
     real_data_only: bool = True
     database_url: str = "sqlite:///./local_explorer.sqlite3"
@@ -159,6 +162,14 @@ class Settings(BaseSettings):
             self.allow_provider_access_key = not production
         if self.admin_mfa_required is None:
             self.admin_mfa_required = production
+        return self
+
+    @model_validator(mode="after")
+    def validate_timezone_setting(self):
+        try:
+            ZoneInfo(self.default_timezone)
+        except ZoneInfoNotFoundError as exc:
+            raise ValueError(f"Invalid default_timezone: {self.default_timezone}") from exc
         return self
 
     @model_validator(mode="after")
