@@ -238,7 +238,7 @@ export const REPO_TREE: TreeNode[] = [
           ] },
           { name: 'migrations', note: '30 Alembic migrations (0001 to 0030)' },
           { name: 'scripts', note: 'seed_db, worker (outbox), download_e5_model, place import' },
-          { name: 'tests', note: '346+ passing pytest unit and integration test suite' },
+          { name: 'tests', note: '766+ passing pytest unit, integration, and contract tests' },
         ],
       },
       {
@@ -257,7 +257,7 @@ export const REPO_TREE: TreeNode[] = [
   },
   { name: 'assets', note: 'Screenshots, architecture diagrams, and logos' },
   { name: 'data', note: 'Seed places JSON, ranking dataset, raw flood reports, and experimental labels' },
-  { name: 'docs', note: 'Enterprise documentation (API, architecture, data model, ML training, operations, payments)' },
+  { name: 'docs', note: 'M0 contracts & ops (TECHNICAL_DOCUMENT, API_CONTRACT, DATA_DICTIONARY, adr/, SETUP, DEPLOYMENT, RUNBOOK)' },
   { name: 'docs-site', note: 'GitHub Pages technical documentation website (React + Vite static SPA)' },
   { name: 'models', note: 'Model artifact directories (ai-ranker, quote-win, e5, flood-risk); weights git-ignored' },
   { name: 'scripts', note: 'Database backup/restore, smoke test, download utilities' },

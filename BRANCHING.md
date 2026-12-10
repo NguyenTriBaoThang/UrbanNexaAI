@@ -12,6 +12,7 @@
 | `feature/m4` (`feature/m4-*`) | M4 — 3D GeoViz, Landmarks & Interactive Map UI | Opened after `M0-31` (`foundation-ready`) | `main` via PR |
 | `feature/m5` (`feature/m5-*`) | M5 — Slot-Aware Itinerary Planner, Bookings, Payments & B2B Quotes | Opened after `M0-31` (`foundation-ready`) | `main` via PR |
 | `fix/*`, `docs/*` | Defect fixes and documentation updates | PR required; follow Conventional Commits | `main` or active module branch |
+| `hotfix/*` | Urgent incident rollback or critical production fix | PR required (`git revert` over force-push) | `main` (per `docs/RUNBOOK.md`) |
 
 ---
 

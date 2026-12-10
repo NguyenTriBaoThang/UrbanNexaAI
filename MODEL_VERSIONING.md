@@ -1,4 +1,4 @@
-# Local Explorer AI — Model, Heuristic & AI Versioning Policy
+# UrbanNexaAI — Model, Heuristic & AI Versioning Policy
 
 > **Authoritative Technical Policy & Model Registry**  
 > **Repository:** [UrbanNexaAI](https://github.com/NguyenTriBaoThang/UrbanNexaAI) (originated from [LocalExplorerAI](https://github.com/NguyenTriBaoThang/LocalExplorerAI)) · **Last Updated:** December 2026
@@ -7,7 +7,7 @@
 
 ## 1. Principles of Model Governance & Safety
 
-Local Explorer AI adheres to strict machine learning and GeoAI safety principles:
+UrbanNexaAI adheres to strict machine learning and GeoAI safety principles:
 
 1. **No Hallucinated Recommendations:** Machine learning models and LLMs are **never** permitted to generate or inject arbitrary locations, fictitious opening hours, or fake prices into user itineraries.
 2. **Hard Feasibility Over Ranking:** Every experience candidate must first pass deterministic physical and temporal feasibility filters (opening hours, capacity, remaining budget, locked stops, travel time) before receiving a rank score.
@@ -112,3 +112,10 @@ flowchart TD
     D5 -- Yes --> D6["6. Sign-off & Manifest Update:\nSet dataset_status=verified_human_labeled\nSet deployment_eligible=true\nRecord SHA-256 in production registry"]
     D5 -- No --> D7["Reject & Maintain Rule Baseline Fallback"]
 ```
+
+---
+
+## 5. Runtime Rollback Policy
+
+- **Instant Demotion to Deterministic Baseline:** Any experimental ranker (`bootstrap_xgboost_pilot`) can be disabled without code changes by setting `ENABLE_BOOTSTRAP_RANKER=false`, reverting scoring immediately to `rule-baseline-v1` (see [docs/RUNBOOK.md](./docs/RUNBOOK.md)).
+- **Artifact Immutability:** Every promoted model bundle records its SHA-256 checksum, feature contract version, and evaluation split provenance in `model_metadata.json`. Never overwrite a promoted model version in place; increment the version tag instead.

@@ -50,12 +50,12 @@ export default function Overview() {
             <h2 style={{ margin: 0, fontSize: '1.25rem', display: 'flex', alignItems: 'center', gap: 8 }}>
               <ShieldCheck size={20} color="var(--cyan)" /> Verified Project Snapshot
             </h2>
-            <span className="mono dim small">Commit: 3906c98 · Audited: 2026-11-13</span>
+            <span className="mono dim small">Tag: legacy (70c5409) · Audited: 2026-12-10</span>
           </div>
           <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
             <div>
               <p className="mono dim" style={{ fontSize: '0.75rem', textTransform: 'uppercase' }}><CheckCircle2 size={13} style={{ display: 'inline', verticalAlign: '-1px', color: 'var(--green)' }} /> Verified Test Suite</p>
-              <p style={{ margin: 0, fontWeight: 600 }}>346 Backend Pytest (0 fail)<br /><span className="small dim">18 Web tests · Clean Vite build</span></p>
+              <p style={{ margin: 0, fontWeight: 600 }}>766 Backend Pytest (0 fail)<br /><span className="small dim">18 Web tests · Clean Vite builds</span></p>
             </div>
             <div>
               <p className="mono dim" style={{ fontSize: '0.75rem', textTransform: 'uppercase' }}><Database size={13} style={{ display: 'inline', verticalAlign: '-1px', color: 'var(--cyan)' }} /> Database Schema</p>

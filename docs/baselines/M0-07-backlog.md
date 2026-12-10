@@ -53,7 +53,7 @@
 | `M0-12` | `P0` | Đặc tả API | 02 Tài liệu & Thiết kế | M0 API Lead (`@NguyenTriBaoThang`) | `M0-11` | `M0`, `P0`, `contract` | **Đạt** (`docs/openapi.json`, `docs/API_CONTRACT.md`, mock server & 4 contract tests pass) |
 | `M0-13` | `P0` | Đặc tả dữ liệu | 02 Tài liệu & Thiết kế | M0 Data Lead (`@NguyenTriBaoThang`) | `M0-11` | `M0`, `P0`, `contract` | **Đạt** (`docs/DATA_DICTIONARY.md` — 9 thực thể + ma trận duyệt M1–M5) |
 | `M0-14` | `P0` | Quyết định kỹ thuật (ADR) | 02 Tài liệu & Thiết kế | M0 Architect (`@NguyenTriBaoThang`) | `M0-10` | `M0`, `P0`, `contract` | **Đạt** (`docs/adr/README.md` + `ADR-001`..`ADR-007`) |
-| `M0-15` | `P0` | Tài liệu vận hành | 02 Tài liệu & Thiết kế | M0 DevOps (`@NguyenTriBaoThang`) | `M0-05`, `M0-08` | `M0`, `P0` | `Chưa làm` |
+| `M0-15` | `P0` | Tài liệu vận hành | 02 Tài liệu & Thiết kế | M0 DevOps (`@NguyenTriBaoThang`) | `M0-05`, `M0-08` | `M0`, `P0` | **Đạt** (`SETUP`, `DEPLOYMENT`, `RUNBOOK`, `CONTRIBUTING`, `SECURITY`, `CHANGELOG`, `docs-site`) |
 | `M0-16` | `P0` | Thiết kế sản phẩm | 02 Tài liệu & Thiết kế | M0 Product/UI (`@NguyenTriBaoThang`) | `M0-04` | `M0`, `P0` | `Chưa làm` |
 | `M0-17` | `P0` | Kiến trúc mã | 03 Code, Dữ liệu & UI | M0 Architect (`@NguyenTriBaoThang`) | `M0-02`, `M0-11` | `M0`, `P0` | `Chưa làm` |
 | `M0-18` | `P0` | Môi trường phát triển | 03 Code, Dữ liệu & UI | M0 DevOps (`@NguyenTriBaoThang`) | `M0-08`, `M0-15` | `M0`, `P0` | `Chưa làm` |
