@@ -1,0 +1,66 @@
+# UrbanNexaAI CODEOWNERS
+# Replace or add module-specific GitHub handles as M1–M5 teams are onboarded.
+# Syntax: <pattern> <owner(s)>
+
+# Default repository owner (M0 Core Foundation & Release)
+*                                               @NguyenTriBaoThang
+
+# M0 — Governance, CI/CD, Core Config, Auth, Docs & Shared Shell
+/.github/                                       @NguyenTriBaoThang
+/BRANCHING.md                                   @NguyenTriBaoThang
+/ARCHITECTURE.md                                @NguyenTriBaoThang
+/MODEL_VERSIONING.md                            @NguyenTriBaoThang
+/README.md                                      @NguyenTriBaoThang
+/Makefile                                       @NguyenTriBaoThang
+/docker-compose*.yml                            @NguyenTriBaoThang
+/docs/                                          @NguyenTriBaoThang
+/docs-site/                                     @NguyenTriBaoThang
+/apps/api/app/core/                             @NguyenTriBaoThang
+/apps/api/app/auth/                             @NguyenTriBaoThang
+/apps/api/app/main.py                           @NguyenTriBaoThang
+/apps/api/migrations/                           @NguyenTriBaoThang
+
+# M1 — POI Data Layer, Staging QA, H3 Indexing & Admin Portal
+/Places/                                        @NguyenTriBaoThang
+/data/raw/                                      @NguyenTriBaoThang
+/apps/api/app/api/routes/catalog.py             @NguyenTriBaoThang
+/apps/api/app/api/routes/places_admin.py        @NguyenTriBaoThang
+/apps/api/app/api/routes/admin.py               @NguyenTriBaoThang
+/apps/portal/src/pages/admin/                   @NguyenTriBaoThang
+
+# M2 — Smart Routing, Distance Matrix & Flood Risk
+/apps/api/app/adapters/routing/                 @NguyenTriBaoThang
+/apps/api/app/api/routes/routing.py             @NguyenTriBaoThang
+/apps/api/app/services/routing_service.py       @NguyenTriBaoThang
+/apps/api/app/services/flood_model_service.py   @NguyenTriBaoThang
+
+# M3 — AI Concierge, Prompt Workflows & ML Ranker
+/apps/api/app/prompts/                          @NguyenTriBaoThang
+/apps/api/app/api/routes/ai.py                  @NguyenTriBaoThang
+/apps/api/app/api/routes/chat.py                @NguyenTriBaoThang
+/apps/api/app/api/routes/ml.py                  @NguyenTriBaoThang
+/apps/api/app/services/ml_ranker_service.py     @NguyenTriBaoThang
+/apps/api/app/services/e5_search_service.py     @NguyenTriBaoThang
+/models/                                        @NguyenTriBaoThang
+/notebooks/                                     @NguyenTriBaoThang
+
+# M4 — 3D GeoViz, Landmarks & Traveler Map UI
+/models_3d/                                     @NguyenTriBaoThang
+/apps/models_3d/                                @NguyenTriBaoThang
+/apps/api/app/api/routes/models_3d.py           @NguyenTriBaoThang
+/apps/api/app/api/routes/meshy.py               @NguyenTriBaoThang
+/apps/api/app/api/routes/landmark_stories.py    @NguyenTriBaoThang
+/apps/web/src/components/3d/                    @NguyenTriBaoThang
+/apps/web/src/components/map/                   @NguyenTriBaoThang
+/apps/web/src/pages/Map3DPage.tsx               @NguyenTriBaoThang
+
+# M5 — Slot-Aware Itinerary Planner, Bookings, Payments & B2B Quotes
+/apps/api/app/api/routes/planner.py             @NguyenTriBaoThang
+/apps/api/app/api/routes/bookings.py            @NguyenTriBaoThang
+/apps/api/app/api/routes/provider.py            @NguyenTriBaoThang
+/apps/api/app/api/routes/operator*.py           @NguyenTriBaoThang
+/apps/api/app/api/routes/public_quotes.py       @NguyenTriBaoThang
+/apps/api/app/services/planner_service.py       @NguyenTriBaoThang
+/apps/api/app/services/quote/                   @NguyenTriBaoThang
+/apps/portal/src/pages/operator/                @NguyenTriBaoThang
+/apps/portal/src/pages/partner/                 @NguyenTriBaoThang

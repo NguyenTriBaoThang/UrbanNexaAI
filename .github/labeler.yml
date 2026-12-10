@@ -37,3 +37,57 @@ models/ai:
       - any-glob-to-any-file:
           - 'models/**/*'
           - 'notebooks/**/*'
+
+module/m0-foundation:
+  - changed-files:
+      - any-glob-to-any-file:
+          - '.github/**/*'
+          - 'BRANCHING.md'
+          - 'ARCHITECTURE.md'
+          - 'docs/baselines/**/*'
+
+module/m1-poi-qa:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'Places/**/*'
+          - 'apps/api/app/api/routes/catalog.py'
+          - 'apps/api/app/api/routes/places_admin.py'
+          - 'apps/api/app/api/routes/admin.py'
+          - 'apps/portal/src/pages/admin/**/*'
+
+module/m2-routing:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'apps/api/app/adapters/routing/**/*'
+          - 'apps/api/app/api/routes/routing.py'
+          - 'apps/api/app/services/routing_service.py'
+          - 'apps/api/app/services/flood_model_service.py'
+
+module/m3-ai-ml:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'apps/api/app/prompts/**/*'
+          - 'apps/api/app/api/routes/ai.py'
+          - 'apps/api/app/api/routes/chat.py'
+          - 'apps/api/app/api/routes/ml.py'
+          - 'apps/api/app/services/ml_ranker_service.py'
+          - 'apps/api/app/services/e5_search_service.py'
+
+module/m4-3d-geoviz:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'models_3d/**/*'
+          - 'apps/web/src/components/3d/**/*'
+          - 'apps/web/src/components/map/**/*'
+          - 'apps/web/src/pages/Map3DPage.tsx'
+
+module/m5-planner-b2b:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'apps/api/app/api/routes/planner.py'
+          - 'apps/api/app/api/routes/bookings.py'
+          - 'apps/api/app/api/routes/operator*.py'
+          - 'apps/api/app/services/planner_service.py'
+          - 'apps/api/app/services/quote/**/*'
+          - 'apps/portal/src/pages/operator/**/*'
+          - 'apps/portal/src/pages/partner/**/*'
