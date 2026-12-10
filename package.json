@@ -24,7 +24,7 @@
     "scan:secrets": "python scripts/secret_scan.py"
   },
   "devDependencies": {
-    "@commitlint/cli": "^21.2.3",
+    "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.2.3"
   }
 }
