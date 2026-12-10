@@ -23,6 +23,7 @@
     "test:contract:modules": "node packages/shared/scripts/test-module-contracts.mjs",
     "mock:api": "python scripts/mock_api_server.py --port 8010",
     "demo:milestone": "python scripts/run_milestone_demo.py --mode hybrid-smoke",
+    "test:release": "python scripts/run_release_acceptance.py --write-workload",
     "seed:staging": "cd apps/api && python -m scripts.seed_staging_shared",
     "scan:secrets": "python scripts/secret_scan.py"
   },

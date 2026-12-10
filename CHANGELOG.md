@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Conv
 
 ---
 
+## [1.0.0-m0-rc] — 2026-12-10 (Release Acceptance Gate — `M0-32`)
+
+### Added
+- Automated `50` feasible / `10` infeasible E2E workload corpus ([m032_e2e_workload_60.json](./docs/baselines/m032_e2e_workload_60.json)), acceptance runner ([run_release_acceptance.py](./scripts/run_release_acceptance.py)), pytest gate ([test_release_acceptance.py](./apps/api/tests/test_release_acceptance.py)), and release workflow ([release.yml](./.github/workflows/release.yml)).
+- Generated acceptance artifact ([m032_release_acceptance_artifact.json](./docs/baselines/artifacts/m032_release_acceptance_artifact.json)), [M0-32 Release Acceptance Report](./docs/baselines/M0-32-release-acceptance-report.md), and [Release Notes v1.0.0](./docs/RELEASE_NOTES_v1.0.0.md) (final tag `v1.0.0` pending `M1`–`M5` merge).
+
+---
+
 ## [foundation-ready] — 2026-12-10 (Work Package M0 — `M0-01`–`M0-31`)
 
 ### Added

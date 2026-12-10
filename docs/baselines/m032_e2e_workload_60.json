@@ -1,0 +1,1309 @@
+{
+  "version": "1.0.0-m032",
+  "feasible": [
+    {
+      "id": "F01",
+      "payload": {
+        "require_verified": true,
+        "planning_style": "balanced",
+        "start_at": "2030-10-01T01:00:00Z",
+        "end_at": "2030-10-01T09:00:00Z",
+        "group_size": 1,
+        "budget_vnd": 200000,
+        "transport_mode": "walking",
+        "locked_experience_ids": [
+          "exp-buu-dien-heritage-walk"
+        ],
+        "intent_weights": {
+          "heritage": 1.0
+        },
+        "origin_latitude": 10.7798,
+        "origin_longitude": 106.6999,
+        "destination_latitude": 10.777,
+        "destination_longitude": 106.6953
+      }
+    },
+    {
+      "id": "F02",
+      "payload": {
+        "require_verified": true,
+        "planning_style": "budget",
+        "start_at": "2030-10-02T01:00:00Z",
+        "end_at": "2030-10-02T09:00:00Z",
+        "group_size": 2,
+        "budget_vnd": 500000,
+        "transport_mode": "driving",
+        "locked_experience_ids": [
+          "exp-buu-dien-heritage-walk"
+        ],
+        "intent_weights": {
+          "handicraft": 1.0
+        },
+        "origin_latitude": 10.7798,
+        "origin_longitude": 106.6999,
+        "destination_latitude": 10.7798,
+        "destination_longitude": 106.6999
+      }
+    },
+    {
+      "id": "F03",
+      "payload": {
+        "require_verified": true,
+        "planning_style": "nearby",
+        "start_at": "2030-10-01T01:00:00Z",
+        "end_at": "2030-10-01T09:00:00Z",
+        "group_size": 3,
+        "budget_vnd": 800000,
+        "transport_mode": "motorcycle",
+        "locked_experience_ids": [
+          "exp-buu-dien-heritage-walk"
+        ],
+        "intent_weights": {
+          "culture": 0.8,
+          "heritage": 0.2
+        },
+        "origin_latitude": 10.7798,
+        "origin_longitude": 106.6999,
+        "destination_latitude": 10.7798,
+        "destination_longitude": 106.6999
+      }
+    },
+    {
+      "id": "F04",
+      "payload": {
+        "require_verified": true,
+        "planning_style": "relaxed",
+        "start_at": "2030-10-02T01:00:00Z",
+        "end_at": "2030-10-02T09:00:00Z",
+        "group_size": 4,
+        "budget_vnd": 1100000,
+        "transport_mode": "car",
+        "locked_experience_ids": [
+          "exp-buu-dien-heritage-walk"
+        ],
+        "intent_weights": {
+          "heritage": 0.6,
+          "handicraft": 0.4
+        },
+        "origin_latitude": 10.7798,
+        "origin_longitude": 106.6999,
+        "destination_latitude": 10.777,
+        "destination_longitude": 106.6953
+      }
+    },
+    {
+      "id": "F05",
+      "payload": {
+        "require_verified": true,
+        "planning_style": "interests",
+        "start_at": "2030-10-01T01:00:00Z",
+        "end_at": "2030-10-01T09:00:00Z",
+        "group_size": 1,
+        "budget_vnd": 600000,
+        "transport_mode": "walking",
+        "locked_experience_ids": [
+          "exp-buu-dien-heritage-walk"
+        ],
+        "intent_weights": {
+          "culture": 1.0
+        },
+        "origin_latitude": 10.7798,
+        "origin_longitude": 106.6999,
+        "destination_latitude": 10.7798,
+        "destination_longitude": 106.6999
+      }
+    },
+    {
+      "id": "F06",
+      "payload": {
+        "require_verified": true,
+        "planning_style": "balanced",
+        "start_at": "2030-10-02T01:00:00Z",
+        "end_at": "2030-10-02T09:00:00Z",
+        "group_size": 2,
+        "budget_vnd": 400000,
+        "transport_mode": "driving",
+        "locked_experience_ids": [
+          "exp-buu-dien-heritage-walk"
+        ],
+        "intent_weights": {
+          "heritage": 1.0
+        },
+        "origin_latitude": 10.7798,
+        "origin_longitude": 106.6999,
+        "destination_latitude": 10.7798,
+        "destination_longitude": 106.6999
+      }
+    },
+    {
+      "id": "F07",
+      "payload": {
+        "require_verified": true,
+        "planning_style": "budget",
+        "start_at": "2030-10-01T01:00:00Z",
+        "end_at": "2030-10-01T09:00:00Z",
+        "group_size": 3,
+        "budget_vnd": 700000,
+        "transport_mode": "motorcycle",
+        "locked_experience_ids": [
+          "exp-buu-dien-heritage-walk"
+        ],
+        "intent_weights": {
+          "handicraft": 1.0
+        },
+        "origin_latitude": 10.7798,
+        "origin_longitude": 106.6999,
+        "destination_latitude": 10.777,
+        "destination_longitude": 106.6953
+      }
+    },
+    {
+      "id": "F08",
+      "payload": {
+        "require_verified": true,
+        "planning_style": "nearby",
+        "start_at": "2030-10-02T01:00:00Z",
+        "end_at": "2030-10-02T09:00:00Z",
+        "group_size": 4,
+        "budget_vnd": 1000000,
+        "transport_mode": "car",
+        "locked_experience_ids": [
+          "exp-buu-dien-heritage-walk"
+        ],
+        "intent_weights": {
+          "culture": 0.8,
+          "heritage": 0.2
+        },
+        "origin_latitude": 10.7798,
+        "origin_longitude": 106.6999,
+        "destination_latitude": 10.7798,
+        "destination_longitude": 106.6999
+      }
+    },
+    {
+      "id": "F09",
+      "payload": {
+        "require_verified": true,
+        "planning_style": "relaxed",
+        "start_at": "2030-10-01T01:00:00Z",
+        "end_at": "2030-10-01T09:00:00Z",
+        "group_size": 1,
+        "budget_vnd": 500000,
+        "transport_mode": "walking",
+        "locked_experience_ids": [
+          "exp-buu-dien-heritage-walk"
+        ],
+        "intent_weights": {
+          "heritage": 0.6,
+          "handicraft": 0.4
+        },
+        "origin_latitude": 10.7798,
+        "origin_longitude": 106.6999,
+        "destination_latitude": 10.7798,
+        "destination_longitude": 106.6999
+      }
+    },
+    {
+      "id": "F10",
+      "payload": {
+        "require_verified": true,
+        "planning_style": "interests",
+        "start_at": "2030-10-02T01:00:00Z",
+        "end_at": "2030-10-02T09:00:00Z",
+        "group_size": 2,
+        "budget_vnd": 800000,
+        "transport_mode": "driving",
+        "locked_experience_ids": [
+          "exp-buu-dien-heritage-walk"
+        ],
+        "intent_weights": {
+          "culture": 1.0
+        },
+        "origin_latitude": 10.7798,
+        "origin_longitude": 106.6999,
+        "destination_latitude": 10.777,
+        "destination_longitude": 106.6953
+      }
+    },
+    {
+      "id": "F11",
+      "payload": {
+        "require_verified": true,
+        "planning_style": "balanced",
+        "start_at": "2030-10-01T01:00:00Z",
+        "end_at": "2030-10-01T09:00:00Z",
+        "group_size": 3,
+        "budget_vnd": 600000,
+        "transport_mode": "motorcycle",
+        "locked_experience_ids": [
+          "exp-buu-dien-heritage-walk"
+        ],
+        "intent_weights": {
+          "heritage": 1.0
+        },
+        "origin_latitude": 10.7798,
+        "origin_longitude": 106.6999,
+        "destination_latitude": 10.7798,
+        "destination_longitude": 106.6999
+      }
+    },
+    {
+      "id": "F12",
+      "payload": {
+        "require_verified": true,
+        "planning_style": "budget",
+        "start_at": "2030-10-02T01:00:00Z",
+        "end_at": "2030-10-02T09:00:00Z",
+        "group_size": 4,
+        "budget_vnd": 900000,
+        "transport_mode": "car",
+        "locked_experience_ids": [
+          "exp-buu-dien-heritage-walk"
+        ],
+        "intent_weights": {
+          "handicraft": 1.0
+        },
+        "origin_latitude": 10.7798,
+        "origin_longitude": 106.6999,
+        "destination_latitude": 10.7798,
+        "destination_longitude": 106.6999
+      }
+    },
+    {
+      "id": "F13",
+      "payload": {
+        "require_verified": true,
+        "planning_style": "nearby",
+        "start_at": "2030-10-01T01:00:00Z",
+        "end_at": "2030-10-01T09:00:00Z",
+        "group_size": 1,
+        "budget_vnd": 400000,
+        "transport_mode": "walking",
+        "locked_experience_ids": [
+          "exp-buu-dien-heritage-walk"
+        ],
+        "intent_weights": {
+          "culture": 0.8,
+          "heritage": 0.2
+        },
+        "origin_latitude": 10.7798,
+        "origin_longitude": 106.6999,
+        "destination_latitude": 10.777,
+        "destination_longitude": 106.6953
+      }
+    },
+    {
+      "id": "F14",
+      "payload": {
+        "require_verified": true,
+        "planning_style": "relaxed",
+        "start_at": "2030-10-02T01:00:00Z",
+        "end_at": "2030-10-02T09:00:00Z",
+        "group_size": 2,
+        "budget_vnd": 700000,
+        "transport_mode": "driving",
+        "locked_experience_ids": [
+          "exp-buu-dien-heritage-walk"
+        ],
+        "intent_weights": {
+          "heritage": 0.6,
+          "handicraft": 0.4
+        },
+        "origin_latitude": 10.7798,
+        "origin_longitude": 106.6999,
+        "destination_latitude": 10.7798,
+        "destination_longitude": 106.6999
+      }
+    },
+    {
+      "id": "F15",
+      "payload": {
+        "require_verified": true,
+        "planning_style": "interests",
+        "start_at": "2030-10-01T01:00:00Z",
+        "end_at": "2030-10-01T09:00:00Z",
+        "group_size": 3,
+        "budget_vnd": 1000000,
+        "transport_mode": "motorcycle",
+        "locked_experience_ids": [
+          "exp-buu-dien-heritage-walk"
+        ],
+        "intent_weights": {
+          "culture": 1.0
+        },
+        "origin_latitude": 10.7798,
+        "origin_longitude": 106.6999,
+        "destination_latitude": 10.7798,
+        "destination_longitude": 106.6999
+      }
+    },
+    {
+      "id": "F16",
+      "payload": {
+        "require_verified": true,
+        "planning_style": "balanced",
+        "start_at": "2030-10-02T01:00:00Z",
+        "end_at": "2030-10-02T09:00:00Z",
+        "group_size": 4,
+        "budget_vnd": 800000,
+        "transport_mode": "car",
+        "locked_experience_ids": [
+          "exp-buu-dien-heritage-walk"
+        ],
+        "intent_weights": {
+          "heritage": 1.0
+        },
+        "origin_latitude": 10.7798,
+        "origin_longitude": 106.6999,
+        "destination_latitude": 10.777,
+        "destination_longitude": 106.6953
+      }
+    },
+    {
+      "id": "F17",
+      "payload": {
+        "require_verified": true,
+        "planning_style": "budget",
+        "start_at": "2030-10-01T01:00:00Z",
+        "end_at": "2030-10-01T09:00:00Z",
+        "group_size": 1,
+        "budget_vnd": 300000,
+        "transport_mode": "walking",
+        "locked_experience_ids": [
+          "exp-buu-dien-heritage-walk"
+        ],
+        "intent_weights": {
+          "handicraft": 1.0
+        },
+        "origin_latitude": 10.7798,
+        "origin_longitude": 106.6999,
+        "destination_latitude": 10.7798,
+        "destination_longitude": 106.6999
+      }
+    },
+    {
+      "id": "F18",
+      "payload": {
+        "require_verified": true,
+        "planning_style": "nearby",
+        "start_at": "2030-10-02T01:00:00Z",
+        "end_at": "2030-10-02T09:00:00Z",
+        "group_size": 2,
+        "budget_vnd": 600000,
+        "transport_mode": "driving",
+        "locked_experience_ids": [
+          "exp-buu-dien-heritage-walk"
+        ],
+        "intent_weights": {
+          "culture": 0.8,
+          "heritage": 0.2
+        },
+        "origin_latitude": 10.7798,
+        "origin_longitude": 106.6999,
+        "destination_latitude": 10.7798,
+        "destination_longitude": 106.6999
+      }
+    },
+    {
+      "id": "F19",
+      "payload": {
+        "require_verified": true,
+        "planning_style": "relaxed",
+        "start_at": "2030-10-01T01:00:00Z",
+        "end_at": "2030-10-01T09:00:00Z",
+        "group_size": 3,
+        "budget_vnd": 900000,
+        "transport_mode": "motorcycle",
+        "locked_experience_ids": [
+          "exp-buu-dien-heritage-walk"
+        ],
+        "intent_weights": {
+          "heritage": 0.6,
+          "handicraft": 0.4
+        },
+        "origin_latitude": 10.7798,
+        "origin_longitude": 106.6999,
+        "destination_latitude": 10.777,
+        "destination_longitude": 106.6953
+      }
+    },
+    {
+      "id": "F20",
+      "payload": {
+        "require_verified": true,
+        "planning_style": "interests",
+        "start_at": "2030-10-02T01:00:00Z",
+        "end_at": "2030-10-02T09:00:00Z",
+        "group_size": 4,
+        "budget_vnd": 1200000,
+        "transport_mode": "car",
+        "locked_experience_ids": [
+          "exp-buu-dien-heritage-walk"
+        ],
+        "intent_weights": {
+          "culture": 1.0
+        },
+        "origin_latitude": 10.7798,
+        "origin_longitude": 106.6999,
+        "destination_latitude": 10.7798,
+        "destination_longitude": 106.6999
+      }
+    },
+    {
+      "id": "F21",
+      "payload": {
+        "require_verified": true,
+        "planning_style": "balanced",
+        "start_at": "2030-10-01T01:00:00Z",
+        "end_at": "2030-10-01T09:00:00Z",
+        "group_size": 1,
+        "budget_vnd": 200000,
+        "transport_mode": "walking",
+        "locked_experience_ids": [
+          "exp-buu-dien-heritage-walk"
+        ],
+        "intent_weights": {
+          "heritage": 1.0
+        },
+        "origin_latitude": 10.7798,
+        "origin_longitude": 106.6999,
+        "destination_latitude": 10.7798,
+        "destination_longitude": 106.6999
+      }
+    },
+    {
+      "id": "F22",
+      "payload": {
+        "require_verified": true,
+        "planning_style": "budget",
+        "start_at": "2030-10-02T01:00:00Z",
+        "end_at": "2030-10-02T09:00:00Z",
+        "group_size": 2,
+        "budget_vnd": 500000,
+        "transport_mode": "driving",
+        "locked_experience_ids": [
+          "exp-buu-dien-heritage-walk"
+        ],
+        "intent_weights": {
+          "handicraft": 1.0
+        },
+        "origin_latitude": 10.7798,
+        "origin_longitude": 106.6999,
+        "destination_latitude": 10.777,
+        "destination_longitude": 106.6953
+      }
+    },
+    {
+      "id": "F23",
+      "payload": {
+        "require_verified": true,
+        "planning_style": "nearby",
+        "start_at": "2030-10-01T01:00:00Z",
+        "end_at": "2030-10-01T09:00:00Z",
+        "group_size": 3,
+        "budget_vnd": 800000,
+        "transport_mode": "motorcycle",
+        "locked_experience_ids": [
+          "exp-buu-dien-heritage-walk"
+        ],
+        "intent_weights": {
+          "culture": 0.8,
+          "heritage": 0.2
+        },
+        "origin_latitude": 10.7798,
+        "origin_longitude": 106.6999,
+        "destination_latitude": 10.7798,
+        "destination_longitude": 106.6999
+      }
+    },
+    {
+      "id": "F24",
+      "payload": {
+        "require_verified": true,
+        "planning_style": "relaxed",
+        "start_at": "2030-10-02T01:00:00Z",
+        "end_at": "2030-10-02T09:00:00Z",
+        "group_size": 4,
+        "budget_vnd": 1100000,
+        "transport_mode": "car",
+        "locked_experience_ids": [
+          "exp-buu-dien-heritage-walk"
+        ],
+        "intent_weights": {
+          "heritage": 0.6,
+          "handicraft": 0.4
+        },
+        "origin_latitude": 10.7798,
+        "origin_longitude": 106.6999,
+        "destination_latitude": 10.7798,
+        "destination_longitude": 106.6999
+      }
+    },
+    {
+      "id": "F25",
+      "payload": {
+        "require_verified": true,
+        "planning_style": "interests",
+        "start_at": "2030-10-01T01:00:00Z",
+        "end_at": "2030-10-01T09:00:00Z",
+        "group_size": 1,
+        "budget_vnd": 600000,
+        "transport_mode": "walking",
+        "locked_experience_ids": [
+          "exp-buu-dien-heritage-walk"
+        ],
+        "intent_weights": {
+          "culture": 1.0
+        },
+        "origin_latitude": 10.7798,
+        "origin_longitude": 106.6999,
+        "destination_latitude": 10.777,
+        "destination_longitude": 106.6953
+      }
+    },
+    {
+      "id": "F26",
+      "payload": {
+        "require_verified": true,
+        "planning_style": "balanced",
+        "start_at": "2030-10-02T01:00:00Z",
+        "end_at": "2030-10-02T09:00:00Z",
+        "group_size": 2,
+        "budget_vnd": 400000,
+        "transport_mode": "driving",
+        "locked_experience_ids": [
+          "exp-buu-dien-heritage-walk"
+        ],
+        "intent_weights": {
+          "heritage": 1.0
+        },
+        "origin_latitude": 10.7798,
+        "origin_longitude": 106.6999,
+        "destination_latitude": 10.7798,
+        "destination_longitude": 106.6999
+      }
+    },
+    {
+      "id": "F27",
+      "payload": {
+        "require_verified": true,
+        "planning_style": "budget",
+        "start_at": "2030-10-01T01:00:00Z",
+        "end_at": "2030-10-01T09:00:00Z",
+        "group_size": 3,
+        "budget_vnd": 700000,
+        "transport_mode": "motorcycle",
+        "locked_experience_ids": [
+          "exp-buu-dien-heritage-walk"
+        ],
+        "intent_weights": {
+          "handicraft": 1.0
+        },
+        "origin_latitude": 10.7798,
+        "origin_longitude": 106.6999,
+        "destination_latitude": 10.7798,
+        "destination_longitude": 106.6999
+      }
+    },
+    {
+      "id": "F28",
+      "payload": {
+        "require_verified": true,
+        "planning_style": "nearby",
+        "start_at": "2030-10-02T01:00:00Z",
+        "end_at": "2030-10-02T09:00:00Z",
+        "group_size": 4,
+        "budget_vnd": 1000000,
+        "transport_mode": "car",
+        "locked_experience_ids": [
+          "exp-buu-dien-heritage-walk"
+        ],
+        "intent_weights": {
+          "culture": 0.8,
+          "heritage": 0.2
+        },
+        "origin_latitude": 10.7798,
+        "origin_longitude": 106.6999,
+        "destination_latitude": 10.777,
+        "destination_longitude": 106.6953
+      }
+    },
+    {
+      "id": "F29",
+      "payload": {
+        "require_verified": true,
+        "planning_style": "relaxed",
+        "start_at": "2030-10-01T01:00:00Z",
+        "end_at": "2030-10-01T09:00:00Z",
+        "group_size": 1,
+        "budget_vnd": 500000,
+        "transport_mode": "walking",
+        "locked_experience_ids": [
+          "exp-buu-dien-heritage-walk"
+        ],
+        "intent_weights": {
+          "heritage": 0.6,
+          "handicraft": 0.4
+        },
+        "origin_latitude": 10.7798,
+        "origin_longitude": 106.6999,
+        "destination_latitude": 10.7798,
+        "destination_longitude": 106.6999
+      }
+    },
+    {
+      "id": "F30",
+      "payload": {
+        "require_verified": true,
+        "planning_style": "interests",
+        "start_at": "2030-10-02T01:00:00Z",
+        "end_at": "2030-10-02T09:00:00Z",
+        "group_size": 2,
+        "budget_vnd": 800000,
+        "transport_mode": "driving",
+        "locked_experience_ids": [
+          "exp-buu-dien-heritage-walk"
+        ],
+        "intent_weights": {
+          "culture": 1.0
+        },
+        "origin_latitude": 10.7798,
+        "origin_longitude": 106.6999,
+        "destination_latitude": 10.7798,
+        "destination_longitude": 106.6999
+      }
+    },
+    {
+      "id": "F31",
+      "payload": {
+        "require_verified": true,
+        "planning_style": "balanced",
+        "start_at": "2030-10-01T01:00:00Z",
+        "end_at": "2030-10-01T09:00:00Z",
+        "group_size": 3,
+        "budget_vnd": 600000,
+        "transport_mode": "motorcycle",
+        "locked_experience_ids": [
+          "exp-buu-dien-heritage-walk"
+        ],
+        "intent_weights": {
+          "heritage": 1.0
+        },
+        "origin_latitude": 10.7798,
+        "origin_longitude": 106.6999,
+        "destination_latitude": 10.777,
+        "destination_longitude": 106.6953
+      }
+    },
+    {
+      "id": "F32",
+      "payload": {
+        "require_verified": true,
+        "planning_style": "budget",
+        "start_at": "2030-10-02T01:00:00Z",
+        "end_at": "2030-10-02T09:00:00Z",
+        "group_size": 4,
+        "budget_vnd": 900000,
+        "transport_mode": "car",
+        "locked_experience_ids": [
+          "exp-buu-dien-heritage-walk"
+        ],
+        "intent_weights": {
+          "handicraft": 1.0
+        },
+        "origin_latitude": 10.7798,
+        "origin_longitude": 106.6999,
+        "destination_latitude": 10.7798,
+        "destination_longitude": 106.6999
+      }
+    },
+    {
+      "id": "F33",
+      "payload": {
+        "require_verified": true,
+        "planning_style": "nearby",
+        "start_at": "2030-10-01T01:00:00Z",
+        "end_at": "2030-10-01T09:00:00Z",
+        "group_size": 1,
+        "budget_vnd": 400000,
+        "transport_mode": "walking",
+        "locked_experience_ids": [
+          "exp-buu-dien-heritage-walk"
+        ],
+        "intent_weights": {
+          "culture": 0.8,
+          "heritage": 0.2
+        },
+        "origin_latitude": 10.7798,
+        "origin_longitude": 106.6999,
+        "destination_latitude": 10.7798,
+        "destination_longitude": 106.6999
+      }
+    },
+    {
+      "id": "F34",
+      "payload": {
+        "require_verified": true,
+        "planning_style": "relaxed",
+        "start_at": "2030-10-02T01:00:00Z",
+        "end_at": "2030-10-02T09:00:00Z",
+        "group_size": 2,
+        "budget_vnd": 700000,
+        "transport_mode": "driving",
+        "locked_experience_ids": [
+          "exp-buu-dien-heritage-walk"
+        ],
+        "intent_weights": {
+          "heritage": 0.6,
+          "handicraft": 0.4
+        },
+        "origin_latitude": 10.7798,
+        "origin_longitude": 106.6999,
+        "destination_latitude": 10.777,
+        "destination_longitude": 106.6953
+      }
+    },
+    {
+      "id": "F35",
+      "payload": {
+        "require_verified": true,
+        "planning_style": "interests",
+        "start_at": "2030-10-01T01:00:00Z",
+        "end_at": "2030-10-01T09:00:00Z",
+        "group_size": 3,
+        "budget_vnd": 1000000,
+        "transport_mode": "motorcycle",
+        "locked_experience_ids": [
+          "exp-buu-dien-heritage-walk"
+        ],
+        "intent_weights": {
+          "culture": 1.0
+        },
+        "origin_latitude": 10.7798,
+        "origin_longitude": 106.6999,
+        "destination_latitude": 10.7798,
+        "destination_longitude": 106.6999
+      }
+    },
+    {
+      "id": "F36",
+      "payload": {
+        "require_verified": true,
+        "planning_style": "balanced",
+        "start_at": "2030-10-02T01:00:00Z",
+        "end_at": "2030-10-02T09:00:00Z",
+        "group_size": 4,
+        "budget_vnd": 800000,
+        "transport_mode": "car",
+        "locked_experience_ids": [
+          "exp-buu-dien-heritage-walk"
+        ],
+        "intent_weights": {
+          "heritage": 1.0
+        },
+        "origin_latitude": 10.7798,
+        "origin_longitude": 106.6999,
+        "destination_latitude": 10.7798,
+        "destination_longitude": 106.6999
+      }
+    },
+    {
+      "id": "F37",
+      "payload": {
+        "require_verified": true,
+        "planning_style": "budget",
+        "start_at": "2030-10-01T01:00:00Z",
+        "end_at": "2030-10-01T09:00:00Z",
+        "group_size": 1,
+        "budget_vnd": 300000,
+        "transport_mode": "walking",
+        "locked_experience_ids": [
+          "exp-buu-dien-heritage-walk"
+        ],
+        "intent_weights": {
+          "handicraft": 1.0
+        },
+        "origin_latitude": 10.7798,
+        "origin_longitude": 106.6999,
+        "destination_latitude": 10.777,
+        "destination_longitude": 106.6953
+      }
+    },
+    {
+      "id": "F38",
+      "payload": {
+        "require_verified": true,
+        "planning_style": "nearby",
+        "start_at": "2030-10-02T01:00:00Z",
+        "end_at": "2030-10-02T09:00:00Z",
+        "group_size": 2,
+        "budget_vnd": 600000,
+        "transport_mode": "driving",
+        "locked_experience_ids": [
+          "exp-buu-dien-heritage-walk"
+        ],
+        "intent_weights": {
+          "culture": 0.8,
+          "heritage": 0.2
+        },
+        "origin_latitude": 10.7798,
+        "origin_longitude": 106.6999,
+        "destination_latitude": 10.7798,
+        "destination_longitude": 106.6999
+      }
+    },
+    {
+      "id": "F39",
+      "payload": {
+        "require_verified": true,
+        "planning_style": "relaxed",
+        "start_at": "2030-10-01T01:00:00Z",
+        "end_at": "2030-10-01T09:00:00Z",
+        "group_size": 3,
+        "budget_vnd": 900000,
+        "transport_mode": "motorcycle",
+        "locked_experience_ids": [
+          "exp-buu-dien-heritage-walk"
+        ],
+        "intent_weights": {
+          "heritage": 0.6,
+          "handicraft": 0.4
+        },
+        "origin_latitude": 10.7798,
+        "origin_longitude": 106.6999,
+        "destination_latitude": 10.7798,
+        "destination_longitude": 106.6999
+      }
+    },
+    {
+      "id": "F40",
+      "payload": {
+        "require_verified": true,
+        "planning_style": "interests",
+        "start_at": "2030-10-02T01:00:00Z",
+        "end_at": "2030-10-02T09:00:00Z",
+        "group_size": 4,
+        "budget_vnd": 1200000,
+        "transport_mode": "car",
+        "locked_experience_ids": [
+          "exp-buu-dien-heritage-walk"
+        ],
+        "intent_weights": {
+          "culture": 1.0
+        },
+        "origin_latitude": 10.7798,
+        "origin_longitude": 106.6999,
+        "destination_latitude": 10.777,
+        "destination_longitude": 106.6953
+      }
+    },
+    {
+      "id": "F41",
+      "payload": {
+        "require_verified": true,
+        "planning_style": "balanced",
+        "start_at": "2030-10-01T01:00:00Z",
+        "end_at": "2030-10-01T09:00:00Z",
+        "group_size": 1,
+        "budget_vnd": 200000,
+        "transport_mode": "walking",
+        "locked_experience_ids": [
+          "exp-buu-dien-heritage-walk"
+        ],
+        "intent_weights": {
+          "heritage": 1.0
+        },
+        "origin_latitude": 10.7798,
+        "origin_longitude": 106.6999,
+        "destination_latitude": 10.7798,
+        "destination_longitude": 106.6999
+      }
+    },
+    {
+      "id": "F42",
+      "payload": {
+        "require_verified": true,
+        "planning_style": "budget",
+        "start_at": "2030-10-02T01:00:00Z",
+        "end_at": "2030-10-02T09:00:00Z",
+        "group_size": 2,
+        "budget_vnd": 500000,
+        "transport_mode": "driving",
+        "locked_experience_ids": [
+          "exp-buu-dien-heritage-walk"
+        ],
+        "intent_weights": {
+          "handicraft": 1.0
+        },
+        "origin_latitude": 10.7798,
+        "origin_longitude": 106.6999,
+        "destination_latitude": 10.7798,
+        "destination_longitude": 106.6999
+      }
+    },
+    {
+      "id": "F43",
+      "payload": {
+        "require_verified": true,
+        "planning_style": "nearby",
+        "start_at": "2030-10-01T01:00:00Z",
+        "end_at": "2030-10-01T09:00:00Z",
+        "group_size": 3,
+        "budget_vnd": 800000,
+        "transport_mode": "motorcycle",
+        "locked_experience_ids": [
+          "exp-buu-dien-heritage-walk"
+        ],
+        "intent_weights": {
+          "culture": 0.8,
+          "heritage": 0.2
+        },
+        "origin_latitude": 10.7798,
+        "origin_longitude": 106.6999,
+        "destination_latitude": 10.777,
+        "destination_longitude": 106.6953
+      }
+    },
+    {
+      "id": "F44",
+      "payload": {
+        "require_verified": true,
+        "planning_style": "relaxed",
+        "start_at": "2030-10-02T01:00:00Z",
+        "end_at": "2030-10-02T09:00:00Z",
+        "group_size": 4,
+        "budget_vnd": 1100000,
+        "transport_mode": "car",
+        "locked_experience_ids": [
+          "exp-buu-dien-heritage-walk"
+        ],
+        "intent_weights": {
+          "heritage": 0.6,
+          "handicraft": 0.4
+        },
+        "origin_latitude": 10.7798,
+        "origin_longitude": 106.6999,
+        "destination_latitude": 10.7798,
+        "destination_longitude": 106.6999
+      }
+    },
+    {
+      "id": "F45",
+      "payload": {
+        "require_verified": true,
+        "planning_style": "interests",
+        "start_at": "2030-10-01T01:00:00Z",
+        "end_at": "2030-10-01T09:00:00Z",
+        "group_size": 1,
+        "budget_vnd": 600000,
+        "transport_mode": "walking",
+        "locked_experience_ids": [
+          "exp-buu-dien-heritage-walk"
+        ],
+        "intent_weights": {
+          "culture": 1.0
+        },
+        "origin_latitude": 10.7798,
+        "origin_longitude": 106.6999,
+        "destination_latitude": 10.7798,
+        "destination_longitude": 106.6999
+      }
+    },
+    {
+      "id": "F46",
+      "payload": {
+        "require_verified": true,
+        "planning_style": "balanced",
+        "start_at": "2030-10-02T01:00:00Z",
+        "end_at": "2030-10-02T09:00:00Z",
+        "group_size": 2,
+        "budget_vnd": 400000,
+        "transport_mode": "driving",
+        "locked_experience_ids": [
+          "exp-buu-dien-heritage-walk"
+        ],
+        "intent_weights": {
+          "heritage": 1.0
+        },
+        "origin_latitude": 10.7798,
+        "origin_longitude": 106.6999,
+        "destination_latitude": 10.777,
+        "destination_longitude": 106.6953
+      }
+    },
+    {
+      "id": "F47",
+      "payload": {
+        "require_verified": true,
+        "planning_style": "budget",
+        "start_at": "2030-10-01T01:00:00Z",
+        "end_at": "2030-10-01T09:00:00Z",
+        "group_size": 3,
+        "budget_vnd": 700000,
+        "transport_mode": "motorcycle",
+        "locked_experience_ids": [
+          "exp-buu-dien-heritage-walk"
+        ],
+        "intent_weights": {
+          "handicraft": 1.0
+        },
+        "origin_latitude": 10.7798,
+        "origin_longitude": 106.6999,
+        "destination_latitude": 10.7798,
+        "destination_longitude": 106.6999
+      }
+    },
+    {
+      "id": "F48",
+      "payload": {
+        "require_verified": true,
+        "planning_style": "nearby",
+        "start_at": "2030-10-02T01:00:00Z",
+        "end_at": "2030-10-02T09:00:00Z",
+        "group_size": 4,
+        "budget_vnd": 1000000,
+        "transport_mode": "car",
+        "locked_experience_ids": [
+          "exp-buu-dien-heritage-walk"
+        ],
+        "intent_weights": {
+          "culture": 0.8,
+          "heritage": 0.2
+        },
+        "origin_latitude": 10.7798,
+        "origin_longitude": 106.6999,
+        "destination_latitude": 10.7798,
+        "destination_longitude": 106.6999
+      }
+    },
+    {
+      "id": "F49",
+      "payload": {
+        "require_verified": true,
+        "planning_style": "relaxed",
+        "start_at": "2030-10-01T01:00:00Z",
+        "end_at": "2030-10-01T09:00:00Z",
+        "group_size": 1,
+        "budget_vnd": 500000,
+        "transport_mode": "walking",
+        "locked_experience_ids": [
+          "exp-buu-dien-heritage-walk"
+        ],
+        "intent_weights": {
+          "heritage": 0.6,
+          "handicraft": 0.4
+        },
+        "origin_latitude": 10.7798,
+        "origin_longitude": 106.6999,
+        "destination_latitude": 10.777,
+        "destination_longitude": 106.6953
+      }
+    },
+    {
+      "id": "F50",
+      "payload": {
+        "require_verified": true,
+        "planning_style": "interests",
+        "start_at": "2030-10-02T01:00:00Z",
+        "end_at": "2030-10-02T09:00:00Z",
+        "group_size": 2,
+        "budget_vnd": 800000,
+        "transport_mode": "driving",
+        "locked_experience_ids": [
+          "exp-buu-dien-heritage-walk"
+        ],
+        "intent_weights": {
+          "culture": 1.0
+        },
+        "origin_latitude": 10.7798,
+        "origin_longitude": 106.6999,
+        "destination_latitude": 10.7798,
+        "destination_longitude": 106.6999
+      }
+    }
+  ],
+  "infeasible": [
+    {
+      "id": "I01_budget_below_price",
+      "expected_codes": [
+        "NO_FEASIBLE_PLAN"
+      ],
+      "payload": {
+        "require_verified": true,
+        "start_at": "2030-10-01T01:00:00Z",
+        "end_at": "2030-10-01T09:00:00Z",
+        "group_size": 2,
+        "budget_vnd": 50000,
+        "transport_mode": "walking",
+        "locked_experience_ids": [
+          "exp-buu-dien-heritage-walk"
+        ],
+        "intent_weights": {
+          "heritage": 1.0
+        }
+      }
+    },
+    {
+      "id": "I02_capacity_exceeded",
+      "expected_codes": [
+        "NO_BOOKABLE_SLOTS",
+        "NO_FEASIBLE_PLAN"
+      ],
+      "payload": {
+        "require_verified": true,
+        "start_at": "2030-10-01T01:00:00Z",
+        "end_at": "2030-10-01T09:00:00Z",
+        "group_size": 25,
+        "budget_vnd": 10000000,
+        "transport_mode": "driving",
+        "locked_experience_ids": [
+          "exp-buu-dien-heritage-walk"
+        ],
+        "intent_weights": {
+          "heritage": 1.0
+        }
+      }
+    },
+    {
+      "id": "I03_cancelled_slot_only",
+      "expected_codes": [
+        "NO_BOOKABLE_SLOTS",
+        "NO_FEASIBLE_PLAN"
+      ],
+      "payload": {
+        "require_verified": true,
+        "start_at": "2030-10-01T01:00:00Z",
+        "end_at": "2030-10-01T09:00:00Z",
+        "group_size": 2,
+        "budget_vnd": 1000000,
+        "transport_mode": "walking",
+        "locked_experience_ids": [
+          "exp-m032-cancelled"
+        ],
+        "intent_weights": {
+          "culture": 1.0
+        }
+      }
+    },
+    {
+      "id": "I04_full_slot_only",
+      "expected_codes": [
+        "NO_BOOKABLE_SLOTS",
+        "NO_FEASIBLE_PLAN"
+      ],
+      "payload": {
+        "require_verified": true,
+        "start_at": "2030-10-01T01:00:00Z",
+        "end_at": "2030-10-01T09:00:00Z",
+        "group_size": 2,
+        "budget_vnd": 1000000,
+        "transport_mode": "walking",
+        "locked_experience_ids": [
+          "exp-m032-full"
+        ],
+        "intent_weights": {
+          "culture": 1.0
+        }
+      }
+    },
+    {
+      "id": "I05_outside_trip_window",
+      "expected_codes": [
+        "NO_FEASIBLE_PLAN",
+        "NO_BOOKABLE_SLOTS"
+      ],
+      "payload": {
+        "require_verified": true,
+        "start_at": "2030-11-15T01:00:00Z",
+        "end_at": "2030-11-15T09:00:00Z",
+        "group_size": 2,
+        "budget_vnd": 1000000,
+        "transport_mode": "driving",
+        "locked_experience_ids": [
+          "exp-buu-dien-heritage-walk"
+        ],
+        "intent_weights": {
+          "heritage": 1.0
+        }
+      }
+    },
+    {
+      "id": "I06_unverified_exp_blocked_when_require_verified",
+      "expected_codes": [
+        "PINNED_STOP_NOT_AVAILABLE",
+        "NO_FEASIBLE_PLAN",
+        "NO_BOOKABLE_SLOTS"
+      ],
+      "payload": {
+        "require_verified": true,
+        "start_at": "2030-10-01T01:00:00Z",
+        "end_at": "2030-10-01T09:00:00Z",
+        "group_size": 1,
+        "budget_vnd": 1000000,
+        "transport_mode": "walking",
+        "locked_experience_ids": [
+          "exp-m032-unverified"
+        ],
+        "intent_weights": {
+          "culture": 1.0
+        }
+      }
+    },
+    {
+      "id": "I07_locked_and_excluded_conflict",
+      "expected_codes": [
+        "VALIDATION_ERROR"
+      ],
+      "payload": {
+        "start_at": "2030-10-01T01:00:00Z",
+        "end_at": "2030-10-01T09:00:00Z",
+        "group_size": 2,
+        "budget_vnd": 1000000,
+        "locked_experience_ids": [
+          "exp-buu-dien-heritage-walk"
+        ],
+        "excluded_experience_ids": [
+          "exp-buu-dien-heritage-walk"
+        ]
+      }
+    },
+    {
+      "id": "I08_missing_return_coordinates",
+      "expected_codes": [
+        "VALIDATION_ERROR"
+      ],
+      "payload": {
+        "start_at": "2030-10-01T01:00:00Z",
+        "end_at": "2030-10-01T09:00:00Z",
+        "group_size": 2,
+        "budget_vnd": 1000000,
+        "origin_latitude": 10.7798,
+        "origin_longitude": 106.6999
+      }
+    },
+    {
+      "id": "I09_naive_datetime_rejected",
+      "expected_codes": [
+        "VALIDATION_ERROR"
+      ],
+      "payload": {
+        "start_at": "2030-10-01T09:00:00",
+        "end_at": "2030-10-01T16:00:00",
+        "group_size": 2,
+        "budget_vnd": 1000000
+      }
+    },
+    {
+      "id": "I10_negative_budget_rejected",
+      "expected_codes": [
+        "VALIDATION_ERROR"
+      ],
+      "payload": {
+        "start_at": "2030-10-01T01:00:00Z",
+        "end_at": "2030-10-01T09:00:00Z",
+        "group_size": 2,
+        "budget_vnd": -100
+      }
+    }
+  ]
+}
