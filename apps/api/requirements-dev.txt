@@ -1,0 +1,4 @@
+# Pinned developer & CI verification tooling for UrbanNexaAI (M0-25)
+ruff==0.16.10
+PyYAML==6.0.3
+pytest==9.1.1

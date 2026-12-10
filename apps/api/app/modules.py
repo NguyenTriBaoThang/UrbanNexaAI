@@ -53,48 +53,112 @@ def classify_app_file(rel_path: str) -> str:
         p = p[4:]
 
     if p in {
-        "api/routes/admin.py", "api/routes/ops.py",
-        "api/routes/analytics.py", "api/routes/site_content.py",
+        "api/routes/admin.py",
+        "api/routes/ops.py",
+        "api/routes/analytics.py",
+        "api/routes/site_content.py",
     }:
         return "admin_ops"
 
     if p == "api/dependencies.py":
         return "core"
 
-    if any(k in p for k in (
-        "core/", "db/", "auth/", "authn", "auth_cookies", "guards", "permissions",
-        "rbac", "session_service", "mfa_service", "account_tokens", "auth_runtime",
-        "rate_limit", "notifications", "health", "push_notifications", "integration_config",
-        "audit", "models/", "schemas/", "main.py", "__init__.py",
-    )):
+    if any(
+        k in p
+        for k in (
+            "core/",
+            "db/",
+            "auth/",
+            "authn",
+            "auth_cookies",
+            "guards",
+            "permissions",
+            "rbac",
+            "session_service",
+            "mfa_service",
+            "account_tokens",
+            "auth_runtime",
+            "rate_limit",
+            "notifications",
+            "health",
+            "push_notifications",
+            "integration_config",
+            "audit",
+            "models/",
+            "schemas/",
+            "main.py",
+            "__init__.py",
+        )
+    ):
         return "core"
 
-    if any(k in p for k in (
-        "catalog", "places_admin", "admin_bot", "place_import", "place_review",
-        "place_label", "evidence_service", "pilot_area", "experience_repository",
-        "experience_service", "external_ratings", "adapters/places/",
-    )):
+    if any(
+        k in p
+        for k in (
+            "catalog",
+            "places_admin",
+            "admin_bot",
+            "place_import",
+            "place_review",
+            "place_label",
+            "evidence_service",
+            "pilot_area",
+            "experience_repository",
+            "experience_service",
+            "external_ratings",
+            "adapters/places/",
+        )
+    ):
         return "catalog"
 
     if any(k in p for k in ("routing", "goong", "open_meteo", "flood_model")):
         return "routing"
 
-    if any(k in p for k in (
-        "chat", "api/routes/ai.py", "api/routes/ml.py", "recommendations",
-        "prompt", "ranker", "e5_search", "offline_chat", "adapters/llm/",
-        "intent_", "ml_ranker", "ranking_service",
-    )):
+    if any(
+        k in p
+        for k in (
+            "chat",
+            "api/routes/ai.py",
+            "api/routes/ml.py",
+            "recommendations",
+            "prompt",
+            "ranker",
+            "e5_search",
+            "offline_chat",
+            "adapters/llm/",
+            "intent_",
+            "ml_ranker",
+            "ranking_service",
+        )
+    ):
         return "chat"
 
     if any(k in p for k in ("models_3d", "meshy", "landmark_stories", "journey")):
         return "geoviz"
 
-    if any(k in p for k in (
-        "planner", "trip", "booking", "provider", "operator", "quote", "replan",
-        "availability", "explanation", "vnpay", "momo", "ticket_service",
-        "collaboration", "review", "plan_preview", "bot_service",
-        "itinerary_suggestions", "rate_cards",
-    )):
+    if any(
+        k in p
+        for k in (
+            "planner",
+            "trip",
+            "booking",
+            "provider",
+            "operator",
+            "quote",
+            "replan",
+            "availability",
+            "explanation",
+            "vnpay",
+            "momo",
+            "ticket_service",
+            "collaboration",
+            "review",
+            "plan_preview",
+            "bot_service",
+            "itinerary_suggestions",
+            "rate_cards",
+        )
+    ):
         return "planner"
 
     return "core"

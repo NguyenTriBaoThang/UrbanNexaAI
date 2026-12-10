@@ -73,9 +73,7 @@ def upgrade() -> None:
         batch.add_column(sa.Column("network_version", sa.String(length=64), nullable=False, server_default="v1"))
 
     with op.batch_alter_table("itinerary_stops") as batch:
-        batch.add_column(
-            sa.Column("stop_type", sa.String(length=32), nullable=False, server_default="experience_slot")
-        )
+        batch.add_column(sa.Column("stop_type", sa.String(length=32), nullable=False, server_default="experience_slot"))
         batch.add_column(sa.Column("entrance_id", sa.String(length=36), nullable=True))
         batch.alter_column("experience_id", existing_type=sa.String(length=36), nullable=True)
         batch.alter_column("slot_id", existing_type=sa.String(length=36), nullable=True)
@@ -161,9 +159,7 @@ def downgrade() -> None:
         sa.text("SELECT 1 FROM itinerary_stops WHERE experience_id IS NULL OR slot_id IS NULL LIMIT 1")
     ).first()
     if null_stops:
-        raise RuntimeError(
-            "Cannot downgrade 0031_m0_frame_schema while itinerary_stops contains rows with NULL slot_id or experience_id."
-        )
+        raise RuntimeError("Cannot downgrade 0031_m0_frame_schema with NULL slot_id or experience_id rows.")
 
     op.drop_index("ix_itinerary_stops_entrance_id", table_name="itinerary_stops")
     with op.batch_alter_table("itinerary_stops") as batch:

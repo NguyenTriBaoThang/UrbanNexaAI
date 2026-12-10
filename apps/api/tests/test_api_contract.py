@@ -45,7 +45,16 @@ def test_request_id_and_standard_error_envelope(client):
 
 
 def test_legacy_compatibility_endpoints_present_and_shaped(client):
-    for path in ("/", "/health", "/ready", "/api/pois", "/api/experiences", "/api/models-3d/calibration", "/api/chat/status", "/api/payments/status"):
+    for path in (
+        "/",
+        "/health",
+        "/ready",
+        "/api/pois",
+        "/api/experiences",
+        "/api/models-3d/calibration",
+        "/api/chat/status",
+        "/api/payments/status",
+    ):
         res = client.get(path)
         assert res.status_code == 200, f"{path} returned {res.status_code}"
         assert "X-Request-ID" in res.headers
@@ -56,7 +65,15 @@ def test_legacy_compatibility_endpoints_present_and_shaped(client):
 
 def test_m0_m5_contract_fixtures_and_mock_dispatcher():
     fixtures = json.loads(CONTRACT_FIXTURES.read_text(encoding="utf-8"))
-    for key in ("error_envelope", "m1_poi_slot", "m2_route_request", "m2_matrix_result", "m3_structured_trip_request", "m4_geoviz_registry", "m5_plan_preview"):
+    for key in (
+        "error_envelope",
+        "m1_poi_slot",
+        "m2_route_request",
+        "m2_matrix_result",
+        "m3_structured_trip_request",
+        "m4_geoviz_registry",
+        "m5_plan_preview",
+    ):
         assert key in fixtures
 
     # Verify M2 units (meters and seconds) and unavailable state
@@ -84,6 +101,10 @@ def test_m0_m5_contract_fixtures_and_mock_dispatcher():
     s_chat, chat = mock_api_server.dispatch_mock_request("POST", "/api/chat/message", body={"message": "Saigon walk"})
     assert s_chat == 200 and chat["session_revision"] == 2 and chat["echo_prompt"] == "Saigon walk"
 
-    s1, b1 = mock_api_server.dispatch_mock_request("POST", "/api/bookings", body={"slot_id": "s1"}, idempotency_key="idem-1")
-    s2, b2 = mock_api_server.dispatch_mock_request("POST", "/api/bookings", body={"slot_id": "s2"}, idempotency_key="idem-1")
+    s1, b1 = mock_api_server.dispatch_mock_request(
+        "POST", "/api/bookings", body={"slot_id": "s1"}, idempotency_key="idem-1"
+    )
+    s2, b2 = mock_api_server.dispatch_mock_request(
+        "POST", "/api/bookings", body={"slot_id": "s2"}, idempotency_key="idem-1"
+    )
     assert s1 == 201 and s2 == 201 and b1 == b2

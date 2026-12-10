@@ -12,12 +12,12 @@ from app.services.rate_limit import ping_redis
 router = APIRouter(tags=["health"])
 
 
-@router.get("/health", dependencies=[Depends(public('liveness probe'))])
+@router.get("/health", dependencies=[Depends(public("liveness probe"))])
 def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@router.get("/ready", dependencies=[Depends(public('readiness probe'))])
+@router.get("/ready", dependencies=[Depends(public("readiness probe"))])
 def readiness(db: Annotated[Session, Depends(get_db)]) -> dict[str, str]:
     checks = {"database": "ok", "redis": "not_required", "timezone": settings.default_timezone}
     try:

@@ -1,4 +1,4 @@
-"""M0-19 Database foundation verification: SRID 4326, geography meters, Asia/Ho_Chi_Minh, migrations & backup/restore."""
+"""M0-19 Database foundation: SRID 4326, geography meters, Asia/Ho_Chi_Minh, migrations & backup/restore."""
 
 from __future__ import annotations
 
@@ -125,6 +125,7 @@ def test_postgres_timezone_listener_executes_asia_ho_chi_minh():
         def decorator(fn):
             registered.append((target, identifier, fn))
             return fn
+
         return decorator
 
     event.listens_for = capture_listener

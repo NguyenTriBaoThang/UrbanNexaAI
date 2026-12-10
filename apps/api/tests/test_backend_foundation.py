@@ -100,7 +100,12 @@ def test_core_error_handlers_and_unhandled_500_envelope():
 
     @mini.get("/domain-err")
     def raise_app_err(req_id: str = Depends(get_request_id)):
-        raise AppError("DOMAIN_CONFLICT", f"Conflict at {req_id}", status_code=409, details=[{"field": "slot_id", "message": "full"}])
+        raise AppError(
+            "DOMAIN_CONFLICT",
+            f"Conflict at {req_id}",
+            status_code=409,
+            details=[{"field": "slot_id", "message": "full"}],
+        )
 
     @mini.get("/crash")
     def crash():

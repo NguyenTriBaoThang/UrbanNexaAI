@@ -65,7 +65,13 @@ def test_rbac_matrix_doc_matches_code_permissions_1_to_1():
 
 def test_role_matrix_401_403_mfa_and_service_account_boundaries(client, db_session, monkeypatch):
     # Unauthenticated calls return 401 with request_id and without internal info
-    for protected in ("/api/auth/me", "/api/bookings", "/api/provider/me", "/api/operator/me/org", "/api/admin/dashboard"):
+    for protected in (
+        "/api/auth/me",
+        "/api/bookings",
+        "/api/provider/me",
+        "/api/operator/me/org",
+        "/api/admin/dashboard",
+    ):
         res = client.get(protected, headers={"X-Request-ID": "sec-401-probe"})
         assert res.status_code == 401, protected
         assert res.json()["error"]["request_id"] == "sec-401-probe"
@@ -154,7 +160,12 @@ def test_cross_user_cross_provider_and_cross_operator_isolation(client, db_sessi
     db_session.add(booking)
     db_session.commit()
     assert client.get(f"/api/bookings/{booking.id}/history", headers=bearer_for(other)).status_code == 403
-    assert client.post(f"/api/bookings/{booking.id}/cancel", json={"reason": "hijack"}, headers=bearer_for(other)).status_code == 404
+    assert (
+        client.post(
+            f"/api/bookings/{booking.id}/cancel", json={"reason": "hijack"}, headers=bearer_for(other)
+        ).status_code
+        == 404
+    )
     other_bookings = client.get("/api/bookings", headers=bearer_for(other)).json()
     assert other_bookings == []
 
@@ -241,7 +252,9 @@ def test_cors_csrf_and_encrypted_secret_store_never_leak(client, db_session, mon
     admin = make_user(db_session, "admin")
     headers = bearer_for(admin, amr=("pwd", "otp"))
     secret_val = "super-secret-goong-token-m022"
-    put_res = client.put("/api/admin/integrations/routing", json={"values": {"goong_api_key": secret_val}}, headers=headers)
+    put_res = client.put(
+        "/api/admin/integrations/routing", json={"values": {"goong_api_key": secret_val}}, headers=headers
+    )
     assert put_res.status_code == 200
     assert secret_val not in put_res.text
 
