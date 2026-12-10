@@ -42,9 +42,9 @@ Tests: tests/test_meshy_assistant.py verifies multimodal payload, RBAC, input/ou
 
 
 ## Public Portal and runtime secrets
-- Public Portal: `https://portal.localexplorerai.site`, Cloudflare Tunnel service `http://localhost:5174`.
-- Public traveler site: `https://www.localexplorerai.site`, Tunnel service `http://localhost:8080`.
-- Both frontends proxy `/api` to `http://127.0.0.1:8000`, using the same database. Set backend `PORTAL_APP_URL=https://portal.localexplorerai.site` and include that origin in `CORS_ORIGINS`.
+- Public Portal: `https://portal.urbannexa.ai` (legacy alias `portal.localexplorerai.site`), Cloudflare Tunnel service `http://localhost:5174`.
+- Public traveler site: `https://www.urbannexa.ai` (legacy alias `www.localexplorerai.site`), Tunnel service `http://localhost:8080`.
+- Both frontends proxy `/api` to `http://127.0.0.1:8000`, using the same database. Set backend `PORTAL_APP_URL=https://portal.urbannexa.ai` and include that origin in `CORS_ORIGINS`.
 - Configure Meshy, dedicated 3D Gemini, shared chat Gemini, and Goong keys in Portal integrations. Set a persistent `INTEGRATION_SECRETS_KEY` on the backend. Actual keys, passwords, databases and generated private models are not shipped in Git; provision them separately on each deployment.
 - Goong model placement search uses the backend routing integration `goong_api_key`. Select a result in the calibration panel, then explicitly save the model position.
 - Portal reads authoritative permissions from `/auth/me` after login/profile updates; the empty default permissions in mutation responses must not deny an administrator access.

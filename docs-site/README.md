@@ -1,6 +1,6 @@
-# Local Explorer AI — Documentation site
+# UrbanNexaAI — Documentation site
 
-The static technical documentation and showcase for **Local Explorer AI** is built with React, TypeScript, and Vite and deployed to GitHub Pages.
+The static technical documentation and showcase for **UrbanNexaAI** is built with React, TypeScript, and Vite and deployed to GitHub Pages.
 
 > **This is not the product application** (apps/web). It does not require a backend, database, API key, or environment variables.
 
@@ -48,7 +48,7 @@ npm run preview
 
 **Triggers:** Pushes to main or gh-page that include changes under docs-site/, or a manual run (workflow_dispatch).
 
-**Public URL:** https://nguyentribaothang.github.io/LocalExplorerAI/
+**Public URL:** https://nguyentribaothang.github.io/UrbanNexaAI/
 
 ---
 

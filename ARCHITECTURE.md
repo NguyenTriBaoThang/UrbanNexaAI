@@ -1,7 +1,7 @@
 # Local Explorer AI — System Architecture Specification
 
 > **Living Architecture Specification (Synchronized with Repository State)**  
-> **Repository:** [LocalExplorerAI](https://github.com/NguyenTriBaoThang/LocalExplorerAI) · **Last Synchronized:** November 2026 · **Branch:** `main`
+> **Repository:** [UrbanNexaAI](https://github.com/NguyenTriBaoThang/UrbanNexaAI) (originated from [LocalExplorerAI](https://github.com/NguyenTriBaoThang/LocalExplorerAI)) · **Last Synchronized:** December 2026 · **Branch:** `main`
 
 ---
 

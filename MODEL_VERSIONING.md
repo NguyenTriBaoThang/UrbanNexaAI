@@ -1,7 +1,7 @@
 # Local Explorer AI — Model, Heuristic & AI Versioning Policy
 
 > **Authoritative Technical Policy & Model Registry**  
-> **Repository:** [LocalExplorerAI](https://github.com/NguyenTriBaoThang/LocalExplorerAI) · **Last Updated:** November 2026
+> **Repository:** [UrbanNexaAI](https://github.com/NguyenTriBaoThang/UrbanNexaAI) (originated from [LocalExplorerAI](https://github.com/NguyenTriBaoThang/LocalExplorerAI)) · **Last Updated:** December 2026
 
 ---
 

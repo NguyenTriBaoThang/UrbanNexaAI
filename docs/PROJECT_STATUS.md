@@ -1,7 +1,7 @@
 # Local Explorer AI — Project Status & Evidence Report
 
 > **Audited Operational Status & Feature Verification Matrix**  
-> **Repository:** [LocalExplorerAI](https://github.com/NguyenTriBaoThang/LocalExplorerAI) · **Audit Date:** November 2026 · **Branch:** `main`  
+> **Repository:** [UrbanNexaAI](https://github.com/NguyenTriBaoThang/UrbanNexaAI) (originated from [LocalExplorerAI](https://github.com/NguyenTriBaoThang/LocalExplorerAI)) · **Audit Date:** December 2026 · **Branch:** `main`  
 > **Commit SHA:** `3906c98` · **Verification Suite:** 346 API Pytest passed · 18 Web Unit tests passed · Clean Vite builds
 
 ---

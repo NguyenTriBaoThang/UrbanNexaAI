@@ -1,37 +1,37 @@
 <div align="center">
 
 <p align="center">
-  <img src="./assets/images/logo.png" alt="Local Explorer AI Logo" height="180" />
+  <img src="./assets/images/logo.png" alt="UrbanNexaAI Logo" height="180" />
 </p>
 
-# Local Explorer AI
+# UrbanNexaAI
 
 <p align="center">
-  <b>Intelligent Urban Discovery & Slot-Aware Itinerary Planning Platform for Ho Chi Minh City</b><br/>
-  <i>3D WebGL Digital Twin · Conversational AI Concierge · Deterministic Feasibility Solver · Local ML Ranker · Goong Maps Routing · B2B Tour Operator Quoting · 15-Minute Seat Holds & VNPay / MoMo Payments</i>
+  <b>An Intelligent GeoAI Platform for Urban Discovery, Context-Aware Recommendations, and Slot-Aware Itinerary Optimization</b><br/>
+  <i>3D WebGL Digital Twin · Conversational AI Concierge · Deterministic Feasibility Solver · H3 Spatial Indexing · Smart Routing · B2B Tour Operator Quoting · 15-Minute Seat Holds & VNPay / MoMo Payments</i>
 </p>
 
 <p align="center">
-  <a href="https://nguyentribaothang.github.io/LocalExplorerAI/">
+  <a href="https://nguyentribaothang.github.io/UrbanNexaAI/">
     <img src="./assets/images/btn-technical-document.svg" alt="Technical Documentation Portal" width="400"/>
   </a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/NguyenTriBaoThang/LocalExplorerAI/actions/workflows/ci.yml">
-    <img src="https://img.shields.io/github/actions/workflow/status/NguyenTriBaoThang/LocalExplorerAI/ci.yml?label=CI&logo=githubactions" alt="CI Status"/>
+  <a href="https://github.com/NguyenTriBaoThang/UrbanNexaAI/actions/workflows/ci.yml">
+    <img src="https://img.shields.io/github/actions/workflow/status/NguyenTriBaoThang/UrbanNexaAI/ci.yml?label=CI&logo=githubactions" alt="CI Status"/>
   </a>
-  <a href="https://github.com/NguyenTriBaoThang/LocalExplorerAI">
-    <img src="https://img.shields.io/badge/Repository-NguyenTriBaoThang%2FLocalExplorerAI-teal?logo=github" alt="Repository"/>
+  <a href="https://github.com/NguyenTriBaoThang/UrbanNexaAI">
+    <img src="https://img.shields.io/badge/Repository-NguyenTriBaoThang%2FUrbanNexaAI-teal?logo=github" alt="Repository"/>
   </a>
-  <a href="https://www.localexplorerai.site/">
-    <img src="https://img.shields.io/badge/Live_Site-localexplorerai.site-0F766E?logo=googlechrome" alt="Live Site"/>
+  <a href="https://www.urbannexa.ai/">
+    <img src="https://img.shields.io/badge/Deployment-urbannexa.ai-0F766E?logo=googlechrome" alt="Deployment URL"/>
   </a>
   <a href="./LICENSE">
     <img src="https://img.shields.io/badge/License-MIT-green.svg" alt="MIT License"/>
   </a>
-  <a href="./docs/PROJECT_STATUS.md">
-    <img src="https://img.shields.io/badge/Verified_Tests-346_API_+_18_Web-success?logo=pytest" alt="Test Evidence"/>
+  <a href="./docs/baselines/M0-01-baseline.md">
+    <img src="https://img.shields.io/badge/Baseline_Tests-766_API_+_18_Web-success?logo=pytest" alt="Test Evidence"/>
   </a>
   <img src="https://img.shields.io/badge/Python-3.12+-3776AB?logo=python" alt="Python 3.12+"/>
   <img src="https://img.shields.io/badge/React-18.3-61DAFB?logo=react" alt="React 18.3"/>
@@ -53,7 +53,11 @@
   <a href="./docs/PROJECT_STATUS.md"><strong>Project Status & Audit</strong></a>
 </p>
 
-<img src="./assets/images/banner.png" alt="Local Explorer AI Banner" width="100%"/>
+<img src="./assets/images/banner.jpg" alt="UrbanNexaAI Banner" width="100%"/>
+
+<p align="center">
+  <sub><b>Origin & Migration Notice:</b> UrbanNexaAI continues from <a href="https://github.com/NguyenTriBaoThang/LocalExplorerAI">NguyenTriBaoThang/LocalExplorerAI</a> (baseline snapshot <code>70c5409</code> / tag <code>legacy</code>, upstream commit <code>9be79d0</code>). Legacy links should update remote to <code>https://github.com/NguyenTriBaoThang/UrbanNexaAI.git</code> (see <a href="./docs/baselines/M0-05-repo-migration.md">M0-05 Repo Migration</a>).</sub>
+</p>
 
 </div>
 
@@ -292,8 +296,8 @@ The platform has undergone rigorous automated testing across both frontend and b
 
 1. **Clone the repository:**
    ```bash
-   git clone https://github.com/NguyenTriBaoThang/LocalExplorerAI.git
-   cd LocalExplorerAI
+   git clone https://github.com/NguyenTriBaoThang/UrbanNexaAI.git
+   cd UrbanNexaAI
    ```
 
 2. **Configure environment:**

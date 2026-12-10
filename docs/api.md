@@ -1,6 +1,6 @@
 # Local Explorer AI — API Reference & Endpoint Specification
 
-> **Base URL:** `http://localhost:8000` (Local) · `https://api.localexplorerai.site` (Production)  
+> **Base URL:** `http://localhost:8000` (Local) · `https://api.urbannexa.ai` (Target Production; legacy alias `api.localexplorerai.site`)  
 > **Interactive Swagger Documentation:** `/docs` · **OpenAPI Specification:** `/openapi.json`  
 > **Conventions:** ISO 8601 timestamps (`+07:00` or UTC), VND amounts as integers, `X-Request-ID` correlation header on every request/response.
 
