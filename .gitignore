@@ -443,8 +443,11 @@ coverage/
 dist/
 *.tsbuildinfo
 *.sqlite
+*.sqlite.*
 *.sqlite3
+*.sqlite3.*
 *.db
+*.db.*
 postgres_data/
 redis_data/
 # Model artifacts are intentionally tracked so they can be versioned with the project.

@@ -1,0 +1,40 @@
+UrbanNexaAI
+Copyright (c) 2026 Nguyễn Tri Bão Thắng
+
+This software is licensed under the MIT License (see LICENSE).
+UrbanNexaAI incorporates and references third-party datasets, media assets,
+3D models, and open-source packages subject to their respective licenses:
+
+1. OpenStreetMap (OSM) & Overpass POI Data
+   - Files: data/raw/district1_osm_places*.json, data/datasets/district1_osm_places*.json
+   - License: Open Database License (ODbL) 1.0 — © OpenStreetMap contributors
+   - URL: https://www.openstreetmap.org/copyright
+
+2. Wikimedia Commons Place Photography
+   - Files: apps/web/public/images/places/district1/*, apps/web/public/images/places/hcmc/*
+   - Manifests: data/raw/district1_osm_photos_manifest.json (38 entries),
+     data/raw/hcmc_commons_photo_manifest.json (15 entries)
+   - Licenses: CC0 1.0, CC BY 2.0 / 3.0 / 4.0, CC BY-SA 2.0 / 3.0 / 4.0
+   - Per-file author attribution and source URLs are preserved in the JSON manifests above.
+
+3. Historical Ho Chi Minh City Flood Reports Dataset (2002–2026)
+   - Files: data/raw/hcmc_flood_reports_2002_2026.csv, data/raw/flood_training.csv
+   - Authors: Hardy, Sebastien; Radziute, Gintarė (2026)
+   - Source: DataSuds — DOI: 10.23708/8Y16HU
+   - License: Creative Commons Attribution-NonCommercial 4.0 (CC BY-NC 4.0)
+   - Restriction: Non-commercial research/experimental use only.
+
+4. 3D Landmark GLB Models (Git LFS)
+   - Files: apps/web/public/models_3d/*.glb (9 binary assets)
+   - Provenance: Custom / generative Meshy 3D & architectural landmark scans.
+     Non-pilot models (HoiAn_ChuaCau_web.glb, VungTauChristDiorama3_web.glb,
+     gyeongbokgung_palace.glb) require source license sign-off or external CDN
+     offloading before commercial production distribution.
+
+5. Brand & Architecture Visuals
+   - Files: assets/images/logo*.png, assets/images/banner.*, assets/diagrams/*.jpg
+   - Ownership: UrbanNexaAI project visual identity assets.
+
+6. Upstream Origin
+   - Originated from LocalExplorerAI (https://github.com/NguyenTriBaoThang/LocalExplorerAI,
+     MIT License, baseline commit 9be79d0 / snapshot 70c5409).
