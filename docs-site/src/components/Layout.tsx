@@ -25,9 +25,9 @@ export function Layout({ path, children }: { path: string; children: ReactNode }
       <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById('main')?.focus() }}>Skip to content</a>
       <header className="nav">
         <div className="nav-inner">
-          <a className="brand" href="#/" aria-label="LocalExplorerAI, overview">
-            <img src="./img/logo-icon.png" alt="" width={26} height={26} />
-            <span>LocalExplorerAI</span>
+          <a className="brand" href="#/" aria-label="UrbanNexaAI, overview">
+            <img src="./img/logo-icon.png" alt="UrbanNexaAI" width={26} height={26} />
+            <span>UrbanNexaAI</span>
           </a>
           <nav className="nav-links" aria-label="Primary">
             {NAV.map((n) => (
@@ -56,7 +56,7 @@ export function Layout({ path, children }: { path: string; children: ReactNode }
       </header>
       <main id="main" tabIndex={-1}>{children}</main>
       <footer className="footer">
-        <p>LocalExplorerAI documentation. Content is derived from the repository; where something is partial or unverified, the page says so.</p>
+        <p>UrbanNexaAI documentation. Content is derived from the repository; where something is partial or unverified, the page says so.</p>
         <p className="mono dim">Static site · no backend · interactive demos use client-side sample data</p>
       </footer>
       {searching && (

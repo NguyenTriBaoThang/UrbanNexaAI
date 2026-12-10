@@ -75,7 +75,7 @@ export function LoginPage() {
   }
 
   return (
-    <AuthLayout title="Đăng nhập" subtitle="Dành cho đối tác và quản trị viên Local Explorer.">
+    <AuthLayout title="Đăng nhập" subtitle="Dành cho đối tác và quản trị viên UrbanNexaAI.">
       <form onSubmit={submit} className="space-y-5">
         {error && <Alert tone="red">{error}</Alert>}
         <Field label="Email">

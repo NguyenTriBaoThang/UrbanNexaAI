@@ -151,14 +151,14 @@ export function HomePage() {
           <p className="text-sm text-slate-600">
             {denied === 'provider'
               ? user.role === 'traveler'
-                ? 'Tài khoản của bạn chưa được liên kết với hồ sơ đối tác. Gửi hồ sơ đăng ký để bắt đầu đưa trải nghiệm của bạn lên Local Explorer.'
+                ? 'Tài khoản của bạn chưa được liên kết với hồ sơ đối tác. Gửi hồ sơ đăng ký để bắt đầu đưa trải nghiệm của bạn lên UrbanNexaAI.'
                 : 'Portal Đối tác chỉ dành cho tài khoản đối tác. Tài khoản quản trị dùng Portal Quản trị.'
               : 'Portal Quản trị chỉ dành cho quản trị viên. Liên hệ quản trị viên hệ thống nếu bạn cần quyền này.'}
           </p>
         </div>
       </Modal>
 
-      <Modal open={applyOpen} onClose={() => setApplyOpen(false)} size="lg" title="Đăng ký làm đối tác" description="Hồ sơ sẽ được đội ngũ Local Explorer duyệt trong 1–2 ngày làm việc."
+      <Modal open={applyOpen} onClose={() => setApplyOpen(false)} size="lg" title="Đăng ký làm đối tác" description="Hồ sơ sẽ được đội ngũ UrbanNexaAI duyệt trong 1–2 ngày làm việc."
         footer={<><Button variant="secondary" onClick={() => setApplyOpen(false)}>Hủy</Button><Button type="submit" form="apply-form" loading={busy}>Gửi hồ sơ</Button></>}>
         <form id="apply-form" onSubmit={apply} className="space-y-5">
           {error && <Alert tone="red">{error}</Alert>}

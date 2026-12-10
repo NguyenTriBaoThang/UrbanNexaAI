@@ -973,7 +973,7 @@ export function ItineraryPage() {
 
                     <div className="mt-3 flex flex-wrap items-center gap-3 text-sm" onClick={(event) => event.stopPropagation()}>
                       {stop.poi.community_rating_average != null && (stop.poi.community_rating_count ?? 0) > 0 ? (
-                        <span className="inline-flex items-center gap-1 text-amber-500" title={locale === 'en' ? 'Local Explorer traveler rating' : 'Đánh giá của du khách Local Explorer'}>
+                        <span className="inline-flex items-center gap-1 text-amber-500" title={locale === 'en' ? 'UrbanNexaAI traveler rating' : 'Đánh giá của du khách UrbanNexaAI'}>
                           <Star size={14} fill="currentColor" /> {stop.poi.community_rating_average.toFixed(1)}
                           <span className="text-slate-400">({stop.poi.community_rating_count} {locale === 'en' ? 'reviews' : 'đánh giá'})</span>
                         </span>

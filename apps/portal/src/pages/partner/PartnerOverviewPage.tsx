@@ -27,7 +27,7 @@ export function PartnerOverviewPage() {
 
   return (
     <>
-      <PageHeader title={`Chào mừng, ${profile.name}`} description="Tổng quan hoạt động của cơ sở bạn trên Local Explorer." />
+      <PageHeader title={`Chào mừng, ${profile.name}`} description="Tổng quan hoạt động của cơ sở bạn trên UrbanNexaAI." />
       {!profile.can_publish && <OnboardingChecklist status={profile.verification_status} hasExperience={experiences.length > 0} />}
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
@@ -85,7 +85,7 @@ export function PartnerOverviewPage() {
 function OnboardingChecklist({ status, hasExperience }: { status: string; hasExperience: boolean }) {
   const steps = [
     { label: 'Tạo tài khoản & gửi hồ sơ', done: true },
-    { label: 'Đội ngũ Local Explorer duyệt hồ sơ', done: !['pending', 'rejected', 'suspended'].includes(status), current: status === 'pending' || status === 'rejected' },
+    { label: 'Đội ngũ UrbanNexaAI duyệt hồ sơ', done: !['pending', 'rejected', 'suspended'].includes(status), current: status === 'pending' || status === 'rejected' },
     { label: 'Tạo trải nghiệm đầu tiên', done: hasExperience },
     { label: 'Mở slot để nhận khách', done: false },
   ]
@@ -93,7 +93,7 @@ function OnboardingChecklist({ status, hasExperience }: { status: string; hasExp
     <Card className="mb-6 p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-sm font-semibold text-slate-900">Bắt đầu với Local Explorer</p>
+          <p className="text-sm font-semibold text-slate-900">Bắt đầu với UrbanNexaAI</p>
           <p className="mt-0.5 text-sm text-slate-500">Hoàn thành các bước sau để trải nghiệm của bạn xuất hiện với du khách.</p>
         </div>
         {status === 'rejected' && <Link to="/partner/profile"><Button size="sm" variant="secondary">Cập nhật hồ sơ <ArrowRight className="h-4 w-4" /></Button></Link>}

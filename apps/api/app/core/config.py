@@ -45,7 +45,7 @@ class Settings(BaseSettings):
     rate_limit_auth_per_minute: int = Field(default=10, ge=1, le=10000)
     rate_limit_chat_per_minute: int = Field(default=20, ge=1, le=10000)
     rate_limit_costly_per_minute: int = Field(default=30, ge=1, le=10000)  # geocoding and local ML inference
-    rate_limit_prefix: str = "local-explorer:rl"
+    rate_limit_prefix: str = "urbannexa:rl"
     trusted_proxy_ips: str = ""
     telegram_bot_token: str = ""
     telegram_webhook_secret: str = ""
@@ -54,7 +54,7 @@ class Settings(BaseSettings):
     smtp_username: str | None = None
     smtp_password: str | None = None
     smtp_from_email: str | None = None
-    smtp_from_name: str = "Local Explorer AI"
+    smtp_from_name: str = "UrbanNexaAI"
     smtp_starttls: bool = True
     smtp_use_ssl: bool = False
     notification_max_attempts: int = Field(default=5, ge=1, le=20)
@@ -91,8 +91,8 @@ class Settings(BaseSettings):
     app_signing_secret: str | None = None
     # New auth (see docs/auth-design.md). RS256 keys are base64-encoded PEM in the environment, in every
     # environment: generate them with `python -m scripts.generate_auth_keys`.
-    auth_issuer: str = "local-explorer-ai"
-    auth_audience: str = "local-explorer-api"
+    auth_issuer: str = "urbannexa-ai"
+    auth_audience: str = "urbannexa-api"
     auth_jwt_key_id: str | None = None
     auth_jwt_private_key_b64: str | None = None
     auth_jwt_public_keys_b64: str | None = None  # JSON {"kid": "<base64 pem>"} for retired keys still honoured
@@ -137,7 +137,7 @@ class Settings(BaseSettings):
     momo_return_url: str | None = None
     momo_ipn_url: str | None = None
     integration_secrets_key: str | None = None
-    demo_admin_email: str = "localexplorerai@admin.com"
+    demo_admin_email: str = "admin@urbannexa.ai"
     demo_admin_password: str | None = None
     demo_traveler_email: str = "baothang@gmail.com"
     demo_traveler_password: str | None = None

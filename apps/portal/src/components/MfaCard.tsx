@@ -34,7 +34,7 @@ export function MfaCard({ onEnabled }: { onEnabled?: () => void }) {
   const download = () => {
     const link = document.createElement('a')
     link.href = URL.createObjectURL(new Blob([codes.join('\n') + '\n'], { type: 'text/plain' }))
-    link.download = 'local-explorer-recovery-codes.txt'
+    link.download = 'urbannexa-recovery-codes.txt'
     link.click()
     URL.revokeObjectURL(link.href)
   }

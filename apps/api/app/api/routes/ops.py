@@ -18,7 +18,7 @@ router = APIRouter(prefix="/api/ops", tags=["operations"], dependencies=[Depends
 def operations_status(db: Session = Depends(get_db)) -> dict:
     counts = dict(db.execute(select(NotificationDelivery.status, func.count()).group_by(NotificationDelivery.status)).all())
     try:
-        heartbeat = _redis().get("local-explorer:worker:notification_outbox")
+        heartbeat = _redis().get("urbannexa:worker:notification_outbox")
         worker = {"status": "running", "last_seen": heartbeat} if heartbeat else {"status": "unknown", "last_seen": None}
     except Exception:
         worker = {"status": "unreachable", "last_seen": None}

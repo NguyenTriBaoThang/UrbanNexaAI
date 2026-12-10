@@ -832,7 +832,7 @@ export function ChatPage() {
             </div>
             <div className="chat-topbar-meta">
               <div className="chat-assistant-name-row">
-                <strong>Local Explorer Concierge</strong>
+                <strong>UrbanNexaAI Concierge</strong>
                 <span className="chat-status-pill">
                   <span className="chat-online-dot" /> {t('chat.online')}
                 </span>

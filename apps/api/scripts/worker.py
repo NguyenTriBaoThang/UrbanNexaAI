@@ -15,7 +15,7 @@ from app.models.entities import NotificationDelivery, OpsJobRun
 from app.services.notifications import REDACTED_BODY, SENSITIVE_KEY_PREFIX, deliver_email, deliver_webpush
 from app.services.rate_limit import _redis
 
-logger = logging.getLogger("local_explorer.worker")
+logger = logging.getLogger("urbannexa.worker")
 
 
 def utcnow() -> datetime:
@@ -92,7 +92,7 @@ def main() -> None:
     while True:
         try:
             try:
-                _redis().set("local-explorer:worker:notification_outbox", utcnow().isoformat(), ex=30)
+                _redis().set("urbannexa:worker:notification_outbox", utcnow().isoformat(), ex=30)
             except Exception:
                 pass  # Worker remains useful during Redis outage; Redis is for rate limits/heartbeat.
             did_work = run_once()

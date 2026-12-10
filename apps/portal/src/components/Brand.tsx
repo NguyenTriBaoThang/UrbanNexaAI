@@ -7,7 +7,7 @@ export function BrandLogo({ subtitle = 'Portal' }: { subtitle?: string }) {
     <div className="flex items-center gap-2.5">
       <BrandMark />
       <div className="leading-tight">
-        <p className="text-sm font-bold text-ink">Local Explorer <span className="text-teal-500">AI</span></p>
+        <p className="text-sm font-bold text-ink">UrbanNexa<span className="text-teal-500">AI</span></p>
         <p className="text-xs text-slate-500">{subtitle}</p>
       </div>
     </div>

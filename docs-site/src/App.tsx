@@ -23,7 +23,7 @@ export function App() {
   const first = useRef(true)
 
   useEffect(() => {
-    document.title = item && item.id !== 'overview' ? `${item.label} · LocalExplorerAI Docs` : 'LocalExplorerAI Docs'
+    document.title = item && item.id !== 'overview' ? `${item.label} · UrbanNexaAI Docs` : 'UrbanNexaAI Docs'
   }, [item])
 
   // Move focus to the page on navigation so keyboard and screen-reader users start at the top.

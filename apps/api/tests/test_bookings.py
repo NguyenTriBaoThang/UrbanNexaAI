@@ -285,7 +285,7 @@ def _signed_momo_ipn(payment, *, amount=None, result_code=0):
         "message": "Successful." if result_code == 0 else "Failed.",
         "payType": "qr",
         "requestId": payment.idempotency_key,
-        "orderInfo": "LocalExplorer booking",
+        "orderInfo": "UrbanNexaAI booking",
     }
     canonical = "&".join(f"{key}={payload.get(key, '')}" for key in IPN_SIGNATURE_FIELDS)
     payload["signature"] = hmac.new(b"secret-test", ("accessKey=access-test&" + canonical.split("&", 1)[1]).encode(), hashlib.sha256).hexdigest()

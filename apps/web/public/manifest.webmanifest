@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "Local Explorer AI",
-  "short_name": "Local Explorer",
-  "description": "Khám phá địa điểm và trải nghiệm tại TP. Hồ Chí Minh.",
+  "name": "UrbanNexaAI",
+  "short_name": "UrbanNexaAI",
+  "description": "UrbanNexaAI — Intelligent GeoAI Platform for Urban Discovery, Context-Aware Recommendations, and Slot-Aware Itinerary Optimization.",
   "lang": "vi",
   "start_url": "/",
   "scope": "/",

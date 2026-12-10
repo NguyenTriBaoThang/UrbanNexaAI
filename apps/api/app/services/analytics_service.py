@@ -30,7 +30,7 @@ PAGE_TITLES = {
 
 def _key() -> bytes:
     # Pseudonymisation key. Without APP_SIGNING_SECRET the ids are still hashed, just with a well-known key.
-    return (settings.app_signing_secret or "local-explorer-analytics").encode()
+    return (settings.app_signing_secret or "urbannexa-analytics").encode()
 
 
 def pseudonymize(value: str) -> str:

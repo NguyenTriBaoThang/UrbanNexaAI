@@ -13,8 +13,8 @@ from .tokens import TokenService
 
 @dataclass(frozen=True)
 class AuthConfig:
-    issuer: str = "local-explorer-ai"
-    audience: str = "local-explorer-api"
+    issuer: str = "urbannexa-ai"
+    audience: str = "urbannexa-api"
     key_id: str | None = None
     private_key_b64: str | None = None
     public_keys_b64: dict[str, str] = field(default_factory=dict)

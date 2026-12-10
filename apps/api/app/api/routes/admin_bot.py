@@ -192,7 +192,7 @@ def get_system_metrics(db: Session = Depends(get_db)):
 
 @router.get('/api/bot/webhook', dependencies=[Depends(public('Zalo webhook liveness check; returns a fixed payload'))])
 def verify_zalo_webhook():
-    return {'status': 'ok', 'service': 'Local Explorer AI - Zalo Bot Webhook'}
+    return {'status': 'ok', 'service': 'UrbanNexaAI - Zalo Bot Webhook'}
 
 
 @router.post('/api/bot/webhook', dependencies=[Depends(public('Zalo webhook; authenticated by the secret-token header, not a session'))])

@@ -30,9 +30,9 @@ export default function Overview() {
     <>
       <section className="hero">
         <div className="hero-copy">
-          <p className="eyebrow mono">Enterprise Technical Documentation · Ho Chi Minh City</p>
-          <h1>LocalExplorerAI</h1>
-          <p className="tagline">Explore Saigon. Plan smarter. Experience more.</p>
+          <p className="eyebrow mono">Intelligent GeoAI Platform · Ho Chi Minh City Pilot</p>
+          <h1>UrbanNexaAI</h1>
+          <p className="tagline">An Intelligent GeoAI Platform for Urban Discovery, Context-Aware Recommendations, and Slot-Aware Itinerary Optimization.</p>
           <p className="lead">Dual B2C & B2B GeoAI platform combining slot-level availability scheduling, deterministic heuristic itinerary planning, multilingual semantic search, ML pricing optimization, and 3D digital twins.</p>
           <div className="cta">
             <a className="btn primary" href="#/architecture">Explore Architecture <ArrowRight size={16} aria-hidden /></a>
@@ -74,11 +74,11 @@ export default function Overview() {
       </section>
 
       <section className="page">
-        <h2>What is LocalExplorerAI?</h2>
+        <h2>What is UrbanNexaAI?</h2>
         <div className="two">
           <div>
-            <p>Traditional travel platforms ask <em>“where can I go?”</em> and display static listings with generic opening hours. LocalExplorerAI solves a real operational problem: <em>what experiences are actually running and have open capacity right now that fit my time, budget, and travel constraints?</em></p>
-            <p>A venue being open does not guarantee an activity is happening. A pottery workshop or lacquer class runs discrete sessions with limited seats. LocalExplorerAI decomposes travel into a 3-tier hierarchy: <strong>POI → Experience → Slot</strong>, and plans strictly over available slots.</p>
+            <p>Traditional travel platforms ask <em>“where can I go?”</em> and display static listings with generic opening hours. UrbanNexaAI solves a real operational problem: <em>what experiences are actually running and have open capacity right now that fit my time, budget, and travel constraints?</em></p>
+            <p>A venue being open does not guarantee an activity is happening. A pottery workshop or lacquer class runs discrete sessions with limited seats. UrbanNexaAI decomposes travel into a 3-tier hierarchy: <strong>POI → Experience → Slot</strong>, and plans strictly over available slots.</p>
             <Callout title="Core Architectural Principle (Confirmed in Code)">
               Itinerary stops reference an <Src path="ExperienceSlot" />, not just a place. The deterministic planning engine evaluates hard temporal windows, return deadlines, transport legs via Goong, and budget caps. No probabilistic model or LLM is ever allowed to hallucinate feasibility. See <Src path={SRC.entities} />.
             </Callout>
@@ -221,8 +221,8 @@ export default function Overview() {
           </div>
           <pre className="mono small" style={{ margin: 0, overflowX: 'auto', color: '#c5d0e2', lineHeight: 1.6 }}>
 {`# 1. Clone repository and start backing services
-git clone https://github.com/NguyenTriBaoThang/LocalExplorerAI.git
-cd LocalExplorerAI
+git clone https://github.com/NguyenTriBaoThang/UrbanNexaAI.git
+cd UrbanNexaAI
 docker-compose up -d db redis
 
 # 2. Setup backend environment and run migrations

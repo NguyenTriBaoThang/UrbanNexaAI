@@ -99,7 +99,7 @@ export function RegisterPage() {
             </div>
             <label className="flex items-start gap-3 text-sm text-slate-600">
               <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500" required />
-              Tôi xác nhận thông tin trên là chính xác và đồng ý với điều khoản hợp tác của Local Explorer.
+              Tôi xác nhận thông tin trên là chính xác và đồng ý với điều khoản hợp tác của UrbanNexaAI.
             </label>
             <Alert tone="brand">Sau khi gửi, bạn có thể đăng nhập ngay. Hồ sơ sẽ được duyệt trong 1–2 ngày làm việc; bạn chỉ mở được slot sau khi hồ sơ được duyệt.</Alert>
           </div>

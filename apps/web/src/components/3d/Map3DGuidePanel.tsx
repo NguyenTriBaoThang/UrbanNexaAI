@@ -134,7 +134,7 @@ export function Map3DGuidePanel({ landmark, modelId }: { landmark: ModelCalibrat
         {messages.map((message) => (
           <div key={message.id} className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}>
             <div className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 text-[13px] leading-5 ${message.role === 'user' ? 'rounded-br-md bg-emerald-400 font-medium text-slate-950' : 'rounded-bl-md border border-white/10 bg-slate-900 text-slate-200'}`}>
-              {message.role === 'assistant' && <div className="mb-1.5 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-emerald-300"><Sparkles size={11} /> Local Explorer AI</div>}
+              {message.role === 'assistant' && <div className="mb-1.5 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-emerald-300"><Sparkles size={11} /> UrbanNexaAI</div>}
               {message.text.split(/(\*\*[^*]+\*\*)/g).map((part, index) => part.startsWith('**') && part.endsWith('**') ? <strong key={index}>{part.slice(2, -2)}</strong> : part)}
             </div>
           </div>

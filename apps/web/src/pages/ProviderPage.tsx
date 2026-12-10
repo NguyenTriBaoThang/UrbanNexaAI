@@ -40,7 +40,7 @@ export function ProviderPage() {
       <section className="pd-hero">
         <div className="pd-hero-main">
         <h1>{vi ? 'Đối tác địa phương' : 'Local partners'}</h1>
-        <p>{vi ? 'Các cơ sở và đơn vị tổ chức trải nghiệm đã được duyệt trên LocalExplorer. Xem đánh giá thật từ du khách trước khi đặt.' : 'Approved venues and experience hosts on LocalExplorer. Read real traveler reviews before you book.'}</p>
+        <p>{vi ? 'Các cơ sở và đơn vị tổ chức trải nghiệm đã được duyệt trên UrbanNexaAI. Xem đánh giá thật từ du khách trước khi đặt.' : 'Approved venues and experience hosts on UrbanNexaAI. Read real traveler reviews before you book.'}</p>
         <label className="pd-search">
           <Search size={18} aria-hidden />
           <input type="search" value={input} onChange={(e) => setInput(e.target.value)} aria-label={vi ? 'Tìm đối tác' : 'Search partners'} placeholder={vi ? 'Tìm theo tên, loại hình, địa chỉ…' : 'Search by name, category, address…'} />

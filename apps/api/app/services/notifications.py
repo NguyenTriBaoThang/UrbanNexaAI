@@ -102,8 +102,8 @@ def queue_booking_status(db: Session, booking: Booking, event_type: str) -> bool
             return False
     email_queued = enqueue_email(
         db, idempotency_key=f"booking:{booking.id}:{event_type}", recipient=destination,
-        recipient_email=email, subject=f"Local Explorer AI: {verb}",
-        body=f"Xin chào,\n\nThông báo: {verb}.\nMã yêu cầu: {booking.id}\nTrạng thái hiện tại: {booking.status}.\n\nVui lòng đăng nhập Local Explorer AI để xem chi tiết.",
+        recipient_email=email, subject=f"UrbanNexaAI: {verb}",
+        body=f"Xin chào,\n\nThông báo: {verb}.\nMã yêu cầu: {booking.id}\nTrạng thái hiện tại: {booking.status}.\n\nVui lòng đăng nhập UrbanNexaAI để xem chi tiết.",
         booking_id=booking.id,
     )
     push_queued = enqueue_webpush(
@@ -124,11 +124,11 @@ REDACTED_BODY = "[redacted after delivery]"
 def queue_account_link(db: Session, user: User, *, purpose: str, token_id: str, raw_token: str) -> bool:
     """Email a single-use password-reset or email-verification link (``purpose`` is the auth_tokens purpose)."""
     if purpose == "reset_password":
-        path, subject = "reset-password", "Local Explorer AI: đặt lại mật khẩu"
+        path, subject = "reset-password", "UrbanNexaAI: đặt lại mật khẩu"
         intro = "Bạn (hoặc ai đó) vừa yêu cầu đặt lại mật khẩu cho tài khoản này. Liên kết có hiệu lực trong 30 phút"
         outro = "Nếu không phải bạn, hãy bỏ qua email này; mật khẩu hiện tại vẫn giữ nguyên."
     else:
-        path, subject = "verify-email", "Local Explorer AI: xác minh địa chỉ email"
+        path, subject = "verify-email", "UrbanNexaAI: xác minh địa chỉ email"
         intro = "Hãy xác minh email để có thể giữ chỗ và thanh toán. Liên kết có hiệu lực trong 24 giờ"
         outro = "Nếu bạn không tạo tài khoản này, hãy bỏ qua email."
     base = settings.portal_app_url if user.role in {"provider", "operator", "admin"} and settings.portal_app_url else settings.web_app_url

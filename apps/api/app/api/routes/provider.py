@@ -347,7 +347,7 @@ def update_slot(slot_id: str, payload: SlotUpdateRequest, user: User = Depends(r
         for traveler in affected_users:
             enqueue_email(
                 db, idempotency_key=f"slot-cancelled:{slot_event.id}:user:{traveler.id}", recipient=traveler,
-                event_id=slot_event.id, subject="Local Explorer AI: ca trong lich trinh da bi huy",
+                event_id=slot_event.id, subject="UrbanNexaAI: ca trong lich trinh da bi huy",
                 body=f"Xin chao {traveler.display_name or ''},\n\nMot ca trong lich trinh cua ban vua bi co so huy. Hay dang nhap de xem canh bao va dieu chinh lich.\nMa su kien: {slot_event.id}",
             )
         for booking in active_reservations:

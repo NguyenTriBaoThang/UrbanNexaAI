@@ -42,12 +42,12 @@ async def lifespan(_: FastAPI):
                 pass
 
 
-app = FastAPI(title="Local Explorer AI API", version="0.1.0", description="Explore verified local experiences and build feasible itineraries.", openapi_url="/openapi.json", lifespan=lifespan)
+app = FastAPI(title="UrbanNexaAI API", version="0.1.0", description="UrbanNexaAI: An Intelligent GeoAI Platform for Urban Discovery, Context-Aware Recommendations, and Slot-Aware Itinerary Optimization.", openapi_url="/openapi.json", lifespan=lifespan)
 app.include_router(journey.router)
 app.include_router(landmark_stories.router)
 app.include_router(meshy.router)
 app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origin_list, allow_credentials=True, allow_methods=["*"], allow_headers=["*"], expose_headers=["X-Request-ID"])
-_request_logger = logging.getLogger("local_explorer.request")
+_request_logger = logging.getLogger("urbannexa.request")
 
 
 def _request_log_path(path: str) -> str:
@@ -200,7 +200,7 @@ async def invalid_output_handler(request: Request, exc: InvalidStructuredOutput)
 
 @app.get("/", dependencies=[Depends(public("API information"))])
 def root():
-    return {"name": "Local Explorer AI API", "docs": "/docs", "data_mode": "real" if settings.real_data_only else "mixed"}
+    return {"name": "UrbanNexaAI API", "docs": "/docs", "data_mode": "real" if settings.real_data_only else "mixed"}
 
 
 app.include_router(health.router)

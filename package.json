@@ -1,8 +1,8 @@
 {
-  "name": "local-explorer-ai-monorepo",
+  "name": "urbannexa-ai-monorepo",
   "version": "1.0.0",
   "private": true,
-  "description": "Local Explorer AI - Monorepo root",
+  "description": "UrbanNexaAI: An Intelligent GeoAI Platform for Urban Discovery, Context-Aware Recommendations, and Slot-Aware Itinerary Optimization",
   "scripts": {
     "dev:web": "cd apps/web && npm run dev",
     "build:web": "cd apps/web && npm run build",

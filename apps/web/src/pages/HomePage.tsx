@@ -274,7 +274,7 @@ export function HomePage() {
         <div className="philosophy-card-main">
           <div className="section-header-center">
             <span className="section-eyebrow">
-              {locale === 'vi' ? 'VÌ SAO CHỌN LOCAL EXPLORER AI?' : 'SMART CITY ADVANTAGE'}
+              {locale === 'vi' ? 'VÌ SAO CHỌN URBANNEXAAI?' : 'SMART CITY ADVANTAGE'}
             </span>
             <h2 className="section-title-3d">{t('home.whyTitle')}</h2>
             <p className="section-subtitle-3d">

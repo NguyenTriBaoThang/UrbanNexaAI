@@ -35,7 +35,7 @@ export function AuthLayout({ title, subtitle, children, wide }: { title: string;
         <div className="relative mt-auto h-[46vh] min-h-[260px] w-full">
           <img src="/images/skyline.jpg" alt="Toàn cảnh TP. Hồ Chí Minh" className="absolute inset-0 h-full w-full object-cover object-[center_60%]" />
           <div className="absolute inset-x-0 top-0 h-2/5 bg-gradient-to-b from-sky-50 via-sky-50/70 to-transparent" />
-          <p className="absolute bottom-4 left-12 rounded-full bg-white/80 px-3 py-1 text-xs text-slate-600 backdrop-blur">© {new Date().getFullYear()} Local Explorer AI · TP. Hồ Chí Minh</p>
+          <p className="absolute bottom-4 left-12 rounded-full bg-white/80 px-3 py-1 text-xs text-slate-600 backdrop-blur">© {new Date().getFullYear()} UrbanNexaAI · Intelligent GeoAI Platform</p>
         </div>
       </section>
       <section className="flex items-center justify-center px-4 py-10 sm:px-8">

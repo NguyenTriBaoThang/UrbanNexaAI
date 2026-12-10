@@ -18,7 +18,7 @@ export default function Rail({ busy, trips, currentId, onNewTrip, onOpenTrip }: 
   return (
     <>
       <nav aria-label="Điều hướng" className="absolute inset-y-0 left-0 z-20 flex w-16 flex-col items-center gap-2 bg-[var(--bg-surface)] py-4">
-        <div title="Local Explorer AI" className="mb-3 grid size-10 place-items-center rounded-xl bg-[var(--brand-primary)] text-[var(--brand-contrast)]">
+        <div title="UrbanNexaAI" className="mb-3 grid size-10 place-items-center rounded-xl bg-[var(--brand-primary)] text-[var(--brand-contrast)]">
           <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinejoin="round">
             <path d="M4 18l5-8 3 4 3-5 5 9z M4 18h16" />
           </svg>

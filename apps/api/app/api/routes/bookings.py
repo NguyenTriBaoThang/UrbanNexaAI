@@ -642,7 +642,7 @@ def begin_checkout(booking_id: str, request: Request, user: User = Depends(requi
         try:
             create_payload = build_create_payload(
                 momo, amount_vnd=booking.amount_vnd, order_id=pending.provider_reference,
-                request_id=pending.idempotency_key, order_info=f"LocalExplorer booking {booking.id}",
+                request_id=pending.idempotency_key, order_info=f"UrbanNexaAI booking {booking.id}",
             )
             checkout_url = create_payment_url(momo, create_payload)
         except MomoRejectedError as error:
@@ -706,7 +706,7 @@ def begin_checkout(booking_id: str, request: Request, user: User = Depends(requi
         return_url=(vnpay.vnpay_return_url or "").strip(),
         amount_vnd=booking.amount_vnd,
         transaction_ref=transaction_ref,
-        order_info=f"LocalExplorer booking {booking.id}",
+        order_info=f"UrbanNexaAI booking {booking.id}",
         client_ip=remote_ip,
         created_at=now.astimezone(timezone_vn),
         expires_at=hold_expires_at.astimezone(timezone_vn),

@@ -892,7 +892,7 @@ export function PlannerPage() {
           <TiltCard3D maxTilt={8} className="live-preview-card-3d">
             <div className="preview-card-header">
               <div className="preview-icon-box">
-                <img src="/logo-icon.png" alt="Local Explorer AI" className="brand-logo-img" />
+                <img src="/logo-icon.png" alt="UrbanNexaAI" className="brand-logo-img" />
               </div>
               <div>
                 <span className="preview-kicker">{chatContext ? (locale === 'en' ? 'AI CHAT PLAN' : 'LỊCH TRÌNH TỪ AI CHAT') : t('planner.previewKicker')}</span>

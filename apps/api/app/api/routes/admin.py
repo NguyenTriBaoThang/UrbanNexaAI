@@ -389,7 +389,7 @@ def decide_provider(provider_id: str, payload: ProviderDecisionRequest, actor: U
     for member in members:
         note = f"\n\nGhi chú từ quản trị viên: {payload.note.strip()}" if payload.note.strip() else ""
         enqueue_email(db, idempotency_key=f"provider-decision:{provider.id}:{payload.action}:{member.id}:{int(now.timestamp())}",
-                      recipient=member, subject=f"Local Explorer AI: {subject}", body=f"Xin chào {member.display_name or ''},\n\n{body}{note}")
+                      recipient=member, subject=f"UrbanNexaAI: {subject}", body=f"Xin chào {member.display_name or ''},\n\n{body}{note}")
     _audit(db, actor, f"provider.{payload.action}", "provider", provider.id, {"old_status": old_status, "status": new_status, "note": payload.note.strip()})
     db.commit()
     return _provider_row(provider, len(members))

@@ -1,7 +1,7 @@
-/* Local Explorer AI: cache the app shell and public reference data only. */
-const SHELL_CACHE = 'local-explorer-shell-v1.1'
-const ASSET_CACHE = 'local-explorer-assets-v1.1'
-const CATALOG_CACHE = 'local-explorer-catalog-v1.1'
+/* UrbanNexaAI: cache the app shell and public reference data only. */
+const SHELL_CACHE = 'urbannexa-shell-v1.1'
+const ASSET_CACHE = 'urbannexa-assets-v1.1'
+const CATALOG_CACHE = 'urbannexa-catalog-v1.1'
 const CURRENT_CACHES = [SHELL_CACHE, ASSET_CACHE, CATALOG_CACHE]
 const APP_SHELL = ['/', '/offline.html', '/manifest.webmanifest', '/logo-icon.png', '/pwa-icon-192.png', '/apple-touch-icon.png']
 
@@ -12,7 +12,7 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(caches.keys().then((names) => Promise.all(
-    names.filter((name) => name.startsWith('local-explorer-') && !CURRENT_CACHES.includes(name))
+    names.filter((name) => (name.startsWith('urbannexa-') || name.startsWith('local-explorer-')) && !CURRENT_CACHES.includes(name))
       .map((name) => caches.delete(name)),
   )))
   self.clients.claim()
@@ -84,7 +84,7 @@ self.addEventListener('fetch', (event) => {
 self.addEventListener('push', (event) => {
   let payload = {}
   try { payload = event.data ? event.data.json() : {} } catch { /* show a generic booking update */ }
-  const title = typeof payload.title === 'string' ? payload.title : 'Local Explorer AI'
+  const title = typeof payload.title === 'string' ? payload.title : 'UrbanNexaAI'
   const options = {
     body: typeof payload.body === 'string' ? payload.body : 'Bạn có cập nhật về yêu cầu đặt chỗ.',
     icon: '/logo-icon.png',

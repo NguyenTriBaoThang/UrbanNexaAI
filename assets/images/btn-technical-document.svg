@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="440" height="72" viewBox="0 0 440 72" role="img" aria-labelledby="t d">
   <title id="t">Technical Documentation</title>
-  <desc id="d">Open the LocalExplorerAI documentation site: architecture, AI, API and demo.</desc>
+  <desc id="d">Open the UrbanNexaAI documentation portal: architecture, GeoAI, Smart Routing, AI Concierge, 3D Digital Twin, and API.</desc>
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#0b1220"/>

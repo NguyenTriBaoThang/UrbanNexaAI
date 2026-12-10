@@ -104,12 +104,12 @@ export function AppLayout() {
         <div className="header-inner">
           <NavLink to="/" className="brand-3d" onClick={() => setOpen(false)}>
             <div className="brand-gem-3d">
-              <img src="/logo-icon.png" alt="Local Explorer AI" className="brand-logo-img" />
+              <img src="/logo-icon.png" alt="UrbanNexaAI" className="brand-logo-img" />
               <div className="gem-glow" />
             </div>
             <div className="brand-text">
               <span className="brand-title">
-                Local Explorer <span className="brand-ai-chip">3D AI</span>
+                UrbanNexa<span className="brand-ai-chip">AI</span>
               </span>
               <span className="brand-tagline">{t('nav.tagline')}</span>
             </div>
@@ -369,8 +369,8 @@ export function AppLayout() {
           <div className="footer-top">
             <div className="footer-brand-col">
               <NavLink to="/" className="footer-brand-title">
-                <img src="/logo-icon.png" alt="Local Explorer AI" className="footer-logo-img" />
-                <span>Local Explorer AI</span>
+                <img src="/logo-icon.png" alt="UrbanNexaAI" className="footer-logo-img" />
+                <span>UrbanNexaAI</span>
               </NavLink>
               <p className="footer-desc">
                 {t('footer.desc')}

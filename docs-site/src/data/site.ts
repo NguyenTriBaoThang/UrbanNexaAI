@@ -1,4 +1,4 @@
-export const REPO_URL = 'https://github.com/NguyenTriBaoThang/LocalExplorerAI'
+export const REPO_URL = 'https://github.com/NguyenTriBaoThang/UrbanNexaAI'
 
 export type Status = 'implemented' | 'partial' | 'planned' | 'experimental' | 'verified'
 
@@ -18,7 +18,7 @@ export interface NavItem {
 }
 
 export const NAV: NavItem[] = [
-  { id: 'overview', label: 'Overview', path: '/', blurb: 'What LocalExplorerAI is and what it can do' },
+  { id: 'overview', label: 'Overview', path: '/', blurb: 'What UrbanNexaAI is and what it can do' },
   { id: 'architecture', label: 'Architecture', path: '/architecture', blurb: 'System diagram, data model, technical decisions, repository' },
   { id: 'concierge', label: 'AI Concierge', path: '/concierge', blurb: 'Natural-language constraint extraction & streaming trips' },
   { id: 'planning', label: 'Planning', path: '/planning', blurb: 'Planning pipeline, constraints, replanning & version restore' },

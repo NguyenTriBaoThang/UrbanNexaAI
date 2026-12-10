@@ -20,7 +20,7 @@ from app.services.auth_runtime import invalidate_user_state
 from app.services.integration_config import IntegrationSecretConfigurationError, decrypt_text, encrypt_text
 from app.services.session_service import bump_token_version, record_event
 
-ISSUER = "Local Explorer AI"
+ISSUER = "UrbanNexaAI"
 MAX_FAILURES = 5
 LOCK_WINDOW = timedelta(minutes=15)
 

@@ -15,7 +15,7 @@ from app.models.entities import User, Itinerary, ItineraryStop, POI, Experience,
 from app.auth import hash_password
 from app.services.account_tokens import issue_claim_token
 
-PROD_DOMAIN = "https://www.localexplorerai.site"
+PROD_DOMAIN = "https://www.urbannexa.ai"
 LOCAL_DOMAIN = "http://localhost:8080"
 
 SCHEDULE_TIMELINE = [
@@ -27,13 +27,14 @@ SCHEDULE_TIMELINE = [
 
 
 SHADOW_EMAIL_PREFIX = "zalo_"
-SHADOW_EMAIL_DOMAIN = "localexplorer.site"
+SHADOW_EMAIL_DOMAIN = "urbannexa.ai"
+LEGACY_SHADOW_EMAIL_DOMAINS = ("urbannexa.ai", "localexplorer.site")
 
 
 def is_shadow_email(email: str | None) -> bool:
     """Addresses reserved for the placeholder accounts the chat bot creates; nobody can register or log in as one."""
     value = (email or "").strip().lower()
-    return value.startswith(SHADOW_EMAIL_PREFIX) and value.endswith("@" + SHADOW_EMAIL_DOMAIN)
+    return value.startswith(SHADOW_EMAIL_PREFIX) and any(value.endswith("@" + domain) for domain in LEGACY_SHADOW_EMAIL_DOMAINS)
 
 
 class TicketService:

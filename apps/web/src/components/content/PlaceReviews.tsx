@@ -113,7 +113,7 @@ export function PlaceReviews({ poiId }: { poiId: string }) {
       <h2 id="pr-title" className="section-title-3d" style={{ fontSize: 22 }}>{title}</h2>
       <div className={`pr-grid${google ? '' : ' pr-grid-single'}`}>
         <div className="pr-card">
-          <h3 className="pr-card-title">{vi ? 'Du khách Local Explorer' : 'Local Explorer travelers'}</h3>
+          <h3 className="pr-card-title">{vi ? 'Du khách UrbanNexaAI' : 'UrbanNexaAI travelers'}</h3>
           <p className="pr-note">{vi ? 'Đánh giá được mở sau khi du khách tự đánh dấu lịch trình đã kết thúc; ứng dụng không xác minh GPS.' : 'Reviews open after a traveler marks an itinerary complete; the app does not verify visits by GPS.'}</p>
           <div className="pr-summary">
             <div className="pr-score">

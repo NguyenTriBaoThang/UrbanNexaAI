@@ -84,7 +84,7 @@ export function AuthPage({ register = false }: { register?: boolean }) {
         <div className="auth-brand-header">
           <Link to="/" className="auth-brand-logo">
             <div className="brand-gem-3d">
-              <img src="/logo-icon.png" alt="Local Explorer AI" className="brand-logo-img" />
+              <img src="/logo-icon.png" alt="UrbanNexaAI" className="brand-logo-img" />
               <div className="gem-glow" />
             </div>
           </Link>

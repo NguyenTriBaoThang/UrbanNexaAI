@@ -18,7 +18,7 @@ const MAP_STYLES = {
 }
 
 const CITY_CENTER: [number, number] = [106.7009, 10.7769]
-const BUILDING_LAYER_ID = 'local-explorer-hero-buildings-3d'
+const BUILDING_LAYER_ID = 'urbannexa-hero-buildings-3d'
 
 function addBuildingExtrusions(map: any): boolean {
   const style = map.getStyle?.()

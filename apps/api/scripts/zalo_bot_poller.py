@@ -15,7 +15,7 @@ POLL_TIMEOUT_SECONDS = 25
 GEMINI_KEY = os.getenv("GEMINI_API_KEY", "")
 CANDIDATE_MODELS = ["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-flash-latest"]
 
-PROD_WEB_DOMAIN = "https://www.localexplorerai.site"
+PROD_WEB_DOMAIN = "https://www.urbannexa.ai"
 
 CONFIRMATION_TRIGGERS = [
     "chốt", "chot", "ok", "oke", "okay", "đồng ý", "dong y", 
