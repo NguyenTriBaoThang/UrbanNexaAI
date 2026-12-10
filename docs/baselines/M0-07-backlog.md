@@ -47,7 +47,7 @@
 | `M0-06` | `P0` | Quy tắc Git | 01 Khảo sát & Git | M0 Coordinator (`@NguyenTriBaoThang`) | `M0-05` | `M0`, `P0` | **Đạt** (`BRANCHING.md`, `CODEOWNERS`, PR template) |
 | `M0-07` | `P0` | Quản trị backlog | 01 Khảo sát & Git | M0 Coordinator (`@NguyenTriBaoThang`) | `M0-06` | `M0`, `P0` | **Đạt** (`docs/baselines/M0-07-backlog.md`, Issue templates & sync script) |
 | `M0-08` | `P0` | Bảo toàn tài sản | 01 Khảo sát & Git | M0 SecOps (`@NguyenTriBaoThang`) | `M0-02` | `M0`, `P0` | **Đạt** (`LICENSE`, `NOTICE`, `M0-08-asset-manifest.md`, `secret_scan.py`) |
-| `M0-09` | `P0` | README mới | 02 Tài liệu & Thiết kế | M0 Docs (`@NguyenTriBaoThang`) | `M0-04`, `M0-05` | `M0`, `P0` | `Chưa làm` |
+| `M0-09` | `P0` | README mới | 02 Tài liệu & Thiết kế | M0 Docs (`@NguyenTriBaoThang`) | `M0-04`, `M0-05` | `M0`, `P0` | **Đạt** (`README.md` chuẩn hóa + gắn đủ logo, banner, 7 sơ đồ, link kiểm chứng) |
 | `M0-10` | `P0` | Technical Document | 02 Tài liệu & Thiết kế | M0 Architect (`@NguyenTriBaoThang`) | `M0-02`, `M0-04` | `M0`, `P0` | `Chưa làm` |
 | `M0-11` | `P0` | Sơ đồ kiến trúc | 02 Tài liệu & Thiết kế | M0 Architect (`@NguyenTriBaoThang`) | `M0-10` | `M0`, `P0`, `contract` | `Chưa làm` |
 | `M0-12` | `P0` | Đặc tả API | 02 Tài liệu & Thiết kế | M0 API Lead (`@NguyenTriBaoThang`) | `M0-11` | `M0`, `P0`, `contract` | `Chưa làm` |
