@@ -3,16 +3,16 @@ import { useSyncExternalStore } from 'react'
 // Initial theme is applied by the inline script in index.html (before first paint).
 export type Theme = 'light' | 'dark'
 
-const META_COLOR: Record<Theme, string> = { dark: '#06101E', light: '#F7F5F0' }
+const META_COLOR: Record<Theme, string> = { dark: '#06101E', light: '#FAF7F0' }
 
 export function getTheme(): Theme {
-  return document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'
+  return document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'
 }
 
 export function setTheme(theme: Theme) {
   document.documentElement.dataset.theme = theme
   try {
-    localStorage.setItem('theme', theme)
+    localStorage.setItem('urbannexa_theme', theme)
   } catch {
     // storage blocked (private mode) — theme still applies for this session
   }

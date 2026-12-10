@@ -15,7 +15,7 @@ import {
   Sun,
   Moon,
 } from 'lucide-react'
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth'
 import { logout } from '../api/client'
 import { setTheme, useTheme } from '../theme'
@@ -26,13 +26,16 @@ import { usePageViewTracking } from '../analytics'
 
 export function AppLayout() {
   const [open, setOpen] = useState(false)
+  const [moreOpen, setMoreOpen] = useState(false)
   const [userDropdown, setUserDropdown] = useState(false)
   const [isOnline, setIsOnline] = useState(() => typeof navigator === 'undefined' || navigator.onLine)
   const { user, loading, setUser } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
   const theme = useTheme()
-  const { t } = useTranslation()
+  const { t, locale } = useTranslation()
   const dropdownRef = useRef<HTMLDivElement>(null)
+  const moreRef = useRef<HTMLDivElement>(null)
   usePageViewTracking()
 
   useEffect(() => {
@@ -47,28 +50,50 @@ export function AppLayout() {
   }, [])
 
   const isStaff = user?.role === 'admin' || user?.role === 'provider'
-  // Staff browse the same public site as everyone else; chat and planner are traveler features. A Portal link leads back to work.
-  const links = loading ? [] : [
-    ...(isStaff ? [] : [{ to: '/chat', label: t('nav.chat') }]),
-    { to: '/places', label: t('nav.places') },
+  const primaryLinks = loading ? [] : [
     { to: '/explore', label: t('nav.explore') },
+    { to: '/places', label: t('nav.places') },
     { to: '/map-3d', label: t('nav.map3d') },
-    { to: '/modules', label: t('nav.modules') },
     { to: '/guides', label: t('nav.guides') },
+  ]
+  const moreLinks = loading ? [] : [
+    { to: '/modules', label: t('nav.modules') },
     { to: '/provider', label: t('nav.provider') },
     { to: '/about', label: t('nav.about') },
     ...(isStaff ? [{ to: user?.role === 'admin' ? '/admin' : '/provider-portal', label: user?.role === 'admin' ? t('nav.admin') : t('nav.providerPortal') }] : []),
   ]
+  const isMoreActive = ['/modules', '/m1-m5', '/provider', '/about', '/admin', '/provider-portal'].some(
+    (prefix) => location.pathname === prefix || location.pathname.startsWith(`${prefix}/`)
+  )
+  const moreLabel = locale === 'vi' ? 'Thêm' : 'More'
 
-  // Close dropdown on click outside
+  useEffect(() => {
+    setMoreOpen(false)
+    setOpen(false)
+  }, [location.pathname])
+
+  // Close dropdowns on click outside or Escape
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
         setUserDropdown(false)
       }
+      if (moreRef.current && !moreRef.current.contains(event.target as Node)) {
+        setMoreOpen(false)
+      }
+    }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setMoreOpen(false)
+        setUserDropdown(false)
+      }
     }
     document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
   }, [])
 
   const handleLogout = async () => {
@@ -95,33 +120,31 @@ export function AppLayout() {
     .toUpperCase()
 
   return (
-    <div className="app-frame-3d">
+    <div className="app-frame-3d" data-page={location.pathname === '/' ? 'home' : undefined}>
       <a href="#main-content" className="skip-to-content">
         {t('common.skipToContent')}
       </a>
       {!isOnline && <div role="status" aria-live="polite" style={{ position: 'sticky', top: 0, zIndex: 2000, padding: '8px 16px', textAlign: 'center', background: '#fff4d6', color: '#654a00', fontSize: 13 }}>
         {t('common.offlineBanner')}
       </div>}
-      {/* Floating Glass Navigation Header with Scroll Mask */}
+      {/* Compact Saigon Guidebook Navigation Header */}
       <div className="header-outer-sticky">
         <header className="site-header-3d">
         <div className="header-inner">
           <NavLink to="/" className="brand-3d" onClick={() => setOpen(false)}>
             <div className="brand-gem-3d">
               <img src="/logo-icon.png" alt="UrbanNexaAI" className="brand-logo-img" />
-              <div className="gem-glow" />
             </div>
             <div className="brand-text">
               <span className="brand-title">
                 UrbanNexa<span className="brand-ai-chip">AI</span>
               </span>
-              <span className="brand-tagline">{t('nav.tagline')}</span>
             </div>
           </NavLink>
 
-          {/* Desktop Navigation */}
+          {/* Desktop Navigation: 4 primary items + "Thêm" dropdown */}
           <nav className="desktop-nav-3d" aria-label="Main navigation">
-            {links.map((link) => (
+            {primaryLinks.map((link) => (
               <NavLink
                 key={link.to}
                 to={link.to}
@@ -132,20 +155,53 @@ export function AppLayout() {
                 {link.label}
               </NavLink>
             ))}
+
+            {moreLinks.length > 0 && (
+              <div className="nav-more-wrap" ref={moreRef}>
+                <button
+                  type="button"
+                  className={`nav-link-3d nav-more-trigger ${isMoreActive || moreOpen ? 'nav-link-active-3d' : ''}`}
+                  onClick={() => setMoreOpen((prev) => !prev)}
+                  aria-expanded={moreOpen}
+                  aria-haspopup="menu"
+                >
+                  <span>{moreLabel}</span>
+                  <ChevronDown size={14} className={`nav-more-chevron ${moreOpen ? 'chevron-rotated' : ''}`} />
+                </button>
+
+                {moreOpen && (
+                  <div className="nav-more-menu" role="menu" aria-label={moreLabel}>
+                    {moreLinks.map((link) => (
+                      <NavLink
+                        key={link.to}
+                        to={link.to}
+                        role="menuitem"
+                        onClick={() => setMoreOpen(false)}
+                        className={({ isActive }) =>
+                          isActive ? 'nav-more-item nav-more-item-active' : 'nav-more-item'
+                        }
+                      >
+                        {link.label}
+                      </NavLink>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </nav>
 
           {/* Header Action / User Menu Area */}
           <div className="header-actions-area">
-            {/* Quick CTA */}
+            {/* Quick CTA: AI Chat */}
             {!loading && (!user || user.role === 'traveler') && (
               <NavLink to="/chat" className="header-cta-3d">
+                <Sparkles size={14} />
                 <span>{t('nav.chat')}</span>
-                <Sparkles size={15} />
               </NavLink>
             )}
 
             {/* Language Switcher (VN / EN) */}
-            <LanguageSwitcher />
+            <LanguageSwitcher compact className="header-lang-desktop" />
 
             {/* User Account Menu */}
             {user ? (
@@ -282,7 +338,7 @@ export function AppLayout() {
                 <LanguageSwitcher />
               </div>
 
-              {links.map((link) => (
+              {primaryLinks.map((link) => (
                 <NavLink
                   key={link.to}
                   to={link.to}
@@ -294,6 +350,37 @@ export function AppLayout() {
                   {link.label}
                 </NavLink>
               ))}
+
+              {!loading && (!user || user.role === 'traveler') && (
+                <NavLink
+                  to="/chat"
+                  onClick={() => setOpen(false)}
+                  className={({ isActive }) =>
+                    isActive ? 'mobile-nav-item mobile-nav-active' : 'mobile-nav-item'
+                  }
+                >
+                  <Sparkles size={15} />
+                  <span>{t('nav.chat')}</span>
+                </NavLink>
+              )}
+
+              {moreLinks.length > 0 && (
+                <>
+                  <div className="mobile-nav-group-label">{moreLabel}</div>
+                  {moreLinks.map((link) => (
+                    <NavLink
+                      key={link.to}
+                      to={link.to}
+                      onClick={() => setOpen(false)}
+                      className={({ isActive }) =>
+                        isActive ? 'mobile-nav-item mobile-nav-active' : 'mobile-nav-item'
+                      }
+                    >
+                      {link.label}
+                    </NavLink>
+                  ))}
+                </>
+              )}
 
               <div className="mobile-nav-divider" />
 

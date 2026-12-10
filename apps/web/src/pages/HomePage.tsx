@@ -1,29 +1,146 @@
-import { useState, type FormEvent } from 'react'
-import {
-  ArrowRight,
-  ArrowUpRight,
-  Sparkles,
-  Compass,
-  CalendarCheck,
-  Navigation,
-  ShieldCheck,
-  Clock,
-  Coins,
-  MapPin,
-  Bot,
-  Layers,
-  Box,
-} from 'lucide-react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { ArrowRight, Compass, MapPin, Sparkles } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
-import { MapGL3DHero } from '../components/map/MapGL3DHero'
-import { TiltCard3D } from '../components/3d/TiltCard3D'
-import { useTranslation } from '../i18n'
+import { getPOIs } from '../api/client'
 import { HomeContentSections } from '../components/content/HomeContentSections'
+import { MapGL3DHero } from '../components/map/MapGL3DHero'
+import { useTranslation } from '../i18n'
+import type { POI } from '../types'
+
+const HERO_PRIMARY_IMAGE = '/images/saigon-sunset-hero.jpg'
+const HERO_SECONDARY_IMAGE = '/images/places/district1/way_472074784.jpg'
+const HERO_FALLBACK_IMAGE = '/banner.jpg'
+
+const FEATURED_PLACE_IDS = [
+  'sai-gon-cong-vien-ben-bach-dang',
+  'sai-gon-buu-dien-trung-tam-sai-gon',
+  'sai-gon-nha-tho-duc-ba-sai-gon',
+  'sai-gon-dinh-doc-lap',
+  'sai-gon-cho-ben-thanh',
+  'sai-gon-bao-tang-my-thuat-thanh-pho-ho-chi-minh',
+]
+
+// Exact records from the existing Saigon POI database used while /api/pois loads or if offline.
+const CATALOG_SEED_PLACES: Array<Pick<POI, 'id' | 'name' | 'category' | 'district' | 'image_urls'>> = [
+  {
+    id: 'sai-gon-cong-vien-ben-bach-dang',
+    name: 'Công viên Bến Bạch Đằng',
+    category: 'tham-quan',
+    district: 'Quận 1, TP.HCM',
+    image_urls: ['/images/places/district1/way_472074784.jpg'],
+  },
+  {
+    id: 'sai-gon-buu-dien-trung-tam-sai-gon',
+    name: 'Bưu điện Trung tâm Sài Gòn',
+    category: 'tham-quan',
+    district: 'Quận 1, TP.HCM',
+    image_urls: ['/images/places/district1/way_39514793.jpg'],
+  },
+  {
+    id: 'sai-gon-nha-tho-duc-ba-sai-gon',
+    name: 'Nhà thờ Đức Bà Sài Gòn',
+    category: 'tham-quan',
+    district: 'Quận 1, TP.HCM',
+    image_urls: ['/images/places/district1/way_801950766.jpg'],
+  },
+  {
+    id: 'sai-gon-dinh-doc-lap',
+    name: 'Dinh Độc Lập',
+    category: 'tham-quan',
+    district: 'Quận 1, TP.HCM',
+    image_urls: ['/images/places/district1/way_39598493.jpg'],
+  },
+  {
+    id: 'sai-gon-cho-ben-thanh',
+    name: 'Chợ Bến Thành',
+    category: 'tham-quan',
+    district: 'Quận 1, TP.HCM',
+    image_urls: ['/images/places/district1/way_39514795.jpg'],
+  },
+  {
+    id: 'sai-gon-bao-tang-my-thuat-thanh-pho-ho-chi-minh',
+    name: 'Bảo tàng Mỹ thuật Thành phố Hồ Chí Minh',
+    category: 'tham-quan',
+    district: 'Quận 1, TP.HCM',
+    image_urls: ['/images/places/district1/way_802157425.jpg'],
+  },
+]
+
+const CATEGORY_SLUG_MAP: Record<string, string> = {
+  heritage: 'culture',
+  local_life: 'tham-quan',
+  accommodation: 'cho-o',
+}
+
+function getVerifiedPlacePhoto(place: Pick<POI, 'image_urls' | 'details'>): string | null {
+  const localFromDetails = place.details?.images?.find(
+    (img) => img.local_url && img.local_url.startsWith('/images/places/')
+  )?.local_url
+  if (localFromDetails) return localFromDetails
+
+  const localFromUrls = place.image_urls?.find((url) => url.startsWith('/images/places/'))
+  if (localFromUrls) return localFromUrls
+
+  const detailPhoto = place.details?.images?.find((img) => img.local_url || img.url)
+  if (detailPhoto) return detailPhoto.local_url || detailPhoto.url || null
+
+  return place.image_urls?.[0] ?? null
+}
 
 export function HomePage() {
   const { t, locale } = useTranslation()
   const navigate = useNavigate()
+  const isVi = locale === 'vi'
+
   const [promptDraft, setPromptDraft] = useState('')
+  const [heroSrc, setHeroSrc] = useState(HERO_PRIMARY_IMAGE)
+  const [places, setPlaces] = useState<Array<Pick<POI, 'id' | 'name' | 'category' | 'district' | 'address' | 'image_urls' | 'details'>>>(
+    CATALOG_SEED_PLACES
+  )
+
+  useEffect(() => {
+    let active = true
+    getPOIs('citywide')
+      .then((rows) => {
+        if (!active || !Array.isArray(rows) || rows.length === 0) return
+        setPlaces(rows)
+      })
+      .catch(() => {
+        // Keep existing Saigon catalog seed places if API is unreachable
+      })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const featuredPlaces = useMemo(() => {
+    const withRealLocalPhoto = places.filter((place) => {
+      const photo = getVerifiedPlacePhoto(place)
+      return Boolean(photo && photo.startsWith('/images/places/'))
+    })
+    const pool = withRealLocalPhoto.length >= 6 ? withRealLocalPhoto : places.filter((p) => Boolean(getVerifiedPlacePhoto(p)))
+
+    const byId = new Map(pool.map((place) => [place.id, place]))
+    const picked: typeof pool = []
+    for (const id of FEATURED_PLACE_IDS) {
+      const match = byId.get(id)
+      if (match) picked.push(match)
+    }
+    for (const place of pool) {
+      if (picked.length >= 6) break
+      if (!picked.some((item) => item.id === place.id)) {
+        picked.push(place)
+      }
+    }
+    return picked.slice(0, 6)
+  }, [places])
+
+  const categoryLabel = (slug: string) => {
+    const normalized = CATEGORY_SLUG_MAP[slug] ?? slug
+    const key = `places.meta.${normalized}`
+    const translated = t(key)
+    return translated === key ? slug : translated
+  }
 
   const handlePromptSubmit = (event: FormEvent) => {
     event.preventDefault()
@@ -31,386 +148,174 @@ export function HomePage() {
     navigate(trimmed ? `/chat?prompt=${encodeURIComponent(trimmed)}` : '/chat')
   }
 
-  const quickMoods = [
-    t('home.chip1'),
-    t('home.chip2'),
-    t('home.chip3'),
-  ]
+  const quickSuggestions = isVi
+    ? ['Cà phê hẻm', 'Đi bộ ngắm kiến trúc', 'Hoàng hôn Bạch Đằng']
+    : ['Alley cafés', 'Architecture walk', 'Bạch Đằng sunset']
 
-  const pilotWards = ['Tân Định', 'Sài Gòn', 'Bến Thành', 'Cầu Ông Lãnh']
+  const promptPlaceholder = isVi
+    ? 'Mình có 3 tiếng ở trung tâm, nên đi đâu?'
+    : 'I have 3 hours downtown, where should I go?'
 
-  const categories = [
-    {
-      id: 'food',
-      name: t('home.catFood'),
-      icon: '🍜',
-      desc: t('home.catFoodDesc'),
-    },
-    {
-      id: 'handicraft',
-      name: t('home.catCraft'),
-      icon: '🎨',
-      desc: t('home.catCraftDesc'),
-    },
-    {
-      id: 'culture',
-      name: t('home.catCulture'),
-      icon: '🏛️',
-      desc: t('home.catCultureDesc'),
-    },
-    {
-      id: 'nature',
-      name: t('home.catNature'),
-      icon: '🌿',
-      desc: t('home.catNatureDesc'),
-    },
-  ]
-
-  const highlights = [
-    {
-      number: '01',
-      title: t('home.hl1Title'),
-      copy: t('home.hl1Copy'),
-      icon: CalendarCheck,
-    },
-    {
-      number: '02',
-      title: t('home.hl2Title'),
-      copy: t('home.hl2Copy'),
-      icon: Navigation,
-    },
-    {
-      number: '03',
-      title: t('home.hl3Title'),
-      copy: t('home.hl3Copy'),
-      icon: ShieldCheck,
-    },
-  ]
-
-  const curatedExperiences = [
-    {
-      title: locale === 'vi' ? 'Dinh Độc Lập & Dấu ấn Lịch sử' : 'Independence Palace & Heritage Tour',
-      district: locale === 'vi' ? 'Quận 1' : 'District 1',
-      category: t('explore.intentCulture'),
-      duration: `90 ${t('explore.minutes')}`,
-      price: locale === 'vi' ? '40.000₫' : '40,000 VND',
-      time: '08:00 - 16:30',
-      icon: '🏛️',
-      imageUrl: 'https://images.unsplash.com/photo-1583417319070-4a69db38a482?auto=format&fit=crop&w=800&q=80',
-    },
-    {
-      title: locale === 'vi' ? 'Bảo tàng Chứng tích Chiến tranh' : 'War Remnants Museum',
-      district: locale === 'vi' ? 'Quận 3' : 'District 3',
-      category: t('explore.intentCulture'),
-      duration: `90 ${t('explore.minutes')}`,
-      price: locale === 'vi' ? '40.000₫' : '40,000 VND',
-      time: '07:30 - 17:30',
-      icon: '🏛️',
-      imageUrl: 'https://images.unsplash.com/photo-1596401057633-54a8fe8ef647?auto=format&fit=crop&w=800&q=80',
-    },
-    {
-      title: locale === 'vi' ? 'Thuyền hoàng hôn Bến Bạch Đằng' : 'Saigon River Sunset Breeze',
-      district: locale === 'vi' ? 'Bến Bạch Đằng' : 'Bach Dang Pier',
-      category: t('explore.intentNature'),
-      duration: `75 ${t('explore.minutes')}`,
-      price: locale === 'vi' ? '150.000₫' : '150,000 VND',
-      time: '16:30 - 18:00',
-      icon: '⛵',
-      imageUrl: 'https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?auto=format&fit=crop&w=800&q=80',
-    },
-    {
-      title: locale === 'vi' ? 'Bàn Xoay Gốm Mộc Sài Gòn' : 'Saigon Artisan Ceramic Wheel',
-      district: locale === 'vi' ? 'Quận 3' : 'District 3',
-      category: t('explore.intentCraft'),
-      duration: `90 ${t('explore.minutes')}`,
-      price: locale === 'vi' ? '180.000₫' : '180,000 VND',
-      time: '10:00 - 11:30',
-      icon: '🏺',
-      imageUrl: 'https://images.unsplash.com/photo-1565193566173-7a0ee3dbe261?auto=format&fit=crop&w=800&q=80',
-    },
-  ]
+  const promptButtonLabel = isVi ? 'Gợi ý lịch trình' : 'Suggest itinerary'
 
   return (
-    <div className="home-container-3d">
-      {/* Hero Section */}
-      <section className="home-hero-3d">
-        <div className="hero-content-col">
-          <div className="hero-badge-wrap">
-            <span className="hero-badge-glow" />
-            <span className="hero-badge-text">
-              <Compass size={14} className="text-emerald animate-spin-slow" />
-              {t('home.badge')}
-            </span>
-          </div>
+    <div className="saigon-home">
+      {/* 1. Wide Saigon Riverside Sunset Hero */}
+      <section className="saigon-hero" aria-labelledby="saigon-hero-heading">
+        <img
+          src={heroSrc}
+          alt={isVi ? 'Hoàng hôn ven sông Sài Gòn nhìn về trung tâm và Bến Bạch Đằng' : 'Saigon riverside sunset skyline'}
+          className="saigon-hero-photo"
+          loading="eager"
+          onError={() => {
+            setHeroSrc((prev) => (prev === HERO_PRIMARY_IMAGE ? HERO_SECONDARY_IMAGE : HERO_FALLBACK_IMAGE))
+          }}
+        />
+        <div className="saigon-hero-gradient" />
 
-          <h1 className="hero-heading-3d">
-            {t('home.heading1')} <br />
-            <span className="gradient-text-emerald">{t('home.headingHighlight')}</span> <span className="nowrap">{t('home.heading2')}</span>
+        <div className="saigon-hero-content">
+          <span className="saigon-hero-kicker">
+            <Compass size={14} aria-hidden="true" />
+            <span>{isVi ? 'Cẩm nang khám phá Sài Gòn' : 'Saigon City Guide'}</span>
+          </span>
+
+          <h1 id="saigon-hero-heading" className="saigon-hero-title">
+            {isVi ? 'Hôm nay, mình đi đâu ở Sài Gòn?' : 'Where should we explore in Saigon today?'}
           </h1>
 
-          <p className="hero-description-3d">
-            {t('home.desc')}
+          <p className="saigon-hero-desc">
+            {isVi
+              ? 'Từ cà phê trong hẻm đến chuyến dạo ven sông, tìm một hành trình vừa với thời gian và ngân sách của bạn.'
+              : 'From hidden alley cafés to riverside evening strolls, find an itinerary that fits your time and budget.'}
           </p>
 
-          <form className="hero-ai-prompt-bar" onSubmit={handlePromptSubmit} aria-label={t('home.promptSubmit')}>
+          <form
+            className="hero-ai-prompt-bar"
+            onSubmit={handlePromptSubmit}
+            aria-label={promptButtonLabel}
+          >
             <input
               type="text"
               className="hero-ai-prompt-input"
               value={promptDraft}
               onChange={(e) => setPromptDraft(e.target.value)}
-              placeholder={t('home.promptPlaceholder')}
-              aria-label={t('home.promptPlaceholder')}
+              placeholder={promptPlaceholder}
+              aria-label={promptPlaceholder}
             />
-            <button type="submit" className="btn-primary-3d" style={{ minHeight: 44, padding: '0 18px' }}>
-              <Sparkles size={16} />
-              <span>{t('home.promptSubmit')}</span>
+            <button type="submit" className="saigon-hero-submit">
+              <Sparkles size={16} aria-hidden="true" />
+              <span>{promptButtonLabel}</span>
             </button>
           </form>
 
-          <div className="hero-quick-chips">
-            {quickMoods.map((chip) => (
+          <div className="saigon-quick-chips" role="group" aria-label={isVi ? 'Gợi ý nhanh' : 'Quick ideas'}>
+            {quickSuggestions.map((idea) => (
               <button
-                key={chip}
+                key={idea}
                 type="button"
-                className="hero-quick-chip"
-                onClick={() => navigate(`/chat?prompt=${encodeURIComponent(chip)}`)}
+                className="saigon-quick-chip"
+                onClick={() => navigate(`/chat?prompt=${encodeURIComponent(idea)}`)}
               >
-                {chip}
+                {idea}
               </button>
             ))}
           </div>
+        </div>
+      </section>
 
-          <div className="hero-cta-group">
-            <Link className="btn-primary-3d" to="/chat">
-              <Bot size={18} />
-              <span>{t('home.ctaChat')}</span>
-            </Link>
-            <Link className="btn-secondary-3d" to="/explore">
-              <span>{t('home.ctaExplore')}</span>
-              <ArrowUpRight size={17} />
-            </Link>
+      {/* 2. Place Discovery: "Một vòng Sài Gòn" */}
+      <section className="saigon-section" aria-labelledby="around-saigon-heading">
+        <div className="saigon-section-head">
+          <div>
+            <span className="saigon-eyebrow">
+              {isVi ? 'Điểm đến tiêu biểu' : 'Featured places'}
+            </span>
+            <h2 id="around-saigon-heading" className="saigon-section-title">
+              {isVi ? 'Một vòng Sài Gòn' : 'Around Saigon'}
+            </h2>
           </div>
 
-          <div className="hero-features-strip">
-            <div className="feature-pill">
-              <Sparkles size={14} className="text-amber" />
-              <span>{locale === 'vi' ? 'Planner Heuristic 0ms' : '0ms Heuristic Solver'}</span>
-            </div>
-            <div className="feature-pill">
-              <Clock size={14} className="text-emerald" />
-              <span>{t('home.slotRealtime')}</span>
-            </div>
-            <div className="feature-pill">
-              <Coins size={14} className="text-cyan" />
-              <span>{t('home.budgetOptimized')}</span>
-            </div>
+          <Link to="/places" className="saigon-section-link">
+            <span>{isVi ? 'Xem tất cả địa điểm' : 'View all places'}</span>
+            <ArrowRight size={16} aria-hidden="true" />
+          </Link>
+        </div>
+
+        <div className="saigon-places-grid">
+          {featuredPlaces.map((place) => {
+            const photoUrl = getVerifiedPlacePhoto(place)
+            const area = place.district || place.address
+            return (
+              <Link
+                key={place.id}
+                to={`/places/${encodeURIComponent(place.id)}`}
+                className="saigon-place-card"
+              >
+                <div className="saigon-place-media">
+                  {photoUrl && (
+                    <img
+                      src={photoUrl}
+                      alt={place.name}
+                      loading="lazy"
+                      className="saigon-place-img"
+                    />
+                  )}
+                </div>
+
+                <div className="saigon-place-body">
+                  {place.category && (
+                    <span className="saigon-place-category">
+                      {categoryLabel(place.category)}
+                    </span>
+                  )}
+
+                  <h3 className="saigon-place-name">{place.name}</h3>
+
+                  {area && (
+                    <div className="saigon-place-area">
+                      <MapPin size={14} aria-hidden="true" />
+                      <span>{area}</span>
+                    </div>
+                  )}
+                </div>
+              </Link>
+            )
+          })}
+        </div>
+      </section>
+
+      {/* 3. Full-Width Interactive Map: "Khám phá trên bản đồ" */}
+      <section className="saigon-section" aria-labelledby="saigon-map-heading">
+        <div className="saigon-section-head">
+          <div>
+            <span className="saigon-eyebrow">
+              {isVi ? 'Bản đồ tương tác' : 'Interactive map'}
+            </span>
+            <h2 id="saigon-map-heading" className="saigon-section-title">
+              {isVi ? 'Khám phá trên bản đồ' : 'Explore on the map'}
+            </h2>
+            <p className="saigon-section-sub">
+              {isVi
+                ? 'Quan sát trực quan đường phố, vị trí các điểm trải nghiệm và xoay góc nhìn khu trung tâm Sài Gòn.'
+                : 'Browse central streets, inspect experience markers, and explore downtown Saigon interactively.'}
+            </p>
+          </div>
+
+          <div className="saigon-map-actions">
+            <Link to="/map-3d" className="saigon-section-link">
+              <span>{isVi ? 'Mở Bản đồ 3D' : 'Open 3D Map'}</span>
+              <ArrowRight size={16} aria-hidden="true" />
+            </Link>
           </div>
         </div>
 
-        {/* Real Goong GL city map with 3D camera and extruded building footprints */}
-        <div className="hero-visual-col">
+        <div className="saigon-map-frame">
           <MapGL3DHero />
         </div>
       </section>
 
-      {/* UrbanNexaAI Tourism x GeoAI Visual Banner Showcase */}
-      <section className="brand-banner-showcase" aria-label={t('home.bannerTitle')}>
-        <div className="brand-banner-media">
-          <img src="/banner.jpg" alt="UrbanNexaAI — Intelligent GeoAI Platform" loading="eager" />
-        </div>
-        <div className="brand-banner-body">
-          <span className="section-eyebrow" style={{ color: '#34d399' }}>
-            {t('home.bannerEyebrow')}
-          </span>
-          <h2 style={{ fontSize: 'clamp(1.35rem, 2.2vw, 1.85rem)', fontWeight: 800, lineHeight: 1.2, margin: 0 }}>
-            {t('home.bannerTitle')}
-          </h2>
-          <p style={{ color: '#cbd5e1', fontSize: '0.92rem', margin: 0 }}>
-            {t('home.bannerDesc')}
-          </p>
-          <div className="pilot-ward-strip">
-            <span style={{ fontSize: '12px', color: '#94a3b8', alignSelf: 'center', fontWeight: 600 }}>
-              {t('home.pilotLabel')}
-            </span>
-            {pilotWards.map((ward) => (
-              <span key={ward} className="pilot-ward-pill">
-                <MapPin size={12} /> {ward}
-              </span>
-            ))}
-          </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 4 }}>
-            <Link to="/modules" className="ui-btn ui-btn-primary ui-btn-sm">
-              <Layers size={15} />
-              <span>{t('home.bannerCtaHub')}</span>
-            </Link>
-            <Link to="/map-3d" className="ui-btn ui-btn-secondary ui-btn-sm" style={{ background: 'rgba(15,39,71,0.75)', color: '#f1f5f9', borderColor: 'rgba(52,211,153,0.35)' }}>
-              <Box size={15} />
-              <span>{t('home.bannerCtaMap')}</span>
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      {/* Banners, collections and guides published from the admin portal */}
+      {/* Admin-published collections and guides (renders when content exists) */}
       <HomeContentSections />
-
-      {/* Quick Vibe Categories */}
-      <section className="vibe-section-3d">
-        <div className="section-header-center">
-          <span className="section-eyebrow">
-            {t('home.curatedVibesEyebrow')}
-          </span>
-          <h2 className="section-title-3d">{t('home.categoriesTitle')}</h2>
-          <p className="section-subtitle-3d">
-            {t('home.curatedVibesSub')}
-          </p>
-        </div>
-
-        <div className="vibe-grid-3d">
-          {categories.map((cat) => (
-            <Link to={`/explore?intent=${cat.id}`} key={cat.id} className="vibe-card-link">
-              <TiltCard3D maxTilt={10} className="vibe-card-3d">
-                <div className="vibe-icon-wrap">
-                  <span className="vibe-emoji">{cat.icon}</span>
-                </div>
-                <h3 className="vibe-title">{cat.name}</h3>
-                <p className="vibe-desc">{cat.desc}</p>
-                <div className="vibe-action">
-                  <span>{t('home.exploreNow')}</span>
-                  <ArrowRight size={15} />
-                </div>
-              </TiltCard3D>
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      {/* Curated Experiences Showcase */}
-      <section className="showcase-section-3d">
-        <div className="section-header-split">
-          <div>
-            <span className="section-eyebrow">
-              {t('home.featuredPicksEyebrow')}
-            </span>
-            <h2 className="section-title-3d">{t('home.curatedTitle')}</h2>
-            <p style={{ color: 'var(--text-muted)', fontSize: '13.5px', marginTop: '4px' }}>
-              {t('home.curatedSubtitle')}
-            </p>
-          </div>
-          <div className="home-showcase-links">
-            <Link to="/places" className="view-all-link">
-              <span>{t('home.browsePlaces')}</span>
-              <ArrowRight size={16} />
-            </Link>
-            <Link to="/map-3d" className="view-all-link">
-              <span>{t('home.map3dNav')}</span>
-              <ArrowRight size={16} />
-            </Link>
-            <Link to="/explore" className="view-all-link">
-              <span>{t('home.viewAll')}</span>
-              <ArrowRight size={16} />
-            </Link>
-          </div>
-        </div>
-
-        <div className="showcase-grid-3d">
-          {curatedExperiences.map((item, idx) => (
-            <Link to="/explore" key={idx} className="showcase-card-link">
-              <TiltCard3D maxTilt={6} className="showcase-card-3d">
-                <div className="showcase-photo-box">
-                  <img src={item.imageUrl} alt={item.title} className="showcase-photo-img" loading="lazy" />
-                  <div className="showcase-photo-gradient" />
-                  <div className="showcase-top-badges">
-                    <span className="showcase-tag">
-                      <span>{item.icon}</span> {item.category}
-                    </span>
-                    <span className="showcase-action-circle">
-                      <ArrowUpRight size={14} />
-                    </span>
-                  </div>
-                  <div className="showcase-bottom-badges">
-                    <span className="showcase-district-badge">
-                      <MapPin size={11} /> {item.district}
-                    </span>
-                    <span className="showcase-price-badge">{item.price}</span>
-                  </div>
-                </div>
-                <div className="showcase-body">
-                  <h3 className="showcase-title">{item.title}</h3>
-                  <div className="showcase-footer">
-                    <div className="showcase-meta">
-                      <Clock size={12} className="text-amber" />
-                      <span>{item.duration}</span>
-                    </div>
-                    <div className="slot-badge">
-                      <span className="slot-dot" />
-                      <span>{item.time}</span>
-                    </div>
-                  </div>
-                </div>
-              </TiltCard3D>
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      {/* Core Philosophy & Comparison */}
-      <section className="philosophy-section-3d">
-        <div className="philosophy-card-main">
-          <div className="section-header-center">
-            <span className="section-eyebrow">
-              {locale === 'vi' ? 'VÌ SAO CHỌN URBANNEXAAI?' : 'SMART CITY ADVANTAGE'}
-            </span>
-            <h2 className="section-title-3d">{t('home.whyTitle')}</h2>
-            <p className="section-subtitle-3d">
-              {t('home.noOvercrowding')}
-            </p>
-          </div>
-
-          <div className="highlights-grid-3d">
-            {highlights.map((item) => {
-              const Icon = item.icon
-              return (
-                <TiltCard3D key={item.number} maxTilt={6} className="highlight-box-3d">
-                  <div className="highlight-icon-pill">
-                    <Icon size={24} className="text-emerald" />
-                  </div>
-                  <span className="highlight-num">{item.number}</span>
-                  <h3 className="highlight-title">{item.title}</h3>
-                  <p className="highlight-copy">{item.copy}</p>
-                </TiltCard3D>
-              )
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* Closing CTA */}
-      <section className="cta-banner-3d">
-        <div className="cta-banner-glow" />
-        <div className="cta-banner-inner">
-          <div className="cta-text-side">
-            <span className="section-eyebrow text-emerald-300">
-              {t('home.saigonCalling')}
-            </span>
-            <h2 className="cta-heading-3d">
-              {t('home.ctaBannerTitle')}
-            </h2>
-            <p className="cta-sub-3d">
-              {t('home.ctaBannerDesc')}
-            </p>
-          </div>
-          <div className="cta-action-side">
-            <Link to="/planner" className="btn-cta-hero">
-              <span>{t('home.ctaBannerBtn')}</span>
-              <ArrowRight size={20} />
-            </Link>
-            <span className="cta-guarantee">
-              {t('home.freeSimulatedSub')}
-            </span>
-          </div>
-        </div>
-      </section>
     </div>
   )
 }

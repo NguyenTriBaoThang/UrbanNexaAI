@@ -82,9 +82,9 @@ export function MapGL3DHero() {
   const [loaded, setLoaded] = useState(false)
   const [hasExtrusions, setHasExtrusions] = useState(false)
   const [mapError, setMapError] = useState(false)
-  const [styleMode, setStyleMode] = useState<'night' | 'day'>('night')
   const { t, locale } = useTranslation()
   const theme = useTheme()
+  const [styleMode, setStyleMode] = useState<'night' | 'day'>(() => (theme === 'light' ? 'day' : 'night'))
   const isVi = locale === 'vi'
 
   useEffect(() => {

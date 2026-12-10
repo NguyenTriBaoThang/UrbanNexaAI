@@ -1,0 +1,839 @@
+/* -------------------------------------------------------------------------- */
+/* Modern Saigon Editorial Travel Guide Theme (HomePage & Compact Navbar)     */
+/* Palette: Cream #FAF7F0 · Deep Pine #173A33 · Jade #08705C · Clay #B95132   */
+/* -------------------------------------------------------------------------- */
+
+:root[data-theme='light'] {
+  --sg-bg: #FAF7F0;
+  --sg-surface: #FFFFFF;
+  --sg-surface-soft: #F3EFE4;
+  --sg-header-bg: rgba(250, 247, 240, 0.92);
+  --sg-ink: #173A33;
+  --sg-ink-secondary: #35544D;
+  --sg-ink-muted: #5C766F;
+  --sg-primary: #08705C;
+  --sg-primary-hover: #065949;
+  --sg-accent: #B95132;
+  --sg-accent-bg: rgba(185, 81, 50, 0.11);
+  --sg-border: rgba(23, 58, 51, 0.12);
+  --sg-border-strong: rgba(23, 58, 51, 0.22);
+  --sg-shadow-card: 0 12px 30px -18px rgba(23, 58, 51, 0.18);
+  --sg-shadow-card-hover: 0 20px 38px -18px rgba(23, 58, 51, 0.26);
+}
+
+:root[data-theme='dark'] {
+  --sg-bg: #0D1E1A;
+  --sg-surface: #132924;
+  --sg-surface-soft: #19352E;
+  --sg-header-bg: rgba(13, 30, 26, 0.9);
+  --sg-ink: #F5F2EA;
+  --sg-ink-secondary: #C8D7D2;
+  --sg-ink-muted: #93ACA5;
+  --sg-primary: #0D8A72;
+  --sg-primary-hover: #0FA084;
+  --sg-accent: #E27D5F;
+  --sg-accent-bg: rgba(226, 125, 95, 0.15);
+  --sg-border: rgba(245, 242, 234, 0.12);
+  --sg-border-strong: rgba(245, 242, 234, 0.24);
+  --sg-shadow-card: 0 16px 34px -18px rgba(0, 0, 0, 0.55);
+  --sg-shadow-card-hover: 0 22px 42px -18px rgba(0, 0, 0, 0.7);
+}
+
+/* Apply warm cream #FAF7F0 and deep green #173A33 on the homepage shell */
+:root[data-theme='light'] body:has(.app-frame-3d[data-page='home']),
+.app-frame-3d[data-page='home'] {
+  background-color: var(--sg-bg);
+  background-image: none;
+  color: var(--sg-ink);
+  font-family: 'Be Vietnam Pro', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+.app-frame-3d[data-page='home']::before,
+.app-frame-3d[data-page='home']::after {
+  display: none !important;
+}
+
+/* Harmonize MapBot floating launcher with #08705C jade palette */
+.mapbot-launcher {
+  background: #08705C !important;
+}
+
+.mapbot-launcher:hover {
+  background: #065949 !important;
+}
+
+/* -------------------------------------------------------------------------- */
+/* 1. Compact Editorial Navigation Bar                                        */
+/* -------------------------------------------------------------------------- */
+:root[data-theme='light'] .header-outer-sticky,
+.app-frame-3d[data-page='home'] .header-outer-sticky {
+  padding: 10px 0 8px;
+  background: linear-gradient(180deg, var(--sg-bg) 74%, rgba(250, 247, 240, 0) 100%);
+}
+
+:root[data-theme='dark'] .app-frame-3d[data-page='home'] .header-outer-sticky {
+  background: linear-gradient(180deg, var(--sg-bg) 74%, rgba(13, 30, 26, 0) 100%);
+}
+
+:root[data-theme='light'] .site-header-3d,
+.app-frame-3d[data-page='home'] .site-header-3d {
+  width: min(1320px, calc(100% - 32px));
+  border-radius: 14px;
+  background: var(--sg-header-bg);
+  border: 1px solid var(--sg-border);
+  box-shadow: 0 10px 26px -18px rgba(23, 58, 51, 0.22);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+:root[data-theme='light'] .header-inner,
+.app-frame-3d[data-page='home'] .header-inner {
+  height: 58px;
+  padding: 0 14px 0 16px;
+  gap: 12px;
+}
+
+:root[data-theme='light'] .brand-gem-3d,
+.app-frame-3d[data-page='home'] .brand-gem-3d {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: rgba(8, 112, 92, 0.09);
+  border: 1px solid rgba(8, 112, 92, 0.22);
+  box-shadow: none;
+}
+
+:root[data-theme='light'] .brand-3d:hover .brand-gem-3d,
+.app-frame-3d[data-page='home'] .brand-3d:hover .brand-gem-3d {
+  transform: none;
+  box-shadow: none;
+}
+
+:root[data-theme='light'] .brand-title,
+.app-frame-3d[data-page='home'] .brand-title {
+  color: var(--sg-ink);
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  gap: 4px;
+}
+
+:root[data-theme='light'] .brand-ai-chip,
+.app-frame-3d[data-page='home'] .brand-ai-chip {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: rgba(8, 112, 92, 0.12);
+  color: var(--sg-primary);
+}
+
+:root[data-theme='light'] .nav-link-3d,
+.app-frame-3d[data-page='home'] .nav-link-3d {
+  color: var(--sg-ink-secondary);
+  font-size: 14px;
+  font-weight: 600;
+  padding: 7px 12px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+}
+
+:root[data-theme='light'] .nav-link-3d:hover,
+.app-frame-3d[data-page='home'] .nav-link-3d:hover {
+  color: var(--sg-ink);
+  background: rgba(8, 112, 92, 0.07);
+}
+
+:root[data-theme='light'] .nav-link-active-3d,
+.app-frame-3d[data-page='home'] .nav-link-active-3d {
+  color: var(--sg-primary);
+  background: rgba(8, 112, 92, 0.11);
+  border-color: rgba(8, 112, 92, 0.22);
+  box-shadow: none;
+}
+
+/* "Thêm" dropdown menu */
+.nav-more-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.nav-more-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+
+.nav-more-chevron {
+  transition: transform 160ms ease;
+}
+
+.nav-more-chevron.chevron-rotated {
+  transform: rotate(180deg);
+}
+
+.nav-more-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 1200;
+  min-width: 196px;
+  padding: 6px;
+  border-radius: 12px;
+  background: var(--sg-surface, var(--bg-surface-elevated));
+  border: 1px solid var(--sg-border, var(--border-subtle));
+  box-shadow: 0 18px 36px -14px rgba(23, 58, 51, 0.24);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.nav-more-item {
+  display: flex;
+  align-items: center;
+  padding: 9px 12px;
+  border-radius: 9px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--sg-ink, var(--text-main));
+  text-decoration: none;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.nav-more-item:hover {
+  background: rgba(8, 112, 92, 0.08);
+  color: var(--sg-primary, var(--emerald));
+}
+
+.nav-more-item-active {
+  background: rgba(8, 112, 92, 0.12);
+  color: var(--sg-primary, var(--emerald));
+}
+
+.mobile-nav-group-label {
+  padding: 10px 14px 4px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--sg-accent, var(--text-muted));
+}
+
+/* Header right actions */
+:root[data-theme='light'] .header-cta-3d,
+.app-frame-3d[data-page='home'] .header-cta-3d {
+  min-height: 38px;
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 12px;
+  background: var(--sg-primary);
+  color: #FFFFFF;
+  font-size: 13.5px;
+  font-weight: 600;
+  gap: 6px;
+  box-shadow: none;
+}
+
+:root[data-theme='light'] .header-cta-3d:hover,
+.app-frame-3d[data-page='home'] .header-cta-3d:hover {
+  background: var(--sg-primary-hover);
+  color: #FFFFFF;
+  box-shadow: 0 6px 16px -6px rgba(8, 112, 92, 0.45);
+}
+
+:root[data-theme='light'] .btn-login-ghost,
+.app-frame-3d[data-page='home'] .btn-login-ghost {
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid var(--sg-border);
+  background: transparent;
+  color: var(--sg-ink);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+:root[data-theme='light'] .btn-login-ghost:hover,
+.app-frame-3d[data-page='home'] .btn-login-ghost:hover {
+  background: rgba(8, 112, 92, 0.07);
+  border-color: var(--sg-border-strong);
+}
+
+:root[data-theme='light'] .theme-toggle-3d,
+:root[data-theme='light'] .menu-toggle-3d,
+.app-frame-3d[data-page='home'] .theme-toggle-3d,
+.app-frame-3d[data-page='home'] .menu-toggle-3d {
+  width: 38px;
+  height: 38px;
+  min-width: 38px;
+  min-height: 38px;
+  border-radius: 12px;
+  border: 1px solid var(--sg-border);
+  background: transparent;
+  color: var(--sg-ink);
+}
+
+:root[data-theme='light'] .locale-switcher-3d,
+.app-frame-3d[data-page='home'] .locale-switcher-3d {
+  min-height: 38px;
+  height: 38px;
+  border-radius: 12px;
+  border: 1px solid var(--sg-border);
+  background: transparent;
+  padding: 0 8px;
+}
+
+/* -------------------------------------------------------------------------- */
+/* 2. Homepage Editorial Layout & Wide Saigon Sunset Hero                     */
+/* -------------------------------------------------------------------------- */
+.saigon-home {
+  width: 100%;
+  padding: 6px 0 40px;
+  color: var(--sg-ink);
+}
+
+.saigon-shell {
+  width: min(1320px, calc(100% - 32px));
+  margin: 0 auto;
+}
+
+.saigon-hero {
+  position: relative;
+  width: min(1320px, calc(100% - 32px));
+  margin: 4px auto 56px;
+  min-height: 520px;
+  border-radius: 16px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  background: #122823;
+  box-shadow: 0 20px 44px -24px rgba(23, 58, 51, 0.34);
+}
+
+.saigon-hero-photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* Anchor Bitexco & glowing river/canal lights on the right half */
+  object-position: 78% 52%;
+  display: block;
+}
+
+.saigon-hero-gradient {
+  position: absolute;
+  inset: 0;
+  /* Gentle dark gradient on the left for crisp typography, open on the right */
+  background: linear-gradient(
+    92deg,
+    rgba(13, 33, 28, 0.88) 0%,
+    rgba(13, 33, 28, 0.72) 42%,
+    rgba(13, 33, 28, 0.24) 72%,
+    rgba(13, 33, 28, 0.06) 100%
+  );
+  pointer-events: none;
+}
+
+.saigon-hero-content {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 650px;
+  padding: 48px 48px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.saigon-hero-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 14px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  background: rgba(250, 247, 240, 0.14);
+  border: 1px solid rgba(250, 247, 240, 0.26);
+  backdrop-filter: blur(8px);
+  color: #FAF7F0;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.saigon-hero-kicker svg {
+  color: #F3A68E;
+}
+
+.saigon-hero-title {
+  margin: 0 0 14px;
+  font-family: 'Be Vietnam Pro', system-ui, sans-serif;
+  font-size: clamp(2rem, 3.7vw, 3.15rem);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  color: #FAF7F0;
+  text-wrap: balance;
+}
+
+.saigon-hero-desc {
+  margin: 0 0 26px;
+  max-width: 540px;
+  font-size: clamp(0.98rem, 1.25vw, 1.08rem);
+  line-height: 1.65;
+  font-weight: 400;
+  color: rgba(250, 247, 240, 0.9);
+}
+
+/* Light-colored prompt bar inside hero */
+:root .saigon-hero .hero-ai-prompt-bar {
+  width: 100%;
+  max-width: 580px;
+  margin: 0 0 16px;
+  padding: 6px;
+  border-radius: 14px;
+  background: #FAF7F0;
+  border: 1px solid rgba(250, 247, 240, 0.95);
+  box-shadow: 0 16px 36px -12px rgba(9, 24, 20, 0.38);
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+}
+
+:root .saigon-hero .hero-ai-prompt-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 46px;
+  height: 46px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #173A33;
+  font-family: 'Be Vietnam Pro', system-ui, sans-serif;
+  font-size: 15px;
+  font-weight: 500;
+  outline: none;
+}
+
+:root .saigon-hero .hero-ai-prompt-input::placeholder {
+  color: #5C766F;
+  font-weight: 400;
+}
+
+.saigon-hero-submit {
+  flex-shrink: 0;
+  min-height: 46px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 12px;
+  background: #08705C;
+  color: #FFFFFF;
+  font-family: 'Be Vietnam Pro', system-ui, sans-serif;
+  font-size: 14.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: background-color 160ms ease, transform 160ms ease;
+}
+
+.saigon-hero-submit:hover {
+  background: #065949;
+  transform: translateY(-1px);
+}
+
+.saigon-hero-submit:focus-visible {
+  outline: 2px solid #173A33;
+  outline-offset: 2px;
+}
+
+/* 3 quick suggestion chips */
+.saigon-quick-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+}
+
+.saigon-quick-chip {
+  min-height: 38px;
+  padding: 7px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(250, 247, 240, 0.34);
+  background: rgba(250, 247, 240, 0.15);
+  backdrop-filter: blur(8px);
+  color: #FAF7F0;
+  font-family: 'Be Vietnam Pro', system-ui, sans-serif;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, transform 150ms ease;
+}
+
+.saigon-quick-chip:hover {
+  background: rgba(250, 247, 240, 0.28);
+  border-color: rgba(250, 247, 240, 0.6);
+  transform: translateY(-1px);
+}
+
+/* -------------------------------------------------------------------------- */
+/* 3. Section: "Một vòng Sài Gòn" (3 cards/row desktop, 1 col mobile)         */
+/* -------------------------------------------------------------------------- */
+.saigon-section {
+  width: min(1320px, calc(100% - 32px));
+  margin: 0 auto 64px;
+}
+
+.saigon-section-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.saigon-eyebrow {
+  display: inline-block;
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--sg-accent);
+}
+
+.saigon-section-title {
+  margin: 0;
+  font-family: 'Be Vietnam Pro', system-ui, sans-serif;
+  font-size: clamp(1.55rem, 2.5vw, 2.15rem);
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: var(--sg-ink);
+}
+
+.saigon-section-sub {
+  margin: 6px 0 0;
+  max-width: 600px;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--sg-ink-secondary);
+}
+
+.saigon-section-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--sg-border);
+  background: var(--sg-surface);
+  color: var(--sg-primary);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: border-color 160ms ease, background-color 160ms ease, transform 160ms ease;
+}
+
+.saigon-section-link:hover {
+  border-color: var(--sg-primary);
+  background: rgba(8, 112, 92, 0.06);
+  transform: translateY(-1px);
+}
+
+.saigon-places-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.saigon-place-card {
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--sg-surface);
+  border: 1px solid var(--sg-border);
+  box-shadow: var(--sg-shadow-card);
+  text-decoration: none;
+  color: inherit;
+  transition: transform 200ms ease, box-shadow 200ms ease, border-color 200ms ease;
+}
+
+.saigon-place-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--sg-border-strong);
+  box-shadow: var(--sg-shadow-card-hover);
+}
+
+.saigon-place-media {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background: var(--sg-surface-soft);
+}
+
+.saigon-place-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 360ms ease;
+}
+
+.saigon-place-card:hover .saigon-place-img {
+  transform: scale(1.04);
+}
+
+.saigon-place-body {
+  padding: 18px 20px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+}
+
+.saigon-place-category {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--sg-accent-bg);
+  color: var(--sg-accent);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.saigon-place-name {
+  margin: 0;
+  font-family: 'Be Vietnam Pro', system-ui, sans-serif;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--sg-ink);
+}
+
+.saigon-place-area {
+  margin-top: auto;
+  padding-top: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--sg-ink-muted);
+}
+
+.saigon-place-area svg {
+  flex-shrink: 0;
+  color: var(--sg-primary);
+}
+
+/* -------------------------------------------------------------------------- */
+/* 4. Section: "Khám phá trên bản đồ" (Full content width interactive map)    */
+/* -------------------------------------------------------------------------- */
+.saigon-map-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.saigon-map-frame {
+  position: relative;
+  width: 100%;
+  height: 520px;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid var(--sg-border-strong);
+  box-shadow: var(--sg-shadow-card);
+  background: #E8E3D7;
+}
+
+/* Footer harmonization & bottom clearance so MapBot never covers content */
+:root[data-theme='light'] .site-footer-3d,
+.app-frame-3d[data-page='home'] .site-footer-3d {
+  background: var(--sg-surface-soft);
+  border-top: 1px solid var(--sg-border);
+  padding-bottom: 72px;
+}
+
+/* -------------------------------------------------------------------------- */
+/* 5. Responsive Rules (Desktop >= 961px, Tablet <= 960px, Mobile <= 640px)   */
+/* -------------------------------------------------------------------------- */
+@media (min-width: 961px) {
+  .site-header-3d .desktop-nav-3d {
+    display: flex !important;
+  }
+
+  .site-header-3d .menu-toggle-3d {
+    display: none !important;
+  }
+
+  .site-header-3d .header-cta-3d {
+    display: inline-flex !important;
+  }
+}
+
+@media (max-width: 1023px) {
+  .saigon-places-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+  }
+}
+
+@media (max-width: 960px) {
+  .site-header-3d .desktop-nav-3d,
+  .header-lang-desktop,
+  .header-actions-area .guest-action-group {
+    display: none !important;
+  }
+
+  .site-header-3d .menu-toggle-3d {
+    display: grid !important;
+    place-items: center;
+  }
+
+  .site-header-3d .header-cta-3d {
+    display: inline-flex !important;
+  }
+}
+
+@media (max-width: 640px) {
+  :root[data-theme='light'] .site-header-3d,
+  .app-frame-3d[data-page='home'] .site-header-3d {
+    width: calc(100% - 20px);
+    border-radius: 12px;
+  }
+
+  :root[data-theme='light'] .header-inner,
+  .app-frame-3d[data-page='home'] .header-inner {
+    height: 54px;
+    padding: 0 10px 0 12px;
+    gap: 8px;
+  }
+
+  :root[data-theme='light'] .header-cta-3d,
+  .app-frame-3d[data-page='home'] .header-cta-3d {
+    height: 36px;
+    min-height: 36px;
+    padding: 0 11px;
+    font-size: 12.5px;
+    border-radius: 10px;
+  }
+
+  .saigon-hero {
+    width: calc(100% - 24px);
+    margin: 2px auto 40px;
+    min-height: 460px;
+    border-radius: 14px;
+    align-items: flex-end;
+  }
+
+  .saigon-hero-photo {
+    object-position: 74% 28%;
+  }
+
+  .saigon-hero-gradient {
+    background: linear-gradient(
+      180deg,
+      rgba(13, 33, 28, 0.34) 0%,
+      rgba(13, 33, 28, 0.74) 40%,
+      rgba(13, 33, 28, 0.92) 100%
+    );
+  }
+
+  .saigon-hero-content {
+    padding: 24px 18px 22px;
+    max-width: 100%;
+  }
+
+  .saigon-hero-title {
+    font-size: 1.75rem;
+    line-height: 1.2;
+    margin-bottom: 10px;
+  }
+
+  .saigon-hero-desc {
+    font-size: 0.94rem;
+    line-height: 1.55;
+    margin-bottom: 18px;
+  }
+
+  /* Two rows for prompt input and submit button on mobile */
+  :root .saigon-hero .hero-ai-prompt-bar {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 8px;
+    gap: 8px;
+    border-radius: 12px;
+  }
+
+  :root .saigon-hero .hero-ai-prompt-input {
+    flex: 0 0 auto;
+    width: 100%;
+    min-height: 44px;
+    height: 44px;
+    padding: 0 10px;
+    font-size: 14.5px;
+  }
+
+  .saigon-hero-submit {
+    width: 100%;
+    min-height: 46px;
+    border-radius: 10px;
+    font-size: 15px;
+  }
+
+  .saigon-quick-chips {
+    gap: 7px;
+  }
+
+  .saigon-quick-chip {
+    min-height: 36px;
+    padding: 6px 12px;
+    font-size: 12.5px;
+    border-radius: 10px;
+  }
+
+  .saigon-section {
+    width: calc(100% - 24px);
+    margin: 0 auto 44px;
+  }
+
+  .saigon-section-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+
+  /* Single column place cards on mobile */
+  .saigon-places-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .saigon-map-frame {
+    height: 370px;
+    border-radius: 14px;
+  }
+
+  /* Extra clearance so fixed MapBot button never covers footer or bottom controls */
+  :root[data-theme='light'] .site-footer-3d,
+  .app-frame-3d[data-page='home'] .site-footer-3d {
+    padding-bottom: 96px;
+  }
+}
