@@ -139,6 +139,8 @@ class Settings(BaseSettings):
     momo_api_url: str = "https://test-payment.momo.vn/v2/gateway/api/create"
     momo_return_url: str | None = None
     momo_ipn_url: str | None = None
+    # Explicit release sign-off required before live production VNPay/MoMo charges can be enabled (M0-27).
+    payment_live_approved: bool = False
     integration_secrets_key: str | None = None
     demo_admin_email: str = "admin@urbannexa.ai"
     demo_admin_password: str | None = None
@@ -152,16 +154,29 @@ class Settings(BaseSettings):
     # Tests must never pick up machine credentials or contact configured live integrations.
     model_config = SettingsConfigDict(env_file=None if os.environ.get("APP_ENV") == "test" else (str(_REPO_ROOT_ENV), str(_API_DIR_ENV), ".env"), extra="ignore")
 
+    @property
+    def normalized_app_env(self) -> str:
+        raw = self.app_env.strip().lower()
+        return {"dev": "development", "stage": "staging", "prod": "production"}.get(raw, raw)
+
+    @property
+    def is_production(self) -> bool:
+        return self.normalized_app_env == "production"
+
+    @property
+    def is_staging_or_prod(self) -> bool:
+        return self.normalized_app_env in {"staging", "production"}
+
     @model_validator(mode="after")
     def production_defaults(self):
-        """Safer defaults in production unless the operator chose explicitly (an explicit value, either way, always wins)."""
-        production = self.app_env.lower() == "production"
-        if "rate_limit_enabled" not in self.model_fields_set and production:
+        """Apply strict security defaults in staging and production unless explicitly overridden."""
+        hardened = self.is_staging_or_prod
+        if "rate_limit_enabled" not in self.model_fields_set and hardened:
             self.rate_limit_enabled = True
         if self.allow_provider_access_key is None:
-            self.allow_provider_access_key = not production
+            self.allow_provider_access_key = not hardened
         if self.admin_mfa_required is None:
-            self.admin_mfa_required = production
+            self.admin_mfa_required = hardened
         return self
 
     @model_validator(mode="after")
@@ -174,8 +189,10 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_cors_origins_safety(self):
-        if self.app_env.lower() in {"prod", "production"} and "*" in self.cors_origin_list:
-            raise ValueError("Wildcard CORS origin '*' is not permitted when credentials are enabled in production.")
+        if self.is_staging_or_prod and "*" in self.cors_origin_list:
+            raise ValueError(
+                "Wildcard CORS origin '*' is not permitted when credentials are enabled in staging/production."
+            )
         return self
 
     @model_validator(mode="after")
@@ -253,12 +270,61 @@ class Settings(BaseSettings):
             return False
         if self.vnpay_environment == "production" and payment_host == "sandbox.vnpayment.vn":
             return False
-        if self.app_env.lower() in {"prod", "production"}:
-            return (
-                self.vnpay_environment == "production"
-                and payment_host != "sandbox.vnpayment.vn"
-            )
+        if self.vnpay_environment == "production" and not self.payment_live_approved:
+            return False
+        if self.is_staging_or_prod and not self.payment_live_approved and self.vnpay_environment != "sandbox":
+            return False
         return True
+
+
+def validate_deployment_security(cfg: Settings, *, require_https_urls: bool = True) -> list[str]:
+    """Return deployment-safety violations for staging and production readiness (M0-27)."""
+    issues: list[str] = []
+    env = cfg.normalized_app_env
+    if env not in {"development", "test", "staging", "production"}:
+        issues.append(f"Unsupported APP_ENV '{cfg.app_env}' (expected development, test, staging, or production).")
+        return issues
+    if env not in {"staging", "production"}:
+        return issues
+
+    if cfg.database_url.strip().lower().startswith("sqlite"):
+        issues.append(f"{env} requires PostgreSQL + PostGIS DATABASE_URL, not SQLite.")
+    if env == "production" and (":postgres@" in cfg.database_url or "postgres:postgres@" in cfg.database_url):
+        issues.append("Production DATABASE_URL must not use the default 'postgres' password.")
+    if not cfg.rate_limit_enabled:
+        issues.append(f"RATE_LIMIT_ENABLED must be true in {env}.")
+    if cfg.admin_mfa_required is not True:
+        issues.append(f"ADMIN_MFA_REQUIRED must be true in {env}.")
+    if cfg.allow_provider_access_key:
+        issues.append(f"ALLOW_PROVIDER_ACCESS_KEY must be false in {env}.")
+    if not (cfg.auth_jwt_key_id and cfg.auth_jwt_private_key_b64):
+        issues.append(f"RS256 AUTH_JWT_KEY_ID and AUTH_JWT_PRIVATE_KEY_B64 are required in {env}.")
+    if not cfg.app_signing_secret or not cfg.integration_secrets_key:
+        issues.append(f"APP_SIGNING_SECRET and INTEGRATION_SECRETS_KEY are required in {env}.")
+    if not cfg.cors_origin_list or "*" in cfg.cors_origin_list:
+        issues.append(f"CORS_ORIGINS must specify explicit origins (no '*') in {env}.")
+
+    if require_https_urls:
+        for origin in cfg.cors_origin_list:
+            parsed = urlparse(origin)
+            if parsed.scheme != "https" or not _public_https_host(parsed.hostname):
+                issues.append(f"CORS origin '{origin}' must use a public https:// host in {env}.")
+        for label, value in (
+            ("WEB_APP_URL", cfg.web_app_url),
+            ("PORTAL_APP_URL", cfg.portal_app_url),
+        ):
+            if label == "PORTAL_APP_URL" and not value.strip():
+                continue
+            parsed = urlparse(value.strip())
+            if parsed.scheme != "https" or not _public_https_host(parsed.hostname):
+                issues.append(f"{label} '{value}' must use a public https:// domain in {env}.")
+
+    if env == "staging" and (cfg.payment_live_approved or cfg.vnpay_environment != "sandbox" or cfg.momo_environment != "sandbox"):
+        issues.append("Staging must keep PAYMENT_LIVE_APPROVED=false and payment gateways in sandbox mode.")
+    if env == "production" and not cfg.payment_live_approved:
+        if cfg.vnpay_environment == "production" or cfg.momo_environment == "production":
+            issues.append("Live production payment gateways require explicit PAYMENT_LIVE_APPROVED=true sign-off.")
+    return issues
 
 
 def _public_https_host(hostname: str | None) -> bool:

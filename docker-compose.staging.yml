@@ -1,0 +1,92 @@
+# Docker Compose Staging Configuration (M0-27)
+# Keeps staging isolated from prod databases and locks payment gateways to sandbox.
+services:
+  web:
+    build:
+      context: ./apps/web
+      dockerfile: Dockerfile
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:80/ || exit 1"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  portal:
+    build:
+      context: ./apps/portal
+      dockerfile: Dockerfile
+    ports:
+      - "${PORTAL_PORT:-8081}:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:80/ || exit 1"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  api:
+    build:
+      context: ./apps/api
+      dockerfile: Dockerfile
+      args:
+        INSTALL_E5: ${INSTALL_E5:-false}
+    ports:
+      - "${API_PORT:-8000}:8000"
+    environment:
+      APP_ENV: staging
+      DATABASE_URL: ${DATABASE_URL:?Set staging DATABASE_URL (PostgreSQL/PostGIS)}
+      REDIS_URL: ${REDIS_URL:?Set staging REDIS_URL (Redis)}
+      RATE_LIMIT_ENABLED: "true"
+      RATE_LIMIT_PREFIX: ${RATE_LIMIT_PREFIX:-urbannexa:staging:rl}
+      ADMIN_MFA_REQUIRED: "true"
+      ALLOW_PROVIDER_ACCESS_KEY: "false"
+      TRUSTED_PROXY_IPS: ${TRUSTED_PROXY_IPS:-10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}
+      CORS_ORIGINS: ${CORS_ORIGINS:-https://staging.urbannexa.ai,https://portal-staging.urbannexa.ai}
+      WEB_APP_URL: ${WEB_APP_URL:-https://staging.urbannexa.ai}
+      PORTAL_APP_URL: ${PORTAL_APP_URL:-https://portal-staging.urbannexa.ai}
+      GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-https://api-staging.urbannexa.ai/api/auth/google/callback}
+      ROUTING_PROVIDER: ${ROUTING_PROVIDER:-goong}
+      GEOCODING_PROVIDER: ${GEOCODING_PROVIDER:-goong}
+      GOONG_API_KEY: ${GOONG_API_KEY:-}
+      LLM_FALLBACK_ENABLED: ${LLM_FALLBACK_ENABLED:-true}
+      PAYMENT_LIVE_APPROVED: "false"
+      PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-vnpay}
+      VNPAY_ENVIRONMENT: sandbox
+      VNPAY_PAYMENT_URL: https://sandbox.vnpayment.vn/paymentv2/vpcpay.html
+      MOMO_ENVIRONMENT: sandbox
+      MOMO_API_URL: https://test-payment.momo.vn/v2/gateway/api/create
+      INTEGRATION_SECRETS_KEY: ${INTEGRATION_SECRETS_KEY:?Set staging INTEGRATION_SECRETS_KEY}
+      APP_SIGNING_SECRET: ${APP_SIGNING_SECRET:?Set staging APP_SIGNING_SECRET}
+      AUTH_JWT_KEY_ID: ${AUTH_JWT_KEY_ID:?Set staging AUTH_JWT_KEY_ID}
+      AUTH_JWT_PRIVATE_KEY_B64: ${AUTH_JWT_PRIVATE_KEY_B64:?Set staging AUTH_JWT_PRIVATE_KEY_B64}
+      AUTH_JWT_PUBLIC_KEYS_B64: ${AUTH_JWT_PUBLIC_KEYS_B64:-}
+      AUTH_ISSUER: ${AUTH_ISSUER:-urbannexa-ai-staging}
+      AUTH_AUDIENCE: ${AUTH_AUDIENCE:-urbannexa-api}
+    restart: unless-stopped
+    volumes:
+      - ./models:/models:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=3)"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 45s
+
+  worker:
+    build:
+      context: ./apps/api
+      dockerfile: Dockerfile
+    environment:
+      APP_ENV: staging
+      DATABASE_URL: ${DATABASE_URL:?Set staging DATABASE_URL}
+      REDIS_URL: ${REDIS_URL:?Set staging REDIS_URL}
+      NOTIFICATION_MAX_ATTEMPTS: ${NOTIFICATION_MAX_ATTEMPTS:-5}
+      NOTIFICATION_POLL_SECONDS: ${NOTIFICATION_POLL_SECONDS:-5}
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+    command: ["python", "-m", "scripts.worker"]

@@ -65,7 +65,7 @@
 | `M0-24` | `P0` | Shared state và mock | 03 Code, Dữ liệu & UI | M0 Frontend (`@NguyenTriBaoThang`) | `M0-12`, `M0-23` | `M0`, `P0`, `contract` | **Đạt** |
 | `M0-25` | `P0` | CI chuẩn | 04 CI/CD & Bàn giao | M0 DevOps (`@NguyenTriBaoThang`) | `M0-06`, `M0-18` | `M0`, `P0` | **Đạt** |
 | `M0-26` | `P0` | Test baseline | 04 CI/CD & Bàn giao | M0 QA (`@NguyenTriBaoThang`) | `M0-03`, `M0-25` | `M0`, `P0` | **Đạt** |
-| `M0-27` | `P0` | An toàn triển khai | 04 CI/CD & Bàn giao | M0 SecOps (`@NguyenTriBaoThang`) | `M0-08`, `M0-22` | `M0`, `P0` | `Chưa làm` |
+| `M0-27` | `P0` | An toàn triển khai | 04 CI/CD & Bàn giao | M0 SecOps (`@NguyenTriBaoThang`) | `M0-08`, `M0-22` | `M0`, `P0` | **Đạt** |
 | `M0-28` | `P0` | Quan sát hệ thống | 04 CI/CD & Bàn giao | M0 DevOps (`@NguyenTriBaoThang`) | `M0-21` | `M0`, `P0` | `Chưa làm` |
 | `M0-29` | `P0` | Hợp đồng liên module | 04 CI/CD & Bàn giao | M0 + M1–M5 Leads | `M0-12`, `M0-13`, `M0-20`, `M0-24` | `M0`, `P0`, `contract` | `Chưa làm` |
 | `M0-30` | `P0` | Tích hợp liên tục | 04 CI/CD & Bàn giao | M0 DevOps (`@NguyenTriBaoThang`) | `M0-25`, `M0-29` | `M0`, `P0` | `Chưa làm` |

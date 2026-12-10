@@ -432,6 +432,7 @@ FodyWeavers.xsd
 .env
 .env.*
 !.env.example
+!.env.*.example
 .venv/
 venv/
 .pytest_cache/

@@ -71,3 +71,4 @@ This document defines container, database, reverse-proxy, and static documentati
 
 - **Application Container Rollback:** Re-deploy previous release Git tag (`git checkout <prev-tag>` / previous immutable container digest) and restart `api`, `worker`, `web`, `portal`.
 - **Database Rollback:** Prefer forward-fix migrations or restore from the pre-deploy `.dump` archive via `scripts/restore-postgres.{ps1,sh}` after testing on an isolated target database. See [RUNBOOK.md](./RUNBOOK.md#3-rollback-procedure).
+- **Security & Payment Sign-Off (`M0-27`):** Enforce environment templates (`.env.staging.example`, `.env.production.example`), TLS ingress (`deploy/nginx/urbannexa.https.conf`), `python scripts/check_deploy_safety.py --validate-templates`, and keep `PAYMENT_LIVE_APPROVED=false` until formal merchant sign-off. See [M0-27 Checklist](./baselines/M0-27-deployment-security-checklist.md).

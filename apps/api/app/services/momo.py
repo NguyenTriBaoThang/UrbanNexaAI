@@ -23,9 +23,12 @@ class MomoConfig:
     api_url: str
     return_url: str
     ipn_url: str
+    live_approved: bool = False
 
     @property
     def checkout_enabled(self) -> bool:
+        if self.environment == "production" and not self.live_approved:
+            return False
         if not all((self.partner_code, self.access_key, self.secret_key, self.api_url, self.return_url, self.ipn_url)):
             return False
         try:
@@ -67,6 +70,7 @@ def get_momo_config(db: Session | None) -> MomoConfig:
         api_url=value("api_url"),
         return_url=value("return_url"),
         ipn_url=value("ipn_url"),
+        live_approved=settings.payment_live_approved,
     )
 
 

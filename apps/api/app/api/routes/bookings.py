@@ -139,6 +139,7 @@ def payment_status(db: Session = Depends(get_db)):
     return {
         "provider": selected,
         "environment": momo.environment if selected == "momo" else vnpay.vnpay_environment,
+        "payment_live_approved": settings.payment_live_approved,
         "checkout_enabled": configured,
         "available_providers": {"vnpay": vnpay.vnpay_checkout_enabled, "momo": momo.checkout_enabled},
         "refunds_enabled": False,
