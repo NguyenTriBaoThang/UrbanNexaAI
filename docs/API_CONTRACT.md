@@ -1,0 +1,123 @@
+# UrbanNexaAI — API Contract & Standards
+
+| Field | Value |
+|---|---|
+| **Contract Version** | `1.0.0-m0` (API OpenAPI `0.1.0`) |
+| **OpenAPI Snapshot** | [docs/openapi.json](./openapi.json) (226 paths · 265 operations · 146 schemas) |
+| **Interactive Swagger** | `GET /docs` · `GET /openapi.json` |
+| **Base URLs** | Local: `http://localhost:8000` · Target Prod: `https://api.urbannexa.ai` |
+| **Contract Fixtures & Mock** | [docs/contracts/fixtures/m0_contracts.json](./contracts/fixtures/m0_contracts.json) · `scripts/mock_api_server.py` |
+
+---
+
+## 1. JSON, Unit & Naming Conventions
+
+1. **Media Type & Encoding:** `application/json; charset=utf-8` (streaming chat/trips uses `text/event-stream`).
+2. **Timestamps & Timezone:** ISO 8601 offset-aware strings (`2026-12-15T09:00:00+07:00` or UTC `Z`), canonical zone `Asia/Ho_Chi_Minh`.
+3. **Monetary Amounts:** Integer VND (`amount_vnd`, `budget_vnd`, `price_vnd`, `estimated_cost_vnd`), never floating-point currency.
+4. **Geospatial & Routing Units:**
+   - Coordinates: WGS84 (`SRID 4326`), `latitude` (`-90..90`), `longitude` (`-180..180`); GeoJSON coordinates `[longitude, latitude]`.
+   - Distance & Duration (`M2` contract): **`distance_m` (meters, integer/number)** and **`duration_s` (seconds, integer/number)**.
+   - Spatial cell index (`M1` target): H3 Resolution 9 hex string (`h3_r9`, e.g., `8965b566a3fffff`).
+5. **Identifiers:** String UUIDs or deterministic slug IDs (`poi_id`, `entrance_id`, `slot_id`, `itinerary_id`).
+
+---
+
+## 2. Correlation (`X-Request-ID`), Versioning & Rate Limits
+
+### 2.1 `X-Request-ID`
+- Clients may send `X-Request-ID` matching `^[A-Za-z0-9._:-]{1,96}$`.
+- If omitted or invalid, FastAPI generates a UUIDv4.
+- Every response (including `4xx`/`5xx` and rate-limit responses) returns the `X-Request-ID` header and embeds `request_id` inside `error`.
+
+### 2.2 Versioning & Compatibility Policy
+- **Route Prefix:** Existing `/api/*` endpoints remain mounted and **backward-compatible** throughout `M1`–`M5`.
+- **Payload & Optimistic Versioning:**
+  - Mutable plans/slots use integer `version` / `current_version` for optimistic concurrency (`409` on stale update).
+  - Cross-module `M1`–`M5` payloads include `data_version`, `network_version`, or `session_revision` where applicable.
+  - Breaking contract changes require an ADR (`M0-14`), version bump, and migration window.
+
+### 2.3 Rate-Limit Headers
+When `RATE_LIMIT_ENABLED=true`, responses include:
+- `X-RateLimit-Remaining`: remaining requests in the current 60-second window.
+- On `429 RATE_LIMITED`: `Retry-After: 60`.
+
+---
+
+## 3. Standard Error Envelope
+
+All `4xx` and `5xx` application errors follow `error_response()` in `apps/api/app/main.py`:
+
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Request validation failed.",
+    "details": [
+      { "field": "body.start_at", "message": "Field required" }
+    ],
+    "request_id": "56ce5c11-c9f3-4db7-88a7-6ca46c6469be"
+  }
+}
+```
+
+### Standard Error Codes
+
+| HTTP | Code | Meaning |
+|---|---|---|
+| `400` | `HTTP_ERROR` / domain error | Malformed business state or invalid signature/amount |
+| `401` | `AUTH_REQUIRED` / `INVALID_TOKEN` | Missing, expired, or revoked RS256 access token |
+| `403` | `ROLE_FORBIDDEN` / `PROVIDER_PROFILE_REQUIRED` / `CSRF_ORIGIN_MISMATCH` | Authenticated actor lacks permission, active profile, or valid origin |
+| `404` | `HTTP_ERROR` | Resource does not exist or is outside caller scope |
+| `409` | `SLOT_UNAVAILABLE` / `STALE_VERSION` / `PAYMENT_ATTEMPT_IN_PROGRESS` | Optimistic concurrency or capacity conflict |
+| `422` | `VALIDATION_ERROR` | Pydantic schema validation failure (`details[]` populated) |
+| `429` | `RATE_LIMITED` | Client exceeded per-minute rate bucket (`auth`, `chat`, `costly`, `general`) |
+| `502` | `LLM_PROVIDER_ERROR` / `PAYMENT_PROVIDER_ERROR` | Upstream external provider error |
+| `503` | `LLM_NOT_CONFIGURED` / `ROUTING_NOT_CONFIGURED` / `PAYMENT_GATEWAY_NOT_CONFIGURED` | Optional external integration unconfigured |
+
+---
+
+## 4. Pagination Standards
+
+1. **Legacy Compatibility Endpoints:** Existing public catalog routes (e.g., `GET /api/pois`, `GET /api/experiences`) return JSON arrays with optional query filtering (`limit`, `offset` where supported). Legacy response shapes must not be broken during `M1`–`M5`.
+2. **Paged Endpoints & New `M1`–`M5` Contracts:** Accept `limit` (default `20`, max `100`) and `offset` (`>= 0`) or `cursor`, returning:
+   ```json
+   {
+     "items": [],
+     "total": 0,
+     "limit": 20,
+     "offset": 0,
+     "next_cursor": null
+   }
+   ```
+
+---
+
+## 5. Authentication & Authorization Contract
+
+- **Token Transport:**
+  - Browser SPAs: HTTP-only `SameSite=Lax` cookies (`le_at` access token, `le_rt` rotating refresh token).
+  - API / Service Clients: `Authorization: Bearer <RS256_JWT>`.
+- **CSRF Defense:** Unsafe methods (`POST`, `PUT`, `PATCH`, `DELETE`) authenticated via cookies with an `Origin` header are verified against `CORS_ORIGINS`, `WEB_APP_URL`, and `PORTAL_APP_URL`.
+- **RBAC Enforcement:** Deny-by-default (`require_user`, `require(P.*)`). Roles: `traveler`, `provider`, `operator`, `admin`. Admin routes require `amr: ["pwd", "otp"]` when MFA is enforced.
+
+---
+
+## 6. Idempotency Contract
+
+- **Booking & Payment Checkout:** `PaymentTransaction` enforces unique `idempotency_key` (`POST /api/bookings/{booking_id}/checkout`) and idempotent IPN settlement (`/api/payments/vnpay/ipn`, `/api/payments/momo/ipn`).
+- **B2B Bot Quote Intake:** `quotes.channel_message_id` enforces uniqueness on `(operator_org_id, channel, channel_message_id)`.
+- **Notification Outbox:** `NotificationDelivery.idempotency_key` prevents duplicate emails/pushes.
+- **M1–M5 Mutating Contracts:** Support optional `Idempotency-Key` HTTP header (max 128 chars); repeated requests with the same key return the original result without duplicate side effects.
+
+---
+
+## 7. Cross-Module Integration Contracts (`M1`–`M5`) & Legacy Compatibility
+
+| Module | Contract / Schema | Compatibility Endpoints Preserved |
+|---|---|---|
+| **M1 (POI & QA)** | `POI`, `Entrance` (`entrance_id`, access point `[lon, lat]`), `ExperienceSlot` (`slot_id` nullable by `stop_type`), `h3_r9`, `data_version`, `AuditLog` | `GET /api/pois`, `GET /api/pois/{poi_id}`, `GET /api/experiences`, `GET /api/experiences/{id}/slots`, `GET /api/admin/place-imports*`, `GET /api/admin/places*` |
+| **M2 (Routing & Matrix)** | `RouteRequest` (`origins`, `destinations`, `travel_mode`, `departure_at`) & `MatrixResult` (`distance_m`, `duration_s`, `status: "ok" \| "unavailable"`, `network_version`) | `POST /api/routing/road`, `GET /api/routing/capabilities`, `GET /api/geocoding/forward` |
+| **M3 (AI Concierge)** | `StructuredTripRequest`, `tool_response` envelope, `session_revision` (optimistic revision on trip turns) | `GET /api/chat/status`, `POST /api/chat/message`, `GET/POST /api/trips`, `POST /api/trips/{id}/plan`, `POST /api/trips/{id}/replan`, `GET /api/ai/prompts` |
+| **M4 (3D GeoViz)** | Shared `selectedPOI` / `selectedEntrance` store, GeoJSON/GLB registry, plan timeline & decoded route geometry | `GET /api/models-3d/calibration`, `GET /api/models-3d/calibration/{model_id}`, `GET /api/landmark-stories/{model_id}`, `GET /api/journey/pilot` |
+| **M5 (Planner & B2B)** | `PlanPreview`, `feasibility_status`, `feasibility_reasons[]`, `itinerary_id` + `version`, 15m hold/replan contract | `POST /api/itineraries/preview`, `POST /api/itineraries/plan`, `POST /api/itineraries/confirm`, `POST /api/bookings`, `GET /api/payments/status`, `/api/operator/*`, `/api/public/quotes/*` |

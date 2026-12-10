@@ -1,0 +1,103 @@
+{
+  "contract_version": "1.0.0-m0",
+  "pilot_wards": ["Tan Dinh", "Sai Gon", "Ben Thanh", "Cau Ong Lanh"],
+  "error_envelope": {
+    "error": {
+      "code": "VALIDATION_ERROR",
+      "message": "Request validation failed.",
+      "details": [
+        { "field": "body.start_at", "message": "Field required" }
+      ],
+      "request_id": "00000000-0000-4000-8000-000000000001"
+    }
+  },
+  "m1_poi_slot": {
+    "poi_id": "poi-buu-dien-trung-tam",
+    "entrance_id": "ent-buu-dien-main-gate",
+    "name": "Bưu điện Trung tâm Sài Gòn",
+    "ward": "Sài Gòn",
+    "district": "Quận 1",
+    "latitude": 10.7798,
+    "longitude": 106.6999,
+    "h3_r9": "8965b566a3fffff",
+    "verification_status": "verified",
+    "data_version": "2026.12.10-m0",
+    "experience_id": "exp-buu-dien-heritage-walk",
+    "slot_id": "slot-20261215-0900",
+    "stop_type": "experience_slot",
+    "capacity_total": 12,
+    "available_reported": 8
+  },
+  "m2_route_request": {
+    "origins": [{ "id": "poi-buu-dien-trung-tam", "latitude": 10.7798, "longitude": 106.6999 }],
+    "destinations": [{ "id": "poi-dinh-doc-lap", "latitude": 10.7770, "longitude": 106.6953 }],
+    "travel_mode": "walking",
+    "departure_at": "2026-12-15T09:00:00+07:00"
+  },
+  "m2_matrix_result": {
+    "network_version": "hcmc-pilot-2026.12",
+    "travel_mode": "walking",
+    "departure_at": "2026-12-15T09:00:00+07:00",
+    "cells": [
+      {
+        "origin_id": "poi-buu-dien-trung-tam",
+        "destination_id": "poi-dinh-doc-lap",
+        "distance_m": 620,
+        "duration_s": 480,
+        "status": "ok"
+      },
+      {
+        "origin_id": "poi-buu-dien-trung-tam",
+        "destination_id": "poi-unreachable-test",
+        "distance_m": null,
+        "duration_s": null,
+        "status": "unavailable"
+      }
+    ]
+  },
+  "m3_structured_trip_request": {
+    "trip_id": 101,
+    "session_revision": 2,
+    "destination": "tp-hcm-pilot",
+    "start_at": "2026-12-15T09:00:00+07:00",
+    "end_at": "2026-12-15T16:00:00+07:00",
+    "group_size": 2,
+    "budget_vnd": 1000000,
+    "travel_mode": "motorcycle",
+    "interests": ["heritage", "coffee", "craft"]
+  },
+  "m4_geoviz_registry": {
+    "model_id": "nhathoducba",
+    "poi_id": "exp-sai-gon-nha-tho-uc-ba-sai-gon",
+    "file_url": "/models_3d/NhaThoDucBa2_cathedral_textured_1004080927_texture.glb",
+    "latitude": 10.77974,
+    "longitude": 106.6990404,
+    "altitude": 0.0,
+    "heading": 312.5,
+    "scale": 77.5
+  },
+  "m5_plan_preview": {
+    "itinerary_id": "itin-mock-001",
+    "version": 1,
+    "feasibility_status": "feasible",
+    "feasibility_reasons": [
+      "OPENING_HOURS_VERIFIED",
+      "SLOT_CAPACITY_SUFFICIENT",
+      "BUDGET_WITHIN_LIMIT"
+    ],
+    "estimated_cost_vnd": 650000,
+    "total_distance_m": 2450,
+    "total_travel_s": 960,
+    "stops": [
+      {
+        "order": 1,
+        "poi_id": "poi-buu-dien-trung-tam",
+        "entrance_id": "ent-buu-dien-main-gate",
+        "stop_type": "experience_slot",
+        "slot_id": "slot-20261215-0900",
+        "arrival_at": "2026-12-15T09:00:00+07:00",
+        "departure_at": "2026-12-15T10:30:00+07:00"
+      }
+    ]
+  }
+}

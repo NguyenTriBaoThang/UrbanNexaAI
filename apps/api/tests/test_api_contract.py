@@ -1,0 +1,76 @@
+"""Contract tests for M0-12: OpenAPI snapshot, headers, error envelope, compatibility routes, and M1-M5 fixtures."""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+from app.main import app
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+OPENAPI_SNAPSHOT = REPO_ROOT / "docs" / "openapi.json"
+CONTRACT_FIXTURES = REPO_ROOT / "docs" / "contracts" / "fixtures" / "m0_contracts.json"
+
+
+def test_openapi_snapshot_matches_live_paths():
+    assert OPENAPI_SNAPSHOT.is_file(), "docs/openapi.json snapshot must exist"
+    snapshot = json.loads(OPENAPI_SNAPSHOT.read_text(encoding="utf-8"))
+    live = app.openapi()
+    assert live["info"]["title"] == "UrbanNexaAI API"
+    assert snapshot["info"]["title"] == live["info"]["title"]
+    assert set(live["paths"].keys()) == set(snapshot["paths"].keys())
+
+
+def test_request_id_and_standard_error_envelope(client):
+    ok = client.get("/health", headers={"X-Request-ID": "m0-contract-trace-1"})
+    assert ok.status_code == 200
+    assert ok.headers["X-Request-ID"] == "m0-contract-trace-1"
+
+    not_found = client.get("/api/does-not-exist", headers={"X-Request-ID": "m0-contract-404"})
+    assert not_found.status_code == 404
+    assert not_found.headers["X-Request-ID"] == "m0-contract-404"
+    err = not_found.json()["error"]
+    assert set(("code", "message", "details", "request_id")).issubset(err.keys())
+    assert err["request_id"] == "m0-contract-404"
+
+    unauth = client.get("/api/bookings")
+    assert unauth.status_code == 401
+    assert "error" in unauth.json()
+    assert "request_id" in unauth.json()["error"]
+
+    bad_validation = client.post("/api/chat/message", json={})
+    assert bad_validation.status_code in (401, 422)
+    assert "error" in bad_validation.json()
+
+
+def test_legacy_compatibility_endpoints_present_and_shaped(client):
+    for path in ("/", "/health", "/ready", "/api/pois", "/api/experiences", "/api/models-3d/calibration", "/api/chat/status", "/api/payments/status"):
+        res = client.get(path)
+        assert res.status_code == 200, f"{path} returned {res.status_code}"
+        assert "X-Request-ID" in res.headers
+
+    root = client.get("/").json()
+    assert root["name"] == "UrbanNexaAI API"
+
+
+def test_m0_m5_contract_fixtures_and_mock_dispatcher():
+    fixtures = json.loads(CONTRACT_FIXTURES.read_text(encoding="utf-8"))
+    for key in ("error_envelope", "m1_poi_slot", "m2_route_request", "m2_matrix_result", "m3_structured_trip_request", "m4_geoviz_registry", "m5_plan_preview"):
+        assert key in fixtures
+
+    # Verify M2 units (meters and seconds) and unavailable state
+    cells = fixtures["m2_matrix_result"]["cells"]
+    assert cells[0]["distance_m"] > 0 and cells[0]["duration_s"] > 0 and cells[0]["status"] == "ok"
+    assert cells[1]["status"] == "unavailable"
+
+    # Verify mock dispatcher executes cleanly without DB
+    sys.path.insert(0, str(REPO_ROOT / "scripts"))
+    import mock_api_server
+
+    status, pois = mock_api_server.dispatch_mock_request("GET", "/api/pois")
+    assert status == 200 and isinstance(pois, list) and pois[0]["h3_r9"]
+
+    s1, b1 = mock_api_server.dispatch_mock_request("POST", "/api/bookings", body={"slot_id": "s1"}, idempotency_key="idem-1")
+    s2, b2 = mock_api_server.dispatch_mock_request("POST", "/api/bookings", body={"slot_id": "s2"}, idempotency_key="idem-1")
+    assert s1 == 201 and s2 == 201 and b1 == b2
