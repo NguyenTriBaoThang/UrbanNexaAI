@@ -74,7 +74,8 @@ try {
                 'app/modules.py','migrations/versions/0031_m0_frame_schema.py',
                 'tests/test_database_foundation.py','tests/test_frame_schema.py',
                 'tests/test_backend_foundation.py','tests/test_security_access_matrix.py',
-                'tests/test_api_contract.py','tests/test_module_boundaries.py'
+                'tests/test_api_contract.py','tests/test_module_boundaries.py',
+                'tests/test_baseline_e2e_regression.py'
             )
             & $PyExe -m ruff check app/ tests/
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

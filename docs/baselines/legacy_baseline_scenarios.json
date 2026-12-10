@@ -1,0 +1,89 @@
+{
+  "baseline_tag": "legacy",
+  "baseline_tag_object_sha": "88ca12aee247c13a9e28aeae32cab9537719225a",
+  "baseline_commit_sha": "70c54097a60722c09ff9ed0c269be58114336712",
+  "m0_verification_head_sha": "4cb4472694fdc23d74cef32ff625143e8e4afd90",
+  "datasets": [
+    {
+      "path": "data/portable/catalog.json",
+      "bytes": 1710860,
+      "sha256_prefix16": "b264a4c335536e4f",
+      "role": "Legacy portable POI/Experience/Slot catalog snapshot"
+    },
+    {
+      "path": "data/portable/inventory.json",
+      "bytes": 1689,
+      "sha256_prefix16": "18dafe6cd93fa163",
+      "role": "Portable catalog inventory metadata"
+    },
+    {
+      "path": "data/datasets/catalog.json",
+      "bytes": 1710860,
+      "sha256_prefix16": "b264a4c335536e4f",
+      "role": "Source catalog dataset"
+    },
+    {
+      "path": "data/sai_gon_places.json",
+      "bytes": 178593,
+      "sha256_prefix16": "6e454ca2a86d0c37",
+      "role": "Enriched Saigon places snapshot"
+    },
+    {
+      "path": "data/dataset_ranking_tphcm.csv",
+      "bytes": 418503,
+      "sha256_prefix16": "511fd0f6ed83030e",
+      "role": "HCMC ranking experiment dataset"
+    },
+    {
+      "path": "data/datasets/district1_osm_places_with_local_photos.json",
+      "bytes": 4002191,
+      "sha256_prefix16": "71be4ffdf967d146",
+      "role": "District 1 OSM places + Wikimedia/local photo map"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "S1_chat_planner_booking",
+      "title": "AI Chat Constraint Extraction -> Planner Preview/Plan -> Booking Hold & Cancel",
+      "endpoints": [
+        "POST /api/chat/message",
+        "POST /api/itineraries/preview",
+        "POST /api/itineraries/plan",
+        "POST /api/itineraries/confirm",
+        "POST /api/bookings",
+        "GET /api/bookings/{id}/history",
+        "POST /api/bookings/{id}/cancel"
+      ],
+      "sample_prompts": [
+        "2 người, từ 09:00 đến 16:00, đi bộ, ngân sách 500.000 đồng, thích thủ công"
+      ]
+    },
+    {
+      "id": "S2_admin_qa_governance",
+      "title": "Admin Login (MFA) -> Dashboard -> Place Draft/Publish -> RBAC & Audit Log",
+      "endpoints": [
+        "GET /api/admin/dashboard",
+        "POST /api/admin/places",
+        "POST /api/admin/places/{id}/status",
+        "GET /api/admin/rbac",
+        "GET /api/admin/audit"
+      ]
+    },
+    {
+      "id": "S3_map_routing_3d",
+      "title": "Public POI Catalog -> Pilot Journey -> 3D Calibration -> Routing Capabilities & Road Geometry",
+      "endpoints": [
+        "GET /api/pois",
+        "GET /api/journey/pilot",
+        "GET /api/models-3d/calibration",
+        "GET /api/routing/capabilities",
+        "POST /api/routing/road"
+      ]
+    },
+    {
+      "id": "S4_frontend_trip_baseline",
+      "title": "Frontend Trip Panels, OpenHours, Route Segments & SSE Parser",
+      "command": "npm --prefix apps/web run test"
+    }
+  ]
+}
