@@ -3,12 +3,25 @@
   "version": "1.0.0",
   "private": true,
   "description": "UrbanNexaAI: An Intelligent GeoAI Platform for Urban Discovery, Context-Aware Recommendations, and Slot-Aware Itinerary Optimization",
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=10.0.0"
+  },
   "scripts": {
-    "dev:web": "cd apps/web && npm run dev",
-    "build:web": "cd apps/web && npm run build",
-    "dev:portal": "cd apps/portal && npm run dev",
-    "build:portal": "cd apps/portal && npm run build",
-    "test:api": "cd apps/api && pytest"
+    "dev:web": "npm --prefix apps/web run dev",
+    "build:web": "npm --prefix apps/web run build",
+    "lint:web": "npm --prefix apps/web run lint",
+    "test:web": "npm --prefix apps/web run test",
+    "dev:portal": "npm --prefix apps/portal run dev",
+    "build:portal": "npm --prefix apps/portal run build",
+    "lint:portal": "npm --prefix apps/portal run lint",
+    "dev:docs": "npm --prefix docs-site run dev",
+    "build:docs": "npm --prefix docs-site run build",
+    "lint:api": "cd apps/api && ruff check app/ tests/ --select E9,F63,F7,F82",
+    "test:api": "cd apps/api && pytest -p no:cacheprovider -q",
+    "test:contract": "cd apps/api && pytest -p no:cacheprovider -v tests/test_api_contract.py tests/test_module_boundaries.py",
+    "mock:api": "python scripts/mock_api_server.py --port 8010",
+    "scan:secrets": "python scripts/secret_scan.py"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.2.3",

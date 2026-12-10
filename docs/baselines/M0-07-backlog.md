@@ -56,7 +56,7 @@
 | `M0-15` | `P0` | Tài liệu vận hành | 02 Tài liệu & Thiết kế | M0 DevOps (`@NguyenTriBaoThang`) | `M0-05`, `M0-08` | `M0`, `P0` | **Đạt** (`SETUP`, `DEPLOYMENT`, `RUNBOOK`, `CONTRIBUTING`, `SECURITY`, `CHANGELOG`, `docs-site`) |
 | `M0-16` | `P0` | Thiết kế sản phẩm | 02 Tài liệu & Thiết kế | M0 Product/UI (`@NguyenTriBaoThang`) | `M0-04` | `M0`, `P0` | **Đạt** (`docs/PRODUCT_DESIGN.md` + `docs/design-tokens.json`) |
 | `M0-17` | `P0` | Kiến trúc mã | 03 Code, Dữ liệu & UI | M0 Architect (`@NguyenTriBaoThang`) | `M0-02`, `M0-11` | `M0`, `P0` | **Đạt** (`apps/api/app/modules.py`, `packages/shared/`, `test_module_boundaries.py`) |
-| `M0-18` | `P0` | Môi trường phát triển | 03 Code, Dữ liệu & UI | M0 DevOps (`@NguyenTriBaoThang`) | `M0-08`, `M0-15` | `M0`, `P0` | `Chưa làm` |
+| `M0-18` | `P0` | Môi trường phát triển | 03 Code, Dữ liệu & UI | M0 DevOps (`@NguyenTriBaoThang`) | `M0-08`, `M0-15` | `M0`, `P0` | **Đạt** |
 | `M0-19` | `P0` | Database nền | 03 Code, Dữ liệu & UI | M0 Data Lead (`@NguyenTriBaoThang`) | `M0-18` | `M0`, `P0` | `Chưa làm` |
 | `M0-20` | `P0` | Schema khung | 03 Code, Dữ liệu & UI | M0 Data Lead (`@NguyenTriBaoThang`) | `M0-13`, `M0-19` | `M0`, `P0`, `contract` | `Chưa làm` |
 | `M0-21` | `P0` | Backend nền | 03 Code, Dữ liệu & UI | M0 API Lead (`@NguyenTriBaoThang`) | `M0-12`, `M0-17` | `M0`, `P0`, `contract` | `Chưa làm` |

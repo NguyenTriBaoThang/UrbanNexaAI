@@ -2,7 +2,7 @@ services:
   db:
     image: postgis/postgis:16-3.4
     environment:
-      POSTGRES_DB: local_explorer
+      POSTGRES_DB: ${POSTGRES_DB:-urbannexa}
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
     ports:
@@ -10,7 +10,7 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d local_explorer"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d ${POSTGRES_DB:-urbannexa}"]
       interval: 5s
       timeout: 5s
       retries: 15
@@ -33,7 +33,7 @@ services:
         INSTALL_ML: ${INSTALL_ML:-false}
     environment:
       APP_ENV: ${APP_ENV:-development}
-      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://postgres:${POSTGRES_PASSWORD:-postgres}@db:5432/local_explorer}
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://postgres:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-urbannexa}}
       REDIS_URL: redis://redis:6379/0
       REAL_DATA_ONLY: ${REAL_DATA_ONLY:-true}
       RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-false}
@@ -47,7 +47,7 @@ services:
       SMTP_USERNAME: ${SMTP_USERNAME:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:-}
-      SMTP_FROM_NAME: ${SMTP_FROM_NAME:-Local Explorer AI}
+      SMTP_FROM_NAME: ${SMTP_FROM_NAME:-UrbanNexaAI}
       SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
       SMTP_USE_SSL: ${SMTP_USE_SSL:-false}
       NOTIFICATION_MAX_ATTEMPTS: ${NOTIFICATION_MAX_ATTEMPTS:-5}
@@ -73,8 +73,8 @@ services:
       AUTH_JWT_KEY_ID: ${AUTH_JWT_KEY_ID:-}
       AUTH_JWT_PRIVATE_KEY_B64: ${AUTH_JWT_PRIVATE_KEY_B64:-}
       AUTH_JWT_PUBLIC_KEYS_B64: ${AUTH_JWT_PUBLIC_KEYS_B64:-}
-      AUTH_ISSUER: ${AUTH_ISSUER:-local-explorer-ai}
-      AUTH_AUDIENCE: ${AUTH_AUDIENCE:-local-explorer-api}
+      AUTH_ISSUER: ${AUTH_ISSUER:-urbannexa-ai}
+      AUTH_AUDIENCE: ${AUTH_AUDIENCE:-urbannexa-api}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-http://localhost:8000/api/auth/google/callback}
@@ -98,7 +98,7 @@ services:
       MOMO_RETURN_URL: ${MOMO_RETURN_URL:-}
       MOMO_IPN_URL: ${MOMO_IPN_URL:-}
       INTEGRATION_SECRETS_KEY: ${INTEGRATION_SECRETS_KEY:-}
-      DEMO_ADMIN_EMAIL: ${DEMO_ADMIN_EMAIL:-localexplorerai@admin.com}
+      DEMO_ADMIN_EMAIL: ${DEMO_ADMIN_EMAIL:-urbannexa@admin.com}
       DEMO_ADMIN_PASSWORD: ${DEMO_ADMIN_PASSWORD:-}
       DEMO_TRAVELER_EMAIL: ${DEMO_TRAVELER_EMAIL:-baothang@gmail.com}
       DEMO_TRAVELER_PASSWORD: ${DEMO_TRAVELER_PASSWORD:-}
@@ -119,7 +119,7 @@ services:
       - ./models:/models:ro
       - ./data:/data:ro
       - app_data:/app-data
-    command: ["sh", "-c", "alembic upgrade head && if [ \"$$REAL_DATA_ONLY\" != \"true\" ]; then python -m scripts.seed_db; fi && uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-access-log --ws-max-size 65536"]
+    command: ["sh", "-c", "alembic upgrade head && python -m scripts.sync_rbac && if [ \"$$REAL_DATA_ONLY\" != \"true\" ]; then python -m scripts.seed_db; fi && uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-access-log --ws-max-size 65536"]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=3)"]
       interval: 20s
@@ -135,7 +135,7 @@ services:
         INSTALL_ML: ${INSTALL_ML:-false}
     environment:
       APP_ENV: ${APP_ENV:-development}
-      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://postgres:${POSTGRES_PASSWORD:-postgres}@db:5432/local_explorer}
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://postgres:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-urbannexa}}
       REDIS_URL: redis://redis:6379/0
       REAL_DATA_ONLY: ${REAL_DATA_ONLY:-true}
       SMTP_HOST: ${SMTP_HOST:-}
@@ -143,7 +143,7 @@ services:
       SMTP_USERNAME: ${SMTP_USERNAME:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:-}
-      SMTP_FROM_NAME: ${SMTP_FROM_NAME:-Local Explorer AI}
+      SMTP_FROM_NAME: ${SMTP_FROM_NAME:-UrbanNexaAI}
       SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
       SMTP_USE_SSL: ${SMTP_USE_SSL:-false}
       NOTIFICATION_MAX_ATTEMPTS: ${NOTIFICATION_MAX_ATTEMPTS:-5}
@@ -162,7 +162,13 @@ services:
     ports:
       - "${WEB_PORT:-8080}:80"
     depends_on:
-      - api
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:80/ >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   portal:
     build:
@@ -170,7 +176,13 @@ services:
     ports:
       - "${PORTAL_PORT:-8081}:80"
     depends_on:
-      - api
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:80/ >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
 volumes:
   postgres_data:
