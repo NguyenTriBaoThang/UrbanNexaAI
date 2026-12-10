@@ -69,7 +69,7 @@
 | `M0-28` | `P0` | Quan sát hệ thống | 04 CI/CD & Bàn giao | M0 DevOps (`@NguyenTriBaoThang`) | `M0-21` | `M0`, `P0` | **Đạt** |
 | `M0-29` | `P0` | Hợp đồng liên module | 04 CI/CD & Bàn giao | M0 + M1–M5 Leads | `M0-12`, `M0-13`, `M0-20`, `M0-24` | `M0`, `P0`, `contract` | **Đạt** |
 | `M0-30` | `P0` | Tích hợp liên tục | 04 CI/CD & Bàn giao | M0 DevOps (`@NguyenTriBaoThang`) | `M0-25`, `M0-29` | `M0`, `P0` | **Đạt** |
-| `M0-31` | `P0` | Bàn giao nền P0 (`foundation-ready`) | 04 CI/CD & Bàn giao | M0 Coordinator (`@NguyenTriBaoThang`) | `M0-01`..`M0-30` | `M0`, `P0` | `Chưa làm` |
+| `M0-31` | `P0` | Bàn giao nền P0 (`foundation-ready`) | 04 CI/CD & Bàn giao | M0 Coordinator (`@NguyenTriBaoThang`) | `M0-01`..`M0-30` | `M0`, `P0` | **Đạt** (`M0-31-foundation-ready-handoff.md`; sẵn sàng gắn tag `foundation-ready`) |
 | `M0-32` | `P0` | Release cuối hệ thống | 04 CI/CD & Bàn giao | M0 Coordinator + M1–M5 | `M0-31` + `M1`–`M5` | `M0`, `P0` | `Chưa làm` |
 
 ---

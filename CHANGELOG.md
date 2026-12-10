@@ -5,7 +5,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Conv
 
 ---
 
-## [Unreleased] — Work Package M0 (Shared Core Foundation)
+## [foundation-ready] — 2026-12-10 (Work Package M0 — `M0-01`–`M0-31`)
 
 ### Added
 - **Baseline & Governance (`M0-01`–`M0-08`):**
@@ -13,11 +13,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Conv
   - Complete codebase & asset inventory ([M0-02-inventory.md](./docs/baselines/M0-02-inventory.md)) and 8-domain smoke report ([M0-03-smoke-report.md](./docs/baselines/M0-03-smoke-report.md)).
   - `CODEOWNERS`, updated `PULL_REQUEST_TEMPLATE.md`, `ISSUE_TEMPLATE/` (`task.yml`, `bug.yml`, `config.yml`), backlog board ([M0-07-backlog.md](./docs/baselines/M0-07-backlog.md)), and `scripts/bootstrap_github_backlog.py`.
   - Third-party attribution [NOTICE](./NOTICE), source manifest ([M0-08-asset-manifest.md](./docs/baselines/M0-08-asset-manifest.md)), and `scripts/secret_scan.py`; removed accidentally tracked `apps/api/local_explorer.sqlite3.old` from Git index.
-- **Technical & Operational Documentation (`M0-09`–`M0-15`):**
-  - Rewritten [README.md](./README.md) with new UrbanNexaAI logo, banner, and 7 pipeline/architecture diagrams.
-  - Versioned [TECHNICAL_DOCUMENT.md](./docs/TECHNICAL_DOCUMENT.md) (`1.0.0-m0`), [API_CONTRACT.md](./docs/API_CONTRACT.md), exported [openapi.json](./docs/openapi.json) (226 paths / 265 ops), M1–M5 fixtures ([m0_contracts.json](./docs/contracts/fixtures/m0_contracts.json)), `scripts/mock_api_server.py`, and `apps/api/tests/test_api_contract.py`.
-  - Canonical [DATA_DICTIONARY.md](./docs/DATA_DICTIONARY.md) and 7 Architecture Decision Records ([docs/adr/ADR-001..007](./docs/adr/README.md)).
-  - Operational suite: [SETUP.md](./docs/SETUP.md), [DEPLOYMENT.md](./docs/DEPLOYMENT.md), [RUNBOOK.md](./docs/RUNBOOK.md), [CONTRIBUTING.md](./CONTRIBUTING.md), [SECURITY.md](./SECURITY.md), and this `CHANGELOG.md`.
+- **Technical & Operational Documentation (`M0-09`–`M0-16`):**
+  - Rewritten [README.md](./README.md) with UrbanNexaAI logo, banner, and 7 pipeline/architecture diagrams.
+  - Versioned [TECHNICAL_DOCUMENT.md](./docs/TECHNICAL_DOCUMENT.md) (`1.0.0-m0`), [API_CONTRACT.md](./docs/API_CONTRACT.md), exported [openapi.json](./docs/openapi.json) (`230` paths / `269` ops / `146` schemas), M1–M5 fixtures ([m0_contracts.json](./docs/contracts/fixtures/m0_contracts.json)), `scripts/mock_api_server.py`, and contract tests.
+  - Canonical [DATA_DICTIONARY.md](./docs/DATA_DICTIONARY.md), [PRODUCT_DESIGN.md](./docs/PRODUCT_DESIGN.md), [design-tokens.json](./docs/design-tokens.json), and 7 Architecture Decision Records ([docs/adr/ADR-001..007](./docs/adr/README.md)).
+  - Operational suite: [SETUP.md](./docs/SETUP.md), [DEPLOYMENT.md](./docs/DEPLOYMENT.md), [RUNBOOK.md](./docs/RUNBOOK.md), [CONTRIBUTING.md](./CONTRIBUTING.md), [SECURITY.md](./SECURITY.md), [OBSERVABILITY.md](./docs/OBSERVABILITY.md), and [CONTINUOUS_INTEGRATION.md](./docs/CONTINUOUS_INTEGRATION.md).
+- **Code, Schema, UI & Security Foundation (`M0-17`–`M0-31`):**
+  - Spatial WGS84/PostGIS helpers (`apps/api/app/db/spatial.py`), `Asia/Ho_Chi_Minh` timezone helpers, `0031_m0_frame_schema` Alembic migration, modular `M0`–`M5` routers (`app/api/router.py`), JSON/PII-safe logging, `MetricsRegistry` (`p50`/`p95`/`p99` & error rate), `X-Trace-ID` cross-module tracing, and `feature_flags.py`.
+  - Redesigned Tourism + AI Web/Portal UI shells (`apps/web`, `apps/portal`) + shared `@urbannexa/shared` store (`selectedPOIId`/`selectedEntranceId`/`selectedPlanId`/`planVersion`/`selectedLegId`), mock fetch, and feature flags.
+  - Hardened staging/prod separation (`.env.staging.example`, `.env.production.example`, `docker-compose.staging.yml`, `deploy/nginx/urbannexa.https.conf`), `PAYMENT_LIVE_APPROVED=false` sandbox lock, shared idempotent staging seed (`seed_staging_shared.py`), milestone E2E demo runner (`run_milestone_demo.py`), CI/Security/Milestone workflows, and P0 handoff report ([M0-31-foundation-ready-handoff.md](./docs/baselines/M0-31-foundation-ready-handoff.md)).
 
 ### Changed
 - **Project Identity (`M0-04`–`M0-05`):** Rebranded packages (`urbannexa-ai-*`), OpenAPI title (`UrbanNexaAI API`), UI display names, favicons/PWA icons, GitHub Pages links (`https://nguyentribaothang.github.io/UrbanNexaAI/`), and repository metadata from `LocalExplorerAI` to `UrbanNexaAI`.
