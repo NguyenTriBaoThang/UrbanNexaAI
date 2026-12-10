@@ -8,6 +8,7 @@ from app.api.dependencies import get_db
 from app.api.guards import require
 from app.api.permissions import P
 from app.core.config import settings
+from app.core.feature_flags import describe_feature_flags, feature_flags_snapshot
 from app.core.logging import sanitize_log_payload
 from app.core.observability import metrics_registry
 from app.models.entities import Event, NotificationDelivery, OpsJobRun
@@ -114,4 +115,14 @@ def operations_observability_sample() -> dict:
             "audit_logs_days": settings.audit_log_retention_days,
             "trace_metadata_days": 14,
         },
+    }
+
+
+@router.get("/features")
+def operations_features() -> dict:
+    """Return M0-M5 module & experimental feature-flag status and metadata (M0-30)."""
+    return {
+        "environment": settings.normalized_app_env,
+        "features": feature_flags_snapshot(),
+        "catalog": describe_feature_flags(),
     }

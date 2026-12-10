@@ -155,6 +155,17 @@ class Settings(BaseSettings):
     log_retention_days: int = Field(default=30, ge=1, le=3650)
     metrics_retention_days: int = Field(default=90, ge=1, le=3650)
     audit_log_retention_days: int = Field(default=365, ge=30, le=3650)
+    # Continuous integration module/feature kill-switches (M0-30).
+    feature_m1_enabled: bool = True
+    feature_m2_enabled: bool = True
+    feature_m3_enabled: bool = True
+    feature_m4_enabled: bool = True
+    feature_m5_enabled: bool = True
+    feature_m1_h3_experimental: bool = False
+    feature_m2_matrix_v2: bool = False
+    feature_m3_rag_streaming: bool = True
+    feature_m4_geoviz_3d_tiles: bool = False
+    feature_m5_b2b_quotes_live: bool = False
 
     # Tests must never pick up machine credentials or contact configured live integrations.
     model_config = SettingsConfigDict(env_file=None if os.environ.get("APP_ENV") == "test" else (str(_REPO_ROOT_ENV), str(_API_DIR_ENV), ".env"), extra="ignore")

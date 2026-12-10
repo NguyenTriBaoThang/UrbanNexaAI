@@ -1,0 +1,114 @@
+name: Milestone Integration & Staging Demo
+
+on:
+  pull_request:
+    branches: [ main, develop, foundation/m0, 'feature/**' ]
+  workflow_dispatch:
+    inputs:
+      milestone:
+        description: 'Milestone target (M0..M5)'
+        required: true
+        default: 'M0'
+
+concurrency:
+  group: milestone-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  small-pr-advisory:
+    name: Small PR Discipline Check
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    steps:
+      - name: Checkout PR head
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check changed file count against small-PR threshold
+        run: |
+          CHANGED=$(git diff --name-only origin/${{ github.base_ref }}...HEAD | grep -vE 'package-lock\.json|docs/openapi\.json|fixtures/' | wc -l)
+          echo "Non-lockfile changed files: $CHANGED"
+          if [ "$CHANGED" -gt 40 ]; then
+            echo "::warning::PR touches $CHANGED non-lockfile files. Prefer splitting feature/m1-m5 work into smaller focused PRs per BRANCHING.md."
+          fi
+
+  milestone-staging-integration:
+    name: Shared Staging Seed & E2E Demo (${{ inputs.milestone || 'PR' }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci_staging_password
+          POSTGRES_DB: urbannexa_staging
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d urbannexa_staging"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 15
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      APP_ENV: staging
+      DATABASE_URL: postgresql+psycopg://postgres:ci_staging_password@127.0.0.1:5432/urbannexa_staging
+      REDIS_URL: redis://127.0.0.1:6379/1
+      APP_SIGNING_SECRET: ci-staging-signing-secret
+      INTEGRATION_SECRETS_KEY: ZG9udC11c2UtdGhpcy1pbi1wcm9kdWN0aW9uLTAwMDAwMQ==
+      ROUTING_PROVIDER: mock
+      LLM_FALLBACK_ENABLED: "true"
+      PAYMENT_LIVE_APPROVED: "false"
+      CORS_ORIGINS: https://staging.urbannexa.ai,https://portal-staging.urbannexa.ai
+      WEB_APP_URL: https://staging.urbannexa.ai
+      PORTAL_APP_URL: https://portal-staging.urbannexa.ai
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version-file: '.python-version'
+          cache: 'pip'
+          cache-dependency-path: apps/api/requirements.txt
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+          cache-dependency-path: apps/web/package-lock.json
+
+      - name: Install dependencies
+        run: |
+          python -m pip install -r apps/api/requirements.txt -r apps/api/requirements-dev.txt
+          npm --prefix apps/web ci
+
+      - name: Generate ephemeral RS256 keypair, migrate & run idempotent shared staging seed twice
+        working-directory: apps/api
+        run: |
+          eval "$(python -m scripts.generate_auth_keys --shell)"
+          echo "AUTH_JWT_KEY_ID=$AUTH_JWT_KEY_ID" >> $GITHUB_ENV
+          echo "AUTH_JWT_PRIVATE_KEY_B64=$AUTH_JWT_PRIVATE_KEY_B64" >> $GITHUB_ENV
+          alembic upgrade head
+          python -m scripts.sync_rbac
+          python -m scripts.seed_staging_shared
+          python -m scripts.seed_staging_shared
+
+      - name: Run M1-M5 milestone demos (hybrid-smoke + mock) and contract suites
+        run: |
+          python scripts/run_milestone_demo.py --mode mock
+          APP_ENV=test ROUTING_PROVIDER=mock python scripts/run_milestone_demo.py --mode hybrid-smoke
+          node packages/shared/scripts/test-module-contracts.mjs
+          cd apps/api && APP_ENV=test ROUTING_PROVIDER=mock pytest tests/test_milestone_integration.py -v

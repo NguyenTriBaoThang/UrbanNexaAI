@@ -19,6 +19,7 @@ from app.api.router import register_module_routers
 from app.core.client_ip import client_ip, request_scheme
 from app.core.config import settings
 from app.core.errors import error_response, register_core_exception_handlers
+from app.core.feature_flags import feature_flags_snapshot
 from app.core.logging import configure_logging
 from app.core.observability import metrics_registry, resolve_module_for_path, sanitize_route_template
 from app.core.request_context import current_module, current_request_id, current_trace_id, extract_trace_id
@@ -210,7 +211,12 @@ async def invalid_output_handler(request: Request, exc: InvalidStructuredOutput)
 
 @app.get("/", dependencies=[Depends(public("API information"))])
 def root():
-    return {"name": "UrbanNexaAI API", "docs": "/docs", "data_mode": "real" if settings.real_data_only else "mixed"}
+    return {
+        "name": "UrbanNexaAI API",
+        "docs": "/docs",
+        "data_mode": "real" if settings.real_data_only else "mixed",
+        "features": feature_flags_snapshot(),
+    }
 
 
 register_module_routers(app)

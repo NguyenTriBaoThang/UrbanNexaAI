@@ -52,6 +52,16 @@ services:
       GEOCODING_PROVIDER: ${GEOCODING_PROVIDER:-goong}
       GOONG_API_KEY: ${GOONG_API_KEY:-}
       LLM_FALLBACK_ENABLED: ${LLM_FALLBACK_ENABLED:-true}
+      FEATURE_M1_ENABLED: ${FEATURE_M1_ENABLED:-true}
+      FEATURE_M2_ENABLED: ${FEATURE_M2_ENABLED:-true}
+      FEATURE_M3_ENABLED: ${FEATURE_M3_ENABLED:-true}
+      FEATURE_M4_ENABLED: ${FEATURE_M4_ENABLED:-true}
+      FEATURE_M5_ENABLED: ${FEATURE_M5_ENABLED:-true}
+      FEATURE_M1_H3_EXPERIMENTAL: ${FEATURE_M1_H3_EXPERIMENTAL:-true}
+      FEATURE_M2_MATRIX_V2: ${FEATURE_M2_MATRIX_V2:-true}
+      FEATURE_M3_RAG_STREAMING: ${FEATURE_M3_RAG_STREAMING:-true}
+      FEATURE_M4_GEOVIZ_3D_TILES: ${FEATURE_M4_GEOVIZ_3D_TILES:-true}
+      FEATURE_M5_B2B_QUOTES_LIVE: ${FEATURE_M5_B2B_QUOTES_LIVE:-false}
       PAYMENT_LIVE_APPROVED: "false"
       PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-vnpay}
       VNPAY_ENVIRONMENT: sandbox
@@ -90,3 +100,18 @@ services:
         condition: service_healthy
     restart: unless-stopped
     command: ["python", "-m", "scripts.worker"]
+
+  staging-seed:
+    build:
+      context: ./apps/api
+      dockerfile: Dockerfile
+    profiles: ["init"]
+    environment:
+      APP_ENV: staging
+      DATABASE_URL: ${DATABASE_URL:?Set staging DATABASE_URL}
+      REDIS_URL: ${REDIS_URL:?Set staging REDIS_URL}
+      INTEGRATION_SECRETS_KEY: ${INTEGRATION_SECRETS_KEY:?Set staging INTEGRATION_SECRETS_KEY}
+      AUTH_JWT_KEY_ID: ${AUTH_JWT_KEY_ID:?Set staging AUTH_JWT_KEY_ID}
+      AUTH_JWT_PRIVATE_KEY_B64: ${AUTH_JWT_PRIVATE_KEY_B64:?Set staging AUTH_JWT_PRIVATE_KEY_B64}
+    command: >
+      sh -c "alembic upgrade head && python -m scripts.sync_rbac && python -m scripts.seed_staging_shared"

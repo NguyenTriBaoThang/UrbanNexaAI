@@ -44,3 +44,11 @@ To prevent cross-module conflicts and broken migrations, PRs follow GitHub **Mer
 6. **Stage 5 (`M0-32` — System E2E Gate):** Final integration verification (50 valid / 10 infeasible requests, backup/security/rollback checks) prior to release tag.
 
 > **Merge Strategy:** Prefer **Squash and merge** for task PRs (keeping `main` history linear and Commitlint-clean) and require branches to be up-to-date with `main` before merging.
+
+---
+
+## 4. Small PRs, Shared Staging Seed & Milestone Integration (`M0-30`)
+
+- **Small Incremental PRs:** Keep PRs focused on a single sub-task (`<= 40` non-lockfile files); `.github/workflows/milestone-integration.yml` warns on oversized PRs.
+- **Shared Staging Seed & Feature Flags:** All `M1`–`M5` feature branches integrate onto staging populated via `python -m scripts.seed_staging_shared`, with unstable work gated behind `FEATURE_*` toggles (`docs/CONTINUOUS_INTEGRATION.md`).
+- **Continuous End-to-End Demo:** Every PR and milestone dispatch runs `scripts/run_milestone_demo.py` (`--mode mock` + `--mode hybrid-smoke`) so the platform remains continuously demoable end-to-end even before all 5 groups finish.

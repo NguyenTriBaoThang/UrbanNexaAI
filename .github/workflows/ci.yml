@@ -20,6 +20,7 @@ env:
     app/core/enums.py
     app/core/request_context.py
     app/core/observability.py
+    app/core/feature_flags.py
     app/api/router.py
     app/api/dependencies.py
     app/api/routes/health.py
@@ -35,6 +36,7 @@ env:
     tests/test_deployment_security.py
     tests/test_observability.py
     tests/test_cross_module_contracts.py
+    tests/test_milestone_integration.py
 
 jobs:
   hygiene-and-contracts:

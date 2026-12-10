@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | **Contract Version** | `1.0.0-m0` (API OpenAPI `0.1.0`) |
-| **OpenAPI Snapshot** | [docs/openapi.json](./openapi.json) (229 paths · 268 operations · 146 schemas) |
+| **OpenAPI Snapshot** | [docs/openapi.json](./openapi.json) (230 paths · 269 operations · 146 schemas) |
 | **Interactive Swagger** | `GET /docs` · `GET /openapi.json` |
 | **Base URLs** | Local: `http://localhost:8000` · Target Prod: `https://api.urbannexa.ai` |
 | **Contract Fixtures, Governance & Mock** | [docs/contracts/module_contracts.json](./contracts/module_contracts.json) · [GOVERNANCE.md](./contracts/GOVERNANCE.md) · [m0_contracts.json](./contracts/fixtures/m0_contracts.json) · `scripts/mock_api_server.py` |

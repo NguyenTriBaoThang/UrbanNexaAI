@@ -361,6 +361,30 @@
         }
       }
     },
+    "/api/ops/features": {
+      "get": {
+        "tags": [
+          "operations"
+        ],
+        "summary": "Operations Features",
+        "description": "Return M0-M5 module & experimental feature-flag status and metadata (M0-30).",
+        "operationId": "operations_features_api_ops_features_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Operations Features Api Ops Features Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/notifications/push/vapid-public-key": {
       "get": {
         "tags": [

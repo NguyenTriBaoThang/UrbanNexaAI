@@ -33,7 +33,7 @@ try {
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         & $PyExe scripts/check_deploy_safety.py --validate-templates
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-        & $PyExe -c "import json, yaml; [json.load(open(p, encoding='utf-8')) for p in ('docs/design-tokens.json','docs/contracts/module_contracts.json','docs/contracts/fixtures/m0_contracts.json','docs/contracts/fixtures/m0_frame_schema_fixtures.json','docs/observability/grafana-urbannexa-dashboard.json','package.json','apps/web/package.json','apps/portal/package.json','docs-site/package.json')]; [yaml.safe_load(open(p, encoding='utf-8')) for p in ('docker-compose.yml','docker-compose.override.yml','docker-compose.staging.yml','docker-compose.prod.yml','.github/dependabot.yml','.github/workflows/ci.yml','.github/workflows/security.yml','.github/workflows/commitlint.yml','.github/workflows/labeler.yml','.github/workflows/deploy-pages.yml')]; print('JSON+YAML OK')"
+        & $PyExe -c "import json, yaml; [json.load(open(p, encoding='utf-8')) for p in ('docs/design-tokens.json','docs/contracts/module_contracts.json','docs/contracts/fixtures/m0_contracts.json','docs/contracts/fixtures/m0_frame_schema_fixtures.json','docs/observability/grafana-urbannexa-dashboard.json','package.json','apps/web/package.json','apps/portal/package.json','docs-site/package.json')]; [yaml.safe_load(open(p, encoding='utf-8')) for p in ('docker-compose.yml','docker-compose.override.yml','docker-compose.staging.yml','docker-compose.prod.yml','.github/dependabot.yml','.github/workflows/ci.yml','.github/workflows/security.yml','.github/workflows/milestone-integration.yml','.github/workflows/commitlint.yml','.github/workflows/labeler.yml','.github/workflows/deploy-pages.yml')]; print('JSON+YAML OK')"
     }
 
     Invoke-Stage "2. Shared TypeScript Contracts, API Client & Mocks" {
@@ -75,13 +75,15 @@ try {
                 'app/db/spatial.py','app/db/types.py','app/db/session.py',
                 'app/core/errors.py','app/core/logging.py','app/core/enums.py',
                 'app/core/request_context.py','app/core/observability.py',
+                'app/core/feature_flags.py',
                 'app/api/router.py','app/api/dependencies.py','app/api/routes/health.py',
                 'app/modules.py','migrations/versions/0031_m0_frame_schema.py',
                 'tests/test_database_foundation.py','tests/test_frame_schema.py',
                 'tests/test_backend_foundation.py','tests/test_security_access_matrix.py',
                 'tests/test_api_contract.py','tests/test_module_boundaries.py',
                 'tests/test_baseline_e2e_regression.py','tests/test_deployment_security.py',
-                'tests/test_observability.py','tests/test_cross_module_contracts.py'
+                'tests/test_observability.py','tests/test_cross_module_contracts.py',
+                'tests/test_milestone_integration.py'
             )
             & $PyExe -m ruff check app/ tests/
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

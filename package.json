@@ -22,6 +22,8 @@
     "test:contract": "cd apps/api && pytest -p no:cacheprovider -v tests/test_api_contract.py tests/test_module_boundaries.py tests/test_cross_module_contracts.py",
     "test:contract:modules": "node packages/shared/scripts/test-module-contracts.mjs",
     "mock:api": "python scripts/mock_api_server.py --port 8010",
+    "demo:milestone": "python scripts/run_milestone_demo.py --mode hybrid-smoke",
+    "seed:staging": "cd apps/api && python -m scripts.seed_staging_shared",
     "scan:secrets": "python scripts/secret_scan.py"
   },
   "devDependencies": {
