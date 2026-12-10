@@ -53,6 +53,7 @@ export function AppLayout() {
     { to: '/places', label: t('nav.places') },
     { to: '/explore', label: t('nav.explore') },
     { to: '/map-3d', label: t('nav.map3d') },
+    { to: '/modules', label: t('nav.modules') },
     { to: '/guides', label: t('nav.guides') },
     { to: '/provider', label: t('nav.provider') },
     { to: '/about', label: t('nav.about') },
@@ -95,6 +96,9 @@ export function AppLayout() {
 
   return (
     <div className="app-frame-3d">
+      <a href="#main-content" className="skip-to-content">
+        {t('common.skipToContent')}
+      </a>
       {!isOnline && <div role="status" aria-live="polite" style={{ position: 'sticky', top: 0, zIndex: 2000, padding: '8px 16px', textAlign: 'center', background: '#fff4d6', color: '#654a00', fontSize: 13 }}>
         {t('common.offlineBanner')}
       </div>}
@@ -116,7 +120,7 @@ export function AppLayout() {
           </NavLink>
 
           {/* Desktop Navigation */}
-          <nav className="desktop-nav-3d">
+          <nav className="desktop-nav-3d" aria-label="Main navigation">
             {links.map((link) => (
               <NavLink
                 key={link.to}
@@ -357,7 +361,7 @@ export function AppLayout() {
       </div>
 
       {/* Main Content Area */}
-      <main className="main-content-3d">
+      <main id="main-content" className="main-content-3d">
         <SiteNotice />
         <EmailVerificationBanner />
         <Outlet />
@@ -391,6 +395,7 @@ export function AppLayout() {
                 <>
                   <NavLink to="/explore">{t('nav.explore')}</NavLink>
                   <NavLink to="/chat">{t('nav.chat')}</NavLink>
+                  <NavLink to="/modules">{t('nav.modules')}</NavLink>
                   <NavLink to="/provider">{t('nav.provider')}</NavLink>
                   <NavLink to="/about">{t('nav.about')}</NavLink>
                   {user && <NavLink to="/compare">{t('nav.compare')}</NavLink>}

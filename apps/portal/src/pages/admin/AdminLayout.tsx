@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
-import { Activity, Bot, Building2, CloudRain, FileText, History, KeyRound, LayoutDashboard, MapPinned, MessageSquare, PlugZap, Settings2, UserCog, Users } from 'lucide-react'
+import { Activity, Bot, Building2, CloudRain, FileText, History, KeyRound, Layers, LayoutDashboard, MapPinned, MessageSquare, PlugZap, Settings2, UserCog, Users } from 'lucide-react'
 import { FileInput } from 'lucide-react'
 import { BrandLogo } from '../../components/Brand'
 import { MfaCard } from '../../components/MfaCard'
@@ -66,6 +66,7 @@ export function AdminLayout() {
             { to: '/admin/site-settings', label: 'Cài đặt website', icon: Settings2, perm: 'admin:system' },
             { to: '/admin/ai-tools', label: 'Công cụ AI', icon: Bot, perm: 'admin:ai_tools' },
             { to: '/admin/flood-risk', label: 'Rủi ro ngập', icon: CloudRain },
+            { to: '/admin/module-hub', label: 'M1–M5 GeoAI Hub', icon: Layers },
             { to: '/admin/audit', label: 'Nhật ký hệ thống', icon: History, perm: 'admin:audit' },
             { to: '/admin/account', label: 'Tài khoản', icon: UserCog },
           ] },

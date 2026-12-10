@@ -12,16 +12,17 @@ const STYLE: Record<ChatItem['role'], string> = {
 }
 
 export default function ChatPanel({ items, busy, onSend, children, versions = [], version = null, latest = null,
-  onGroupReview, onRetryGroupReview, retry, reviewPending = false }: {
+  onGroupReview, onRetryGroupReview, retry, reviewPending = false, initialDraft = '' }: {
   items: ChatItem[]; busy: boolean; onSend: (message: string) => void; children?: ReactNode
   versions?: number[]; version?: number | null; latest?: number | null
   onGroupReview?: (feedback: string, sourceVersion: number) => Promise<boolean>
   onRetryGroupReview?: (feedback: string, sourceVersion: number) => Promise<boolean>
   retry?: GroupReviewRetry | null
   reviewPending?: boolean
+  initialDraft?: string
 }) {
   const { t } = useTranslation()
-  const [text, setText] = useState('')
+  const [text, setText] = useState(initialDraft)
   const [groupMode, setGroupMode] = useState(false)
   const [sourceVersion, setSourceVersion] = useState<number | null>(null)
   const canGroupReview = version != null && versions.length > 0 && onGroupReview != null

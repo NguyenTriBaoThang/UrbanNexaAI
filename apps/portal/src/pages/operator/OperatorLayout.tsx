@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
-import { BarChart3, FileText, LayoutDashboard, Percent, ReceiptText, Settings, Table2 } from 'lucide-react'
+import { BarChart3, FileText, Layers, LayoutDashboard, Percent, ReceiptText, Settings, Table2 } from 'lucide-react'
 import { PortalShell } from '../../components/PortalShell'
 import { useAuth } from '../../auth/AuthContext'
 import { Alert, Spinner } from '../../components/ui'
@@ -43,6 +43,7 @@ export function OperatorLayout() {
       { to: '/operator/roi', label: 'ROI', icon: BarChart3, perm: 'operator:analytics' },
     ] },
     { title: 'Tài khoản', items: [
+      { to: '/operator/module-hub', label: 'M1–M5 GeoAI Hub', icon: Layers },
       { to: '/operator/settings', label: 'Cài đặt', icon: Settings, perm: 'operator:settings' },
     ] },
   ]

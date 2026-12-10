@@ -369,3 +369,60 @@ export function SectionTitle({ children, action }: { children: ReactNode; action
     </div>
   )
 }
+
+export type PortalMapLayer = '2d' | '3d' | 'h3'
+
+export function MapShell({
+  title,
+  subtitle,
+  activeLayer = '3d',
+  onLayerChange,
+  footer = 'WGS84 (SRID 4326) · Asia/Ho_Chi_Minh',
+  children,
+}: {
+  title: string
+  subtitle?: string
+  activeLayer?: PortalMapLayer
+  onLayerChange?: (layer: PortalMapLayer) => void
+  footer?: ReactNode
+  children: ReactNode
+}) {
+  return (
+    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-950 text-slate-100 shadow-card">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 bg-[#0B192C] px-4 py-3">
+        <div>
+          <p className="text-sm font-semibold text-white">{title}</p>
+          {subtitle && <p className="text-xs text-slate-400">{subtitle}</p>}
+        </div>
+        {onLayerChange && (
+          <div className="inline-flex rounded-full border border-slate-700 bg-slate-900 p-0.5 text-xs">
+            {(
+              [
+                { id: '2d', label: '2D Map' },
+                { id: '3d', label: '3D Twin' },
+                { id: 'h3', label: 'H3 R9' },
+              ] as const
+            ).map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => onLayerChange(item.id)}
+                className={cx(
+                  'rounded-full px-3 py-1 font-medium transition',
+                  activeLayer === item.id ? 'bg-emerald-500 text-slate-950' : 'text-slate-300 hover:text-white',
+                )}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      <div className="min-h-[260px]">{children}</div>
+      <div className="flex items-center justify-between border-t border-slate-800 bg-[#06101E] px-4 py-2 text-xs text-slate-400">
+        <span>{footer}</span>
+        <span className="text-emerald-400">GeoAI Canvas Ready</span>
+      </div>
+    </div>
+  )
+}

@@ -87,13 +87,16 @@ export function HomePage() {
       </header>
 
       <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6 sm:py-12">
-        <section className="relative overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-card">
-          <img src="/images/skyline.jpg" alt="" className="absolute inset-y-0 right-0 hidden h-full w-[55%] object-cover md:block" />
-          <div className="absolute inset-y-0 right-0 hidden w-[55%] bg-gradient-to-r from-white via-white/40 to-transparent md:block" />
-          <div className="relative px-6 py-10 sm:px-10 md:max-w-[55%]">
-            <p className="text-sm font-medium text-brand-600">Xin chào, {greetingName} 👋</p>
-            <h1 className="mt-2 text-3xl font-bold tracking-tight text-ink sm:text-4xl">Bạn muốn vào portal nào?</h1>
-            <p className="mt-2 text-slate-500">Chọn khu vực làm việc. Quyền truy cập được kiểm tra theo vai trò tài khoản của bạn.</p>
+        <section className="relative overflow-hidden rounded-3xl border border-slate-800 bg-[#06101E] text-white shadow-card">
+          <img src="/banner.jpg" alt="UrbanNexaAI — Intelligent GeoAI Platform" className="absolute inset-y-0 right-0 hidden h-full w-[58%] object-cover object-center opacity-85 md:block" />
+          <div className="absolute inset-y-0 right-0 hidden w-[58%] bg-gradient-to-r from-[#06101E] via-[#06101E]/60 to-transparent md:block" />
+          <div className="relative px-6 py-10 sm:px-10 md:max-w-[54%]">
+            <span className="inline-flex items-center rounded-full border border-emerald-400/30 bg-emerald-500/15 px-3 py-0.5 text-xs font-semibold text-emerald-300">
+              UrbanNexaAI · Portal Control Center
+            </span>
+            <p className="mt-3 text-sm font-medium text-emerald-300">Xin chào, {greetingName} 👋</p>
+            <h1 className="mt-1 text-3xl font-bold tracking-tight text-white sm:text-4xl">Bạn muốn vào portal nào?</h1>
+            <p className="mt-2 text-sm text-slate-300">Chọn khu vực làm việc theo đúng vai trò (`partner`, `operator`, `admin`) kèm sẵn màn hình M1–M5 GeoAI Hub.</p>
           </div>
         </section>
 

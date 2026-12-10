@@ -1,3 +1,4 @@
+import { useState, type FormEvent } from 'react'
 import {
   ArrowRight,
   ArrowUpRight,
@@ -10,8 +11,10 @@ import {
   Coins,
   MapPin,
   Bot,
+  Layers,
+  Box,
 } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { MapGL3DHero } from '../components/map/MapGL3DHero'
 import { TiltCard3D } from '../components/3d/TiltCard3D'
 import { useTranslation } from '../i18n'
@@ -19,6 +22,22 @@ import { HomeContentSections } from '../components/content/HomeContentSections'
 
 export function HomePage() {
   const { t, locale } = useTranslation()
+  const navigate = useNavigate()
+  const [promptDraft, setPromptDraft] = useState('')
+
+  const handlePromptSubmit = (event: FormEvent) => {
+    event.preventDefault()
+    const trimmed = promptDraft.trim()
+    navigate(trimmed ? `/chat?prompt=${encodeURIComponent(trimmed)}` : '/chat')
+  }
+
+  const quickMoods = [
+    t('home.chip1'),
+    t('home.chip2'),
+    t('home.chip3'),
+  ]
+
+  const pilotWards = ['Tân Định', 'Sài Gòn', 'Bến Thành', 'Cầu Ông Lãnh']
 
   const categories = [
     {
@@ -133,6 +152,34 @@ export function HomePage() {
             {t('home.desc')}
           </p>
 
+          <form className="hero-ai-prompt-bar" onSubmit={handlePromptSubmit} aria-label={t('home.promptSubmit')}>
+            <input
+              type="text"
+              className="hero-ai-prompt-input"
+              value={promptDraft}
+              onChange={(e) => setPromptDraft(e.target.value)}
+              placeholder={t('home.promptPlaceholder')}
+              aria-label={t('home.promptPlaceholder')}
+            />
+            <button type="submit" className="btn-primary-3d" style={{ minHeight: 44, padding: '0 18px' }}>
+              <Sparkles size={16} />
+              <span>{t('home.promptSubmit')}</span>
+            </button>
+          </form>
+
+          <div className="hero-quick-chips">
+            {quickMoods.map((chip) => (
+              <button
+                key={chip}
+                type="button"
+                className="hero-quick-chip"
+                onClick={() => navigate(`/chat?prompt=${encodeURIComponent(chip)}`)}
+              >
+                {chip}
+              </button>
+            ))}
+          </div>
+
           <div className="hero-cta-group">
             <Link className="btn-primary-3d" to="/chat">
               <Bot size={18} />
@@ -163,6 +210,44 @@ export function HomePage() {
         {/* Real Goong GL city map with 3D camera and extruded building footprints */}
         <div className="hero-visual-col">
           <MapGL3DHero />
+        </div>
+      </section>
+
+      {/* UrbanNexaAI Tourism x GeoAI Visual Banner Showcase */}
+      <section className="brand-banner-showcase" aria-label={t('home.bannerTitle')}>
+        <div className="brand-banner-media">
+          <img src="/banner.jpg" alt="UrbanNexaAI — Intelligent GeoAI Platform" loading="eager" />
+        </div>
+        <div className="brand-banner-body">
+          <span className="section-eyebrow" style={{ color: '#34d399' }}>
+            {t('home.bannerEyebrow')}
+          </span>
+          <h2 style={{ fontSize: 'clamp(1.35rem, 2.2vw, 1.85rem)', fontWeight: 800, lineHeight: 1.2, margin: 0 }}>
+            {t('home.bannerTitle')}
+          </h2>
+          <p style={{ color: '#cbd5e1', fontSize: '0.92rem', margin: 0 }}>
+            {t('home.bannerDesc')}
+          </p>
+          <div className="pilot-ward-strip">
+            <span style={{ fontSize: '12px', color: '#94a3b8', alignSelf: 'center', fontWeight: 600 }}>
+              {t('home.pilotLabel')}
+            </span>
+            {pilotWards.map((ward) => (
+              <span key={ward} className="pilot-ward-pill">
+                <MapPin size={12} /> {ward}
+              </span>
+            ))}
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 4 }}>
+            <Link to="/modules" className="ui-btn ui-btn-primary ui-btn-sm">
+              <Layers size={15} />
+              <span>{t('home.bannerCtaHub')}</span>
+            </Link>
+            <Link to="/map-3d" className="ui-btn ui-btn-secondary ui-btn-sm" style={{ background: 'rgba(15,39,71,0.75)', color: '#f1f5f9', borderColor: 'rgba(52,211,153,0.35)' }}>
+              <Box size={15} />
+              <span>{t('home.bannerCtaMap')}</span>
+            </Link>
+          </div>
         </div>
       </section>
 

@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { BarChart3, CalendarCheck, CalendarDays, Compass, FileCheck2, History, LayoutDashboard, MapPin, Sparkles, Star, UserCog, UserRound } from 'lucide-react'
+import { BarChart3, CalendarCheck, CalendarDays, Compass, FileCheck2, History, Layers, LayoutDashboard, MapPin, Sparkles, Star, UserCog, UserRound } from 'lucide-react'
 import { PortalShell } from '../../components/PortalShell'
 import { useAuth } from '../../auth/AuthContext'
 import { Alert, Button, Spinner, StatusBadge } from '../../components/ui'
@@ -54,6 +54,7 @@ export function PartnerLayout() {
             { to: '/partner/slot-assistant', label: 'Trợ lý cập nhật ca', icon: Sparkles, perm: 'provider:slot_assist' },
           ] },
           { title: 'Tài khoản', items: [
+            { to: '/partner/module-hub', label: 'M1–M5 GeoAI Hub', icon: Layers },
             { to: '/partner/profile', label: 'Hồ sơ đối tác', icon: UserRound, perm: 'provider:profile' },
             { to: '/partner/activity', label: 'Nhật ký hoạt động', icon: History, perm: 'provider:audit' },
             { to: '/partner/account', label: 'Tài khoản', icon: UserCog },

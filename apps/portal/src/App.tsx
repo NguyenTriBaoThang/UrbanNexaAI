@@ -1,4 +1,5 @@
 import { AdminMeshyPage } from './pages/admin/AdminMeshyPage'
+import { AdminModuleHubPage } from './pages/admin/AdminModuleHubPage'
 import { useEffect } from 'react'
 import { webOrigin } from './lib/webOrigin'
 import { AdminLandmarkStoriesPage } from './pages/admin/AdminLandmarkStoriesPage'
@@ -112,6 +113,7 @@ export function App() {
                   <Route element={<RequirePermission permission="provider:audit" />}>
                     <Route path="activity" element={<AuditLogPage title="Nhật ký hoạt động" description="Các thay đổi trên trải nghiệm, slot và địa điểm của bạn." load={loadPartnerAudit} />} />
                   </Route>
+                  <Route path="module-hub" element={<AdminModuleHubPage />} />
                   <Route path="account" element={<AccountPage />} />
                 </Route>
               </Route>
@@ -136,6 +138,7 @@ export function App() {
                   <Route element={<RequirePermission permission="operator:settings" />}>
                     <Route path="settings" element={<OperatorSettingsPage />} />
                   </Route>
+                  <Route path="module-hub" element={<AdminModuleHubPage />} />
                   <Route path="account" element={<AccountPage />} />
                 </Route>
               </Route>
@@ -183,6 +186,7 @@ export function App() {
                     <Route path="ai-tools" element={<AdminAiToolsPage />} />
                   </Route>
                   <Route path="flood-risk" element={<AdminFloodRiskPage />} />
+                  <Route path="module-hub" element={<AdminModuleHubPage />} />
                   <Route element={<RequirePermission permission="admin:audit" />}>
                     <Route path="audit" element={<AuditLogPage title="Nhật ký hệ thống" description="Mọi thay đổi quan trọng do người dùng và quản trị viên thực hiện." load={loadAdminAudit} />} />
                   </Route>

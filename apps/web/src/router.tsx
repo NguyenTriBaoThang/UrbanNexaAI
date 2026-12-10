@@ -21,6 +21,7 @@ import { GuidePage, GuidesPage } from './pages/GuidesPage'
 import { PlaceDetailPage } from './pages/PlaceDetailPage'
 import { PlacesPage } from './pages/PlacesPage'
 import { ExperiencePage } from './pages/ExperiencePage'
+import { ModulesHubPage } from './pages/ModulesHubPage'
 import { CustomerRoute, GuestRoute, RoleHome, RoleRoute } from './auth'
 
 export const router = createBrowserRouter([{
@@ -30,6 +31,8 @@ export const router = createBrowserRouter([{
     { path: '/map-3d', element: <Map3DPage /> },
     // Public pages: anyone may read them, staff included.
     { path: '/explore', element: <ExplorePage /> },
+    { path: '/modules', element: <ModulesHubPage /> },
+    { path: '/m1-m5', element: <ModulesHubPage /> },
     { path: '/provider', element: <ProviderPage /> },
     { path: '/about', element: <AboutPage /> },
     { path: '/guides', element: <GuidesPage /> },

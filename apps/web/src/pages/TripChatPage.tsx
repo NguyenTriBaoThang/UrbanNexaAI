@@ -1,5 +1,5 @@
 import { useAuth } from '../auth'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useEffect, useRef, useState } from 'react'
 import {
   ApiError, applyGroupReview, applyProposal, cancelGroupReview, clarifyAfter, confirmAfter, getMessages, getTrip,
@@ -28,6 +28,8 @@ function TripWorkspace() {
   const { user, setUser } = useAuth()
   const { t, formatCurrency } = useTranslation()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const initialPrompt = searchParams.get('prompt') ?? ''
   const { syncChatTrip, syncChatItinerary } = useJourney()
   const [chat, setChat] = useState<ChatItem[]>([])
   const [busy, setBusy] = useState(false)
@@ -361,7 +363,8 @@ function TripWorkspace() {
           subtitle={budget != null ? t('tripChat.budget', { amount: formatCurrency(budget) }) : t('tripChat.assistant')}
           open={panels.chat} onToggle={() => openPanel('chat', !panels.chat)}
           badge={panels.chat ? 0 : unread}>
-          <ChatPanel key={tripId ?? 'new'} items={chat} busy={busy} onSend={send}
+          <ChatPanel key={tripId ?? `new-${initialPrompt}`} items={chat} busy={busy} onSend={send}
+            initialDraft={initialPrompt}
             versions={versions} version={version} latest={latest} reviewPending={groupReview != null}
             onGroupReview={onGroupReview} onRetryGroupReview={retryGroupReview} retry={groupReviewRetry}>
             {groupReview && <GroupReviewPanel review={groupReview} stale={groupReviewStale} busy={busy}
