@@ -85,8 +85,10 @@ BenchmarkDotNet.Artifacts/
 # .NET Core
 project.lock.json
 project.fragment.lock.json
-artifacts/
+/artifacts/
 .artifacts/
+!docs/baselines/artifacts/
+!docs/baselines/artifacts/**
 
 # ASP.NET Scaffolding
 ScaffoldingReadMe.txt

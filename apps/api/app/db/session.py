@@ -15,9 +15,11 @@ def attach_postgres_timezone_listener(target_engine: Engine, timezone_name: str 
     def _set_session_timezone(dbapi_connection, _connection_record) -> None:
         cursor = dbapi_connection.cursor()
         try:
-            cursor.execute("SET TIME ZONE %s", (timezone_name,))
+            cursor.execute("SELECT set_config('TimeZone', %s, false)", (timezone_name,))
         finally:
             cursor.close()
+        if hasattr(dbapi_connection, "commit") and not getattr(dbapi_connection, "autocommit", False):
+            dbapi_connection.commit()
 
 
 connect_args = {"check_same_thread": False} if settings.database_url.startswith("sqlite") else {}

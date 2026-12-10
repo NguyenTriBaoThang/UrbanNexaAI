@@ -6,38 +6,38 @@
   "datasets": [
     {
       "path": "data/portable/catalog.json",
-      "bytes": 1710860,
-      "sha256_prefix16": "b264a4c335536e4f",
+      "bytes": 1668232,
+      "sha256_prefix16": "c63bd0b916d7b51c",
       "role": "Legacy portable POI/Experience/Slot catalog snapshot"
     },
     {
       "path": "data/portable/inventory.json",
-      "bytes": 1689,
-      "sha256_prefix16": "18dafe6cd93fa163",
+      "bytes": 1628,
+      "sha256_prefix16": "a9f722176362cffb",
       "role": "Portable catalog inventory metadata"
     },
     {
       "path": "data/datasets/catalog.json",
-      "bytes": 1710860,
-      "sha256_prefix16": "b264a4c335536e4f",
+      "bytes": 1668232,
+      "sha256_prefix16": "c63bd0b916d7b51c",
       "role": "Source catalog dataset"
     },
     {
       "path": "data/sai_gon_places.json",
-      "bytes": 178593,
-      "sha256_prefix16": "6e454ca2a86d0c37",
+      "bytes": 174711,
+      "sha256_prefix16": "3efd0bd607af340b",
       "role": "Enriched Saigon places snapshot"
     },
     {
       "path": "data/dataset_ranking_tphcm.csv",
-      "bytes": 418503,
-      "sha256_prefix16": "511fd0f6ed83030e",
+      "bytes": 417625,
+      "sha256_prefix16": "2d6c292ecc5672ea",
       "role": "HCMC ranking experiment dataset"
     },
     {
       "path": "data/datasets/district1_osm_places_with_local_photos.json",
-      "bytes": 4002191,
-      "sha256_prefix16": "71be4ffdf967d146",
+      "bytes": 3881531,
+      "sha256_prefix16": "db428b295913ca67",
       "role": "District 1 OSM places + Wikimedia/local photo map"
     }
   ],

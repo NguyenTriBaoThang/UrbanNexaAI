@@ -35,7 +35,11 @@ def run_migrations_online() -> None:
     )
     with connectable.connect() as connection:
         if connection.dialect.name == "postgresql":
-            connection.execute(text("SET TIME ZONE :tz"), {"tz": settings.default_timezone})
+            connection.execute(
+                text("SELECT set_config('TimeZone', :tz, false)"),
+                {"tz": settings.default_timezone},
+            )
+            connection.commit()
         context.configure(connection=connection, target_metadata=target_metadata, compare_type=True)
         with context.begin_transaction():
             context.run_migrations()

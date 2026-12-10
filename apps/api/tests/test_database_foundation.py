@@ -110,14 +110,21 @@ def test_postgres_timezone_listener_executes_asia_ho_chi_minh():
             pass
 
     class FakeConnection:
+        def __init__(self):
+            self.autocommit = False
+            self.committed = False
+
         def cursor(self):
             return FakeCursor()
+
+        def commit(self):
+            self.committed = True
 
     class FakeEngine:
         class dialect:
             name = "postgresql"
 
-    # Verify listener registration helper executes SET TIME ZONE cleanly on Postgres dialect
+    # Verify listener registration helper configures TimeZone cleanly on Postgres dialect
     registered: list = []
     original_listens_for = event.listens_for
 
@@ -133,8 +140,10 @@ def test_postgres_timezone_listener_executes_asia_ho_chi_minh():
         fake_engine = FakeEngine()
         attach_postgres_timezone_listener(fake_engine, timezone_name="Asia/Ho_Chi_Minh")
         assert len(registered) == 1
-        registered[0][2](FakeConnection(), None)
-        assert executed == [("SET TIME ZONE %s", ("Asia/Ho_Chi_Minh",))]
+        fake_conn = FakeConnection()
+        registered[0][2](fake_conn, None)
+        assert executed == [("SELECT set_config('TimeZone', %s, false)", ("Asia/Ho_Chi_Minh",))]
+        assert fake_conn.committed is True
     finally:
         event.listens_for = original_listens_for
 

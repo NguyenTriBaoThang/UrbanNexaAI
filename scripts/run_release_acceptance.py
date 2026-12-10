@@ -421,7 +421,7 @@ def run_release_acceptance(artifact_path: Path | None = DEFAULT_ARTIFACT_PATH) -
             dataset_checks = 0
             for ds in baseline_manifest["datasets"]:
                 raw = (REPO_ROOT / ds["path"]).read_text(encoding="utf-8", errors="ignore")
-                raw_bytes = (REPO_ROOT / ds["path"]).read_bytes()
+                raw_bytes = (REPO_ROOT / ds["path"]).read_bytes().replace(b"\r\n", b"\n")
                 assert len(raw_bytes) == ds["bytes"], ds["path"]
                 assert hashlib.sha256(raw_bytes).hexdigest()[:16] == ds["sha256_prefix16"], ds["path"]
                 assert len(raw) >= 0

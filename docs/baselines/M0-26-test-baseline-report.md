@@ -50,16 +50,16 @@ node packages/shared/scripts/test-store-mocks.mjs
 
 ## 2. Preserved Legacy Datasets & Scenarios Inventory
 
-All 6 checked-in legacy datasets are hash-pinned inside [legacy_baseline_scenarios.json](legacy_baseline_scenarios.json) and automatically asserted by `test_legacy_datasets_preserved_and_baseline_manifest_valid`:
+All 6 checked-in legacy datasets are hash-pinned inside [legacy_baseline_scenarios.json](legacy_baseline_scenarios.json) using LF-normalized bytes (`\r\n` → `\n` for Windows/Linux parity) and automatically asserted by `test_legacy_datasets_preserved_and_baseline_manifest_valid`:
 
-| Dataset Path | Byte Size | SHA-256 Prefix (16 hex) | Role |
+| Dataset Path | Canonical LF Byte Size | SHA-256 Prefix (16 hex) | Role |
 |---|---:|---|---|
-| [data/portable/catalog.json](../../data/portable/catalog.json) | `1,710,860` | `b264a4c335536e4f` | Legacy portable POI/Experience/Slot catalog snapshot |
-| [data/portable/inventory.json](../../data/portable/inventory.json) | `1,689` | `18dafe6cd93fa163` | Portable catalog inventory metadata |
-| [data/datasets/catalog.json](../../data/datasets/catalog.json) | `1,710,860` | `b264a4c335536e4f` | Source catalog dataset |
-| [data/sai_gon_places.json](../../data/sai_gon_places.json) | `178,593` | `6e454ca2a86d0c37` | Enriched Saigon places snapshot |
-| [data/dataset_ranking_tphcm.csv](../../data/dataset_ranking_tphcm.csv) | `418,503` | `511fd0f6ed83030e` | HCMC ranking experiment dataset |
-| [data/datasets/district1_osm_places_with_local_photos.json](../../data/datasets/district1_osm_places_with_local_photos.json) | `4,002,191` | `71be4ffdf967d146` | District 1 OSM places + Wikimedia/local photo map |
+| [data/portable/catalog.json](../../data/portable/catalog.json) | `1,668,232` | `c63bd0b916d7b51c` | Legacy portable POI/Experience/Slot catalog snapshot |
+| [data/portable/inventory.json](../../data/portable/inventory.json) | `1,628` | `a9f722176362cffb` | Portable catalog inventory metadata |
+| [data/datasets/catalog.json](../../data/datasets/catalog.json) | `1,668,232` | `c63bd0b916d7b51c` | Source catalog dataset |
+| [data/sai_gon_places.json](../../data/sai_gon_places.json) | `174,711` | `3efd0bd607af340b` | Enriched Saigon places snapshot |
+| [data/dataset_ranking_tphcm.csv](../../data/dataset_ranking_tphcm.csv) | `417,625` | `2d6c292ecc5672ea` | HCMC ranking experiment dataset |
+| [data/datasets/district1_osm_places_with_local_photos.json](../../data/datasets/district1_osm_places_with_local_photos.json) | `3,881,531` | `db428b295913ca67` | District 1 OSM places + Wikimedia/local photo map |
 
 Frozen reproducible E2E scenarios in [legacy_baseline_scenarios.json](legacy_baseline_scenarios.json):
 - **`S1_chat_planner_booking`:** `POST /api/chat/message` -> `POST /api/itineraries/preview` -> `POST /api/itineraries/confirm` -> `POST /api/bookings` -> `GET /api/bookings` -> `GET /api/bookings/{id}/history` -> `POST /api/bookings/{id}/cancel`

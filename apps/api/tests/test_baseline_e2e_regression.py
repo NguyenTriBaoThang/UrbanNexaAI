@@ -289,6 +289,6 @@ def test_legacy_datasets_preserved_and_baseline_manifest_valid():
     for item in manifest["datasets"]:
         target = REPO_ROOT / item["path"]
         assert target.is_file(), f"Legacy dataset missing: {item['path']}"
-        raw = target.read_bytes()
+        raw = target.read_bytes().replace(b"\r\n", b"\n")
         assert len(raw) == item["bytes"]
         assert hashlib.sha256(raw).hexdigest()[:16] == item["sha256_prefix16"]

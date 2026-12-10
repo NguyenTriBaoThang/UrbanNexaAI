@@ -48,6 +48,18 @@ jobs:
           npm --prefix apps/portal ci
           npm --prefix docs-site ci
 
+      - name: Ensure Linux native Rollup and Esbuild binaries for apps/web
+        if: runner.os == 'Linux'
+        working-directory: apps/web
+        run: |
+          node -e '
+            const { execFileSync } = require("node:child_process");
+            const arch = process.arch === "arm64" ? "arm64" : "x64";
+            const r = require("./node_modules/rollup/package.json").version;
+            const e = require("./node_modules/esbuild/package.json").version;
+            execFileSync("npm", ["install", "--no-save", "--no-audit", "--no-fund", `@rollup/rollup-linux-${arch}-gnu@${r}`, `@esbuild/linux-${arch}@${e}`], { stdio: "inherit" });
+          '
+
       - name: Run M0-32 50/10 E2E, Backup, Security, Data & Rollback Gate
         run: |
           APP_ENV=test ROUTING_PROVIDER=mock python scripts/run_release_acceptance.py
