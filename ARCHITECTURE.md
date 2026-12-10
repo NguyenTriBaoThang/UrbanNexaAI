@@ -119,7 +119,7 @@ flowchart TB
 
 ## 4. Core Entity-Relationship Diagram (ERD)
 
-> Aligned with SQLAlchemy models in `apps/api/app/models/entities.py`, `auth_entities.py`, and `trip_entities.py`.
+> Aligned with SQLAlchemy models in `apps/api/app/models/entities.py`, `auth_entities.py`, `trip_entities.py`, and Alembic `0031_m0_frame_schema` (`M0` owns the core frame schema & legacy bridge; `M1` owns domain/business migrations on `POI`/`POIEntrance`/`POIFootprint`).
 
 ```mermaid
 erDiagram
@@ -137,7 +137,11 @@ erDiagram
     PlaceImportBatch ||--o{ PlaceImportCandidate : contains
     PlaceImportCandidate }o--o| POI : promotes_to
 
+    POI ||--o{ POIEntrance : has_gates
+    POI ||--o{ POIFootprint : has_footprint
     POI ||--o{ Experience : hosts
+    POI ||--o{ ItineraryStop : visited_at
+    POIEntrance ||--o{ ItineraryStop : enters_via
     POI ||--o{ MeshyJob : generates_3d
     POI ||--o{ LandmarkStory : narrates
     POI ||--o{ PlaceReview : receives
@@ -148,7 +152,9 @@ erDiagram
 
     Itinerary ||--o{ ItineraryStop : contains
     Itinerary ||--o{ ItineraryVersion : versions
+    Itinerary ||--o{ ItineraryLeg : routes
     Itinerary ||--o{ ItineraryEditProposal : proposes
+    ItineraryStop ||--o{ ItineraryLeg : connects_legs
     Booking ||--o{ PaymentTransaction : settles
     Booking ||--o{ BookingEvent : logs
 
@@ -177,14 +183,37 @@ erDiagram
 
     POI {
         string id PK
+        string stable_key UK
         string provider_id FK
         string name
         string district
         float latitude
         float longitude
         geometry geom "PostGIS Point SRID 4326"
+        string h3_r9
         string category
         string verification_status
+        int data_revision
+        string data_version
+    }
+
+    POIEntrance {
+        string id PK
+        string poi_id FK
+        string label
+        string access_type "main | pedestrian | dropoff | wheelchair | ticket_gate"
+        geometry geom "PostGIS Point SRID 4326"
+        boolean is_primary
+        boolean active
+    }
+
+    POIFootprint {
+        string id PK
+        string poi_id FK
+        geometry geom "PostGIS MultiPolygon SRID 4326"
+        float height_m
+        int levels
+        string glb_model_id
     }
 
     Experience {
@@ -233,6 +262,36 @@ erDiagram
         bigint budget_vnd
         string status "feasible | infeasible"
         int current_version
+        int version "legacy bridge"
+        string data_version
+        string network_version
+    }
+
+    ItineraryStop {
+        string id PK
+        string itinerary_id FK
+        string stop_type "experience_slot | poi_visit | transit_waypoint"
+        string experience_id FK "nullable outside experience_slot"
+        string slot_id FK "nullable outside experience_slot"
+        string poi_id FK
+        string entrance_id FK
+        int stop_order
+        int position "legacy bridge"
+        boolean is_locked
+    }
+
+    ItineraryLeg {
+        string id PK
+        string itinerary_id FK
+        int itinerary_version
+        int leg_order
+        string from_stop_id FK
+        string to_stop_id FK
+        int distance_m
+        int duration_s
+        string status "ok | fallback_haversine | unavailable"
+        string data_version
+        string network_version
     }
 
     Booking {

@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | **Document Version** | `1.0.0-m0` |
-| **Database Baseline** | PostgreSQL 16 + PostGIS 3.4 (SQLite in test/local dev), Alembic head `0030_quote_channel_msg` |
+| **Database Baseline** | PostgreSQL 16 + PostGIS 3.4 (SQLite in test/local dev), Alembic head `0031_m0_frame_schema` (`docs/schema/frame_ddl.sql`) |
 | **Canonical CRS & Spatial Index** | Geometry `SRID 4326` (WGS84), Geography (meters) for metric distance, H3 Resolution `9` (`h3_r9`) |
 | **Canonical Timezone & Currency** | `Asia/Ho_Chi_Minh` (`+07:00`, stored UTC `DateTime(timezone=True)`), `VND` (`BigInteger`, integer minorless) |
 | **Source Code Reference** | `apps/api/app/models/entities.py`, `apps/api/app/schemas/` |
@@ -18,7 +18,8 @@
 
 | Field | Status | Type | Nullable | Unit | Rule / Constraint | Source | Version | Owner |
 |---|---|---|---|---|---|---|---|---|
-| `id` (`poi_id`) | Existing DB | `VARCHAR(36)` | `NO` | — | PK; UUIDv4 or deterministic canonical slug ID | `M1` / Ingestion | `data_revision` | `M1` |
+| `id` (`poi_id`) | Existing DB | `VARCHAR(36)` | `NO` | — | PK; UUIDv4 or deterministic canonical ID | `M1` / Ingestion | `data_revision` | `M1` |
+| `stable_key` | Frame M0-20 (`0031`) | `VARCHAR(120)` | `YES` | — | Unique canonical slug key bridging legacy UUIDs across `M1`–`M5` | `M0` / `M1` | `data_version` | `M1` |
 | `name` | Existing DB | `VARCHAR(180)` | `NO` | — | Indexed display name | OSM / Official / Admin | `data_revision` | `M1` |
 | `description` | Existing DB | `TEXT` | `NO` | — | Default `""`; curated overview | Admin / Partner | `data_revision` | `M1` |
 | `district` | Existing DB | `VARCHAR(120)` | `YES` | — | Pilot wards/districts (`Tân Định`, `Sài Gòn`, `Bến Thành`, `Cầu Ông Lãnh`, `Quận 1`) | Geocode / Admin | `data_revision` | `M1` |
@@ -26,7 +27,7 @@
 | `latitude` | Existing DB | `DOUBLE` | `NO` | degrees | Range `[-90.0, 90.0]` WGS84 | GPS / OSM / Admin | `data_revision` | `M1` |
 | `longitude` | Existing DB | `DOUBLE` | `NO` | degrees | Range `[-180.0, 180.0]` WGS84 | GPS / OSM / Admin | `data_revision` | `M1` |
 | `geom` | Existing DB | `geometry(Point, 4326)` | `NO` | degrees | PostGIS GiST index (`ix_pois_geom`) | Derived `(lon, lat)` | `data_revision` | `M0`/`M1` |
-| `h3_r9` | M0-20 Target | `VARCHAR(15)` | `YES` | H3 cell | Resolution 9 hex index derived from `(lat, lon)` | `h3.latlng_to_cell(lat, lon, 9)` | `data_version` | `M1` |
+| `h3_r9` | Frame M0-20 (`0031`) | `VARCHAR(15)` | `YES` | H3 cell | Resolution 9 hex index derived from `(lat, lon)` | `h3.latlng_to_cell(lat, lon, 9)` | `data_version` | `M1` |
 | `category` | Existing DB | `VARCHAR(40)` | `NO` | — | Controlled taxonomy (`heritage`, `culture`, `food`, `workshop`, `nature`, `relaxation`) | Admin QA | `data_revision` | `M1` |
 | `opening_hours` | Existing DB | `VARCHAR(200)` | `YES` | — | Canonical weekly schedule or OSM opening-hours string | Evidence / Admin | `data_revision` | `M1` |
 | `tags` | Existing DB | `JSONB` | `NO` | — | Default `[]`; search & semantic keywords | Admin / AI Tagger | `data_revision` | `M1`/`M3` |
@@ -40,6 +41,7 @@
 | `google_place_id` | Existing DB | `VARCHAR(255)` | `YES` | — | External rating lookup reference only | Matching / Admin | — | `M1` |
 | `details` | Existing DB | `JSONB` | `NO` | — | Raw source metadata; not proof of operational verification | Ingestion | `data_revision` | `M1` |
 | `data_revision` | Existing DB | `INTEGER` | `NO` | — | Monotonic revision integer (`>= 1`) incremented on verified updates | System | `data_revision` | `M1` |
+| `data_version` | Frame M0-20 (`0031`) | `VARCHAR(64)` | `NO` | — | Catalog snapshot version tag (default `'v1'`) | Catalog Release | `data_version` | `M1` |
 | `created_at` / `updated_at` | Existing DB | `TIMESTAMPTZ` | `NO` | UTC | Audit timestamps | System | — | `M0` |
 
 ---
@@ -142,9 +144,10 @@
 | `itineraries.travel_mode` | Existing DB | `VARCHAR(24)` | `NO` | — | `walking`, `motorcycle`, `driving`, `transit` | Traveler Request | `current_version` | `M2`/`M5` |
 | `itineraries.status` | Existing DB | `VARCHAR(24)` | `NO` | — | `draft`, `feasible`, `infeasible`, `confirmed`, `completed` | Solver / User | `current_version` | `M5` |
 | `itineraries.current_version` / `version` | Existing DB | `INTEGER` | `NO` | — | Monotonic version (`>= 1`) for optimistic updates & rollback | System | `current_version` | `M5` |
-| `itinerary_stops.stop_type` | M0-20 Target | `VARCHAR(32)` | `NO` | — | Enum: `experience_slot` (`slot_id` **NOT NULL**), `poi_visit` / `transit_waypoint` (`slot_id` **NULLABLE**) | Planner | `itinerary.version` | `M1`/`M5` |
-| `itinerary_stops.slot_id` | Existing DB (→ Nullable in M0-20) | `VARCHAR(36)` | `NO` (→ `YES` by `stop_type`) | — | FK → `experience_slots.id`; required when `stop_type = 'experience_slot'`, nullable for open POI visits | Planner | `itinerary.version` | `M1`/`M5` |
-| `itinerary_stops.entrance_id` | M0-20 Target | `VARCHAR(36)` | `YES` | — | FK → `poi_entrances.id`; exact arrival/departure gate | Planner / `M1` | `itinerary.version` | `M1`/`M2` |
+| `itineraries.data_version` / `network_version` | Frame M0-20 (`0031`) | `VARCHAR(64)` | `NO` | — | Catalog and routing snapshot identifiers used to build the plan (default `'v1'`) | Planner / `M2` | `current_version` | `M0`/`M5` |
+| `itinerary_stops.stop_type` | Frame M0-20 (`0031`) | `VARCHAR(32)` | `NO` | — | Enum: `experience_slot` (`slot_id` & `experience_id` **NOT NULL**), `poi_visit` / `transit_waypoint` (`slot_id` **NULLABLE**) | Planner | `itinerary.version` | `M1`/`M5` |
+| `itinerary_stops.slot_id` | Frame M0-20 (`0031`) | `VARCHAR(36)` | `YES` (required if `experience_slot`) | — | FK → `experience_slots.id`; nullable for `poi_visit` / `transit_waypoint` | Planner | `itinerary.version` | `M1`/`M5` |
+| `itinerary_stops.entrance_id` | Frame M0-20 (`0031`) | `VARCHAR(36)` | `YES` | — | FK → `poi_entrances.id`; exact arrival/departure gate | Planner / `M1` | `itinerary.version` | `M1`/`M2` |
 | `itinerary_stops.stop_order` | Existing DB | `INTEGER` | `NO` | — | Unique `(itinerary_id, stop_order)`, `>= 1` | Solver | `itinerary.version` | `M5` |
 | `itinerary_stops.arrival_at` / `departure_at` | Existing DB | `TIMESTAMPTZ` | `NO` | UTC | `arrival_at <= departure_at` | Solver | `itinerary.version` | `M5` |
 | `itinerary_stops.is_locked` | Existing DB | `BOOLEAN` | `NO` | — | Preserved across dynamic replanning | Traveler | `itinerary.version` | `M5` |

@@ -1,0 +1,189 @@
+{
+  "schema_revision": "0031_m0_frame_schema",
+  "timezone": "Asia/Ho_Chi_Minh",
+  "srid": 4326,
+  "provider": {
+    "id": "prov-urbannexa-pilot",
+    "name": "UrbanNexa Pilot Partner",
+    "slug": "urbannexa-pilot-partner",
+    "status": "active",
+    "verification_status": "verified"
+  },
+  "pois": [
+    {
+      "id": "poi-ben-thanh-market",
+      "stable_key": "hcmc:ben-thanh:ben-thanh-market",
+      "name": "Chợ Bến Thành",
+      "description": "Biểu tượng lịch sử và ẩm thực trung tâm Phường Bến Thành.",
+      "district": "Bến Thành",
+      "latitude": 10.7721,
+      "longitude": 106.6983,
+      "geom_wkt": "POINT(106.6983 10.7721)",
+      "h3_r9": "8965b566323ffff",
+      "category": "heritage",
+      "address": "Đường Lê Lợi, Phường Bến Thành, TP.HCM",
+      "is_in_pilot_polygon": true,
+      "is_landmark": true,
+      "verification_status": "verified",
+      "data_revision": 1,
+      "data_version": "hcmc-pilot-2026.12"
+    },
+    {
+      "id": "poi-tan-dinh-church",
+      "stable_key": "hcmc:tan-dinh:tan-dinh-church",
+      "name": "Nhà thờ Tân Định",
+      "description": "Công trình kiến trúc di sản nổi bật tại Phường Tân Định.",
+      "district": "Tân Định",
+      "latitude": 10.7891,
+      "longitude": 106.6908,
+      "geom_wkt": "POINT(106.6908 10.7891)",
+      "h3_r9": "8965b566253ffff",
+      "category": "heritage",
+      "address": "289 Hai Bà Trưng, Phường Tân Định, TP.HCM",
+      "is_in_pilot_polygon": true,
+      "is_landmark": true,
+      "verification_status": "verified",
+      "data_revision": 1,
+      "data_version": "hcmc-pilot-2026.12"
+    }
+  ],
+  "poi_entrances": [
+    {
+      "id": "ent-ben-thanh-south",
+      "poi_id": "poi-ben-thanh-market",
+      "label": "Cửa Nam (Quảng trường Quách Thị Trang)",
+      "access_type": "main",
+      "latitude": 10.7717,
+      "longitude": 106.6981,
+      "geom_wkt": "POINT(106.6981 10.7717)",
+      "is_primary": true,
+      "active": true
+    },
+    {
+      "id": "ent-tan-dinh-main",
+      "poi_id": "poi-tan-dinh-church",
+      "label": "Cổng chính Hai Bà Trưng",
+      "access_type": "pedestrian",
+      "latitude": 10.7890,
+      "longitude": 106.6906,
+      "geom_wkt": "POINT(106.6906 10.7890)",
+      "is_primary": true,
+      "active": true
+    }
+  ],
+  "poi_footprints": [
+    {
+      "id": "fp-ben-thanh-market",
+      "poi_id": "poi-ben-thanh-market",
+      "geom_wkt": "MULTIPOLYGON(((106.6976 10.7717, 106.6990 10.7717, 106.6990 10.7726, 106.6976 10.7726, 106.6976 10.7717)))",
+      "height_m": 18.5,
+      "levels": 2,
+      "glb_model_id": "ben-thanh-market",
+      "source_ref": "osm:way/24891234"
+    }
+  ],
+  "experience": {
+    "id": "exp-ben-thanh-food-walk",
+    "poi_id": "poi-ben-thanh-market",
+    "provider_id": "prov-urbannexa-pilot",
+    "name": "Khám phá ẩm thực & lịch sử Chợ Bến Thành",
+    "title": "Khám phá ẩm thực & lịch sử Chợ Bến Thành",
+    "intent_tags": ["food", "culture"],
+    "duration_min": 60,
+    "indoor": true,
+    "is_indoor": true,
+    "price_basis": "per_person",
+    "price_vnd": 250000,
+    "verification_status": "verified"
+  },
+  "slot": {
+    "id": "slot-ben-thanh-0900",
+    "experience_id": "exp-ben-thanh-food-walk",
+    "start_at": "2030-10-18T02:00:00+00:00",
+    "end_at": "2030-10-18T03:00:00+00:00",
+    "capacity_total": 12,
+    "available_reported": 8,
+    "status": "open",
+    "version": 1
+  },
+  "itinerary": {
+    "id": "itin-pilot-sample-v1",
+    "city": "Ho Chi Minh City",
+    "group_size": 2,
+    "budget_vnd": 800000,
+    "travel_mode": "driving",
+    "version": 1,
+    "current_version": 1,
+    "data_version": "hcmc-pilot-2026.12",
+    "network_version": "goong-hcmc-2026.12",
+    "start_at": "2030-10-18T01:45:00+00:00",
+    "end_at": "2030-10-18T05:00:00+00:00",
+    "status": "feasible",
+    "estimated_cost_vnd": 500000,
+    "data_mode": "real"
+  },
+  "itinerary_stops": [
+    {
+      "id": "stop-1-ben-thanh",
+      "itinerary_id": "itin-pilot-sample-v1",
+      "stop_type": "experience_slot",
+      "experience_id": "exp-ben-thanh-food-walk",
+      "slot_id": "slot-ben-thanh-0900",
+      "poi_id": "poi-ben-thanh-market",
+      "entrance_id": "ent-ben-thanh-south",
+      "stop_order": 1,
+      "position": 1,
+      "arrival_at": "2030-10-18T01:50:00+00:00",
+      "start_at": "2030-10-18T02:00:00+00:00",
+      "end_at": "2030-10-18T03:00:00+00:00",
+      "departure_at": "2030-10-18T03:00:00+00:00",
+      "wait_duration_min": 10,
+      "activity_duration_min": 60,
+      "cost_vnd": 500000,
+      "status": "planned",
+      "is_locked": false,
+      "locked": false
+    },
+    {
+      "id": "stop-2-tan-dinh-open-visit",
+      "itinerary_id": "itin-pilot-sample-v1",
+      "stop_type": "poi_visit",
+      "experience_id": null,
+      "slot_id": null,
+      "poi_id": "poi-tan-dinh-church",
+      "entrance_id": "ent-tan-dinh-main",
+      "stop_order": 2,
+      "position": 2,
+      "arrival_at": "2030-10-18T03:15:00+00:00",
+      "start_at": "2030-10-18T03:15:00+00:00",
+      "end_at": "2030-10-18T04:00:00+00:00",
+      "departure_at": "2030-10-18T04:00:00+00:00",
+      "wait_duration_min": 0,
+      "activity_duration_min": 45,
+      "cost_vnd": 0,
+      "status": "planned",
+      "is_locked": false,
+      "locked": false
+    }
+  ],
+  "itinerary_legs": [
+    {
+      "id": "leg-1-ben-thanh-to-tan-dinh",
+      "itinerary_id": "itin-pilot-sample-v1",
+      "itinerary_version": 1,
+      "leg_order": 1,
+      "from_stop_id": "stop-1-ben-thanh",
+      "to_stop_id": "stop-2-tan-dinh-open-visit",
+      "from_entrance_id": "ent-ben-thanh-south",
+      "to_entrance_id": "ent-tan-dinh-main",
+      "travel_mode": "driving",
+      "departure_at": "2030-10-18T03:00:00+00:00",
+      "distance_m": 2540,
+      "duration_s": 660,
+      "status": "ok",
+      "polyline": "mock_encoded_polyline_srid4326",
+      "data_version": "hcmc-pilot-2026.12",
+      "network_version": "goong-hcmc-2026.12"
+    }
+  ]
+}

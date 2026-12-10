@@ -1,6 +1,5 @@
 from enum import StrEnum
 
-
 INTENT_TAG_ALIASES = {
     "thủ_công": "handicraft",
     "ẩm_thực": "food",
@@ -51,6 +50,26 @@ class ItineraryStatus(StrEnum):
 class PriceBasis(StrEnum):
     PER_PERSON = "per_person"
     PER_GROUP = "per_group"
+
+
+class EntranceAccessType(StrEnum):
+    MAIN = "main"
+    PEDESTRIAN = "pedestrian"
+    DROPOFF = "dropoff"
+    WHEELCHAIR = "wheelchair"
+    TICKET_GATE = "ticket_gate"
+
+
+class StopType(StrEnum):
+    EXPERIENCE_SLOT = "experience_slot"
+    POI_VISIT = "poi_visit"
+    TRANSIT_WAYPOINT = "transit_waypoint"
+
+
+class LegStatus(StrEnum):
+    OK = "ok"
+    FALLBACK_HAVERSINE = "fallback_haversine"
+    UNAVAILABLE = "unavailable"
 
 
 def enum_values(enum_type: type[StrEnum]) -> list[str]:

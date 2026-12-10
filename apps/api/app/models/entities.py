@@ -21,9 +21,17 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.core.enums import ItineraryStatus, PriceBasis, SlotStatus, VerificationStatus
+from app.core.enums import (
+    EntranceAccessType,
+    ItineraryStatus,
+    LegStatus,
+    PriceBasis,
+    SlotStatus,
+    StopType,
+    VerificationStatus,
+)
 from app.db.base import Base
-from app.db.spatial import PointGeometry, SRID_WGS84  # noqa: F401
+from app.db.spatial import SRID_WGS84, MultiPolygonGeometry, PointGeometry  # noqa: F401
 from app.db.types import UTCDateTime
 
 
@@ -308,12 +316,14 @@ class POI(Base):
 
     # String IDs support both existing UUID values and the team's readable IDs.
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    stable_key: Mapped[str | None] = mapped_column(String(120), nullable=True, unique=True)
     name: Mapped[str] = mapped_column(String(180), index=True)
     description: Mapped[str] = mapped_column(Text, default="")
     district: Mapped[str | None] = mapped_column(String(120), nullable=True, index=True)
     latitude: Mapped[float]
     longitude: Mapped[float]
     geom: Mapped[object] = mapped_column(PointGeometry(), nullable=False)
+    h3_r9: Mapped[str | None] = mapped_column(String(15), nullable=True, index=True)
     category: Mapped[str] = mapped_column(String(40), index=True)
     address: Mapped[str] = mapped_column(String(300), default="")
     source_attribution: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -333,10 +343,55 @@ class POI(Base):
     details: Mapped[dict] = mapped_column(JSON_DOCUMENT, default=dict)
     verification_status: Mapped[str] = mapped_column(String(24), default=VerificationStatus.SIMULATED.value)
     data_revision: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    data_version: Mapped[str] = mapped_column(String(64), default="v1", server_default="v1", nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
     experiences: Mapped[list["Experience"]] = relationship(back_populates="poi")
     stops: Mapped[list["ItineraryStop"]] = relationship(back_populates="poi")
+    entrances: Mapped[list["POIEntrance"]] = relationship(back_populates="poi", cascade="all, delete-orphan")
+    footprints: Mapped[list["POIFootprint"]] = relationship(back_populates="poi", cascade="all, delete-orphan")
+
+
+class POIEntrance(Base):
+    __tablename__ = "poi_entrances"
+    __table_args__ = (
+        Index("ix_poi_entrances_geom", "geom", postgresql_using="gist"),
+        CheckConstraint(
+            "access_type IN ('main', 'pedestrian', 'dropoff', 'wheelchair', 'ticket_gate')",
+            name="ck_poi_entrances_access_type",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    poi_id: Mapped[str] = mapped_column(ForeignKey("pois.id", ondelete="CASCADE"), index=True)
+    label: Mapped[str] = mapped_column(String(120), nullable=False)
+    access_type: Mapped[str] = mapped_column(
+        String(32), default=EntranceAccessType.MAIN.value, server_default="main", nullable=False
+    )
+    latitude: Mapped[float] = mapped_column(Float, nullable=False)
+    longitude: Mapped[float] = mapped_column(Float, nullable=False)
+    geom: Mapped[object] = mapped_column(PointGeometry(), nullable=False)
+    is_primary: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
+    poi: Mapped[POI] = relationship(back_populates="entrances")
+
+
+class POIFootprint(Base):
+    __tablename__ = "poi_footprints"
+    __table_args__ = (Index("ix_poi_footprints_geom", "geom", postgresql_using="gist"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    poi_id: Mapped[str] = mapped_column(ForeignKey("pois.id", ondelete="CASCADE"), index=True)
+    geom: Mapped[object] = mapped_column(MultiPolygonGeometry(), nullable=False)
+    height_m: Mapped[float | None] = mapped_column(Float, nullable=True)
+    levels: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    glb_model_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    source_ref: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
+    poi: Mapped[POI] = relationship(back_populates="footprints")
 
 
 class Experience(Base):
@@ -591,6 +646,8 @@ class Itinerary(Base):
     travel_mode: Mapped[str] = mapped_column(String(24), default="driving")
     target_intents: Mapped[dict] = mapped_column(JSON_DOCUMENT, default=dict)
     current_version: Mapped[int] = mapped_column(Integer, default=1)
+    data_version: Mapped[str] = mapped_column(String(64), default="v1", server_default="v1", nullable=False)
+    network_version: Mapped[str] = mapped_column(String(64), default="v1", server_default="v1", nullable=False)
     # Legacy fields remain populated for current API responses and planner behavior.
     version: Mapped[int] = mapped_column(Integer, default=1)
     start_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
@@ -606,19 +663,42 @@ class Itinerary(Base):
         back_populates="itinerary", cascade="all, delete-orphan", order_by="ItineraryStop.stop_order"
     )
     versions: Mapped[list["ItineraryVersion"]] = relationship(back_populates="itinerary", cascade="all, delete-orphan")
+    legs: Mapped[list["ItineraryLeg"]] = relationship(
+        back_populates="itinerary", cascade="all, delete-orphan", order_by="ItineraryLeg.leg_order"
+    )
     decision_logs: Mapped[list["DecisionLog"]] = relationship(back_populates="itinerary", cascade="all, delete-orphan")
     feedbacks: Mapped[list["Feedback"]] = relationship(back_populates="itinerary", cascade="all, delete-orphan")
 
 
 class ItineraryStop(Base):
     __tablename__ = "itinerary_stops"
-    __table_args__ = (UniqueConstraint("itinerary_id", "stop_order", name="uq_itinerary_stop_order"),)
+    __table_args__ = (
+        UniqueConstraint("itinerary_id", "stop_order", name="uq_itinerary_stop_order"),
+        CheckConstraint(
+            "stop_type IN ('experience_slot', 'poi_visit', 'transit_waypoint')",
+            name="ck_itinerary_stops_stop_type",
+        ),
+        CheckConstraint(
+            "stop_type != 'experience_slot' OR (slot_id IS NOT NULL AND experience_id IS NOT NULL)",
+            name="ck_itinerary_stops_slot_required",
+        ),
+    )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
     itinerary_id: Mapped[str] = mapped_column(ForeignKey("itineraries.id", ondelete="CASCADE"), index=True)
-    experience_id: Mapped[str] = mapped_column(ForeignKey("experiences.id", ondelete="RESTRICT"), index=True)
-    slot_id: Mapped[str] = mapped_column(ForeignKey("experience_slots.id", ondelete="RESTRICT"), index=True)
+    stop_type: Mapped[str] = mapped_column(
+        String(32), default=StopType.EXPERIENCE_SLOT.value, server_default="experience_slot", nullable=False
+    )
+    experience_id: Mapped[str | None] = mapped_column(
+        ForeignKey("experiences.id", ondelete="RESTRICT"), nullable=True, index=True
+    )
+    slot_id: Mapped[str | None] = mapped_column(
+        ForeignKey("experience_slots.id", ondelete="RESTRICT"), nullable=True, index=True
+    )
     poi_id: Mapped[str] = mapped_column(ForeignKey("pois.id", ondelete="RESTRICT"), index=True)
+    entrance_id: Mapped[str | None] = mapped_column(
+        ForeignKey("poi_entrances.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     stop_order: Mapped[int] = mapped_column(Integer)
     arrival_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     departure_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
@@ -633,9 +713,10 @@ class ItineraryStop(Base):
     end_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     locked: Mapped[bool] = mapped_column(Boolean, default=False)
     itinerary: Mapped[Itinerary] = relationship(back_populates="stops")
-    experience: Mapped[Experience] = relationship()
-    slot: Mapped[ExperienceSlot] = relationship(back_populates="itinerary_stops")
+    experience: Mapped[Experience | None] = relationship()
+    slot: Mapped[ExperienceSlot | None] = relationship(back_populates="itinerary_stops")
     poi: Mapped[POI] = relationship(back_populates="stops")
+    entrance: Mapped[POIEntrance | None] = relationship()
 
 
 class ItineraryVersion(Base):
@@ -649,8 +730,48 @@ class ItineraryVersion(Base):
     total_cost_vnd: Mapped[int] = mapped_column(BigInteger, default=0)
     total_travel_time_s: Mapped[int] = mapped_column(Integer, default=0)
     preserved_intents_ratio: Mapped[float | None] = mapped_column(Float, nullable=True)
+    data_version: Mapped[str] = mapped_column(String(64), default="v1", server_default="v1", nullable=False)
+    network_version: Mapped[str] = mapped_column(String(64), default="v1", server_default="v1", nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     itinerary: Mapped[Itinerary] = relationship(back_populates="versions")
+
+
+class ItineraryLeg(Base):
+    __tablename__ = "itinerary_legs"
+    __table_args__ = (
+        UniqueConstraint("itinerary_id", "itinerary_version", "leg_order", name="uq_itinerary_leg_version_order"),
+        CheckConstraint("from_stop_id != to_stop_id", name="ck_itinerary_legs_distinct_stops"),
+        CheckConstraint("distance_m IS NULL OR distance_m >= 0", name="ck_itinerary_legs_distance_non_neg"),
+        CheckConstraint("duration_s IS NULL OR duration_s >= 0", name="ck_itinerary_legs_duration_non_neg"),
+        CheckConstraint("status IN ('ok', 'fallback_haversine', 'unavailable')", name="ck_itinerary_legs_status"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    itinerary_id: Mapped[str] = mapped_column(ForeignKey("itineraries.id", ondelete="CASCADE"), index=True)
+    itinerary_version: Mapped[int] = mapped_column(Integer, default=1, server_default="1", nullable=False)
+    leg_order: Mapped[int] = mapped_column(Integer, nullable=False)
+    from_stop_id: Mapped[str] = mapped_column(ForeignKey("itinerary_stops.id", ondelete="CASCADE"), index=True)
+    to_stop_id: Mapped[str] = mapped_column(ForeignKey("itinerary_stops.id", ondelete="CASCADE"), index=True)
+    from_entrance_id: Mapped[str | None] = mapped_column(
+        ForeignKey("poi_entrances.id", ondelete="SET NULL"), nullable=True
+    )
+    to_entrance_id: Mapped[str | None] = mapped_column(
+        ForeignKey("poi_entrances.id", ondelete="SET NULL"), nullable=True
+    )
+    travel_mode: Mapped[str] = mapped_column(String(24), default="driving", nullable=False)
+    departure_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
+    distance_m: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    duration_s: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    status: Mapped[str] = mapped_column(String(24), default=LegStatus.OK.value, server_default="ok", nullable=False)
+    polyline: Mapped[str | None] = mapped_column(Text, nullable=True)
+    data_version: Mapped[str] = mapped_column(String(64), default="v1", server_default="v1", nullable=False)
+    network_version: Mapped[str] = mapped_column(String(64), default="v1", server_default="v1", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    itinerary: Mapped[Itinerary] = relationship(back_populates="legs")
+    from_stop: Mapped[ItineraryStop] = relationship(foreign_keys=[from_stop_id])
+    to_stop: Mapped[ItineraryStop] = relationship(foreign_keys=[to_stop_id])
+    from_entrance: Mapped[POIEntrance | None] = relationship(foreign_keys=[from_entrance_id])
+    to_entrance: Mapped[POIEntrance | None] = relationship(foreign_keys=[to_entrance_id])
 
 
 class ItineraryEditProposal(Base):

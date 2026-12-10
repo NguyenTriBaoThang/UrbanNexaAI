@@ -10,7 +10,7 @@ from __future__ import annotations
 import math
 
 from geoalchemy2 import Geography, Geometry
-from sqlalchemy import Dialect, String, TypeDecorator, cast, func
+from sqlalchemy import Dialect, String, Text, TypeDecorator, cast, func
 from sqlalchemy.sql.elements import ColumnElement
 
 SRID_WGS84 = 4326
@@ -44,6 +44,23 @@ class PointGeography(TypeDecorator[object]):
         if dialect.name == "postgresql":
             return dialect.type_descriptor(Geography("POINT", srid=SRID_WGS84, spatial_index=False))
         return dialect.type_descriptor(String())
+
+    def process_bind_param(self, value: object, dialect: Dialect) -> object:
+        if value is not None and dialect.name != "postgresql":
+            return getattr(value, "data", value)
+        return value
+
+
+class MultiPolygonGeometry(TypeDecorator[object]):
+    """PostGIS MULTIPOLYGON geometry (SRID 4326) in PostgreSQL; WKT/GeoJSON text in SQLite."""
+
+    impl = Text
+    cache_ok = True
+
+    def load_dialect_impl(self, dialect: Dialect):
+        if dialect.name == "postgresql":
+            return dialect.type_descriptor(Geometry("MULTIPOLYGON", srid=SRID_WGS84, spatial_index=False))
+        return dialect.type_descriptor(Text())
 
     def process_bind_param(self, value: object, dialect: Dialect) -> object:
         if value is not None and dialect.name != "postgresql":

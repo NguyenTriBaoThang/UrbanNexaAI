@@ -143,7 +143,7 @@ def test_alembic_single_head_and_migration_on_db_copy(tmp_path: Path):
     cfg.set_main_option("script_location", str(API_ROOT / "migrations"))
     script = ScriptDirectory.from_config(cfg)
     heads = script.get_heads()
-    assert heads == ["0030_quote_channel_msg"]
+    assert heads == ["0031_m0_frame_schema"]
 
     sqlite_seed = API_ROOT / "local_explorer.sqlite3"
     if not sqlite_seed.exists():
@@ -176,7 +176,7 @@ def test_alembic_single_head_and_migration_on_db_copy(tmp_path: Path):
         check=False,
     )
     assert current.returncode == 0, current.stderr
-    assert "0030_quote_channel_msg" in current.stdout
+    assert "0031_m0_frame_schema" in current.stdout
 
     # Verify backup & restore round-trip on the migrated database copy
     backup_file = tmp_path / "urbannexa-copy.sqlite3.bak"
@@ -187,11 +187,23 @@ def test_alembic_single_head_and_migration_on_db_copy(tmp_path: Path):
         bak_conn.backup(dst_conn)
         tables = {row[0] for row in dst_conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         user_cols = {row[1] for row in dst_conn.execute("PRAGMA table_info(users)")}
+        poi_cols = {row[1] for row in dst_conn.execute("PRAGMA table_info(pois)")}
+        stop_cols = {row[1] for row in dst_conn.execute("PRAGMA table_info(itinerary_stops)")}
         alembic_ver = dst_conn.execute("SELECT version_num FROM alembic_version").fetchone()
 
-    assert {"pois", "operator_orgs", "quotes", "users"}.issubset(tables)
+    assert {
+        "pois",
+        "poi_entrances",
+        "poi_footprints",
+        "operator_orgs",
+        "quotes",
+        "users",
+        "itinerary_legs",
+    }.issubset(tables)
     assert "operator_org_id" in user_cols
-    assert alembic_ver == ("0030_quote_channel_msg",)
+    assert {"stable_key", "h3_r9", "data_version"}.issubset(poi_cols)
+    assert {"stop_type", "entrance_id"}.issubset(stop_cols)
+    assert alembic_ver == ("0031_m0_frame_schema",)
 
 
 def test_postgres_backup_and_restore_scripts_contract():
