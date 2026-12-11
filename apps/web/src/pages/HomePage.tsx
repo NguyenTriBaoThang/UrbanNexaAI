@@ -20,8 +20,11 @@ const FEATURED_PLACE_IDS = [
   'sai-gon-bao-tang-my-thuat-thanh-pho-ho-chi-minh',
 ]
 
+type HomePlaceItem = Pick<POI, 'id' | 'name' | 'category' | 'district' | 'image_urls'> &
+  Partial<Pick<POI, 'address' | 'details'>>
+
 // Exact records from the existing Saigon POI database used while /api/pois loads or if offline.
-const CATALOG_SEED_PLACES: Array<Pick<POI, 'id' | 'name' | 'category' | 'district' | 'image_urls'>> = [
+const CATALOG_SEED_PLACES: HomePlaceItem[] = [
   {
     id: 'sai-gon-cong-vien-ben-bach-dang',
     name: 'Công viên Bến Bạch Đằng',
@@ -72,7 +75,7 @@ const CATEGORY_SLUG_MAP: Record<string, string> = {
   accommodation: 'cho-o',
 }
 
-function getVerifiedPlacePhoto(place: Pick<POI, 'image_urls' | 'details'>): string | null {
+function getVerifiedPlacePhoto(place: Pick<HomePlaceItem, 'image_urls' | 'details'>): string | null {
   const localFromDetails = place.details?.images?.find(
     (img) => img.local_url && img.local_url.startsWith('/images/places/')
   )?.local_url
@@ -94,7 +97,7 @@ export function HomePage() {
 
   const [promptDraft, setPromptDraft] = useState('')
   const [heroSrc, setHeroSrc] = useState(HERO_PRIMARY_IMAGE)
-  const [places, setPlaces] = useState<Array<Pick<POI, 'id' | 'name' | 'category' | 'district' | 'address' | 'image_urls' | 'details'>>>(
+  const [places, setPlaces] = useState<HomePlaceItem[]>(
     CATALOG_SEED_PLACES
   )
 
