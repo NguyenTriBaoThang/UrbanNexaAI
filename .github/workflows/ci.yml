@@ -269,8 +269,17 @@ jobs:
         uses: docker/setup-buildx-action@v3
 
       - name: Validate Compose files
+        env:
+          DATABASE_URL: postgresql+psycopg://ci_placeholder:ci_placeholder@db:5432/urbannexa
+          REDIS_URL: redis://redis:6379/0
+          GOONG_API_KEY: ci-compose-validation-placeholder
+          INTEGRATION_SECRETS_KEY: ci-compose-validation-placeholder
+          APP_SIGNING_SECRET: ci-compose-validation-placeholder
+          AUTH_JWT_KEY_ID: ci-kid-placeholder
+          AUTH_JWT_PRIVATE_KEY_B64: ci-rs256-key-b64-placeholder
         run: |
           docker compose -f docker-compose.yml config -q
+          docker compose -f docker-compose.staging.yml config -q
           docker compose -f docker-compose.prod.yml config -q
 
       - name: Build API image
