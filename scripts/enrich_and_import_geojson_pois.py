@@ -21,7 +21,6 @@ Workflow:
 from __future__ import annotations
 
 import argparse
-import hashlib
 import html
 import json
 import re
@@ -43,15 +42,14 @@ API_DIR = ROOT / "apps" / "api"
 if str(API_DIR) not in sys.path:
     sys.path.insert(0, str(API_DIR))
 
-from geoalchemy2.elements import WKTElement  # noqa: E402
-from sqlalchemy import select  # noqa: E402
-
 from app.db.session import SessionLocal  # noqa: E402
 from app.db.spatial import geodesic_distance_meters  # noqa: E402
 from app.models.entities import POI, Evidence  # noqa: E402
 from app.services.evidence_service import REQUIRED_FIELDS  # noqa: E402
 from app.services.pilot_area import is_pilot_location  # noqa: E402
+from geoalchemy2.elements import WKTElement  # noqa: E402
 from scripts.import_place_candidates import stage as stage_candidates  # noqa: E402
+from sqlalchemy import select  # noqa: E402
 
 USER_AGENT = "UrbanNexaAI-GeoCatalog/1.0 (https://github.com/NguyenTriBaoThang/UrbanNexaAI; ODbL/Wikimedia)"
 OVERPASS_ENDPOINTS = (
@@ -159,7 +157,9 @@ CATEGORY_LABELS_VI = {
 
 def normalize_key(value: str) -> str:
     lowered = unicodedata.normalize("NFKD", value.casefold())
-    stripped = "".join(ch for ch in lowered if not unicodedata.combining(ch)).replace("đ", "d")
+    stripped = "".join(ch for ch in lowered if not unicodedata.combining(ch)).replace(
+        "đ", "d"
+    )
     return " ".join(re.sub(r"[^a-z0-9]+", " ", stripped).split())
 
 
@@ -184,7 +184,12 @@ def http_json(
         req_headers["Content-Type"] = "application/x-www-form-urlencoded"
     for attempt in range(retries):
         try:
-            req = Request(url, data=body, headers=req_headers, method="POST" if body is not None else "GET")
+            req = Request(
+                url,
+                data=body,
+                headers=req_headers,
+                method="POST" if body is not None else "GET",
+            )
             with urlopen(req, timeout=timeout) as resp:
                 return json.loads(resp.read().decode("utf-8"))
         except (HTTPError, URLError, TimeoutError, OSError, ValueError):
@@ -205,13 +210,32 @@ def classify_osm_category(tags: dict[str, Any]) -> tuple[str | None, str]:
     if amenity in EXCLUDED_AMENITIES and not tourism and not historic:
         return None, f"amenity:{amenity}"
 
-    if tourism in {"museum", "attraction", "artwork", "gallery", "viewpoint", "zoo", "aquarium", " heritage"}:
+    if tourism in {
+        "museum",
+        "attraction",
+        "artwork",
+        "gallery",
+        "viewpoint",
+        "zoo",
+        "aquarium",
+        " heritage",
+    }:
         return "tham-quan", f"tourism:{tourism}"
     if historic and historic not in {"no", "false"}:
         return "tham-quan", f"historic:{historic}"
-    if amenity in {"place_of_worship", "marketplace", "arts_centre", "fountain", "planetarium"}:
+    if amenity in {
+        "place_of_worship",
+        "marketplace",
+        "arts_centre",
+        "fountain",
+        "planetarium",
+    }:
         return "tham-quan", f"amenity:{amenity}"
-    if tourism == "theme_park" or leisure in {"water_park", "amusement_arcade", "bowling_alley"}:
+    if tourism == "theme_park" or leisure in {
+        "water_park",
+        "amusement_arcade",
+        "bowling_alley",
+    }:
         return "giai-tri", f"leisure:{leisure or tourism}"
     if amenity in {"theatre", "cinema", "bar", "pub", "nightclub", "events_venue"}:
         return "giai-tri", f"amenity:{amenity}"
@@ -221,10 +245,24 @@ def classify_osm_category(tags: dict[str, Any]) -> tuple[str | None, str]:
         return "relaxation", f"leisure:{leisure or amenity}"
     if amenity in {"cafe", "ice_cream"} or shop in {"coffee", "tea"}:
         return "cafe", f"amenity:{amenity or shop}"
-    if amenity in {"restaurant", "fast_food", "food_court", "biergarten"} or shop in {"bakery", "pastry", "confectionery"}:
+    if amenity in {"restaurant", "fast_food", "food_court", "biergarten"} or shop in {
+        "bakery",
+        "pastry",
+        "confectionery",
+    }:
         return "an-uong", f"amenity:{amenity or shop}"
     if shop in {"craft", "gift", "souvenir", "antiques", "pottery", "art"} or (
-        craft and craft in {"pottery", "handicraft", "tailor", "jeweller", "painter", "sculptor", "weaver"}
+        craft
+        and craft
+        in {
+            "pottery",
+            "handicraft",
+            "tailor",
+            "jeweller",
+            "painter",
+            "sculptor",
+            "weaver",
+        }
     ):
         return "handicraft", f"shop:{shop or craft}"
     if shop in {"books", "mall"}:
@@ -234,7 +272,9 @@ def classify_osm_category(tags: dict[str, Any]) -> tuple[str | None, str]:
     return None, "excluded"
 
 
-def stitch_ways_to_rings(ways: list[list[tuple[float, float]]]) -> list[list[tuple[float, float]]]:
+def stitch_ways_to_rings(
+    ways: list[list[tuple[float, float]]],
+) -> list[list[tuple[float, float]]]:
     """Connect Overpass outer member way coordinate sequences into closed polygon rings."""
     segments = [list(seg) for seg in ways if len(seg) >= 2]
     rings: list[list[tuple[float, float]]] = []
@@ -278,7 +318,9 @@ def point_in_ring(lon: float, lat: float, ring: list[tuple[float, float]]) -> bo
     for i in range(n):
         xi, yi = ring[i]
         xj, yj = ring[j]
-        if ((yi > lat) != (yj > lat)) and (lon < (xj - xi) * (lat - yi) / ((yj - yi) or 1e-12) + xi):
+        if ((yi > lat) != (yj > lat)) and (
+            lon < (xj - xi) * (lat - yi) / ((yj - yi) or 1e-12) + xi
+        ):
             inside = not inside
         j = i
     return inside
@@ -322,7 +364,11 @@ def crawl_hcmc_district_polygons() -> list[dict[str, Any]]:
         for member in el.get("members", []):
             if member.get("type") == "way" and member.get("role") in {"outer", ""}:
                 geom = member.get("geometry") or []
-                pts = [(float(pt["lon"]), float(pt["lat"])) for pt in geom if "lon" in pt and "lat" in pt]
+                pts = [
+                    (float(pt["lon"]), float(pt["lat"]))
+                    for pt in geom
+                    if "lon" in pt and "lat" in pt
+                ]
                 if len(pts) >= 2:
                     outer_ways.append(pts)
         rings = stitch_ways_to_rings(outer_ways)
@@ -338,14 +384,16 @@ def crawl_hcmc_district_polygons() -> list[dict[str, Any]]:
             continue
 
         label = format_district_name(raw_name)
-        polygons.append({
-            "name": label,
-            "raw_name": raw_name,
-            "admin_level": level,
-            "bbox": bbox,
-            "area": area_approx,
-            "rings": rings,
-        })
+        polygons.append(
+            {
+                "name": label,
+                "raw_name": raw_name,
+                "admin_level": level,
+                "bbox": bbox,
+                "area": area_approx,
+                "rings": rings,
+            }
+        )
 
     # Smallest/most specific district polygon first
     polygons.sort(key=lambda item: item["area"])
@@ -353,44 +401,160 @@ def crawl_hcmc_district_polygons() -> list[dict[str, Any]]:
 
 
 HCMC_DISTRICTS_KNOWN = {
-    "quận 1", "quận 3", "quận 4", "quận 5", "quận 6", "quận 7", "quận 8",
-    "quận 10", "quận 11", "quận 12", "quận bình thạnh", "bình thạnh",
-    "quận phú nhuận", "phú nhuận", "quận tân bình", "tân bình",
-    "quận tân phú", "tân phú", "quận gò vấp", "gò vấp", "quận bình tân", "bình tân",
-    "thành phố thủ đức", "tp. thủ đức", "thủ đức", "quận 2", "quận 9",
-    "huyện bình chánh", "bình chánh", "huyện nhà bè", "nhà bè",
-    "huyện hóc môn", "hóc môn", "huyện củ chi", "củ chi", "huyện cần giờ", "cần giờ",
+    "quận 1",
+    "quận 3",
+    "quận 4",
+    "quận 5",
+    "quận 6",
+    "quận 7",
+    "quận 8",
+    "quận 10",
+    "quận 11",
+    "quận 12",
+    "quận bình thạnh",
+    "bình thạnh",
+    "quận phú nhuận",
+    "phú nhuận",
+    "quận tân bình",
+    "tân bình",
+    "quận tân phú",
+    "tân phú",
+    "quận gò vấp",
+    "gò vấp",
+    "gò vấp district",
+    "quận bình tân",
+    "bình tân",
+    "thành phố thủ đức",
+    "tp. thủ đức",
+    "thủ đức",
+    "quận 2",
+    "quận 9",
+    "huyện bình chánh",
+    "bình chánh",
+    "huyện nhà bè",
+    "nhà bè",
+    "huyện hóc môn",
+    "hóc môn",
+    "huyện củ chi",
+    "củ chi",
+    "huyện cần giờ",
+    "cần giờ",
+}
+
+# Former Bình Dương / Bà Rịa - Vũng Tàu wards inside the 2025 expanded HCMC OSM relation
+NON_CORE_SAIGON_WARDS = {
+    "phường an phú",
+    "phường bà rịa",
+    "phường bến cát",
+    "phường bình cơ",
+    "phường bình dương",
+    "phường bình hòa",
+    "phường chánh hiệp",
+    "phường chánh phú hòa",
+    "phường dĩ an",
+    "phường đông hòa",
+    "phường hòa lợi",
+    "phường lái thiêu",
+    "phường long hương",
+    "phường long nguyên",
+    "phường phú an",
+    "phường phú lợi",
+    "phường phú mỹ",
+    "phường phước thắng",
+    "phường rạch dừa",
+    "phường tam long",
+    "phường tam thắng",
+    "phường tân đông hiệp",
+    "phường tân hải",
+    "phường tân hiệp",
+    "phường tân khánh",
+    "phường tân phước",
+    "phường tân thành",
+    "phường tân uyên",
+    "phường tây nam",
+    "phường thới hòa",
+    "phường thủ dầu một",
+    "phường thuận an",
+    "phường thuận giao",
+    "phường vĩnh tân",
+    "phường vũng tàu",
+    "xã bắc tân uyên",
+    "xã châu đức",
+    "xã châu pha",
+    "xã đất đỏ",
+    "xã long điền",
+    "xã long hải",
+    "xã ngãi giao",
+    "xã phước hải",
+    "xã thanh an",
+    "xã thường tân",
 }
 
 
-def format_district_name(raw: str) -> str:
+def format_district_name(
+    raw: str, *, lat: float | None = None, lon: float | None = None
+) -> str:
     cleaned = " ".join(raw.strip().split())
     lower = cleaned.casefold()
+    if lower in {"thành phố hồ chí minh", "tp. hồ chí minh", "hồ chí minh"}:
+        return "TP. Hồ Chí Minh"
     if "thủ đức" in lower:
         return "TP. Thủ Đức, TP.HCM"
-    if lower in HCMC_DISTRICTS_KNOWN or any(lower == d for d in HCMC_DISTRICTS_KNOWN):
-        short = re.sub(r"^Quận\s+(?=[A-ZÀ-Ỹa-zà-ỹ])", "", cleaned)
-        short = re.sub(r"^Huyện\s+", "", short)
+    if lower == "gò vấp district":
+        return "Gò Vấp, TP.HCM"
+    if lower == "hóc môn, tp.hcm":
+        return "Hóc Môn, TP.HCM"
+    if lower in HCMC_DISTRICTS_KNOWN:
+        short = re.sub(r"^Quận\s+(?=[A-ZÀ-Ỹa-zà-ỹ])", "", cleaned, flags=re.IGNORECASE)
+        short = re.sub(r"^Huyện\s+", "", short, flags=re.IGNORECASE)
         if re.match(r"^Quận\s+\d+$", cleaned, re.IGNORECASE):
             short = f"Quận {cleaned.split()[-1]}"
         return f"{short}, TP.HCM"
+
+    base_ward = cleaned.split(",")[0].strip().casefold()
+    if (
+        lat is not None
+        and lon is not None
+        and 10.36 <= lat <= 11.16
+        and 106.35 <= lon <= 107.01
+        and base_ward not in NON_CORE_SAIGON_WARDS
+        and "tp.hcm" not in lower
+        and "hồ chí minh" not in lower
+    ):
+        return f"{cleaned}, TP.HCM"
     return cleaned
 
 
-def is_hcmc_district_label(district: str | None) -> bool:
+def is_hcmc_district_label(
+    district: str | None,
+    *,
+    lat: float | None = None,
+    lon: float | None = None,
+) -> bool:
     if not district:
         return False
     low = district.casefold()
+    base = low.split(",")[0].strip()
+    if base in NON_CORE_SAIGON_WARDS:
+        return False
+    if (
+        lat is not None
+        and lon is not None
+        and not (10.36 <= lat <= 11.16 and 106.35 <= lon <= 107.01)
+    ):
+        return False
     if "tp.hcm" in low or "hồ chí minh" in low or "ho chi minh" in low:
         return True
     return any(d in low for d in HCMC_DISTRICTS_KNOWN)
 
 
-def resolve_district(lon: float, lat: float, tags: dict[str, Any], polygons: list[dict[str, Any]]) -> str | None:
+def resolve_district(
+    lon: float, lat: float, tags: dict[str, Any], polygons: list[dict[str, Any]]
+) -> str | None:
     raw_tag = str(tags.get("addr:district") or tags.get("is_in:district") or "").strip()
     if raw_tag:
-        formatted = format_district_name(raw_tag)
-        if is_hcmc_district_label(formatted):
+        formatted = format_district_name(raw_tag, lat=lat, lon=lon)
+        if is_hcmc_district_label(formatted, lat=lat, lon=lon):
             return formatted
 
     for poly in polygons:
@@ -398,12 +562,18 @@ def resolve_district(lon: float, lat: float, tags: dict[str, Any], polygons: lis
         if not (min_lon <= lon <= max_lon and min_lat <= lat <= max_lat):
             continue
         if any(point_in_ring(lon, lat, ring) for ring in poly["rings"]):
-            return poly["name"]
+            return format_district_name(poly["raw_name"], lat=lat, lon=lon)
 
     if raw_tag:
-        return format_district_name(raw_tag)
+        return format_district_name(raw_tag, lat=lat, lon=lon)
+    if lat < 9.5 and 106.4 <= lon <= 106.8:
+        return "Đặc khu Côn Đảo"
     city = str(tags.get("addr:city") or tags.get("addr:province") or "").strip()
-    if city and ("hồ chí minh" in city.casefold() or "ho chi minh" in city.casefold() or "sài gòn" in city.casefold()):
+    if city and (
+        "hồ chí minh" in city.casefold()
+        or "ho chi minh" in city.casefold()
+        or "sài gòn" in city.casefold()
+    ):
         return "TP. Hồ Chí Minh"
     return city or None
 
@@ -462,7 +632,9 @@ def crawl_wikidata_hcmc_box() -> list[dict[str, Any]]:
         image_uri = row.get("image", {}).get("value", "")
         commons_file = None
         if "/Special:FilePath/" in image_uri:
-            commons_file = "File:" + unquote(image_uri.split("/Special:FilePath/", 1)[1]).replace("_", " ")
+            commons_file = "File:" + unquote(
+                image_uri.split("/Special:FilePath/", 1)[1]
+            ).replace("_", " ")
 
         entry = by_qid.setdefault(
             qid,
@@ -495,14 +667,16 @@ def crawl_explicit_wikidata_entities(qids: list[str]) -> dict[str, dict[str, Any
     clean_ids = sorted({q for q in qids if re.match(r"^Q\d+$", q)})
     for offset in range(0, len(clean_ids), 45):
         batch = clean_ids[offset : offset + 45]
-        params = urlencode({
-            "action": "wbgetentities",
-            "ids": "|".join(batch),
-            "props": "labels|descriptions|claims|sitelinks",
-            "languages": "vi|en",
-            "sitefilter": "viwiki|enwiki",
-            "format": "json",
-        })
+        params = urlencode(
+            {
+                "action": "wbgetentities",
+                "ids": "|".join(batch),
+                "props": "labels|descriptions|claims|sitelinks",
+                "languages": "vi|en",
+                "sitefilter": "viwiki|enwiki",
+                "format": "json",
+            }
+        )
         try:
             data = http_json(f"{WIKIDATA_API_URL}?{params}", timeout=45, retries=2)
         except Exception:
@@ -550,16 +724,18 @@ def crawl_wikipedia_extracts(titles: list[str], api_url: str) -> dict[str, str]:
     unique = sorted({t.strip() for t in titles if t and t.strip()})
     for offset in range(0, len(unique), 20):
         batch = unique[offset : offset + 20]
-        params = urlencode({
-            "action": "query",
-            "prop": "extracts",
-            "exintro": "1",
-            "explaintext": "1",
-            "redirects": "1",
-            "titles": "|".join(batch),
-            "format": "json",
-            "formatversion": "2",
-        })
+        params = urlencode(
+            {
+                "action": "query",
+                "prop": "extracts",
+                "exintro": "1",
+                "explaintext": "1",
+                "redirects": "1",
+                "titles": "|".join(batch),
+                "format": "json",
+                "formatversion": "2",
+            }
+        )
         try:
             data = http_json(f"{api_url}?{params}", timeout=45, retries=2)
         except Exception:
@@ -598,14 +774,16 @@ def resolve_commons_category_files(categories: list[str]) -> dict[str, str]:
     mapping: dict[str, str] = {}
     for cat in sorted(set(categories)):
         cat_title = cat if cat.startswith("Category:") else f"Category:{cat}"
-        params = urlencode({
-            "action": "query",
-            "list": "categorymembers",
-            "cmtitle": cat_title,
-            "cmtype": "file",
-            "cmlimit": "3",
-            "format": "json",
-        })
+        params = urlencode(
+            {
+                "action": "query",
+                "list": "categorymembers",
+                "cmtitle": cat_title,
+                "cmtype": "file",
+                "cmlimit": "3",
+                "format": "json",
+            }
+        )
         try:
             data = http_json(f"{COMMONS_API_URL}?{params}", timeout=30, retries=2)
         except Exception:
@@ -623,15 +801,17 @@ def crawl_commons_image_metadata(file_titles: list[str]) -> dict[str, dict[str, 
     cleaned = sorted({t for t in file_titles if t.startswith("File:")})
     for offset in range(0, len(cleaned), 25):
         batch = cleaned[offset : offset + 25]
-        params = urlencode({
-            "action": "query",
-            "format": "json",
-            "formatversion": "2",
-            "titles": "|".join(batch),
-            "prop": "imageinfo",
-            "iiprop": "url|extmetadata|mime",
-            "iiurlwidth": "1000",
-        })
+        params = urlencode(
+            {
+                "action": "query",
+                "format": "json",
+                "formatversion": "2",
+                "titles": "|".join(batch),
+                "prop": "imageinfo",
+                "iiprop": "url|extmetadata|mime",
+                "iiurlwidth": "1000",
+            }
+        )
         try:
             data = http_json(f"{COMMONS_API_URL}?{params}", timeout=45, retries=2)
         except Exception:
@@ -650,7 +830,9 @@ def crawl_commons_image_metadata(file_titles: list[str]) -> dict[str, dict[str, 
             if mime and mime not in MIME_EXTENSIONS:
                 continue
             extra = ii.get("extmetadata") or {}
-            license_short = strip_html((extra.get("LicenseShortName") or {}).get("value", ""))
+            license_short = strip_html(
+                (extra.get("LicenseShortName") or {}).get("value", "")
+            )
             license_url = (extra.get("LicenseUrl") or {}).get("value")
             thumb_url = ii.get("thumburl") or ii.get("url")
             desc_url = ii.get("descriptionurl")
@@ -675,11 +857,22 @@ def crawl_commons_image_metadata(file_titles: list[str]) -> dict[str, dict[str, 
     return output
 
 
-def download_commons_photo(ext_id: str, photo: dict[str, Any], max_downloads_state: dict[str, int]) -> str | None:
+def download_commons_photo(
+    ext_id: str, photo: dict[str, Any], max_downloads_state: dict[str, int]
+) -> str | None:
     """Download a verified Wikimedia Commons image to apps/web/public/images/places/geojson/."""
     stem = re.sub(r"[^A-Za-z0-9_-]+", "_", ext_id).strip("_")[:90] or "poi"
     # Check if already downloaded earlier in district1/ or geojson/
-    existing_d1 = ROOT / "apps" / "web" / "public" / "images" / "places" / "district1" / f"{stem}.jpg"
+    existing_d1 = (
+        ROOT
+        / "apps"
+        / "web"
+        / "public"
+        / "images"
+        / "places"
+        / "district1"
+        / f"{stem}.jpg"
+    )
     if existing_d1.is_file():
         return f"/images/places/district1/{stem}.jpg"
 
@@ -695,7 +888,9 @@ def download_commons_photo(ext_id: str, photo: dict[str, Any], max_downloads_sta
     url = str(photo.get("url") or "")
     parsed = urlparse(url)
     host = (parsed.hostname or "").lower()
-    if parsed.scheme != "https" or not (host == "wikimedia.org" or host.endswith(".wikimedia.org")):
+    if parsed.scheme != "https" or not (
+        host == "wikimedia.org" or host.endswith(".wikimedia.org")
+    ):
         return None
 
     req = Request(url, headers={"User-Agent": USER_AGENT, "Accept": "image/*"})
@@ -719,7 +914,9 @@ def download_commons_photo(ext_id: str, photo: dict[str, Any], max_downloads_sta
     return None
 
 
-def build_address(tags: dict[str, Any], wikidata_addr: str | None, district: str | None) -> tuple[str, bool]:
+def build_address(
+    tags: dict[str, Any], wikidata_addr: str | None, district: str | None
+) -> tuple[str, bool]:
     """Return (address_string, has_verified_street_level_address)."""
     full = str(tags.get("addr:full") or tags.get("address") or "").strip()
     if full:
@@ -729,19 +926,30 @@ def build_address(tags: dict[str, Any], wikidata_addr: str | None, district: str
 
     house = str(tags.get("addr:housenumber") or "").strip()
     street = str(tags.get("addr:street") or "").strip()
-    ward = str(tags.get("addr:subdistrict") or tags.get("addr:quarter") or tags.get("addr:suburb") or "").strip()
+    ward = str(
+        tags.get("addr:subdistrict")
+        or tags.get("addr:quarter")
+        or tags.get("addr:suburb")
+        or ""
+    ).strip()
 
     if street:
         head = f"{house} {street}".strip() if house else street
         parts = [head]
         if ward and ward.casefold() not in head.casefold():
             parts.append(ward)
-        if district and district.split(",")[0].casefold() not in " ".join(parts).casefold():
+        if (
+            district
+            and district.split(",")[0].casefold() not in " ".join(parts).casefold()
+        ):
             parts.append(district)
         return ", ".join(parts), True
 
     if wikidata_addr:
-        if district and district.split(",")[0].casefold() not in wikidata_addr.casefold():
+        if (
+            district
+            and district.split(",")[0].casefold() not in wikidata_addr.casefold()
+        ):
             return f"{wikidata_addr}, {district}", True
         return wikidata_addr, True
 
@@ -770,7 +978,9 @@ def build_factual_description(
         clauses[0] = f"{name} ({wikidata_desc}){loc_phrase}"
 
     extras: list[str] = []
-    cuisine = str(tags.get("cuisine") or "").replace(";", ", ").replace("_", " ").strip()
+    cuisine = (
+        str(tags.get("cuisine") or "").replace(";", ", ").replace("_", " ").strip()
+    )
     if cuisine:
         extras.append(f"phục vụ ẩm thực {cuisine}")
     if str(tags.get("diet:vegetarian") or "").lower() in {"yes", "only"}:
@@ -815,7 +1025,13 @@ def compute_richness_score(row: dict[str, Any]) -> int:
         score += 7
     if row.get("wikidata_id") or row.get("wikipedia_title"):
         score += 8
-    if row["category"] in {"tham-quan", "nature", "handicraft", "relaxation", "giai-tri"}:
+    if row["category"] in {
+        "tham-quan",
+        "nature",
+        "handicraft",
+        "relaxation",
+        "giai-tri",
+    }:
         score += 4
     if row.get("has_housenumber"):
         score += 2
@@ -842,7 +1058,9 @@ def run_pipeline(
 ) -> dict[str, Any]:
     raw_doc = json.loads(input_geojson.read_text(encoding="utf-8"))
     features = raw_doc.get("features") or []
-    osm_timestamp = str(raw_doc.get("timestamp") or datetime.now(timezone.utc).isoformat())
+    osm_timestamp = str(
+        raw_doc.get("timestamp") or datetime.now(timezone.utc).isoformat()
+    )
     observed_now = datetime.now(timezone.utc).isoformat()
 
     print(f"[1/6] Loaded {len(features)} raw features from {input_geojson}")
@@ -850,11 +1068,15 @@ def run_pipeline(
     polygons: list[dict[str, Any]] = []
     wd_box_items: list[dict[str, Any]] = []
     if enable_crawl:
-        print("[2/6] Crawling Overpass administrative district polygons & Wikidata HCMC entities...")
+        print(
+            "[2/6] Crawling Overpass administrative district polygons & Wikidata HCMC entities..."
+        )
         polygons = crawl_hcmc_district_polygons()
         print(f"      -> Loaded {len(polygons)} administrative district polygons")
         wd_box_items = crawl_wikidata_hcmc_box()
-        print(f"      -> Loaded {len(wd_box_items)} geolocated Wikidata entities in HCMC box")
+        print(
+            f"      -> Loaded {len(wd_box_items)} geolocated Wikidata entities in HCMC box"
+        )
 
     wd_by_qid: dict[str, dict[str, Any]] = {item["qid"]: item for item in wd_box_items}
     wd_by_name: dict[str, list[dict[str, Any]]] = {}
@@ -922,7 +1144,11 @@ def run_pipeline(
                 if not candidate_name:
                     continue
                 for cand in wd_by_name.get(normalize_key(candidate_name), []):
-                    if "lat" in cand and geodesic_distance_meters(lat, lon, cand["lat"], cand["lon"]) <= 220.0:
+                    if (
+                        "lat" in cand
+                        and geodesic_distance_meters(lat, lon, cand["lat"], cand["lon"])
+                        <= 220.0
+                    ):
                         wd_match = cand
                         qid = cand["qid"]
                         break
@@ -955,31 +1181,37 @@ def run_pipeline(
             commons_categories.append(commons_cat)
 
         district = resolve_district(lon, lat, props, polygons)
-        intermediate.append({
-            "ext_id": ext_id,
-            "name": name,
-            "lat": lat,
-            "lon": lon,
-            "category": category,
-            "osm_kind": osm_kind,
-            "district": district,
-            "props": props,
-            "qid": qid or None,
-            "wd_match": wd_match,
-            "viwiki": viwiki,
-            "enwiki": enwiki,
-            "commons_file": commons_file,
-            "commons_cat": commons_cat,
-        })
+        intermediate.append(
+            {
+                "ext_id": ext_id,
+                "name": name,
+                "lat": lat,
+                "lon": lon,
+                "category": category,
+                "osm_kind": osm_kind,
+                "district": district,
+                "props": props,
+                "qid": qid or None,
+                "wd_match": wd_match,
+                "viwiki": viwiki,
+                "enwiki": enwiki,
+                "commons_file": commons_file,
+                "commons_cat": commons_cat,
+            }
+        )
 
-    print(f"[3/6] Filtered to {len(intermediate)} eligible tourism POIs (unnamed={skipped_unnamed}, non-tourism={skipped_excluded})")
+    print(
+        f"[3/6] Filtered to {len(intermediate)} eligible tourism POIs (unnamed={skipped_unnamed}, non-tourism={skipped_excluded})"
+    )
 
     vi_extracts: dict[str, str] = {}
     en_extracts: dict[str, str] = {}
     commons_meta: dict[str, dict[str, Any]] = {}
 
     if enable_crawl:
-        print(f"[4/6] Crawling Wikipedia extracts (vi={len(set(viwiki_titles))}, en={len(set(enwiki_titles))}) & Wikimedia Commons photos...")
+        print(
+            f"[4/6] Crawling Wikipedia extracts (vi={len(set(viwiki_titles))}, en={len(set(enwiki_titles))}) & Wikimedia Commons photos..."
+        )
         if viwiki_titles:
             vi_extracts = crawl_wikipedia_extracts(viwiki_titles, WIKIPEDIA_VI_API)
         if enwiki_titles:
@@ -989,21 +1221,47 @@ def run_pipeline(
             for item in intermediate:
                 if not item["commons_file"] and item["commons_cat"] in cat_files:
                     item["commons_file"] = cat_files[item["commons_cat"]]
-        all_files = [item["commons_file"] for item in intermediate if item["commons_file"]]
+        all_files = [
+            item["commons_file"] for item in intermediate if item["commons_file"]
+        ]
         if all_files:
             commons_meta = crawl_commons_image_metadata(all_files)
-        print(f"      -> Retrieved {len(vi_extracts) + len(en_extracts)} Wikipedia summaries & {len(commons_meta)} licensed Commons photo records")
+        print(
+            f"      -> Retrieved {len(vi_extracts) + len(en_extracts)} Wikipedia summaries & {len(commons_meta)} licensed Commons photo records"
+        )
 
     # Build final enriched records
     download_state = {"downloaded": 0, "limit": max_photo_downloads}
     enriched_places: list[dict[str, Any]] = []
 
     KEEP_TAG_KEYS = (
-        "amenity", "tourism", "historic", "leisure", "shop", "craft", "cuisine",
-        "opening_hours", "phone", "contact:phone", "website", "contact:website",
-        "addr:housenumber", "addr:street", "addr:subdistrict", "addr:district", "addr:city",
-        "wikidata", "wikipedia", "wikimedia_commons", "heritage", "outdoor_seating",
-        "internet_access", "diet:vegetarian", "wheelchair", "stars", "brand",
+        "amenity",
+        "tourism",
+        "historic",
+        "leisure",
+        "shop",
+        "craft",
+        "cuisine",
+        "opening_hours",
+        "phone",
+        "contact:phone",
+        "website",
+        "contact:website",
+        "addr:housenumber",
+        "addr:street",
+        "addr:subdistrict",
+        "addr:district",
+        "addr:city",
+        "wikidata",
+        "wikipedia",
+        "wikimedia_commons",
+        "heritage",
+        "outdoor_seating",
+        "internet_access",
+        "diet:vegetarian",
+        "wheelchair",
+        "stars",
+        "brand",
     )
 
     for item in intermediate:
@@ -1013,18 +1271,15 @@ def run_pipeline(
         address, has_street_address = build_address(props, wd.get("address"), district)
 
         wiki_extract = (
-            (vi_extracts.get(item["viwiki"]) if item["viwiki"] else None)
-            or (en_extracts.get(item["enwiki"]) if item["enwiki"] else None)
-        )
+            vi_extracts.get(item["viwiki"]) if item["viwiki"] else None
+        ) or (en_extracts.get(item["enwiki"]) if item["enwiki"] else None)
         wd_desc = wd.get("desc_vi") or wd.get("desc_en")
         description = build_factual_description(
             item["name"], item["category"], props, district, wiki_extract, wd_desc
         )
 
         website = (
-            props.get("website")
-            or props.get("contact:website")
-            or wd.get("website")
+            props.get("website") or props.get("contact:website") or wd.get("website")
         )
         phone = props.get("phone") or props.get("contact:phone")
         open_hours = props.get("opening_hours")
@@ -1034,7 +1289,9 @@ def run_pipeline(
         local_url: str | None = None
         if photo_meta:
             if enable_crawl and not dry_run:
-                local_url = download_commons_photo(item["ext_id"], photo_meta, download_state)
+                local_url = download_commons_photo(
+                    item["ext_id"], photo_meta, download_state
+                )
             img_entry = {
                 "url": photo_meta["url"],
                 "local_url": local_url,
@@ -1047,97 +1304,202 @@ def run_pipeline(
             }
             images_list.append(img_entry)
 
-        compact_tags = {k: str(props[k]) for k in KEEP_TAG_KEYS if props.get(k) not in (None, "")}
+        compact_tags = {
+            k: str(props[k]) for k in KEEP_TAG_KEYS if props.get(k) not in (None, "")
+        }
         if item["qid"]:
             compact_tags.setdefault("wikidata", item["qid"])
 
         osm_type, osm_num = item["ext_id"].split("/", 1)
         source_uri = f"https://www.openstreetmap.org/{osm_type}/{osm_num}"
+        fields_covered = (
+            ["address", "category", "latitude", "longitude", "name"]
+            if address
+            else ["category", "latitude", "longitude", "name"]
+        )
 
-        record = {
-            "ext_id": item["ext_id"],
-            "name": item["name"],
-            "kind": item["category"],
-            "category": item["category"],
-            "osm_kind": item["osm_kind"],
-            "lat": item["lat"],
-            "lon": item["lon"],
-            "district": district,
-            "address": address,
-            "has_street_address": has_street_address,
-            "has_housenumber": bool(props.get("addr:housenumber")),
-            "open_hours": open_hours,
-            "phone": phone,
-            "website": website,
-            "cuisine": props.get("cuisine"),
-            "wikidata_id": item["qid"],
-            "wikipedia_title": item["viwiki"] or item["enwiki"],
-            "has_wiki_extract": bool(wiki_extract),
-            "description": description,
-            "photo_url": local_url or (photo_meta["url"] if photo_meta else None),
-            "photo_license": photo_meta["license"] if photo_meta else None,
-            "photo_license_url": photo_meta["license_url"] if photo_meta else None,
-            "has_local_photo": bool(local_url),
-            "source": source_uri,
-            "source_type": "official_dataset",
-            "license": "ODbL-1.0",
-            "observed_at": observed_now,
-            "expires_at": (datetime.now(timezone.utc) + timedelta(days=365)).isoformat(),
-            "verified": False,
-            "tags": compact_tags,
-            "details": {
-                "catalog_mode": "osm_geojson_enriched",
-                "osm_type": osm_type,
-                "osm_id": int(osm_num) if osm_num.isdigit() else osm_num,
-                "osm_url": source_uri,
-                "wikidata": item["qid"],
-                "wikipedia": item["viwiki"] or item["enwiki"],
+        record = compact_place_record(
+            {
+                "ext_id": item["ext_id"],
+                "name": item["name"],
+                "kind": item["category"],
+                "category": item["category"],
+                "osm_kind": item["osm_kind"],
+                "lat": item["lat"],
+                "lon": item["lon"],
+                "district": district,
+                "address": address,
+                "has_street_address": has_street_address,
+                "has_housenumber": bool(props.get("addr:housenumber")),
+                "open_hours": open_hours,
+                "phone": phone,
                 "website": website,
-                "contact_phone": phone,
-                "opening_hours": open_hours,
                 "cuisine": props.get("cuisine"),
-                "osm_tags": compact_tags,
-                "images": images_list,
-                "photo_status": "commons_local_cached" if local_url else ("commons_remote_licensed" if photo_meta else "not_found"),
+                "wikidata_id": item["qid"],
+                "wikipedia_title": item["viwiki"] or item["enwiki"],
+                "has_wiki_extract": bool(wiki_extract),
+                "description": description,
+                "photo_url": local_url or (photo_meta["url"] if photo_meta else None),
+                "photo_license": photo_meta["license"] if photo_meta else None,
+                "photo_license_url": photo_meta["license_url"] if photo_meta else None,
+                "has_local_photo": bool(local_url),
+                "source": source_uri,
+                "source_type": "official_dataset",
+                "license": "ODbL-1.0",
+                "fields_covered": fields_covered,
                 "observed_at": observed_now,
-            },
-        }
+                "expires_at": (
+                    datetime.now(timezone.utc) + timedelta(days=365)
+                ).isoformat(),
+                "verified": False,
+                "tags": compact_tags,
+                "details": {
+                    k: v
+                    for k, v in {
+                        "catalog_mode": "osm_geojson_enriched",
+                        "osm_type": osm_type,
+                        "osm_id": int(osm_num) if osm_num.isdigit() else osm_num,
+                        "osm_url": source_uri,
+                        "wikidata": item["qid"],
+                        "wikipedia": item["viwiki"] or item["enwiki"],
+                        "website": website,
+                        "contact_phone": phone,
+                        "opening_hours": open_hours,
+                        "cuisine": props.get("cuisine"),
+                        "images": images_list,
+                        "photo_status": (
+                            "commons_local_cached"
+                            if local_url
+                            else (
+                                "commons_remote_licensed" if photo_meta else "not_found"
+                            )
+                        ),
+                        "observed_at": observed_now,
+                    }.items()
+                    if v not in (None, "", [])
+                },
+            }
+        )
         record["richness_score"] = compute_richness_score(record)
         enriched_places.append(record)
 
+    return finalize_and_import_places(
+        enriched_places,
+        source_file_name=input_geojson.name,
+        osm_timestamp=osm_timestamp,
+        observed_now=observed_now,
+        raw_feature_count=len(features),
+        output_json=output_json,
+        report_json=report_json,
+        max_publish_pois=max_publish_pois,
+        downloaded_photos=download_state["downloaded"],
+        restore_backup=False,
+        dry_run=dry_run,
+    )
+
+
+def compact_place_record(record: dict[str, Any]) -> dict[str, Any]:
+    """Keep required intake keys while omitting null optional keys to keep JSON compact."""
+    keep_always = {
+        "ext_id",
+        "name",
+        "kind",
+        "category",
+        "lat",
+        "lon",
+        "address",
+        "verified",
+    }
+    return {
+        k: v
+        for k, v in record.items()
+        if k in keep_always or v not in (None, "", [], False)
+    }
+
+
+def write_compact_document(output_json: Path, document: dict[str, Any]) -> None:
+    """Write readable header metadata with one JSON line per place to keep file size ~5 MB."""
     output_json.parent.mkdir(parents=True, exist_ok=True)
+    meta_str = json.dumps(document["metadata"], ensure_ascii=False, indent=2)
+    meta_indented = "\n".join("  " + line for line in meta_str.splitlines())
+    places = document["places"]
+    lines = ["{", f'  "metadata": {meta_indented.lstrip()},', '  "places": [']
+    for idx, place in enumerate(places):
+        suffix = "," if idx < len(places) - 1 else ""
+        lines.append(
+            "    "
+            + json.dumps(place, ensure_ascii=False, separators=(",", ":"))
+            + suffix
+        )
+    lines.extend(["  ]", "}", ""])
+    output_json.write_text("\n".join(lines), encoding="utf-8")
+
+
+def finalize_and_import_places(
+    enriched_places: list[dict[str, Any]],
+    *,
+    source_file_name: str,
+    osm_timestamp: str,
+    observed_now: str,
+    raw_feature_count: int,
+    output_json: Path,
+    report_json: Path,
+    max_publish_pois: int,
+    downloaded_photos: int,
+    restore_backup: bool,
+    dry_run: bool,
+) -> dict[str, Any]:
     document = {
         "metadata": {
             "dataset": "urbannexa_osm_geojson_enriched_places",
-            "source_file": input_geojson.name,
+            "source_file": source_file_name,
             "osm_snapshot_at": osm_timestamp,
             "enriched_at": observed_now,
             "license": "ODbL-1.0 (OpenStreetMap) & CC/Public-Domain per-file licenses (Wikimedia Commons/Wikipedia)",
-            "raw_feature_count": len(features),
+            "raw_feature_count": raw_feature_count,
             "eligible_tourism_pois": len(enriched_places),
-            "hcmc_district_resolved_count": sum(is_hcmc_district_label(r.get("district")) for r in enriched_places),
-            "street_addressed_count": sum(bool(r.get("has_street_address")) for r in enriched_places),
-            "wikipedia_enriched_count": sum(bool(r.get("has_wiki_extract")) for r in enriched_places),
-            "wikidata_matched_count": sum(bool(r.get("wikidata_id")) for r in enriched_places),
-            "licensed_photo_count": sum(bool(r.get("photo_url")) for r in enriched_places),
-            "local_photo_cached_count": sum(bool(r.get("has_local_photo")) for r in enriched_places),
+            "district_resolved_total_count": sum(
+                bool(r.get("district")) for r in enriched_places
+            ),
+            "hcmc_district_resolved_count": sum(
+                is_hcmc_district_label(r.get("district"), lat=r["lat"], lon=r["lon"])
+                for r in enriched_places
+            ),
+            "street_addressed_count": sum(
+                bool(r.get("has_street_address")) for r in enriched_places
+            ),
+            "wikipedia_enriched_count": sum(
+                bool(r.get("has_wiki_extract")) for r in enriched_places
+            ),
+            "wikidata_matched_count": sum(
+                bool(r.get("wikidata_id")) for r in enriched_places
+            ),
+            "licensed_photo_count": sum(
+                bool(r.get("photo_url")) for r in enriched_places
+            ),
+            "local_photo_cached_count": sum(
+                bool(r.get("has_local_photo")) for r in enriched_places
+            ),
         },
         "places": enriched_places,
     }
-    output_json.write_text(json.dumps(document, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(f"[5/6] Wrote enriched dataset to {output_json} ({len(enriched_places)} POIs, {download_state['downloaded']} new local photos)")
+    write_compact_document(output_json, document)
+    print(
+        f"[5/6] Wrote enriched dataset to {output_json} ({len(enriched_places)} POIs, {downloaded_photos} new local photos)"
+    )
 
     if dry_run:
         return document["metadata"]
 
-    # Stage all eligible candidates into PlaceImportBatch / PlaceImportCandidate for Admin Portal QA
-    stage_summary = stage_candidates(output_json, "OSM_Export_GeoJSON", dry_run=False)
-
-    # Backup SQLite DB and import/enrich verified HCMC POIs
     sqlite_path = API_DIR / "local_explorer.sqlite3"
     backup_path = API_DIR / "local_explorer.sqlite3.pre_geojson.bak"
-    if sqlite_path.is_file() and not backup_path.is_file():
+    if restore_backup and backup_path.is_file():
+        shutil.copy2(backup_path, sqlite_path)
+    elif sqlite_path.is_file() and not backup_path.is_file():
         shutil.copy2(sqlite_path, backup_path)
+
+    # Stage all eligible candidates into PlaceImportBatch / PlaceImportCandidate for Admin Portal QA
+    stage_summary = stage_candidates(output_json, "OSM_Export_GeoJSON", dry_run=False)
 
     now = datetime.now(timezone.utc)
     expires = now + timedelta(days=365)
@@ -1159,8 +1521,18 @@ def run_pipeline(
             stable_k = f"osm:{row['ext_id']}"
             target_poi = existing_by_stable.get(stable_k)
             if target_poi is None:
-                for cand_poi in existing_by_norm_name.get(normalize_key(row["name"]), []):
-                    if geodesic_distance_meters(row["lat"], row["lon"], cand_poi.latitude, cand_poi.longitude) <= 250.0:
+                for cand_poi in existing_by_norm_name.get(
+                    normalize_key(row["name"]), []
+                ):
+                    if (
+                        geodesic_distance_meters(
+                            row["lat"],
+                            row["lon"],
+                            cand_poi.latitude,
+                            cand_poi.longitude,
+                        )
+                        <= 250.0
+                    ):
                         target_poi = cand_poi
                         break
             if target_poi is None:
@@ -1178,8 +1550,9 @@ def run_pipeline(
             if not target_poi.source_url and row.get("source"):
                 target_poi.source_url = row["source"]
                 changed = True
-            if row.get("has_local_photo"):
-                local_img = row["details"]["images"][0]
+            row_images = list((row.get("details") or {}).get("images") or [])
+            if row.get("has_local_photo") and row_images:
+                local_img = row_images[0]
                 cur_urls = list(target_poi.image_urls or [])
                 if not any(u.startswith("/images/places/") for u in cur_urls):
                     target_poi.image_urls = [local_img["local_url"], *cur_urls]
@@ -1191,36 +1564,43 @@ def run_pipeline(
             if changed:
                 enriched_existing += 1
 
-        # 2) Select complete, high-value new HCMC POIs to publish into `pois` + `evidence`
+        # 2) Select complete, high-value new core-Saigon POIs to publish into `pois` + `evidence`
         publish_candidates = [
             row
             for row in enriched_places
             if row["ext_id"] not in matched_ext_ids
-            and is_hcmc_district_label(row.get("district"))
+            and is_hcmc_district_label(
+                row.get("district"), lat=row["lat"], lon=row["lon"]
+            )
             and (
-                row["has_street_address"]
+                bool(row.get("has_street_address"))
                 or (
                     bool(row.get("address"))
-                    and (row.get("has_local_photo") or row.get("wikidata_id") or row.get("has_wiki_extract"))
+                    and (
+                        row.get("has_local_photo")
+                        or row.get("wikidata_id")
+                        or row.get("has_wiki_extract")
+                    )
                 )
             )
-            and (
-                row["richness_score"] >= 4
-            )
+            and row.get("richness_score", 0) >= 4
         ]
         publish_candidates.sort(
             key=lambda r: (
-                r["richness_score"],
+                r.get("richness_score", 0),
                 bool(r.get("has_local_photo")),
                 bool(r.get("has_wiki_extract")),
+                is_pilot_location(r["lat"], r["lon"]),
                 bool(r.get("open_hours")),
             ),
             reverse=True,
         )
 
-        accepted_coords_by_name: dict[str, list[tuple[float, float]]] = {
-            normalize_key(p.name): [(p.latitude, p.longitude)] for p in existing_pois
-        }
+        accepted_coords_by_name: dict[str, list[tuple[float, float]]] = {}
+        for p in existing_pois:
+            accepted_coords_by_name.setdefault(normalize_key(p.name), []).append(
+                (p.latitude, p.longitude)
+            )
 
         for row in publish_candidates:
             if published_new >= max_publish_pois:
@@ -1240,13 +1620,16 @@ def run_pipeline(
             if stable_k in existing_by_stable:
                 continue
 
-            address_str = str(row["address"] or "").strip()[:300]
+            address_str = str(row.get("address") or "").strip()[:300]
             if not address_str:
                 continue
 
-            tag_list = [row["category"], row["osm_kind"]]
+            osm_kind = str(row.get("osm_kind") or row["category"])
+            tag_list = [row["category"], osm_kind]
             if row.get("cuisine"):
-                tag_list.extend(t.strip() for t in str(row["cuisine"]).split(";") if t.strip())
+                tag_list.extend(
+                    t.strip() for t in str(row["cuisine"]).split(";") if t.strip()
+                )
             if row.get("wikidata_id"):
                 tag_list.append("wikidata")
             if row.get("has_local_photo"):
@@ -1255,11 +1638,19 @@ def run_pipeline(
             is_landmark = bool(
                 row.get("wikidata_id")
                 or row.get("has_wiki_extract")
-                or row["osm_kind"].startswith(("historic:", "tourism:museum", "tourism:attraction", "tourism:viewpoint"))
+                or osm_kind.startswith(
+                    (
+                        "historic:",
+                        "tourism:museum",
+                        "tourism:attraction",
+                        "tourism:viewpoint",
+                    )
+                )
             )
+            row_images = list((row.get("details") or {}).get("images") or [])
             image_urls = [
-                img["local_url"] or img["url"]
-                for img in row["details"]["images"]
+                img.get("local_url") or img.get("url")
+                for img in row_images
                 if img.get("local_url") or img.get("url")
             ]
 
@@ -1275,14 +1666,20 @@ def run_pipeline(
                 category=row["category"],
                 address=address_str,
                 source_attribution="OpenStreetMap contributors (ODbL-1.0)"
-                + (" · Wikimedia/Wikipedia" if (image_urls or row.get("has_wiki_extract")) else ""),
+                + (
+                    " · Wikimedia/Wikipedia"
+                    if (image_urls or row.get("has_wiki_extract"))
+                    else ""
+                ),
                 is_in_pilot_polygon=is_pilot_location(row["lat"], row["lon"]),
                 image_urls=image_urls,
-                opening_hours=str(row["open_hours"])[:200] if row.get("open_hours") else None,
+                opening_hours=str(row["open_hours"])[:200]
+                if row.get("open_hours")
+                else None,
                 tags=sorted(set(tag_list)),
                 is_landmark=is_landmark,
                 source_url=row["source"],
-                details=row["details"],
+                details=row.get("details") or {},
                 verification_status="verified",
                 data_revision=1,
                 data_version="osm-2026.12",
@@ -1312,7 +1709,9 @@ def run_pipeline(
             )
 
             existing_by_stable[stable_k] = new_poi
-            accepted_coords_by_name.setdefault(norm_n, []).append((row["lat"], row["lon"]))
+            accepted_coords_by_name.setdefault(norm_n, []).append(
+                (row["lat"], row["lon"])
+            )
             published_new += 1
             published_by_category[row["category"]] += 1
 
@@ -1326,24 +1725,128 @@ def run_pipeline(
         "staged_import_batch_id": stage_summary.get("batch_id"),
         "staged_candidates_count": stage_summary.get("record_count"),
     }
-    report_json.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    report_json.write_text(
+        json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
     print("[6/6] Import complete:")
     print(json.dumps(report, ensure_ascii=False, indent=2))
     return report
 
 
+def reimport_from_cached_enriched(
+    *,
+    output_json: Path = DEFAULT_OUTPUT_JSON,
+    report_json: Path = DEFAULT_REPORT_JSON,
+    max_publish_pois: int = 900,
+    dry_run: bool = False,
+) -> dict[str, Any]:
+    """Re-normalize district/address/fields_covered on cached enriched JSON and re-import cleanly."""
+    cached = json.loads(output_json.read_text(encoding="utf-8"))
+    meta = cached.get("metadata") or {}
+    raw_places = cached.get("places") or []
+    observed_now = str(
+        meta.get("enriched_at") or datetime.now(timezone.utc).isoformat()
+    )
+
+    normalized_places: list[dict[str, Any]] = []
+    for row in raw_places:
+        lat = float(row["lat"])
+        lon = float(row["lon"])
+        tags = dict(row.get("tags") or {})
+        raw_dist = row.get("district")
+        if raw_dist:
+            district = format_district_name(str(raw_dist), lat=lat, lon=lon)
+        elif lat < 9.5 and 106.4 <= lon <= 106.8:
+            district = "Đặc khu Côn Đảo"
+        else:
+            district = None
+
+        old_dist = str(raw_dist or "")
+        address, has_street_address = build_address(tags, None, district)
+        if (
+            not has_street_address
+            and row.get("has_street_address")
+            and row.get("address")
+        ):
+            # Preserve Wikidata P6375 street address from initial crawl
+            prev_addr = str(row["address"])
+            if district and district not in prev_addr:
+                if old_dist and old_dist in prev_addr:
+                    address = prev_addr.replace(old_dist, district)
+                else:
+                    address = f"{prev_addr}, {district}"
+            else:
+                address = prev_addr
+            has_street_address = True
+
+        desc = str(row.get("description") or "")
+        if old_dist and district and old_dist != district and f"tại {old_dist}" in desc:
+            desc = desc.replace(f"tại {old_dist}", f"tại {district}")
+
+        fields_covered = (
+            ["address", "category", "latitude", "longitude", "name"]
+            if address
+            else ["category", "latitude", "longitude", "name"]
+        )
+        details = dict(row.get("details") or {})
+        details.pop("osm_tags", None)
+        details = {k: v for k, v in details.items() if v not in (None, "", [])}
+
+        updated = compact_place_record(
+            {
+                **row,
+                "district": district,
+                "address": address,
+                "has_street_address": has_street_address,
+                "description": desc,
+                "fields_covered": fields_covered,
+                "verified": False,
+                "details": details,
+            }
+        )
+        updated["richness_score"] = compute_richness_score(updated)
+        normalized_places.append(updated)
+
+    return finalize_and_import_places(
+        normalized_places,
+        source_file_name=str(meta.get("source_file") or "export.geojson"),
+        osm_timestamp=str(meta.get("osm_snapshot_at") or observed_now),
+        observed_now=observed_now,
+        raw_feature_count=int(meta.get("raw_feature_count") or len(normalized_places)),
+        output_json=output_json,
+        report_json=report_json,
+        max_publish_pois=max_publish_pois,
+        downloaded_photos=0,
+        restore_backup=True,
+        dry_run=dry_run,
+    )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--input", type=Path, required=True, help="Path to Overpass export.geojson")
+    parser.add_argument("--input", type=Path, help="Path to Overpass export.geojson")
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT_JSON)
     parser.add_argument("--report", type=Path, default=DEFAULT_REPORT_JSON)
     parser.add_argument("--skip-crawl", action="store_true")
+    parser.add_argument("--reimport-cached", action="store_true")
     parser.add_argument("--max-photos", type=int, default=120)
     parser.add_argument("--max-publish", type=int, default=900)
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
 
-    if not args.input.is_file():
+    if args.reimport_cached:
+        if not args.output.is_file():
+            print(f"Cached enriched JSON not found: {args.output}", file=sys.stderr)
+            return 1
+        reimport_from_cached_enriched(
+            output_json=args.output,
+            report_json=args.report,
+            max_publish_pois=args.max_publish,
+            dry_run=args.dry_run,
+        )
+        return 0
+
+    if not args.input or not args.input.is_file():
         print(f"Input file not found: {args.input}", file=sys.stderr)
         return 1
     run_pipeline(

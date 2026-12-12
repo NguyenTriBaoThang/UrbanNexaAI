@@ -1,0 +1,29 @@
+{
+  "dataset": "urbannexa_osm_geojson_enriched_places",
+  "source_file": "export.geojson",
+  "osm_snapshot_at": "2026-12-12T00:30:34Z",
+  "enriched_at": "2026-12-12T01:29:45.327766+00:00",
+  "license": "ODbL-1.0 (OpenStreetMap) & CC/Public-Domain per-file licenses (Wikimedia Commons/Wikipedia)",
+  "raw_feature_count": 13400,
+  "eligible_tourism_pois": 9619,
+  "district_resolved_total_count": 9270,
+  "hcmc_district_resolved_count": 6903,
+  "street_addressed_count": 3614,
+  "wikipedia_enriched_count": 112,
+  "wikidata_matched_count": 151,
+  "licensed_photo_count": 113,
+  "local_photo_cached_count": 110,
+  "enriched_existing_pois": 32,
+  "published_new_verified_pois": 900,
+  "published_by_category": {
+    "tham-quan": 345,
+    "giai-tri": 91,
+    "cho-o": 45,
+    "nature": 31,
+    "an-uong": 230,
+    "handicraft": 40,
+    "cafe": 118
+  },
+  "staged_import_batch_id": "f9ec700e-d64b-4e4b-a6f9-686facc1e5b0",
+  "staged_candidates_count": 9619
+}
