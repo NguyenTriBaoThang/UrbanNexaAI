@@ -22,8 +22,16 @@ class PointGeometry(TypeDecorator[object]):
 
     impl = String
     cache_ok = True
+    geometry_type = "POINT"
+    srid = SRID_WGS84
+    dimension = 2
+    spatial_index = False
+    use_typmod = True
+    use_N_D_index = False
 
-    def load_dialect_impl(self, dialect: Dialect):
+    def load_dialect_impl(self, dialect: Dialect | None):
+        if dialect is None:
+            return Geometry("POINT", srid=SRID_WGS84, spatial_index=False)
         if dialect.name == "postgresql":
             return dialect.type_descriptor(Geometry("POINT", srid=SRID_WGS84, spatial_index=False))
         return dialect.type_descriptor(String())
@@ -39,8 +47,16 @@ class PointGeography(TypeDecorator[object]):
 
     impl = String
     cache_ok = True
+    geometry_type = "POINT"
+    srid = SRID_WGS84
+    dimension = 2
+    spatial_index = False
+    use_typmod = True
+    use_N_D_index = False
 
-    def load_dialect_impl(self, dialect: Dialect):
+    def load_dialect_impl(self, dialect: Dialect | None):
+        if dialect is None:
+            return Geography("POINT", srid=SRID_WGS84, spatial_index=False)
         if dialect.name == "postgresql":
             return dialect.type_descriptor(Geography("POINT", srid=SRID_WGS84, spatial_index=False))
         return dialect.type_descriptor(String())
@@ -56,8 +72,16 @@ class MultiPolygonGeometry(TypeDecorator[object]):
 
     impl = Text
     cache_ok = True
+    geometry_type = "MULTIPOLYGON"
+    srid = SRID_WGS84
+    dimension = 2
+    spatial_index = False
+    use_typmod = True
+    use_N_D_index = False
 
-    def load_dialect_impl(self, dialect: Dialect):
+    def load_dialect_impl(self, dialect: Dialect | None):
+        if dialect is None:
+            return Geometry("MULTIPOLYGON", srid=SRID_WGS84, spatial_index=False)
         if dialect.name == "postgresql":
             return dialect.type_descriptor(Geometry("MULTIPOLYGON", srid=SRID_WGS84, spatial_index=False))
         return dialect.type_descriptor(Text())

@@ -7,10 +7,13 @@ from datetime import datetime
 from pathlib import Path
 
 import pytest
+import sqlalchemy as sa
+from geoalchemy2.admin import select_dialect
 from geoalchemy2.elements import WKTElement
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.exc import IntegrityError
 
+from app.db.spatial import MultiPolygonGeometry, PointGeography, PointGeometry
 from app.models.entities import (
     POI,
     Experience,
@@ -50,6 +53,22 @@ def test_frame_ddl_and_postgres_dialect_alignment():
     pg_dialect = postgresql.dialect()
     assert POIEntrance.__table__.c.geom.type.compile(dialect=pg_dialect).upper() == "GEOMETRY(POINT,4326)"
     assert POIFootprint.__table__.c.geom.type.compile(dialect=pg_dialect).upper() == "GEOMETRY(MULTIPOLYGON,4326)"
+
+    class _FakePostgresBind:
+        dialect = pg_dialect
+
+        def execute(self, _stmt):
+            raise AssertionError("Typmod PostGIS columns with spatial_index=False must not execute AddGeometryColumn")
+
+    fake_pg = _FakePostgresBind()
+    pg_admin = select_dialect("postgresql")
+    tmp_meta = sa.MetaData()
+    for idx, spatial_type in enumerate((PointGeometry(), PointGeography(), MultiPolygonGeometry())):
+        tmp_tbl = sa.Table(f"tmp_spatial_{idx}", tmp_meta, sa.Column("geom", spatial_type, nullable=False))
+        pg_admin.before_create(tmp_tbl, fake_pg)
+        pg_admin.after_create(tmp_tbl, fake_pg)
+        pg_admin.before_drop(tmp_tbl, fake_pg)
+        pg_admin.after_drop(tmp_tbl, fake_pg)
 
 
 def test_frame_fixture_roundtrip_and_legacy_bridge(db_session):
