@@ -1,5 +1,6 @@
 import { api } from '../../api/client'
-import { roadSegments } from './roadRoutes'
+import { roadCoordinates, roadSegments, routeRequest } from './roadRoutes'
+import type { RouteResult } from '../../types/routing'
 import { GOONG_MAPTILES_KEY } from '../map/goongConfig'
 import { useEffect, useRef, useState } from 'react'
 import goongjs from '@goongmaps/goong-js'
@@ -122,6 +123,7 @@ export default function TripMap(props: Props) {
     // Clear the previous itinerary even if no new leg is routable or every request fails.
     if (m.getSource('trip-routes')) update()
     const segments = roadSegments(props.itinerary, props.places, travelMode)
+    const previewTime = new Date().toISOString()
     setRoadStatus(segments.length ? t('tripChat.loadingRoute') : '')
     let completed = 0; let failed = 0
     let nextIndex = 0
@@ -129,15 +131,15 @@ export default function TripMap(props: Props) {
       while (nextIndex < segments.length) {
         if (controller.signal.aborted) return
         const index = nextIndex++
-        const { origin, destination, day, mode } = segments[index]
-        const key = `${mode}:${origin.lat.toFixed(5)},${origin.lon.toFixed(5)}->${destination.lat.toFixed(5)},${destination.lon.toFixed(5)}`
+        const { origin, destination, day, mode, departureAt } = segments[index]
+        const key = `${departureAt ?? 'preview'}:${mode}:${origin.lat.toFixed(5)},${origin.lon.toFixed(5)}->${destination.lat.toFixed(5)},${destination.lon.toFixed(5)}`
         try {
           const cached = roadCache.current.get(key)
           let coordinates = cached && Date.now() - cached.at < 24 * 3600 * 1000 ? cached.coordinates : null
           if (!coordinates) {
-            const { data } = await api.post('/routing/road', { origin: { lat: origin.lat, lon: origin.lon },
-              destination: { lat: destination.lat, lon: destination.lon }, mode }, { signal: controller.signal })
-            coordinates = data.coordinates as number[][]
+            const request = routeRequest(segments[index], previewTime)
+            const { data } = await api.post<RouteResult>('/routing/route', request, { signal: controller.signal })
+            coordinates = roadCoordinates(data)
             if (roadCache.current.size > 256) roadCache.current.clear()
             roadCache.current.set(key, { at: Date.now(), coordinates })
           }

@@ -51,12 +51,14 @@
       "consumed_modules": ["M0"],
       "live_openapi_endpoints": [
         "GET /api/routing/capabilities",
+        "POST /api/routing/route",
         "POST /api/routing/road",
         "GET /api/geocoding/forward"
       ],
       "mock_contract_endpoints": [
         "GET /api/routing/capabilities",
         "POST /api/routing/matrix",
+        "POST /api/routing/route",
         "POST /api/routing/road"
       ],
       "fixtures": ["m2_route_request", "m2_matrix_result"]

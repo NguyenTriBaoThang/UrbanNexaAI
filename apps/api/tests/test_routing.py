@@ -16,6 +16,7 @@ from app.adapters.routing.provider import (
 )
 from app.api.routes import routing as routing_routes
 from app.core.config import settings
+from app.models.entities import Itinerary, ItineraryVersion
 from app.schemas.planner import PlanRequest
 from app.services.planner_service import PlannerService
 from tests.conftest import add_slot
@@ -159,6 +160,8 @@ def test_plan_checks_outbound_and_return_for_each_goong_mode(db_session, sample_
             return RouteEstimate(
                 distance_m=1800,
                 duration_min=10,
+                duration_sec=570,
+                network_version="fixture-net-v1",
                 provider="goong_directions_v2",
                 is_realtime=False,
                 eta_source="Goong Directions API v2 test fixture",
@@ -184,13 +187,36 @@ def test_plan_checks_outbound_and_return_for_each_goong_mode(db_session, sample_
             "intent_weights": {"handicraft": 1.0},
         })
 
-        plan = PlannerService(db_session, routing=routing).plan(request)
+        planner = PlannerService(db_session, routing=routing)
+        plan = planner.plan(request)
 
         assert len(plan["routes"]) == 2
         assert {call[2] for call in routing.calls} == {mode}
         assert all(route["provider"] == "goong_directions_v2" for route in plan["routes"])
         assert all(route["eta_age_seconds"] >= 0 for route in plan["routes"])
+        for leg in plan["routes"]:
+            assert leg["mode"] == mode and leg["status"] == "ok"
+            assert leg["duration_sec"] == 570 and leg["duration_min"] == 10
+            assert leg["network_version"] == "fixture-net-v1" and not leg["departure_applied"]
+        assert datetime.fromisoformat(plan["routes"][0]["departure_at"]) == request.start_at
+        assert datetime.fromisoformat(plan["routes"][1]["departure_at"]) == plan["stops"][-1]["end_at"]
         assert all(route["eta_source_uri"].startswith("https://help.goong.io/") for route in plan["routes"])
         assert plan["routes"][0]["from_label"] == "Start"
         assert plan["routes"][-1]["to_label"] == "Return"
         assert plan["estimated_return_at"] < request.end_at
+        version = db_session.query(ItineraryVersion).filter_by(itinerary_id=plan["itinerary_id"]).one()
+        assert version.total_travel_time_s == 1140
+        call_count = len(routing.calls)
+        restored = planner.get_itinerary(plan["itinerary_id"])
+        assert [leg["duration_sec"] for leg in restored["routes"]] == [570, 570]
+        assert len(routing.calls) == call_count
+
+        # An edited itinerary must not replay the original departure or geometry.
+        itinerary = db_session.get(Itinerary, plan["itinerary_id"])
+        itinerary.current_version = 2
+        itinerary.origin_latitude = 10.765
+        db_session.flush()
+        updated = planner.get_itinerary(plan["itinerary_id"])
+        assert len(routing.calls) == call_count + 2
+        assert routing.calls[-2][0] == (10.765, request.origin_longitude)
+        assert updated["routes"][0]["duration_sec"] == 570

@@ -235,6 +235,13 @@ export interface PartnerSummary {
 }
 
 export interface RouteLeg {
+  duration_sec?: number | null
+  duration_precision?: 'second' | 'minute' | null
+  mode?: import('./routing').TravelMode | null
+  status?: import('./routing').RouteResult['status'] | null
+  departure_at?: string | null
+  departure_applied?: boolean | null
+  network_version?: string | null
   from_experience_id: string | null
   to_experience_id: string | null
   from_label?: string | null

@@ -1,21 +1,20 @@
 from datetime import datetime, timezone
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy.orm import Session
-from typing import Literal
 from pydantic import BaseModel, Field
-from app.api.guards import require_user
-from app.api.permissions import P
-from app.models.entities import User
-from app.services.routing_service import make_routing_provider
+from sqlalchemy.orm import Session
 
 from app.adapters.routing.provider import RoutingConfigurationError, RoutingProviderError
-from app.schemas.geocoding import GeocodeResponse
 from app.api.dependencies import get_db
+from app.api.guards import public, require_user
+from app.api.permissions import P
 from app.core.config import settings
+from app.models.entities import User
+from app.schemas.geocoding import GeocodeResponse
+from app.schemas.routing import RouteRequest, RouteResult
 from app.services.integration_config import IntegrationSecretConfigurationError, resolve_integration_value
-from app.services.routing_service import make_geocoding_provider
-from app.api.guards import public
+from app.services.routing_service import make_geocoding_provider, make_routing_provider, resolve_route
 
 router = APIRouter(prefix="/api", tags=["routing and geocoding"])
 
@@ -29,6 +28,16 @@ class RoadRouteRequest(BaseModel):
     origin: RoutePoint
     destination: RoutePoint
     mode: Literal['motorcycle', 'car'] = 'motorcycle'
+
+
+@router.post("/routing/route", response_model=RouteResult)
+def route(
+    body: RouteRequest,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_user(P.TRIP_USE)),
+):
+    """Resolve one directed leg. Check status before using its distance, ETA or geometry."""
+    return resolve_route(body, db)
 
 
 @router.post('/routing/road')

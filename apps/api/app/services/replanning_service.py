@@ -466,21 +466,21 @@ class ReplanningService:
         itinerary.status = ItineraryStatus.RE_PLANNED.value
         event.status = "resolved"
 
-        total_travel_min = 0
+        travel_seconds = 0
         ordered = sorted(stops, key=lambda stop: stop.stop_order)
         mode = {"motorcycle": "motorcycle", "car": "driving"}.get(itinerary.travel_mode, itinerary.travel_mode)
         if ordered and itinerary.origin_latitude is not None and itinerary.origin_longitude is not None:
             first = ordered[0]
-            total_travel_min += self.routing.get_route((itinerary.origin_latitude, itinerary.origin_longitude),
-                (first.poi.latitude, first.poi.longitude), mode).duration_min
+            travel_seconds += self.routing.get_route((itinerary.origin_latitude, itinerary.origin_longitude),
+                (first.poi.latitude, first.poi.longitude), mode).travel_seconds
         for left, right in zip(ordered, ordered[1:]):
-            total_travel_min += self.routing.get_route(
+            travel_seconds += self.routing.get_route(
                 (left.poi.latitude, left.poi.longitude), (right.poi.latitude, right.poi.longitude), mode
-            ).duration_min
+            ).travel_seconds
         if ordered and itinerary.destination_latitude is not None and itinerary.destination_longitude is not None:
             last = ordered[-1]
-            total_travel_min += self.routing.get_route((last.poi.latitude, last.poi.longitude),
-                (itinerary.destination_latitude, itinerary.destination_longitude), mode).duration_min
+            travel_seconds += self.routing.get_route((last.poi.latitude, last.poi.longitude),
+                (itinerary.destination_latitude, itinerary.destination_longitude), mode).travel_seconds
         snapshot = [{
             "stop_id": stop.id,
             "stop_order": stop.stop_order,
@@ -497,7 +497,7 @@ class ReplanningService:
             version_number=itinerary.current_version,
             stops_snapshot=snapshot,
             total_cost_vnd=itinerary.estimated_cost_vnd,
-            total_travel_time_s=total_travel_min * 60,
+            total_travel_time_s=travel_seconds,
             preserved_intents_ratio=(len(candidate.preserved_intents) / len(candidate.preserved_intents + candidate.lost_intents)) if candidate.preserved_intents or candidate.lost_intents else 1.0,
         ))
         self.db.add(DecisionLog(
@@ -511,7 +511,7 @@ class ReplanningService:
                 "estimated_cost_vnd": itinerary.estimated_cost_vnd,
                 "cost_diff_vnd": candidate.cost_diff_vnd,
                 "travel_time_diff_min": candidate.travel_time_diff_min,
-                "total_travel_time_s": total_travel_min * 60,
+                "total_travel_time_s": travel_seconds,
                 "candidate_ranking_source": candidate.similarity_source,
             },
             explanation_vi=f"Đã áp dụng phương án {proposal_code} theo xác nhận của người dùng.",

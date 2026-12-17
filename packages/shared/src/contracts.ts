@@ -54,7 +54,11 @@ export interface POISummary {
   data_revision?: number
 }
 
-// M2: Routing & Matrix (meters and seconds)
+// M2-02 uses Routing.RouteRequest for a single leg and Routing.MatrixRequest for a matrix.
+export type * as Routing from './routing'
+export type { RouteResult, MatrixRequest } from './routing'
+
+// M0 compatibility. Existing matrix consumers retain travel_mode and duration_s.
 export type TravelMode = 'walking' | 'motorcycle' | 'driving' | 'transit'
 
 export interface RouteEndpoint {
@@ -64,6 +68,7 @@ export interface RouteEndpoint {
   longitude: number
 }
 
+/** @deprecated M0 called its matrix payload RouteRequest. Prefer Routing.MatrixRequest. */
 export interface RouteRequest {
   origins: RouteEndpoint[]
   destinations: RouteEndpoint[]

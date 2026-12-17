@@ -160,6 +160,7 @@ export const API_GROUPS: EndpointGroup[] = [
     id: 'routing',
     title: 'Routing & geocoding',
     endpoints: [
+      { method: 'POST', path: '/api/routing/route', summary: 'Get a directed route between coordinates or explicit entrances, with metres, seconds and GeoJSON.', access: 'traveler', source: 'routes/routing.py' },
       { method: 'GET', path: '/api/routing/capabilities', summary: 'Supported travel modes and routing provider state.', access: 'public', source: 'routes/routing.py' },
       { method: 'GET', path: '/api/geocoding/forward', summary: 'Address to coordinates (Goong forward geocoding when configured).', access: 'public', source: 'routes/routing.py' },
     ],

@@ -15,6 +15,14 @@ class RouteEstimate:
     valid_until: datetime | None = None
     source_uri: str | None = None
     geometry: list[tuple[float, float]] | None = None
+    # Legacy providers may have only a rounded ETA. Never recover precise seconds from rounded minutes.
+    duration_sec: int | None = None
+    network_version: str | None = None
+
+    @property
+    def travel_seconds(self) -> int:
+        """Use the provider's seconds before falling back to a minute-only estimate."""
+        return self.duration_sec if self.duration_sec is not None else self.duration_min * 60
 
 
 class RoutingProvider(Protocol):

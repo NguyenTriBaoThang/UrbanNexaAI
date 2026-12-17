@@ -6,7 +6,8 @@ import type {
   PagedResponse,
   PlanPreviewContract,
   POISummary,
-  RouteRequest,
+  RouteRequest as LegacyMatrixRequest,
+  Routing,
 } from './contracts'
 
 export interface HealthResponse {
@@ -220,8 +221,15 @@ export class UrbanNexaApiClient {
     return this.request<{ models: GeoVizCalibration[] }>('GET', '/models-3d/calibration', undefined, options)
   }
 
-  computeRouteMatrix(payload: RouteRequest, options?: RequestOptions): Promise<MatrixResult> {
-    return this.request<MatrixResult>('POST', '/routing/matrix', payload, options)
+  computeRoute(payload: Routing.RouteRequest, options?: RequestOptions): Promise<Routing.RouteResult> {
+    return this.request<Routing.RouteResult>('POST', '/routing/route', payload, options)
+  }
+
+  // Matrix execution is still mock-only. Keep the M0 overload for existing clients.
+  computeRouteMatrix(payload: Routing.MatrixRequest, options?: RequestOptions): Promise<Routing.MatrixResult>
+  computeRouteMatrix(payload: LegacyMatrixRequest, options?: RequestOptions): Promise<MatrixResult>
+  computeRouteMatrix(payload: Routing.MatrixRequest | LegacyMatrixRequest, options?: RequestOptions) {
+    return this.request<Routing.MatrixResult | MatrixResult>('POST', '/routing/matrix', payload, options)
   }
 
   previewPlan(payload: Record<string, unknown>, options?: RequestOptions): Promise<PlanPreviewContract> {

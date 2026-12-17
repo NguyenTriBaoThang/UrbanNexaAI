@@ -120,6 +120,7 @@ class GoongDirectionsProvider:
             return RouteEstimate(
                 distance_m=0,
                 duration_min=0,
+                duration_sec=0,
                 provider="goong_directions_v2",
                 is_realtime=False,
                 eta_source="Goong Directions (cùng tọa độ)",
@@ -159,7 +160,8 @@ class GoongDirectionsProvider:
         if not isfinite(distance) or not isfinite(duration) or distance < 0 or duration < 0:
             raise RoutingProviderError("Goong returned invalid distance or duration values.")
 
-        encoded_geometry = (routes[0].get("overview_polyline") or {}).get("points")
+        overview = routes[0].get("overview_polyline")
+        encoded_geometry = overview.get("points") if isinstance(overview, dict) else None
         try:
             geometry = decode_polyline(encoded_geometry) if isinstance(encoded_geometry, str) and encoded_geometry else None
         except ValueError:
@@ -169,6 +171,7 @@ class GoongDirectionsProvider:
             distance_m=round(distance),
             # Round up: hard return-deadline checks must not underestimate seconds.
             duration_min=max(1, ceil(duration / 60)),
+            duration_sec=ceil(duration),
             provider="goong_directions_v2",
             is_realtime=False,
             eta_source="Goong Directions API v2 (provider ETA; not live traffic)",

@@ -4,6 +4,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.schemas.common import POIRead, SourceEvidenceRead
+from app.schemas.routing import RouteStatus, TravelMode
 
 
 class PlanRequest(BaseModel):
@@ -16,7 +17,7 @@ class PlanRequest(BaseModel):
     end_at: datetime
     group_size: int = Field(ge=1, le=50)
     budget_vnd: int = Field(ge=0)
-    transport_mode: Literal["walking", "bicycling", "driving", "motorcycle", "car", "transit"] = "driving"
+    transport_mode: TravelMode = "driving"
     intent_weights: dict[str, float] = Field(default_factory=dict)
     locked_experience_ids: list[str] = Field(default_factory=list)
     locked_poi_ids: list[str] = Field(default_factory=list)
@@ -54,6 +55,14 @@ class RouteLeg(BaseModel):
     to_label: str | None = None
     distance_m: int
     duration_min: int
+    # Absent from snapshots created before M2-02.
+    duration_sec: int | None = Field(default=None, ge=0)
+    duration_precision: Literal["second", "minute"] | None = None
+    status: RouteStatus | None = None
+    mode: TravelMode | None = None
+    departure_at: datetime | None = None
+    departure_applied: bool | None = None
+    network_version: str | None = None
     provider: str = "mock"
     is_realtime: bool = False
     eta_source: str = "Mock estimate"

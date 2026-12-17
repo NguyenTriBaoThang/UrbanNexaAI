@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | **Contract Version** | `1.0.0-m0` (API OpenAPI `0.1.0`) |
-| **OpenAPI Snapshot** | [docs/openapi.json](./openapi.json) (230 paths · 270 operations · 146 schemas) |
+| **OpenAPI Snapshot** | [docs/openapi.json](./openapi.json) (231 paths · 271 operations · 150 schemas) |
 | **Interactive Swagger** | `GET /docs` · `GET /openapi.json` |
 | **Base URLs** | Local: `http://localhost:8000` · Target Prod: `https://api.urbannexa.ai` |
 | **Contract Fixtures, Governance & Mock** | [docs/contracts/module_contracts.json](./contracts/module_contracts.json) · [GOVERNANCE.md](./contracts/GOVERNANCE.md) · [m0_contracts.json](./contracts/fixtures/m0_contracts.json) · `scripts/mock_api_server.py` |
@@ -17,7 +17,7 @@
 3. **Monetary Amounts:** Integer VND (`amount_vnd`, `budget_vnd`, `price_vnd`, `estimated_cost_vnd`), never floating-point currency.
 4. **Geospatial & Routing Units:**
    - Coordinates: WGS84 (`SRID 4326`), `latitude` (`-90..90`), `longitude` (`-180..180`); GeoJSON coordinates `[longitude, latitude]`.
-   - Distance & Duration (`M2` contract): **`distance_m` (meters, integer/number)** and **`duration_s` (seconds, integer/number)**.
+   - M2-02 uses nonnegative integers for **`distance_m`** (metres) and **`duration_sec`** (seconds). Both are null for failed legs. Frozen M0 fixtures retain `duration_s`. See the [routing contract](./baselines/M2-02-routing-contract.md) and [JSON Schema](./contracts/m2_routing.schema.json).
    - Spatial cell index (`M1` target): H3 Resolution 9 hex string (`h3_r9`, e.g., `8965b566a3fffff`).
 5. **Identifiers:** String UUIDs or deterministic slug IDs (`poi_id`, `entrance_id`, `slot_id`, `itinerary_id`).
 
@@ -124,7 +124,7 @@ All `4xx` and `5xx` application errors follow `error_response()` in `apps/api/ap
 | Module | Contract / Schema | Compatibility Endpoints Preserved |
 |---|---|---|
 | **M1 (POI & QA)** | `POI`, `Entrance` (`entrance_id`, access point `[lon, lat]`), `ExperienceSlot` (`slot_id` nullable by `stop_type`), `h3_r9`, `data_version`, `AuditLog` | `GET /api/pois`, `GET /api/pois/{poi_id}`, `GET /api/experiences`, `GET /api/experiences/{id}/slots`, `GET /api/admin/place-imports*`, `GET /api/admin/places*` |
-| **M2 (Routing & Matrix)** | `RouteRequest` (`origins`, `destinations`, `travel_mode`, `departure_at`) & `MatrixResult` (`distance_m`, `duration_s`, `status: "ok" \| "unavailable"`, `network_version`) | `POST /api/routing/road`, `GET /api/routing/capabilities`, `GET /api/geocoding/forward` |
+| **M2 (Routing & Matrix)** | `RouteRequest` → `RouteResult` for a directed leg. `MatrixRequest` → `MatrixResult` for directed cells. Both use `mode`, `departure_at`, `network_version` and report `distance_m`, `duration_sec` and `status`. | `POST /api/routing/route`, `POST /api/routing/road` (legacy), `GET /api/routing/capabilities`, `GET /api/geocoding/forward`. `POST /api/routing/matrix` is mock-only. |
 | **M3 (AI Concierge)** | `StructuredTripRequest`, `tool_response` envelope, `session_revision` (optimistic revision on trip turns) | `GET /api/chat/status`, `POST /api/chat/message`, `GET/POST /api/trips`, `POST /api/trips/{id}/plan`, `POST /api/trips/{id}/replan`, `GET /api/ai/prompts` |
 | **M4 (3D GeoViz)** | Shared `selectedPOI` / `selectedEntrance` store, GeoJSON/GLB registry, plan timeline & decoded route geometry | `GET /api/models-3d/calibration`, `GET /api/models-3d/calibration/{model_id}`, `GET /api/landmark-stories/{model_id}`, `GET /api/journey/pilot` |
 | **M5 (Planner & B2B)** | `PlanPreview`, `feasibility_status`, `feasibility_reasons[]`, `itinerary_id` + `version`, 15m hold/replan contract | `POST /api/itineraries/preview`, `POST /api/itineraries/plan`, `POST /api/itineraries/confirm`, `POST /api/bookings`, `GET /api/payments/status`, `/api/operator/*`, `/api/public/quotes/*` |

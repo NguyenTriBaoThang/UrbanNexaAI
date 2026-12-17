@@ -95,6 +95,40 @@ def dispatch_mock_request(
             "modes": ["walking", "motorcycle", "driving", "transit"],
             "network_version": fixtures["m2_matrix_result"]["network_version"],
         }
+    if method == "POST" and clean_path == "/api/routing/route":
+        return 200, {
+            **(body or {}), "source": "mock", "network_version": None, "status": "unavailable",
+            "reason_code": "MOCK_NO_ROAD", "geometry": None, "distance_m": None, "duration_sec": None,
+            "duration_precision": None, "departure_applied": False, "is_realtime": False,
+        }
+    if method == "POST" and clean_path == "/api/routing/matrix" and body and "mode" in body:
+        # Only the first walking leg is shared by the M0 Python and TypeScript samples.
+        sample = fixtures["m2_matrix_result"]
+        known = sample["cells"][0]
+        axes = (body.get("origins"), body.get("destinations"))
+        if not body.get("departure_at") or any(
+            not isinstance(axis, list) or not axis or any(not isinstance(p, dict) or not p.get("id") for p in axis)
+            for axis in axes
+        ):
+            return 422, {"detail": "Provide departure_at and identified origins and destinations"}
+        matches = (
+            body["mode"] == sample["travel_mode"] and body.get("departure_at") == sample["departure_at"]
+            and body.get("network_version") in (None, sample["network_version"])
+        )
+        cells = []
+        for origin in body["origins"]:
+            for destination in body["destinations"]:
+                pair = {"origin_id": origin["id"], "destination_id": destination["id"]}
+                if matches and all(known[k] == value for k, value in pair.items()):
+                    cells.append({**pair, "status": "ok", "distance_m": known["distance_m"],
+                                  "duration_sec": known["duration_s"]})
+                else:
+                    cells.append({**pair, "status": "unavailable", "distance_m": None, "duration_sec": None})
+        return 200, {
+            "mode": body["mode"], "departure_at": body["departure_at"],
+            "network_version": sample["network_version"] if matches else None,
+            "cells": cells,
+        }
     if method == "POST" and clean_path in {"/api/routing/matrix", "/api/routing/road"}:
         return 200, fixtures["m2_matrix_result"]
 
