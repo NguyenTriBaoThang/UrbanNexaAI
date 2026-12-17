@@ -1095,7 +1095,11 @@ export function ChatPage() {
                 routes={previewMapRoutes}
                 compact
                 pointSourceLabel={locale === 'en' ? 'Preview stops from the itinerary planner' : 'Điểm dừng xem trước từ bộ lập lịch'}
-                mapFooterLabel={locale === 'en' ? 'Preview only · not yet saved' : 'Bản xem trước · chưa lưu lịch trình'}
+                mapFooterLabel={[
+                  locale === 'en' ? 'Preview only · not yet saved' : 'Bản xem trước · chưa lưu lịch trình',
+                  planPreview.routes?.some(leg => leg.provider === 'goong_directions_v2') && 'Goong Directions',
+                  planPreview.routes?.some(leg => leg.provider === 'mock') && (locale === 'en' ? 'Simulated' : 'Mô phỏng'),
+                ].filter(Boolean).join(' · ')}
               />
               {!previewMapRoutes.length && (
                 <p className="chat-preview-note">

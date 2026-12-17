@@ -5,6 +5,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 import httpx
+from sqlalchemy.orm import Session
+
+from app.adapters.routing.goong import GoongGeocodingProvider
+from app.adapters.routing.provider import RoutingProviderError
+from app.core.config import settings
+from app.services.routing_service import make_geocoding_provider
 
 # APP_DATA_DIR points at a mounted volume so admin-managed settings survive container rebuilds.
 STORE_FILE = (Path(os.environ['APP_DATA_DIR']) if os.environ.get('APP_DATA_DIR') else Path(__file__).resolve().parent.parent) / 'bot_store.json'
@@ -44,7 +50,7 @@ DEFAULT_SYSTEM_SETTINGS = {
     'max_budget_vnd': 20000000,
     'routing_provider': "goong",
     'map_provider': 'goong',
-    'goong_api_key': os.getenv("GOONG_API_KEY", ""),
+    # Resolve the REST key at runtime. Do not copy it into bot_store.json.
     'goong_maptiles_key': os.getenv("GOONG_MAPTILES_API_KEY", ""),
     'gemini_api_key': os.getenv("GEMINI_API_KEY", ""),
     'openai_model': 'gpt-4o-mini',
@@ -267,33 +273,27 @@ class BotService:
             except Exception as e:
                 return {'ok': False, 'error': str(e)}
 
-    async def test_goong_maps(self, api_key: Optional[str] = None) -> Dict[str, Any]:
-        cfg = self.get_system_settings()
-        key = api_key or cfg.get('goong_api_key')
-        if not key:
-            return {'ok': False, 'error': 'Chưa cấu hình Goong API Key.'}
-
-        start = time.time()
-        async with httpx.AsyncClient(timeout=8.0) as client:
-            try:
-                resp = await client.get(
-                    'https://rsapi.goong.io/geocode',
-                    params={'address': 'Chợ Bến Thành, Quận 1, TP Hồ Chí Minh', 'api_key': key}
-                )
-                latency_ms = int((time.time() - start) * 1000)
-                data = resp.json()
-                results = data.get('results', [])
-                if resp.status_code == 200 and results:
-                    return {
-                        'ok': True,
-                        'latency_ms': latency_ms,
-                        'formatted_address': results[0].get('formatted_address'),
-                        'location': results[0].get('geometry', {}).get('location'),
-                        'status': data.get('status', 'OK'),
-                    }
-                return {'ok': False, 'latency_ms': latency_ms, 'data': data}
-            except Exception as e:
-                return {'ok': False, 'error': str(e)}
+    def test_goong_maps(self, api_key: Optional[str], db: Session) -> Dict[str, Any]:
+        start = time.monotonic()
+        try:
+            provider = (
+                GoongGeocodingProvider(api_key, timeout_seconds=settings.goong_timeout_seconds)
+                if api_key else make_geocoding_provider(db)
+            )
+            resolution = provider.forward("Chợ Bến Thành, Quận 1, TP Hồ Chí Minh", limit=1)
+        except RoutingProviderError as error:
+            return {"ok": False, "error": "Không thể tra cứu địa chỉ với Goong.", "code": error.code}
+        latency_ms = int((time.monotonic() - start) * 1000)
+        if not resolution.results:
+            return {"ok": False, "latency_ms": latency_ms, "error": "Không tìm thấy địa chỉ."}
+        point = resolution.results[0]
+        return {
+            "ok": True,
+            "latency_ms": latency_ms,
+            "formatted_address": point.formatted_address,
+            "location": {"lat": point.latitude, "lng": point.longitude},
+            "status": "OK",
+        }
 
 
 bot_service = BotService()

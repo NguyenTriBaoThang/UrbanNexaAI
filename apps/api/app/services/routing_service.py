@@ -83,7 +83,9 @@ def _coordinates(point: RouteEndpoint, db: Session) -> tuple[float, float] | Non
     return coords
 
 
-def _failed(request: RouteRequest, reason: str, *, unreachable: bool = False) -> RouteResult:
+def _failed(
+    request: RouteRequest, reason: str, *, unreachable: bool = False, retry_after_sec: int | None = None
+) -> RouteResult:
     return RouteResult(
         origin=request.origin,
         destination=request.destination,
@@ -93,6 +95,7 @@ def _failed(request: RouteRequest, reason: str, *, unreachable: bool = False) ->
         source="routing",
         status="unreachable" if unreachable else "unavailable",
         reason_code=reason,
+        retry_after_sec=retry_after_sec,
         distance_m=None,
         duration_sec=None,
         duration_precision=None,
@@ -122,6 +125,8 @@ def route_result(request: RouteRequest, estimate: RouteEstimate) -> RouteResult:
         network_version=estimate.network_version,
         status="fallback_haversine" if fallback else "ok",
         source=estimate.provider,
+        attribution=estimate.attribution,
+        source_uri=estimate.source_uri,
         distance_m=estimate.distance_m,
         duration_sec=estimate.travel_seconds,
         duration_precision="second" if precise else "minute",
@@ -145,7 +150,9 @@ def resolve_route(request: RouteRequest, db: Session) -> RouteResult:
         return _failed(request, "NO_ROUTE", unreachable=True)
     except RoutingConfigurationError:
         return _failed(request, "ROUTING_NOT_CONFIGURED")
-    except (RoutingProviderError, ValidationError):
+    except RoutingProviderError as error:
+        return _failed(request, error.code, retry_after_sec=error.retry_after_sec)
+    except ValidationError:
         return _failed(request, "ROUTING_PROVIDER_ERROR")
 
 

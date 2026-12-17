@@ -10,6 +10,7 @@ from app.api.dependencies import get_db
 from app.models.entities import AuditLog, Experience, Itinerary, POI, Provider, User
 from app.core.config import settings
 from app.services.bot_service import bot_service
+from app.services.integration_config import IntegrationSecretConfigurationError, resolve_integration_value
 from app.services.quote.bot_intake import handle_bot_message
 from app.api.guards import public, require
 from app.api.permissions import P
@@ -134,30 +135,39 @@ async def send_bot_message(payload: SendMessageRequest):
 
 # --- Website System Parameters Endpoints ---
 
-@router.get('/api/admin/system/settings', dependencies=[Depends(require(P.ADMIN_SYSTEM))])
-def get_system_settings():
-    current = bot_service.get_system_settings()
-    secret_keys = {'goong_api_key', 'goong_maptiles_key', 'gemini_api_key'}
-    safe = {key: value for key, value in current.items() if key not in secret_keys}
-    safe.update({f'{key}_configured': bool(current.get(key)) for key in secret_keys})
+_SYSTEM_SECRETS = {'goong_api_key', 'goong_maptiles_key', 'gemini_api_key'}
+
+
+def _public_system_settings(db: Session, current: dict) -> dict:
+    safe = {key: value for key, value in current.items() if key not in _SYSTEM_SECRETS}
+    safe.update({f'{key}_configured': bool(current.get(key)) for key in _SYSTEM_SECRETS})
+    # Report the same credential the routing service actually uses, including encrypted overrides.
+    try:
+        key = resolve_integration_value(db, 'routing', 'goong_api_key')
+        safe['goong_api_key_configured'] = bool((key or '').strip())
+    except IntegrationSecretConfigurationError:
+        safe['goong_api_key_configured'] = False
     return safe
 
 
+@router.get('/api/admin/system/settings', dependencies=[Depends(require(P.ADMIN_SYSTEM))])
+def get_system_settings(db: Session = Depends(get_db)):
+    return _public_system_settings(db, bot_service.get_system_settings())
+
+
 @router.post('/api/admin/system/settings', dependencies=[Depends(require(P.ADMIN_SYSTEM))])
-def update_system_settings(payload: SystemSettingsPatch):
+def update_system_settings(payload: SystemSettingsPatch, db: Session = Depends(get_db)):
     patch = payload.model_dump(exclude_unset=True)
-    secret_keys = {'goong_api_key', 'goong_maptiles_key', 'gemini_api_key'}
-    if secret_keys.intersection(patch):
+    if _SYSTEM_SECRETS.intersection(patch):
         raise HTTPException(status_code=422, detail='Store API credentials through the encrypted Integrations page.')
     updated = bot_service.update_system_settings(patch)
-    return {'status': 'success', 'settings': updated}
+    return {'status': 'success', 'settings': _public_system_settings(db, updated)}
 
 
 @router.post('/api/admin/system/test-maps', dependencies=[Depends(require(P.ADMIN_SYSTEM))])
-async def test_maps_connection(payload: Optional[TestMapsRequest] = None):
+def test_maps_connection(payload: Optional[TestMapsRequest] = None, db: Session = Depends(get_db)):
     key = payload.goong_api_key if payload else None
-    result = await bot_service.test_goong_maps(key)
-    return result
+    return bot_service.test_goong_maps(key, db)
 
 
 @router.get('/api/admin/system/metrics', dependencies=[Depends(require(P.ADMIN_SYSTEM))])

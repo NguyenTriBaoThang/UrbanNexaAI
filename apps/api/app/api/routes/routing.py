@@ -5,10 +5,11 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.adapters.routing.provider import RoutingConfigurationError, RoutingProviderError
+from app.adapters.routing.provider import RoutingProviderError
 from app.api.dependencies import get_db
 from app.api.guards import public, require_user
 from app.api.permissions import P
+from app.api.routing_errors import routing_http_error
 from app.core.config import settings
 from app.models.entities import User
 from app.schemas.geocoding import GeocodeResponse
@@ -49,8 +50,13 @@ def road_route(body: RoadRouteRequest, db: Session = Depends(get_db),
         if route.provider != 'goong_directions_v2' or not route.geometry:
             raise RoutingProviderError('Road geometry unavailable')
     except (RoutingProviderError, IntegrationSecretConfigurationError) as error:
-        raise HTTPException(503, 'Không lấy được tuyến đường Goong; không thay bằng đường nối thẳng.') from error
+        retry = getattr(error, "retry_after_sec", None)
+        raise HTTPException(
+            503, "Không lấy được tuyến đường Goong. Không vẽ đường nối thẳng thay thế.",
+            headers={"Retry-After": str(retry)} if retry else None,
+        ) from error
     return {'provider': route.provider, 'mode': body.mode,
+            'attribution': route.attribution, 'source_uri': route.source_uri,
             'coordinates': [[lon, lat] for lat, lon in route.geometry],
             'distance_m': route.distance_m, 'duration_min': route.duration_min,
             'is_realtime': route.is_realtime}
@@ -61,7 +67,7 @@ def routing_capabilities(db: Session = Depends(get_db)):
     try:
         routing_provider = (resolve_integration_value(db, "routing", "provider") or "goong").strip().lower()
         geocoding_provider = (resolve_integration_value(db, "routing", "geocoding_provider") or "goong").strip().lower()
-        goong_api_key = resolve_integration_value(db, "routing", "goong_api_key")
+        goong_api_key = (resolve_integration_value(db, "routing", "goong_api_key") or "").strip()
     except IntegrationSecretConfigurationError as error:
         raise HTTPException(
             status_code=503,
@@ -88,10 +94,8 @@ def routing_capabilities(db: Session = Depends(get_db)):
 def forward_geocode(address: str = Query(min_length=3, max_length=300), db: Session = Depends(get_db)):
     try:
         result = make_geocoding_provider(db).forward(address)
-    except RoutingConfigurationError as error:
-        raise HTTPException(status_code=503, detail={"code": "GEOCODING_NOT_CONFIGURED", "message": str(error)}) from error
     except RoutingProviderError as error:
-        raise HTTPException(status_code=502, detail={"code": "GEOCODING_PROVIDER_ERROR", "message": str(error)}) from error
+        raise routing_http_error(error, geocoding=True) from error
 
     now = datetime.now(timezone.utc)
     resolved_at = result.resolved_at

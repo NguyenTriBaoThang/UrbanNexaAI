@@ -29,6 +29,7 @@ def request_body(mode, start=A, end=B):
 
 @pytest.fixture
 def upstream(monkeypatch):
+    goong._quota_window.cache_clear()
     monkeypatch.setattr(settings, "routing_provider", "goong")
     monkeypatch.setattr(settings, "goong_api_key", "offline-fixture")
     monkeypatch.setattr(settings, "goong_api_base_url", "https://routing.invalid")
@@ -148,7 +149,9 @@ def test_provider_errors_and_legacy_road_status(client, db_session, upstream, re
     result = client.post(ROAD, json=request_body("car"), headers=headers)
     assert result.status_code == 503
     assert "coordinates" not in result.json() and "offline-fixture" not in result.text
-    assert len(calls) == 2  # One provider call in each layer, with no automatic retries.
+    assert len(calls) == 2  # The direct adapter and test API use different base URLs, with no retries.
+    if exc.value.code == "ROUTING_QUOTA_EXCEEDED":
+        assert int(result.headers["Retry-After"]) > 0
 
 
 def test_bad_polyline_keeps_eta_but_road_refuses_to_draw(client, db_session, upstream):

@@ -144,6 +144,9 @@ class RouteResult(RouteMetrics, RouteRequest):
     network_version: Identifier | None = Field(description="Actual graph revision, null if unknown.")
     geometry: RouteGeometry | None
     reason_code: Identifier | None = None
+    retry_after_sec: int | None = Field(default=None, ge=1, description="Remaining quota pause in seconds.")
+    attribution: Identifier | None = Field(default=None, description="Display credit for the routing provider.")
+    source_uri: str | None = Field(default=None, description="Public provider documentation, without credentials.")
     duration_precision: Literal["second", "minute"] | None
     is_realtime: bool
     departure_applied: bool = Field(description="True only if the provider used the requested departure time.")

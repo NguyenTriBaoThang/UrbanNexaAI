@@ -25,11 +25,12 @@ export default function TripMap(props: Props) {
   const [ready, setReady] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [roadStatus, setRoadStatus] = useState('')
+  const [roadCredit, setRoadCredit] = useState('')
   const [mapPoint, setMapPoint] = useState<{ lat: number; lon: number } | null>(null)
   const [inspectSearchPin, setInspectSearchPin] = useState<Place | null>(null)
   const [tour, setTour] = useState<number | null>(null)
   const run = useRef(0)
-  const roadCache = useRef<Map<string, { at: number; coordinates: number[][] }>>(new Map())
+  const roadCache = useRef<Map<string, { at: number; coordinates: number[][]; credit: string }>>(new Map())
   const { padding, onSelect, travelMode } = props
   const stop = () => { run.current++; setTour(null) }
   const latest = useRef({ center: props.center, onSelect })
@@ -48,7 +49,7 @@ export default function TripMap(props: Props) {
     if (!key) { setError(t('tripChat.goongApiKeyMissing')); return }
     let disposed = false
     goongjs.accessToken = key
-    const m = new goongjs.Map({ container: container.current!, style: 'https://tiles.goong.io/assets/goong_map_web.json', center: latest.current.center, zoom: 12.5, pitch: 45 })
+    const m = new goongjs.Map({ container: container.current!, style: 'https://tiles.goong.io/assets/goong_map_web.json', center: latest.current.center, zoom: 12.5, pitch: 45, attributionControl: true })
     map.current = m
     const removeMissingImageFallback = installMissingStyleImageFallback(m)
     // Goong must track layout changes as well as browser window resizes.
@@ -124,7 +125,10 @@ export default function TripMap(props: Props) {
     if (m.getSource('trip-routes')) update()
     const segments = roadSegments(props.itinerary, props.places, travelMode)
     const previewTime = new Date().toISOString()
+    setRoadCredit('')
     setRoadStatus(segments.length ? t('tripChat.loadingRoute') : '')
+    let blocked = ''
+    let timedOut = false
     let completed = 0; let failed = 0
     let nextIndex = 0
     const worker = async () => {
@@ -134,26 +138,46 @@ export default function TripMap(props: Props) {
         const { origin, destination, day, mode, departureAt } = segments[index]
         const key = `${departureAt ?? 'preview'}:${mode}:${origin.lat.toFixed(5)},${origin.lon.toFixed(5)}->${destination.lat.toFixed(5)},${destination.lon.toFixed(5)}`
         try {
-          const cached = roadCache.current.get(key)
-          let coordinates = cached && Date.now() - cached.at < 24 * 3600 * 1000 ? cached.coordinates : null
-          if (!coordinates) {
+          let cached = roadCache.current.get(key)
+          if (!cached || Date.now() - cached.at >= 24 * 3600 * 1000) {
+            // Stop queuing new requests on quota or credential errors. Cached legs still apply.
+            if (blocked) throw new Error(blocked)
             const request = routeRequest(segments[index], previewTime)
             const { data } = await api.post<RouteResult>('/routing/route', request, { signal: controller.signal })
-            coordinates = roadCoordinates(data)
+            if (controller.signal.aborted) return
+            if (data.reason_code === 'ROUTING_QUOTA_EXCEEDED') {
+              blocked = locale === 'en' ? 'Route request limit reached. Try again later.' : 'Đã chạm hạn mức tra cứu tuyến. Vui lòng thử lại sau.'
+            } else if (data.reason_code === 'ROUTING_ACCESS_DENIED' || data.reason_code === 'ROUTING_NOT_CONFIGURED') {
+              blocked = locale === 'en' ? 'Routing service is unavailable.' : 'Dịch vụ chỉ đường chưa khả dụng.'
+            } else if (data.reason_code === 'ROUTING_TIMEOUT') timedOut = true
+            const coordinates = roadCoordinates(data)
+            const credit = data.source === 'goong_directions_v2' ? data.attribution || 'Goong Directions' : ''
+            cached = { at: Date.now(), coordinates, credit }
             if (roadCache.current.size > 256) roadCache.current.clear()
-            roadCache.current.set(key, { at: Date.now(), coordinates })
+            roadCache.current.set(key, cached)
           }
-          if (controller.signal.aborted) return
+          const { coordinates, credit } = cached
+          if (credit) setRoadCredit(credit)
           features.push({ type: 'Feature', properties: { color: COLORS[day % COLORS.length] },
             geometry: { type: 'LineString', coordinates } })
           update()
         } catch { if (controller.signal.aborted) return; failed++ }
         completed++
-        setRoadStatus(completed < segments.length
-          ? (locale === 'en' ? `Loading route ${completed}/${segments.length}…` : `Đang tải tuyến đường ${completed}/${segments.length}…`)
-          : failed
-          ? (locale === 'en' ? `${failed}/${segments.length} legs failed to route.` : `${failed}/${segments.length} chặng chưa lấy được đường đi; không vẽ nối thẳng thay thế.`)
-          : t('tripChat.routeLoaded'))
+        if (completed < segments.length) {
+          setRoadStatus(locale === 'en'
+            ? `Loading route ${completed}/${segments.length}…`
+            : `Đang tải tuyến đường ${completed}/${segments.length}…`)
+        } else if (blocked) {
+          setRoadStatus(blocked)
+        } else if (timedOut) {
+          setRoadStatus(locale === 'en' ? 'Some route requests timed out.' : 'Một số chặng quá thời gian chờ.')
+        } else if (failed) {
+          setRoadStatus(locale === 'en'
+            ? `${failed}/${segments.length} legs failed to route.`
+            : `${failed}/${segments.length} chặng chưa lấy được đường đi.`)
+        } else {
+          setRoadStatus(t('tripChat.routeLoaded'))
+        }
       }
     }
     void Promise.all(Array.from({ length: Math.min(3, segments.length) }, worker))
@@ -193,6 +217,8 @@ export default function TripMap(props: Props) {
     {error && <p role="status" className="trip-map-notice">{error}</p>}
     <div className="trip-map-controls">
       <small>
+        {roadCredit && <><a href="https://help.goong.io/kb/rest-api-v2/directions-rest-api-v2/directions-v2/"
+          target="_blank" rel="noopener noreferrer" className="underline">{roadCredit}</a> · </>}
         {roadStatus || (props.itinerary
           ? (locale === 'en' ? 'No motorized route to display.' : 'Không có tuyến xe để hiển thị.')
           : (locale === 'en' ? 'Select an itinerary to view routes.' : 'Chọn lịch trình để xem đường đi.'))}

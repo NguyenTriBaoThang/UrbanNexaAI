@@ -1128,7 +1128,8 @@ export function ItineraryPage() {
                           {nextLeg.distance_m ? ` (~${(nextLeg.distance_m / 1000).toFixed(1)} km)` : ''}
                         </span>
                         <small style={{ color: '#94a3b8', fontSize: '0.75rem', marginLeft: 'auto' }}>
-                          · Goong Directions
+                          {nextLeg.provider === 'goong_directions_v2' ? 'Goong Directions'
+                            : nextLeg.provider === 'mock' ? (locale === 'en' ? 'Simulated' : 'Mô phỏng') : nextLeg.provider}
                         </small>
                       </div>
                     </div>

@@ -37,6 +37,9 @@ export type RouteResult = RouteRequest & {
   source: string
   network_version: string | null
   reason_code?: string | null
+  retry_after_sec?: number | null
+  attribution?: string | null
+  source_uri?: string | null
   is_realtime: boolean
   departure_applied: boolean
 } & RouteMetrics & (

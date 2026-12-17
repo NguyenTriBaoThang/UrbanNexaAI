@@ -7,7 +7,8 @@ from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_llm_provider
 from app.adapters.llm.provider import StructuredOutputProvider
-from app.adapters.routing.provider import RoutingConfigurationError, RoutingProviderError, UnsupportedTravelMode
+from app.api.routing_errors import routing_http_error
+from app.adapters.routing.provider import RoutingProviderError, UnsupportedTravelMode
 from app.db.session import get_db
 from app.core.enums import ItineraryStatus
 from app.models.entities import Event, Experience, ExperienceSlot, Feedback, Itinerary, ItineraryStop, ItineraryVersion, User
@@ -45,10 +46,8 @@ def itinerary_suggestions(payload: PlanRequest, db: Session = Depends(get_db), u
         raise HTTPException(status_code=422, detail={"code": error.code, "message": str(error), "diagnostics": error.diagnostics}) from error
     except UnsupportedTravelMode as error:
         raise HTTPException(status_code=422, detail={"code": "UNSUPPORTED_TRAVEL_MODE", "message": str(error)}) from error
-    except RoutingConfigurationError as error:
-        raise HTTPException(status_code=503, detail={"code": "ROUTING_NOT_CONFIGURED", "message": str(error)}) from error
     except RoutingProviderError as error:
-        raise HTTPException(status_code=502, detail={"code": "ROUTING_PROVIDER_ERROR", "message": str(error)}) from error
+        raise routing_http_error(error) from error
 
 
 @router.post("/itineraries/plan", response_model=PlanResponse)
@@ -64,10 +63,8 @@ def plan_itinerary(payload: PlanRequest, db: Session = Depends(get_db), user: Us
         }) from error
     except UnsupportedTravelMode as error:
         raise HTTPException(status_code=422, detail={"code": "UNSUPPORTED_TRAVEL_MODE", "message": str(error)}) from error
-    except RoutingConfigurationError as error:
-        raise HTTPException(status_code=503, detail={"code": "ROUTING_NOT_CONFIGURED", "message": str(error)}) from error
     except RoutingProviderError as error:
-        raise HTTPException(status_code=502, detail={"code": "ROUTING_PROVIDER_ERROR", "message": str(error)}) from error
+        raise routing_http_error(error) from error
 
 
 @router.post("/itineraries/preview", response_model=PlanPreviewResponse)
@@ -79,10 +76,8 @@ def preview_itinerary(payload: PlanRequest, db: Session = Depends(get_db), user:
         raise HTTPException(status_code=422, detail={"code": error.code, "message": str(error)}) from error
     except UnsupportedTravelMode as error:
         raise HTTPException(status_code=422, detail={"code": "UNSUPPORTED_TRAVEL_MODE", "message": str(error)}) from error
-    except RoutingConfigurationError as error:
-        raise HTTPException(status_code=503, detail={"code": "ROUTING_NOT_CONFIGURED", "message": str(error)}) from error
     except RoutingProviderError as error:
-        raise HTTPException(status_code=502, detail={"code": "ROUTING_PROVIDER_ERROR", "message": str(error)}) from error
+        raise routing_http_error(error) from error
     except RuntimeError as error:
         raise HTTPException(status_code=503, detail={"code": "SIGNING_SECRET_NOT_CONFIGURED", "message": str(error)}) from error
 
@@ -107,10 +102,8 @@ def confirm_itinerary(payload: PlanConfirmationRequest, db: Session = Depends(ge
             raise HTTPException(status_code=409, detail={"code": "PREVIEW_STALE", "message": str(error)}) from error
         except UnsupportedTravelMode as error:
             raise HTTPException(status_code=422, detail={"code": "UNSUPPORTED_TRAVEL_MODE", "message": str(error)}) from error
-        except RoutingConfigurationError as error:
-            raise HTTPException(status_code=503, detail={"code": "ROUTING_NOT_CONFIGURED", "message": str(error)}) from error
         except RoutingProviderError as error:
-            raise HTTPException(status_code=502, detail={"code": "ROUTING_PROVIDER_ERROR", "message": str(error)}) from error
+            raise routing_http_error(error) from error
         except RuntimeError as error:
             raise HTTPException(status_code=503, detail={"code": "SIGNING_SECRET_NOT_CONFIGURED", "message": str(error)}) from error
         raise HTTPException(status_code=409, detail={
@@ -140,10 +133,8 @@ def confirm_itinerary(payload: PlanConfirmationRequest, db: Session = Depends(ge
         raise HTTPException(status_code=409, detail={"code": "PREVIEW_STALE", "message": str(error)}) from error
     except UnsupportedTravelMode as error:
         raise HTTPException(status_code=422, detail={"code": "UNSUPPORTED_TRAVEL_MODE", "message": str(error)}) from error
-    except RoutingConfigurationError as error:
-        raise HTTPException(status_code=503, detail={"code": "ROUTING_NOT_CONFIGURED", "message": str(error)}) from error
     except RoutingProviderError as error:
-        raise HTTPException(status_code=502, detail={"code": "ROUTING_PROVIDER_ERROR", "message": str(error)}) from error
+        raise routing_http_error(error) from error
 
 
 @router.get("/itineraries/{itinerary_id}", response_model=PlanResponse)
@@ -155,10 +146,8 @@ def get_itinerary(itinerary_id: str, db: Session = Depends(get_db), user: User |
         raise HTTPException(status_code=403, detail={"code": "ITINERARY_FORBIDDEN", "message": "This itinerary belongs to another account."})
     try:
         result = PlannerService(db).get_itinerary(itinerary_id)
-    except RoutingConfigurationError as error:
-        raise HTTPException(status_code=503, detail={"code": "ROUTING_NOT_CONFIGURED", "message": str(error)}) from error
     except RoutingProviderError as error:
-        raise HTTPException(status_code=502, detail={"code": "ROUTING_PROVIDER_ERROR", "message": str(error)}) from error
+        raise routing_http_error(error) from error
     if not result:
         raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Itinerary not found"})
     return result

@@ -74,6 +74,10 @@ All `4xx` and `5xx` application errors follow `error_response()` in `apps/api/ap
 | `429` | `RATE_LIMITED` | Client exceeded per-minute rate bucket (`auth`, `chat`, `costly`, `general`) |
 | `502` | `LLM_PROVIDER_ERROR` / `PAYMENT_PROVIDER_ERROR` | Upstream external provider error |
 | `503` | `LLM_NOT_CONFIGURED` / `ROUTING_NOT_CONFIGURED` / `PAYMENT_GATEWAY_NOT_CONFIGURED` | Optional external integration unconfigured |
+| `503` | `ROUTING_QUOTA_EXCEEDED` / `GEOCODING_QUOTA_EXCEEDED` | Upstream quota pause. Check `Retry-After`. |
+| `504` | `ROUTING_TIMEOUT` / `GEOCODING_TIMEOUT` | The upstream service timed out. |
+
+The single-leg endpoint `POST /api/routing/route` returns HTTP 200 with `status`, `reason_code` and optional `retry_after_sec` for provider failures. Successful Goong routes include `attribution` and a public `source_uri`. The legacy `/routing/road` endpoint retains HTTP 503 on routing failure. See the [Goong adapter and error mapping](./baselines/M2-03-goong-adapter.md).
 
 ---
 
