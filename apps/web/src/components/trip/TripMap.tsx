@@ -29,8 +29,7 @@ export default function TripMap(props: Props) {
   const [tour, setTour] = useState<number | null>(null)
   const run = useRef(0)
   const roadCache = useRef<Map<string, { at: number; coordinates: number[][] }>>(new Map())
-  const { padding, onSelect, travelMode = 'motorcycle' } = props
-  const profile = travelMode === 'car' ? 'car' : 'bike'
+  const { padding, onSelect, travelMode } = props
   const stop = () => { run.current++; setTour(null) }
   const latest = useRef({ center: props.center, onSelect })
   latest.current = { center: props.center, onSelect }
@@ -120,7 +119,9 @@ export default function TripMap(props: Props) {
           paint: { 'line-color': ['get', 'color'], 'line-width': 4, 'line-opacity': 0.85 } })
       }
     }
-    const segments = roadSegments(props.itinerary, props.places)
+    // Clear the previous itinerary even if no new leg is routable or every request fails.
+    if (m.getSource('trip-routes')) update()
+    const segments = roadSegments(props.itinerary, props.places, travelMode)
     setRoadStatus(segments.length ? t('tripChat.loadingRoute') : '')
     let completed = 0; let failed = 0
     let nextIndex = 0
@@ -128,14 +129,14 @@ export default function TripMap(props: Props) {
       while (nextIndex < segments.length) {
         if (controller.signal.aborted) return
         const index = nextIndex++
-        const { origin, destination, day } = segments[index]
-        const key = `${profile}:${origin.lat.toFixed(5)},${origin.lon.toFixed(5)}->${destination.lat.toFixed(5)},${destination.lon.toFixed(5)}`
+        const { origin, destination, day, mode } = segments[index]
+        const key = `${mode}:${origin.lat.toFixed(5)},${origin.lon.toFixed(5)}->${destination.lat.toFixed(5)},${destination.lon.toFixed(5)}`
         try {
           const cached = roadCache.current.get(key)
           let coordinates = cached && Date.now() - cached.at < 24 * 3600 * 1000 ? cached.coordinates : null
           if (!coordinates) {
             const { data } = await api.post('/routing/road', { origin: { lat: origin.lat, lon: origin.lon },
-              destination: { lat: destination.lat, lon: destination.lon }, mode: profile }, { signal: controller.signal })
+              destination: { lat: destination.lat, lon: destination.lon }, mode }, { signal: controller.signal })
             coordinates = data.coordinates as number[][]
             if (roadCache.current.size > 256) roadCache.current.clear()
             roadCache.current.set(key, { at: Date.now(), coordinates })
@@ -155,7 +156,7 @@ export default function TripMap(props: Props) {
     }
     void Promise.all(Array.from({ length: Math.min(3, segments.length) }, worker))
     return () => controller.abort()
-  }, [ready, props.itinerary, props.places, profile, t, locale])
+  }, [ready, props.itinerary, props.places, travelMode, t, locale])
 
   const selectedId = selectedPlace(props.itinerary, props.selected)
   const selected = selectedId == null ? undefined : props.places[selectedId]
@@ -190,9 +191,12 @@ export default function TripMap(props: Props) {
     {error && <p role="status" className="trip-map-notice">{error}</p>}
     <div className="trip-map-controls">
       <small>
-        {locale === 'en'
-          ? `${roadStatus || 'Select an itinerary to view routes.'} Route for ${profile === 'car' ? 'car' : 'motorbike'}. Estimated travel times.`
-          : `${roadStatus || 'Chọn lịch trình để xem đường đi.'} Tuyến ${profile === 'car' ? 'ô tô' : 'xe máy'}, không phải chỉ dẫn đi bộ. Thời gian lịch trình vẫn là ước tính; không phải giao thông trực tiếp.`}
+        {roadStatus || (props.itinerary
+          ? (locale === 'en' ? 'No motorized route to display.' : 'Không có tuyến xe để hiển thị.')
+          : (locale === 'en' ? 'Select an itinerary to view routes.' : 'Chọn lịch trình để xem đường đi.'))}
+        {' '}{locale === 'en'
+          ? 'Walking routes are unavailable. Travel times are estimates.'
+          : 'Chưa có chỉ đường đi bộ. Thời gian di chuyển là ước tính.'}
       </small>
       {props.itinerary && <button className="btn-secondary-3d" onClick={tour == null ? startTour : stop} disabled={!ready}>
         {tour == null ? t('tripChat.startTour') : (locale === 'en' ? `■ Stop · Day ${(tourPoint?.day ?? 0) + 1} · Point ${tour + 1} · ${selected?.name ?? ''}` : `■ Dừng · Ngày ${(tourPoint?.day ?? 0) + 1} · Điểm ${tour + 1} · ${selected?.name ?? ''}`)}
