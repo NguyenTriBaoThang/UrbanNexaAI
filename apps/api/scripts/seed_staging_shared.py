@@ -32,8 +32,13 @@ from app.models.entities import (
 )
 from app.services.evidence_service import REQUIRED_FIELDS
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
-FIXTURES_PATH = REPO_ROOT / "docs" / "contracts" / "fixtures" / "m0_contracts.json"
+def _fixture_path() -> Path:
+    if configured := os.environ.get("STAGING_FIXTURES_PATH"):
+        return Path(configured)
+    return Path(__file__).resolve().parents[3] / "docs" / "contracts" / "fixtures" / "m0_contracts.json"
+
+
+FIXTURES_PATH = _fixture_path()
 
 
 def seed_shared_staging(db: Session, *, demo_password: str | None = None) -> dict[str, int]:

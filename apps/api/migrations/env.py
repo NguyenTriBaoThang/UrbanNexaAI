@@ -1,7 +1,8 @@
 from logging.config import fileConfig
 
 from alembic import context
-from sqlalchemy import engine_from_config, pool, text
+from alembic.command import upgrade
+from sqlalchemy import engine_from_config, inspect, pool, text
 
 from app.core.config import settings
 from app.db.base import Base
@@ -40,6 +41,24 @@ def run_migrations_online() -> None:
                 {"tz": settings.default_timezone},
             )
             connection.commit()
+        # Historical revisions require PostGIS. For a brand-new local SQLite DB,
+        # create the current schema once and stamp it at head. Never stamp existing data.
+        command = getattr(config.cmd_opts, "cmd", None)
+        if (
+            connection.dialect.name == "sqlite"
+            and command
+            and command[0] is upgrade
+            and config.cmd_opts.revision == "head"
+            and not inspect(connection).get_table_names()
+        ):
+            from alembic.script import ScriptDirectory
+
+            with connection.begin_nested():
+                target_metadata.create_all(connection)
+                context.configure(connection=connection, target_metadata=target_metadata)
+                context.get_context().stamp(ScriptDirectory.from_config(config), "head")
+            connection.commit()
+            return
         context.configure(connection=connection, target_metadata=target_metadata, compare_type=True)
         with context.begin_transaction():
             context.run_migrations()

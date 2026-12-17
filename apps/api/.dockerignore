@@ -1,5 +1,18 @@
-.venv
-__pycache__
-*.py[cod]
-.pytest_cache
-.coverage
+# Only runtime sources and migration tooling belong in the image.
+*
+!requirements*.txt
+!alembic.ini
+!app/
+!app/**
+!scripts/
+!scripts/**
+!migrations/
+!migrations/**
+**/__pycache__/
+**/*.py[cod]
+**/.env*
+**/.local-secrets/
+**/*.sqlite*
+**/*.db
+**/*.key
+**/*.pem

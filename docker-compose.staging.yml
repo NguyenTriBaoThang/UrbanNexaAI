@@ -39,6 +39,13 @@ services:
       APP_ENV: staging
       DATABASE_URL: ${DATABASE_URL:?Set staging DATABASE_URL (PostgreSQL/PostGIS)}
       REDIS_URL: ${REDIS_URL:?Set staging REDIS_URL (Redis)}
+      WEB_PUSH_VAPID_PUBLIC_KEY: ${WEB_PUSH_VAPID_PUBLIC_KEY:-}
+      WEB_PUSH_VAPID_PRIVATE_KEY: ${WEB_PUSH_VAPID_PRIVATE_KEY:-}
+      WEB_PUSH_VAPID_SUBJECT: ${WEB_PUSH_VAPID_SUBJECT:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:-}
+      MESHY_STORAGE_DIR: /app-data/meshy
+      MODEL_CALIBRATION_PATH: /app-data/calibration.json
       RATE_LIMIT_ENABLED: "true"
       RATE_LIMIT_PREFIX: ${RATE_LIMIT_PREFIX:-urbannexa:staging:rl}
       ADMIN_MFA_REQUIRED: "true"
@@ -78,6 +85,8 @@ services:
     restart: unless-stopped
     volumes:
       - ./models:/models:ro
+      - ./models_3d:/models_3d:ro
+      - staging_assets:/app-data
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=3)"]
       interval: 20s
@@ -93,6 +102,17 @@ services:
       APP_ENV: staging
       DATABASE_URL: ${DATABASE_URL:?Set staging DATABASE_URL}
       REDIS_URL: ${REDIS_URL:?Set staging REDIS_URL}
+      WEB_PUSH_VAPID_PUBLIC_KEY: ${WEB_PUSH_VAPID_PUBLIC_KEY:-}
+      WEB_PUSH_VAPID_PRIVATE_KEY: ${WEB_PUSH_VAPID_PRIVATE_KEY:-}
+      WEB_PUSH_VAPID_SUBJECT: ${WEB_PUSH_VAPID_SUBJECT:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:-}
+      SMTP_FROM_NAME: ${SMTP_FROM_NAME:-UrbanNexaAI}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+      SMTP_USE_SSL: ${SMTP_USE_SSL:-false}
       NOTIFICATION_MAX_ATTEMPTS: ${NOTIFICATION_MAX_ATTEMPTS:-5}
       NOTIFICATION_POLL_SECONDS: ${NOTIFICATION_POLL_SECONDS:-5}
     depends_on:
@@ -106,7 +126,10 @@ services:
       context: ./apps/api
       dockerfile: Dockerfile
     profiles: ["init"]
+    volumes:
+      - ./docs/contracts/fixtures/m0_contracts.json:/fixtures/m0_contracts.json:ro
     environment:
+      STAGING_FIXTURES_PATH: /fixtures/m0_contracts.json
       APP_ENV: staging
       DATABASE_URL: ${DATABASE_URL:?Set staging DATABASE_URL}
       REDIS_URL: ${REDIS_URL:?Set staging REDIS_URL}
@@ -115,3 +138,6 @@ services:
       AUTH_JWT_PRIVATE_KEY_B64: ${AUTH_JWT_PRIVATE_KEY_B64:?Set staging AUTH_JWT_PRIVATE_KEY_B64}
     command: >
       sh -c "alembic upgrade head && python -m scripts.sync_rbac && python -m scripts.seed_staging_shared"
+
+volumes:
+  staging_assets:

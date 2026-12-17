@@ -11,7 +11,7 @@ from app.core.config import settings
 from app.core.feature_flags import describe_feature_flags, feature_flags_snapshot
 from app.core.logging import sanitize_log_payload
 from app.core.observability import metrics_registry
-from app.models.entities import Event, NotificationDelivery, OpsJobRun
+from app.models.entities import Event, Experience, ExperienceSlot, NotificationDelivery, OpsJobRun, Provider, User
 from app.services.rate_limit import _redis
 
 router = APIRouter(prefix="/api/ops", tags=["operations"], dependencies=[Depends(require(P.OPS_READ))])
@@ -27,9 +27,26 @@ def operations_status(db: Session = Depends(get_db)) -> dict:
         worker = {"status": "unreachable", "last_seen": None}
     latest = db.scalar(select(OpsJobRun).where(OpsJobRun.job_name == "notification_outbox").order_by(OpsJobRun.started_at.desc()).limit(1))
     active_events = db.scalar(select(func.count()).select_from(Event).where(Event.status == "active")) or 0
+    now = datetime.now(timezone.utc)
+    future_open_slots = db.scalar(
+        select(func.count()).select_from(ExperienceSlot).join(Experience).join(Provider).where(
+            ExperienceSlot.status == "open", ExperienceSlot.start_at > now,
+            Experience.verification_status == "verified", Provider.is_active.is_(True),
+        )
+    )
+    active_account = select(User.id).where(
+        User.provider_id == Provider.id, User.role == "provider", User.is_active.is_(True)
+    ).exists()
+    missing_accounts = db.scalar(
+        select(func.count(func.distinct(Provider.id))).select_from(Provider).join(Experience).where(
+            Provider.is_active.is_(True), Experience.verification_status == "verified", ~active_account,
+        )
+    )
     telemetry = metrics_registry.snapshot(window_seconds=900)
     return {
-        "generated_at": datetime.now(timezone.utc),
+        "generated_at": now,
+        "future_open_slots": future_open_slots,
+        "providers_without_active_account": missing_accounts,
         "notifications": {key: counts.get(key, 0) for key in ("queued", "sending", "retry", "sent", "failed")},
         "worker": worker,
         "last_job": ({"status": latest.status, "started_at": latest.started_at, "finished_at": latest.finished_at,

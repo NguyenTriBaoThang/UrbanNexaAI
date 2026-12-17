@@ -1,3 +1,4 @@
+import { inclusiveDays, matchChatStops } from '../components/trip/plannerTransfer'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import {
   ArrowRight,
@@ -144,11 +145,12 @@ export function PlannerPage() {
     if (editSource.budget_vnd != null) setBudget(editSource.budget_vnd)
     if (editSource.transport_mode) setTransport(editSource.transport_mode)
     if (editSource.intent_weights) setSelectedIntents(Object.entries(editSource.intent_weights).filter(([, weight]) => weight > 0).map(([intent]) => intent))
-    setDurationDays(1)
+    const days = sourceStartAt && editSource.return_deadline
+      ? inclusiveDays(localDate(sourceStartAt), localDate(editSource.return_deadline)) : 1
     setLockedPois([])
     setTrip((current) => ({
       ...current,
-      durationDays: 1,
+      durationDays: days,
       chatContext: null,
       demo: editSource.data_mode !== 'real',
       selected: editSource.stops.map((stop) => ({ id: stop.experience_id, name: stop.name, poiId: stop.poi.id })),
@@ -177,7 +179,7 @@ export function PlannerPage() {
     }
     setCustomizing(true)
     setSuggestions(null)
-  }, [editSource, locale, setBudget, setDate, setDurationDays, setEndTime, setGroupSize, setLockedPois, setOriginId, setSelectedIntents, setStartTime, setDestinationId, setTransport, setTrip])
+  }, [editSource, locale, setBudget, setDate, setEndTime, setGroupSize, setLockedPois, setOriginId, setSelectedIntents, setStartTime, setDestinationId, setTransport, setTrip])
   const inputKey = JSON.stringify([trip, originAddress, destinationAddress, originResolved, destinationResolved])
   const currentSuggestions = suggestions?.key === inputKey ? suggestions.data : null
   useEffect(() => {
@@ -386,6 +388,14 @@ export function PlannerPage() {
           ? 'Choose both a departure point and a return destination so the route and return deadline can be checked.'
           : 'Hãy chọn cả điểm xuất phát và điểm về để kiểm tra đủ lộ trình và giờ về.')
       }
+      const chatStops = matchChatStops(chatContext?.routeStops ?? [], chatContext?.selectedRouteStopIds ?? [], pois)
+      if (chatStops.missing.length) {
+        const message = locale === 'en'
+          ? 'These stops have no unique match in the pilot catalog. Deselect them to continue.'
+          : 'Các điểm sau chưa khớp duy nhất với danh mục thí điểm. Hãy bỏ chọn để tiếp tục.'
+        setError([message, chatStops.missing.join(', ')].join(' '))
+        return
+      }
       const result = await getItinerarySuggestions({
         start_at: startAt,
         end_at: endAt,
@@ -396,7 +406,7 @@ export function PlannerPage() {
         require_verified: !trip.demo,
         routing_mode: 'configured',
         locked_experience_ids: trip.selected.map((item) => item.id),
-        locked_poi_ids: lockedPois,
+        locked_poi_ids: [...new Set([...lockedPois, ...chatStops.ids])],
         ...(originPoint
           ? {
               origin_latitude: originPoint.latitude,

@@ -4,6 +4,7 @@ import { Alert, Button, Card, EmptyState, Field, Modal, PageHeader, Spinner, Sta
 import { errorMessage, partnerApi } from '../../lib/api'
 import { formatDateTime, formatMoney, timeAgo } from '../../lib/format'
 import type { Booking } from '../../lib/types'
+import { useAuth } from '../../auth/AuthContext'
 import { usePartner } from './PartnerLayout'
 
 type Filter = 'action' | 'upcoming' | 'all'
@@ -12,6 +13,7 @@ const NEEDS_ACTION = new Set(['pending_provider', 'cancellation_requested'])
 
 export function PartnerBookingsPage() {
   const { profile } = usePartner()
+  const { can, permissionsPending } = useAuth()
   const toast = useToast()
   const [bookings, setBookings] = useState<Booking[] | null>(null)
   const [filter, setFilter] = useState<Filter>('action')
@@ -99,7 +101,7 @@ export function PartnerBookingsPage() {
                       {booking.hold_expires_at && NEEDS_ACTION.has(booking.status) && <p className="mt-1 text-xs text-slate-500">Hết hạn {timeAgo(booking.hold_expires_at)}</p>}
                     </td>
                     <td className="whitespace-nowrap px-5 py-3 text-right">
-                      {NEEDS_ACTION.has(booking.status) && (
+                      {!permissionsPending && can('provider:booking_decide') && NEEDS_ACTION.has(booking.status) && (
                         <div className="inline-flex gap-1.5">
                           <Button size="sm" variant="secondary" icon={X} onClick={() => { setNote(''); setDecision({ booking, kind: booking.status === 'pending_provider' ? 'booking' : 'cancellation', approve: false }) }}>Từ chối</Button>
                           <Button size="sm" variant="success" icon={Check} onClick={() => { setNote(''); setDecision({ booking, kind: booking.status === 'pending_provider' ? 'booking' : 'cancellation', approve: true }) }}>

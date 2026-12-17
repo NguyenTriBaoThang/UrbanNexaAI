@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Activity, Bell, Mail, RefreshCw, ShieldCheck, Waves, AlertTriangle, Server } from 'lucide-react'
+import { Activity, Bell, CalendarClock, Mail, RefreshCw, ShieldCheck, Waves, AlertTriangle, Server } from 'lucide-react'
 import { Alert, Badge, Button, Card, CardHeader, EmptyState, PageHeader, StatCard, StatusBadge } from '../../components/ui'
 import { errorMessage } from '../../lib/api'
 import { opsApi, type OperationsStatus, type OpsEventRow, type OpsJobRow, type OpsNotificationRow } from '../../lib/adminOps'
@@ -64,7 +64,18 @@ export function AdminOperationsPage() {
       />
       {error && <div className="mb-5"><Alert tone="red">{error}</Alert></div>}
 
+      {status?.future_open_slots === 0 && (
+        <div className="mb-5"><Alert tone="amber">
+          Chưa có khung giờ mở trong tương lai cho trải nghiệm đã xác minh. Hãy cập nhật lịch với đối tác.
+        </Alert></div>
+      )}
+      {(status?.providers_without_active_account ?? 0) > 0 && (
+        <div className="mb-5"><Alert tone="amber">
+          Có {status?.providers_without_active_account} đối tác có trải nghiệm đã xác minh nhưng chưa có tài khoản đang hoạt động để xử lý yêu cầu giữ chỗ.
+        </Alert></div>
+      )}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <StatCard label="Khung giờ mở trong tương lai" value={String(status?.future_open_slots ?? '—')} icon={CalendarClock} />
         <StatCard label="Worker thông báo" value={status?.worker.status || '—'} icon={Server} />
         <StatCard label="Sự kiện đang hoạt động" value={status ? String(status.active_events) : '—'} icon={Waves} tone="violet" />
         <StatCard label="Thông báo đang chờ" value={String(counts.queued ?? '—')} icon={Bell} tone="amber" />

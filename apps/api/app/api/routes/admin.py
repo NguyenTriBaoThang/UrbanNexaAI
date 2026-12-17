@@ -555,6 +555,13 @@ def promote_place_candidate(
     }
 
 
+@router.get("/operator-orgs")
+def list_operator_orgs(actor: User = Depends(require_user(P.ADMIN_USERS)), db: Session = Depends(get_db)):
+    return [{"id": org.id, "name": org.name} for org in db.execute(
+        select(OperatorOrg.id, OperatorOrg.name).order_by(OperatorOrg.name, OperatorOrg.id)
+    )]
+
+
 @router.patch("/users/{user_id}")
 def update_user(user_id: str, payload: AdminUserUpdateRequest, actor: User = Depends(require_user(P.ADMIN_USERS)), db: Session = Depends(get_db)):
     target = db.get(User, user_id)
@@ -562,6 +569,7 @@ def update_user(user_id: str, payload: AdminUserUpdateRequest, actor: User = Dep
         raise HTTPException(status_code=404, detail={"code": "USER_NOT_FOUND", "message": "User not found."})
     if target.id == actor.id and (not payload.is_active or payload.role != "admin"):
         raise HTTPException(status_code=409, detail={"code": "SELF_LOCKOUT", "message": "You cannot deactivate or demote your own account."})
+    old_scope = (target.provider_id, target.operator_org_id)
     if payload.role == "provider":
         if not payload.provider_id or db.get(Provider, payload.provider_id) is None:
             raise HTTPException(status_code=422, detail={"code": "PROVIDER_REQUIRED", "message": "Provider accounts must be linked to a provider profile."})
@@ -576,7 +584,7 @@ def update_user(user_id: str, payload: AdminUserUpdateRequest, actor: User = Dep
         target.operator_org_id = None
     old_role, old_active = target.role, target.is_active
     target.role, target.is_active = payload.role, payload.is_active
-    if (old_role, old_active) != (target.role, target.is_active):
+    if (old_role, old_active) != (target.role, target.is_active) or old_scope != (target.provider_id, target.operator_org_id):
         bump_token_version(db, target, reason="role_or_status_changed")  # old tokens stop working at once
     _audit(db, actor, "user.updated", "user", target.id, {"old_role": old_role, "role": target.role, "old_active": old_active, "is_active": target.is_active})
     db.commit()

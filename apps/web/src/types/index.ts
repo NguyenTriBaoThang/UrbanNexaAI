@@ -188,6 +188,7 @@ export interface Slot {
   end_at: string
   capacity_total: number | null
   available_reported: number | null
+  available_remaining?: number | null
   status: string
   version: number
   confirmed_at?: string | null
@@ -544,6 +545,7 @@ export interface PlaceCommunityReview {
 }
 
 export interface PlaceGoogleRating {
+  stale?: boolean
   source: 'google'
   rating: number
   rating_count: number

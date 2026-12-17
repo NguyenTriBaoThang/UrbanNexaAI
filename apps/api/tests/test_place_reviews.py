@@ -279,6 +279,19 @@ def test_the_monthly_cap_stops_calls_and_keeps_the_last_value(db_session, google
     assert len(fake.calls) == 3 and {u.period: u.calls for u in db_session.scalars(select(ExternalApiUsage))} == {"2030-01": 2, "2030-02": 1}
 
 
+def test_google_keeps_last_rating_during_temporary_error_but_clears_missing_places(db_session, google):
+    fake, poi = google
+    now = datetime(2030, 1, 1, tzinfo=timezone.utc)
+    good = external_ratings.google_rating(db_session, poi, now=now)
+    fake.fail = GooglePlacesError("temporary")
+    for minutes in (0, 10):
+        cached = external_ratings.google_rating(db_session, poi, now=now + timedelta(days=2, minutes=minutes))
+        assert cached["stale"] and cached["rating"] == good["rating"]
+    assert len(fake.calls) == 3
+    fake.fail = GooglePlaceNotFound("gone")
+    assert external_ratings.google_rating(db_session, poi, now=now + timedelta(days=3)) is None
+
+
 def test_google_errors_never_raise_and_back_off(db_session, google):
     fake, poi = google
     fake.fail = GooglePlacesError("HTTP 403")

@@ -49,13 +49,15 @@ export function AdminPlaceEditorPage() {
     setBusy(kind)
     setError('')
     try {
-      let saved = isNew ? await adminApi.createPlace(payload(), kind === 'publish') : await adminApi.updatePlace(place!.id, payload())
+      let saved = kind === 'hide'
+        ? await adminApi.setPlaceStatus(place!.id, 'hide')
+        : isNew ? await adminApi.createPlace(payload(), kind === 'publish') : await adminApi.updatePlace(place!.id, payload(), place!.updated_at)
       if (!isNew && kind === 'publish' && saved.status !== 'verified') saved = await adminApi.setPlaceStatus(saved.id, 'publish', payload().source_url)
-      if (kind === 'hide') saved = await adminApi.setPlaceStatus(saved.id, 'hide')
       toast.success(kind === 'publish' ? 'Đã xuất bản địa điểm.' : kind === 'hide' ? 'Đã ẩn địa điểm.' : 'Đã lưu địa điểm.')
       if (isNew) navigate(`/admin/places/${saved.id}`, { replace: true })
       setPlace(saved)
       setDraft(toDraft(saved))
+      setTags(saved.tags.join(', '))
     } catch (err) {
       setError(errorMessage(err))
     } finally {

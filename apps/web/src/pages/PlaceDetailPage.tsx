@@ -55,6 +55,9 @@ export function PlaceDetailPage() {
   const { placeId: id = '' } = useParams()
   const navigate = useNavigate()
   const { t, locale, formatCurrency, formatDateTime } = useTranslation()
+  const slotTime = new Intl.DateTimeFormat(locale === 'vi' ? 'vi-VN' : 'en-GB', {
+    timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
+  })
   const [place, setPlace] = useState<POIDetail | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -233,7 +236,7 @@ export function PlaceDetailPage() {
             </button>
             <button
               type="button"
-              onClick={() => navigate('/planner')}
+              onClick={() => navigate(`/planner?poi=${encodeURIComponent(id)}`)}
               className="btn-secondary-3d flex items-center gap-2"
             >
               <Calendar size={17} />
@@ -370,16 +373,19 @@ export function PlaceDetailPage() {
                             {t('placeDetail.servingSlots')}
                           </span>
                           <div className="flex flex-wrap gap-2">
-                            {slots.map((s) => (
-                              <div key={s.id} className="place-slot-pill">
-                                <span className="place-slot-time">
-                                  {s.start_at.slice(11, 16)} - {s.end_at.slice(11, 16)}
-                                </span>
-                                <span className="place-slot-cap">
-                                  {s.available_reported != null ? t('placeDetail.slotsAvailable', { count: s.available_reported }) : t('placeDetail.slotsAvailableOpen')}
-                                </span>
-                              </div>
-                            ))}
+                            {slots.map((s) => {
+                              const count = s.available_remaining ?? s.available_reported
+                              return (
+                                <div key={s.id} className="place-slot-pill">
+                                  <span className="place-slot-time">
+                                    {slotTime.formatRange(new Date(s.start_at), new Date(s.end_at))}
+                                  </span>
+                                  <span className="place-slot-cap">
+                                    {count != null ? t('placeDetail.slotsAvailable', { count }) : t('placeDetail.slotsAvailableOpen')}
+                                  </span>
+                                </div>
+                              )
+                            })}
                           </div>
                         </div>
                       )}

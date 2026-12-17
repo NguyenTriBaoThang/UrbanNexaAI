@@ -14,6 +14,7 @@ const MESSAGES: Record<string, string> = {
   EMAIL_IN_USE: 'Email này đã được đăng ký.',
   EMAIL_RESERVED: 'Không thể dùng địa chỉ email này.',
   WEAK_PASSWORD: 'Mật khẩu chưa đủ mạnh.',
+  PLACE_CHANGED: 'Địa điểm đã được chỉnh sửa ở nơi khác. Hãy sao chép phần bạn vừa sửa rồi tải lại trang để đối chiếu.',
   SOURCE_REQUIRED: 'Cần đường dẫn nguồn HTTPS để xuất bản địa điểm.',
   REVIEW_NOT_ALLOWED: 'Chỉ đánh giá được sau khi đã tham gia booking đã xác nhận.',
   PROVIDER_NOT_APPROVED: 'Hồ sơ đối tác chưa được duyệt nên chưa thể thực hiện thao tác này.',
@@ -120,7 +121,8 @@ export const adminApi = {
     return paged(response.data, response.headers)
   },
   user: async (id: string) => (await http.get<AdminUserDetail>(`/admin/users/${id}`)).data,
-  updateUser: async (id: string, payload: { role: Role; is_active: boolean; provider_id?: string | null }) =>
+  operatorOrgs: async () => (await http.get<{ id: string; name: string }[]>('/admin/operator-orgs')).data,
+  updateUser: async (id: string, payload: { role: Role; is_active: boolean; provider_id?: string | null; operator_org_id?: string | null }) =>
     (await http.patch(`/admin/users/${id}`, payload)).data,
   revokeSessions: async (id: string) => { await http.post(`/admin/users/${id}/revoke-sessions`) },
   providerCounts: async () => (await http.get<Record<'pending' | 'verified' | 'rejected' | 'suspended' | 'all', number>>('/admin/providers/counts')).data,
@@ -133,10 +135,23 @@ export const adminApi = {
   decideProvider: async (id: string, action: 'approve' | 'reject' | 'suspend' | 'reactivate', note: string) =>
     (await http.post<AdminProvider>(`/admin/providers/${id}/decision`, { action, note })).data,
   analytics: async (days: number) => (await http.get<AdminAnalytics>('/admin/analytics', { params: { days } })).data,
-  places: async () => (await http.get<AdminPlace[]>('/admin/places', { params: { limit: 500 } })).data,
+  placePage: async (params: { q?: string; status?: string; district?: string; category?: string; offset: number; limit: number }, signal?: AbortSignal) => {
+    const response = await http.get<AdminPlace[]>('/admin/places', { params, signal })
+    const counts: Record<string, number> = JSON.parse(response.headers['x-place-counts'] ?? '{}')
+    return { ...paged(response.data, response.headers), counts }
+  },
+  places: async () => {
+    const items: AdminPlace[] = []
+    while (true) {
+      const page = await adminApi.placePage({ offset: items.length, limit: 500 })
+      items.push(...page.items)
+      if (!page.items.length || items.length >= page.total) return items
+    }
+  },
   place: async (id: string) => (await http.get<AdminPlace>(`/admin/places/${id}`)).data,
   createPlace: async (draft: PlaceDraft, publish = false) => (await http.post<AdminPlace>('/admin/places', draft, { params: { publish } })).data,
-  updatePlace: async (id: string, draft: PlaceDraft) => (await http.patch<AdminPlace>(`/admin/places/${id}`, draft)).data,
+  updatePlace: async (id: string, draft: PlaceDraft, updatedAt: string) =>
+    (await http.patch<AdminPlace>(`/admin/places/${id}`, draft, { params: { expected_updated_at: updatedAt } })).data,
   setPlaceStatus: async (id: string, action: 'publish' | 'hide' | 'draft', source_url?: string | null) =>
     (await http.post<AdminPlace>(`/admin/places/${id}/status`, { action, source_url: source_url || null })).data,
   banners: async () => (await http.get<Banner[]>('/admin/content/banners')).data,

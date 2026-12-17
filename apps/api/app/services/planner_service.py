@@ -16,6 +16,7 @@ from app.schemas.planner import PlanRequest
 from app.services.explanation_service import ExplanationService
 from app.services.evidence_service import entity_is_operationally_verified
 from app.services.availability_service import AvailabilityService
+from app.repositories.catalog_capacity import held_seats_by_slot, remaining_seats
 from app.services.ml_ranker_service import MLRankerUnavailable, ranker_service
 from app.services.planner_engine import HeuristicPlanner, PlannerEngine, SuggestionPlanner
 from app.services.recommendation_service import RecommendationService
@@ -294,17 +295,22 @@ class PlannerService:
         )
         pool = [by_id[item] for item in ordered_ids] + remaining
 
+        held = held_seats_by_slot(self.db, (slot.id for exp in pool for slot in exp.slots))
         remaining_locked = set(request.locked_experience_ids)
         while len(chosen) < 6:
             candidates: list[dict] = []
+            pending_pois = set(request.locked_poi_ids) - chosen_poi_ids
             for experience in pool:
+                # The five-candidate shortcut must never discard a pinned place
+                # simply because its experiences score below unpinned alternatives.
                 if len(candidates) >= 5 and not (remaining_locked - chosen_experience_ids):
-                    break
+                    if not pending_pois:
+                        break
+                    if experience.poi_id not in pending_pois:
+                        continue
                 if experience.id in chosen_experience_ids:
                     continue
-                locked = experience.id in request.locked_experience_ids or (
-                    experience.poi_id in request.locked_poi_ids and experience.poi_id not in chosen_poi_ids
-                )
+                locked = experience.id in remaining_locked or experience.poi_id in pending_pois
                 cost = experience.price_vnd * request.group_size if experience.price_basis == PriceBasis.PER_PERSON.value else experience.price_vnd
                 if total_cost + cost > request.budget_vnd:
                     rejection_counts["over_budget"] += len(experience.slots)
@@ -317,7 +323,8 @@ class PlannerService:
                     if experience.verification_status == "verified" and not self.repository.is_fresh_slot(slot):
                         rejection_counts["stale_slots"] += 1
                         continue
-                    if not self.availability.can_fit(slot, request.group_size):
+                    free = remaining_seats(slot, held)
+                    if not self.availability.can_fit(slot, request.group_size) or (free is not None and free < request.group_size):
                         if slot.status in {"full", "unavailable", "cancelled"} or slot.available_reported == 0:
                             rejection_counts["unavailable_slots"] += 1
                         else:
@@ -450,8 +457,10 @@ class PlannerService:
                 if slot.experience_id == experience.id
                 and requested_local_date <= as_aware(slot.start_at).astimezone(LOCAL_TIMEZONE).date() <= requested_local_end_date
             ]
+            day_holds = held_seats_by_slot(self.db, (slot.id for slot in all_catalog_slots))
             has_bookable_slot = any(
                 self.availability.can_fit(slot, request.group_size)
+                and ((free := remaining_seats(slot, day_holds)) is None or free >= request.group_size)
                 and (
                     experience.verification_status != "verified"
                     or self.repository.is_fresh_slot(slot)
@@ -459,11 +468,11 @@ class PlannerService:
                 for experience, slot in slots_on_requested_date
             )
             date_slots_unavailable = sum(
-                slot.status in {"full", "unavailable", "cancelled"} or slot.available_reported == 0
+                slot.status in {"full", "unavailable", "cancelled"} or remaining_seats(slot, day_holds) == 0
                 for _, slot in slots_on_requested_date
             )
             date_slots_insufficient_capacity = sum(
-                slot.available_reported is not None and 0 < slot.available_reported < request.group_size
+                (free := remaining_seats(slot, day_holds)) is not None and 0 < free < request.group_size
                 for _, slot in slots_on_requested_date
             )
             date_slots_stale = sum(
@@ -599,7 +608,7 @@ class PlannerService:
         itinerary = Itinerary(
             id=str(uuid4()), user_id=user_id, group_size=request.group_size, budget_vnd=request.budget_vnd,
             start_at=start_at, end_at=end_at, status=status,
-            planned_date=start_at.date(), start_time=start_at, return_deadline=end_at,
+            planned_date=start_at.astimezone(LOCAL_TIMEZONE).date(), start_time=start_at, return_deadline=end_at,
             travel_mode=request.transport_mode, target_intents=request.intent_weights, current_version=1,
             origin_latitude=request.origin_latitude, origin_longitude=request.origin_longitude,
             destination_latitude=request.destination_latitude, destination_longitude=request.destination_longitude,

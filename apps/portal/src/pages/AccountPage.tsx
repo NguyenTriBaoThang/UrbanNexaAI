@@ -99,7 +99,7 @@ export function AccountPage() {
 
           <Card>
             <CardHeader title="Thiết bị đang đăng nhập"
-              actions={<Button size="sm" variant="secondary" icon={LogOut} onClick={async () => { await authApi.logoutAll().catch(() => undefined); await signOut() }}>Đăng xuất tất cả</Button>} />
+              actions={<Button size="sm" variant="secondary" icon={LogOut} onClick={async () => { try { await authApi.logoutAll(); setUser(null) } catch (err) { toast.error('Chưa thể đăng xuất tất cả thiết bị. ' + errorMessage(err)) } }}>Đăng xuất tất cả</Button>} />
             {!sessions ? <Spinner /> : (
               <ul className="divide-y divide-slate-100">
                 {sessions.map((session) => {

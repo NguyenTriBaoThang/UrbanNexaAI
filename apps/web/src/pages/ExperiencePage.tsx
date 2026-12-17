@@ -60,17 +60,20 @@ export function ExperiencePage() {
               <p className="review-text" style={{ marginTop: 8 }}>{vi ? 'Hiện chưa có khung giờ mở. Hãy quay lại sau.' : 'No open time slots right now. Please check back later.'}</p>
             ) : (
               <ul style={{ listStyle: 'none', padding: 0, margin: '12px 0 0', display: 'grid', gap: 8 }}>
-                {openSlots.map((slot) => (
-                  <li key={slot.id} className="info-chip" style={{ justifyContent: 'space-between', borderRadius: 'var(--radius-md)' }}>
-                    <span style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}><CalendarClock size={15} className="text-emerald" />{when(slot.start_at)}</span>
-                    <span>{slot.available_reported === null ? (vi ? 'Chưa rõ chỗ trống' : 'Availability unconfirmed') : vi ? `Còn ${slot.available_reported} chỗ` : `${slot.available_reported} left`}</span>
-                  </li>
-                ))}
+                {openSlots.map((slot) => {
+                  const remaining = slot.available_remaining ?? slot.available_reported
+                  return (
+                    <li key={slot.id} className="info-chip" style={{ justifyContent: 'space-between', borderRadius: 'var(--radius-md)' }}>
+                      <span style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}><CalendarClock size={15} className="text-emerald" />{when(slot.start_at)}</span>
+                      <span>{remaining === null ? (vi ? 'Chưa rõ chỗ trống' : 'Availability unconfirmed') : vi ? `Còn ${remaining} chỗ` : `${remaining} left`}</span>
+                    </li>
+                  )
+                })}
               </ul>
             )}
             <div className="place-actions">
               <Link to={`/planner?poi=${encodeURIComponent(experience.poi_id)}`} className="btn-primary-3d">{vi ? 'Thêm vào lịch trình để đặt chỗ' : 'Add to an itinerary to book'}</Link>
-              <Link to={`/chat?q=${encodeURIComponent(vi ? `Xếp lịch trình có "${experience.name}"` : `Plan a day that includes "${experience.name}"`)}`} className="btn-secondary-3d">{vi ? 'Nhờ AI xếp lịch' : 'Ask the AI to plan'}</Link>
+              <Link to={`/chat?prompt=${encodeURIComponent(vi ? `Xếp lịch trình có "${experience.name}"` : `Plan a day that includes "${experience.name}"`)}`} className="btn-secondary-3d">{vi ? 'Nhờ AI xếp lịch' : 'Ask the AI to plan'}</Link>
             </div>
             <p className="review-text" style={{ marginTop: 8, fontSize: 13 }}>{vi ? 'Đặt chỗ được thực hiện trong lịch trình của bạn, sau khi hệ thống chọn khung giờ phù hợp.' : 'Booking happens inside your itinerary, once a suitable time slot is picked.'}</p>
           </section>

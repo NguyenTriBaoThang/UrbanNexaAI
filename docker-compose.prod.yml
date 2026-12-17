@@ -38,12 +38,27 @@ services:
       APP_ENV: production
       DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL to the PostgreSQL/PostGIS service}
       REDIS_URL: ${REDIS_URL:?Set REDIS_URL for shared rate limits and worker heartbeat}
+      MESHY_STORAGE_DIR: /app-data/meshy
+      MODEL_CALIBRATION_PATH: /app-data/calibration.json
+      FEATURE_M1_ENABLED: ${FEATURE_M1_ENABLED:-true}
+      FEATURE_M2_ENABLED: ${FEATURE_M2_ENABLED:-true}
+      FEATURE_M3_ENABLED: ${FEATURE_M3_ENABLED:-true}
+      FEATURE_M4_ENABLED: ${FEATURE_M4_ENABLED:-true}
+      FEATURE_M5_ENABLED: ${FEATURE_M5_ENABLED:-true}
+      FEATURE_M1_H3_EXPERIMENTAL: ${FEATURE_M1_H3_EXPERIMENTAL:-false}
+      FEATURE_M2_MATRIX_V2: ${FEATURE_M2_MATRIX_V2:-false}
+      FEATURE_M3_RAG_STREAMING: ${FEATURE_M3_RAG_STREAMING:-true}
+      FEATURE_M4_GEOVIZ_3D_TILES: ${FEATURE_M4_GEOVIZ_3D_TILES:-false}
+      FEATURE_M5_B2B_QUOTES_LIVE: ${FEATURE_M5_B2B_QUOTES_LIVE:-false}
       RATE_LIMIT_ENABLED: "true"
       RATE_LIMIT_GENERAL_PER_MINUTE: ${RATE_LIMIT_GENERAL_PER_MINUTE:-120}
       RATE_LIMIT_AUTH_PER_MINUTE: ${RATE_LIMIT_AUTH_PER_MINUTE:-10}
       RATE_LIMIT_CHAT_PER_MINUTE: ${RATE_LIMIT_CHAT_PER_MINUTE:-20}
       RATE_LIMIT_COSTLY_PER_MINUTE: ${RATE_LIMIT_COSTLY_PER_MINUTE:-30}
       TRUSTED_PROXY_IPS: ${TRUSTED_PROXY_IPS:-}
+      WEB_PUSH_VAPID_PUBLIC_KEY: ${WEB_PUSH_VAPID_PUBLIC_KEY:-}
+      WEB_PUSH_VAPID_PRIVATE_KEY: ${WEB_PUSH_VAPID_PRIVATE_KEY:-}
+      WEB_PUSH_VAPID_SUBJECT: ${WEB_PUSH_VAPID_SUBJECT:-}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_USERNAME: ${SMTP_USERNAME:-}
@@ -105,6 +120,8 @@ services:
     restart: always
     volumes:
       - ./models:/models:ro
+      - ./models_3d:/models_3d:ro
+      - production_assets:/app-data
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=3)"]
       interval: 20s
@@ -120,6 +137,9 @@ services:
       APP_ENV: production
       DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL to PostgreSQL}
       REDIS_URL: ${REDIS_URL:?Set REDIS_URL for shared rate limits and worker heartbeat}
+      WEB_PUSH_VAPID_PUBLIC_KEY: ${WEB_PUSH_VAPID_PUBLIC_KEY:-}
+      WEB_PUSH_VAPID_PRIVATE_KEY: ${WEB_PUSH_VAPID_PRIVATE_KEY:-}
+      WEB_PUSH_VAPID_SUBJECT: ${WEB_PUSH_VAPID_SUBJECT:-}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_USERNAME: ${SMTP_USERNAME:-}
@@ -135,3 +155,6 @@ services:
         condition: service_healthy
     restart: always
     command: ["python", "-m", "scripts.worker"]
+
+volumes:
+  production_assets:

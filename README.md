@@ -188,6 +188,8 @@ Services started by `docker-compose.yml`:
 - **Partner & Admin Portal:** `http://localhost:8081`
 - **FastAPI Backend & Swagger Docs:** `http://localhost:8000/docs`
 
+Local Compose connects the API and worker to the bundled PostGIS service. Use `COMPOSE_DATABASE_URL` for a different PostgreSQL instance. The standalone API reads `DATABASE_URL`. The notification worker requires PostgreSQL.
+
 ### Option B — Local Manual Development (Windows PowerShell)
 
 1. **Backend API (`apps/api`):**
@@ -203,7 +205,7 @@ Services started by `docker-compose.yml`:
    # Generate RS256 JWT keys (required in every environment)
    python -m scripts.generate_auth_keys
 
-   # Apply Alembic migrations (head: 0030_quote_channel_msg)
+   # Apply migrations or initialize an empty local SQLite database at head (0031_m0_frame_schema)
    alembic upgrade head
 
    # Start API server

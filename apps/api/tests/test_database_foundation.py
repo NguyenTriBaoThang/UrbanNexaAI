@@ -148,6 +148,20 @@ def test_postgres_timezone_listener_executes_asia_ho_chi_minh():
         event.listens_for = original_listens_for
 
 
+def test_upgrade_empty_sqlite_to_current_schema(tmp_path: Path):
+    db_file = tmp_path / "empty.sqlite3"
+    command = [sys.executable, "-m", "alembic", "upgrade", "head"]
+    env = {**os.environ, "APP_ENV": "test", "DATABASE_URL": f"sqlite:///{db_file.as_posix()}"}
+    for _ in range(2):
+        result = subprocess.run(command, cwd=API_ROOT, env=env, capture_output=True, text=True, check=False)
+        assert result.returncode == 0, result.stderr
+    script = ScriptDirectory.from_config(Config(str(API_ROOT / "alembic.ini")))
+    with sqlite3.connect(db_file) as db:
+        assert db.execute("SELECT version_num FROM alembic_version").fetchone() == (script.get_current_head(),)
+        tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        assert {"users", "pois", "bookings", "operator_orgs", "itinerary_stops"} <= tables
+
+
 def test_alembic_single_head_and_migration_on_db_copy(tmp_path: Path):
     cfg = Config(str(API_ROOT / "alembic.ini"))
     cfg.set_main_option("script_location", str(API_ROOT / "migrations"))

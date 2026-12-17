@@ -264,6 +264,12 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Verify binary 3D assets
+        run: |
+          python -c "from pathlib import Path; files = list(Path('apps/web/public/models_3d').glob('*.glb')); assert files and all(p.open('rb').read(4) == b'glTF' for p in files)"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3

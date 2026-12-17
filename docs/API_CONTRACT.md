@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | **Contract Version** | `1.0.0-m0` (API OpenAPI `0.1.0`) |
-| **OpenAPI Snapshot** | [docs/openapi.json](./openapi.json) (230 paths · 269 operations · 146 schemas) |
+| **OpenAPI Snapshot** | [docs/openapi.json](./openapi.json) (230 paths · 270 operations · 146 schemas) |
 | **Interactive Swagger** | `GET /docs` · `GET /openapi.json` |
 | **Base URLs** | Local: `http://localhost:8000` · Target Prod: `https://api.urbannexa.ai` |
 | **Contract Fixtures, Governance & Mock** | [docs/contracts/module_contracts.json](./contracts/module_contracts.json) · [GOVERNANCE.md](./contracts/GOVERNANCE.md) · [m0_contracts.json](./contracts/fixtures/m0_contracts.json) · `scripts/mock_api_server.py` |
@@ -90,6 +90,13 @@ All `4xx` and `5xx` application errors follow `error_response()` in `apps/api/ap
      "next_cursor": null
    }
    ```
+
+### 4.1. Catalog availability and editing places
+
+- `GET /api/experiences` and slot lists expose `available_reported` from the provider and `available_remaining` after active holds and confirmed reservations. A null count means capacity is unknown. A booking still requires server-side verification. Date filters accept UTC or an explicit offset.
+- `GET /api/admin/places` accepts `limit` up to 500 and `offset`. The array has an `X-Total-Count` header for the current filters. `X-Place-Counts` is a JSON object of counts by status before applying the status filter.
+- Send the last received `updated_at` as the `expected_updated_at` query parameter on `PATCH /api/admin/places/{place_id}`. A stale edit returns `409 PLACE_CHANGED`. Reload and compare changes before submitting again. Use the separate status endpoint to hide a place.
+- `GET /api/ops/status` reports `future_open_slots` for verified experiences at active providers. This count includes slots that may still fail capacity or evidence checks. `providers_without_active_account` counts active providers with verified experiences and no active provider login.
 
 ---
 

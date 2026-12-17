@@ -73,9 +73,9 @@ def _take_call(db: Session, now: datetime) -> bool:
 
 
 def _view(row: PlaceExternalRating) -> dict | None:
-    if row.status != "ok" or row.rating is None:
+    if row.status not in {"ok", "error"} or row.rating is None:
         return None
-    return {"source": "google", "rating": round(float(row.rating), 1), "rating_count": row.rating_count or 0, "maps_uri": row.maps_uri,
+    return {"source": "google", "stale": row.status == "error", "rating": round(float(row.rating), 1), "rating_count": row.rating_count or 0, "maps_uri": row.maps_uri,
             "matched_name": row.matched_name, "fetched_at": _aware(row.fetched_at)}
 
 
@@ -98,7 +98,7 @@ def google_rating(db: Session, poi: POI, *, now: datetime | None = None, client:
             return None
         if row.status == "error" and age < ERROR_RETRY:
             return _view(row)   # the previous good value, if there was one
-    stale = _view(row) if row is not None and row.status == "ok" else None
+    stale = _view(row) if row is not None else None
     client = client or make_client(key)
     if row is None:
         row = PlaceExternalRating(poi_id=poi.id, source=SOURCE, status="error", fetched_at=now)
@@ -125,12 +125,12 @@ def google_rating(db: Session, poi: POI, *, now: datetime | None = None, client:
         row.rating, row.rating_count, row.maps_uri = result.rating, result.rating_count, result.maps_uri
         row.status, row.fetched_at = ("ok" if result.rating is not None else "not_found"), now
     except GooglePlaceNotFound:
-        row.status, row.fetched_at = "not_found", now
+        row.status, row.fetched_at, row.rating = "not_found", now, None
     except GooglePlacesError as error:
         log.warning("Google Places lookup failed for %s: %s", poi.id, error)
         row.status, row.fetched_at = "error", now
         db.commit()
-        return stale
+        return _view(row)
     db.commit()
     return _view(row)
 

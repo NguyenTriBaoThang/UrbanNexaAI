@@ -41,6 +41,7 @@ from app.api.routes import (
     site_content,
     trips,
 )
+from app.core.feature_flags import require_feature
 
 
 @dataclass(frozen=True, slots=True)
@@ -97,9 +98,7 @@ def register_module_routers(app: FastAPI) -> dict[str, int]:
     """Mount every module router while preserving legacy route prefixes and OpenAPI paths."""
     counts: dict[str, int] = {}
     for mount in MODULE_ROUTERS:
-        if mount.prefix:
-            app.include_router(mount.router, prefix=mount.prefix)
-        else:
-            app.include_router(mount.router)
+        dependencies = [] if mount.module == "M0" else [require_feature(f"feature_{mount.module.lower()}_enabled")]
+        app.include_router(mount.router, prefix=mount.prefix, dependencies=dependencies)
         counts[mount.module] = counts.get(mount.module, 0) + 1
     return counts

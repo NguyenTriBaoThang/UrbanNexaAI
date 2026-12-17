@@ -128,10 +128,11 @@ export function CollaborativeItineraryPage() {
     (invite?.itinerary.stops ?? []).map((stop) => [`${stop.experience_id}:${stop.slot_id}`, stop]),
   ), [invite?.itinerary.stops])
   const selectedExperience = experienceById.get(selectedExperienceId)
-  const selectableSlots = (selectedExperience?.slots ?? []).filter((slot) =>
-    !['full', 'unavailable', 'cancelled'].includes(slot.status)
-    && (slot.available_reported === null || slot.available_reported >= (invite?.itinerary.group_size ?? 1)),
-  )
+  const selectableSlots = (selectedExperience?.slots ?? []).filter((slot) => {
+    const remaining = slot.available_remaining ?? slot.available_reported
+    return !['full', 'unavailable', 'cancelled'].includes(slot.status)
+      && (remaining == null || remaining >= (invite?.itinerary.group_size ?? 1))
+  })
   const canSubmit = Boolean(user?.role === 'traveler' && invite?.can_submit)
 
   function moveStop(index: number, delta: -1 | 1) {

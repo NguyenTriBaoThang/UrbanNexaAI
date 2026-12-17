@@ -3445,6 +3445,23 @@
               "type": "string",
               "title": "Place Id"
             }
+          },
+          {
+            "name": "expected_updated_at",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Expected Updated At"
+            }
           }
         ],
         "requestBody": {
@@ -9671,6 +9688,23 @@
       }
     },
     "/api/admin/operator-orgs": {
+      "get": {
+        "tags": [
+          "administration"
+        ],
+        "summary": "List Operator Orgs",
+        "operationId": "list_operator_orgs_api_admin_operator_orgs_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      },
       "post": {
         "tags": [
           "operator portal"
@@ -17697,6 +17731,17 @@
               }
             ],
             "title": "Available Reported"
+          },
+          "available_remaining": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Available Remaining"
           },
           "status": {
             "type": "string",
