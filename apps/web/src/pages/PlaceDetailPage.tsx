@@ -658,7 +658,7 @@ export function PlaceDetailPage() {
                   className="place-action-btn-route"
                 >
                   <Navigation size={15} />
-                  <span>{isVi ? 'Chỉ đường & Ghé ngang (M2)' : 'Smart Route & Detours'}</span>
+                  <span>{isVi ? 'Chỉ đường & Ghé ngang' : 'Smart Route & Detours'}</span>
                 </button>
 
                 <button

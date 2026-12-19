@@ -21,8 +21,6 @@ const CURATED_SAIGON_GUIDES: Article[] = [
     excerpt:
       'Lộ trình đi bộ thong thả qua trục Công xã Paris – Đồng Khởi để cảm nhận trọn vẹn vẻ đẹp kiến trúc Đông Dương hơn một thế kỷ giữa lòng Quận 1.',
     published_at: '2026-12-19T08:00:00+07:00',
-    status: 'published',
-    updated_at: '2026-12-19T08:00:00+07:00',
     body:
       '## Nhịp thở di sản giữa trung tâm Quận 1\n\nBuổi sáng từ **07:30 đến 10:00** là khoảng thời gian lý tưởng nhất để bắt đầu chuyến dạo bộ quanh quảng trường Công xã Paris. Ánh nắng sớm làm nổi bật sắc gạch đỏ của **Nhà thờ Đức Bà Sài Gòn** và mặt tiền vàng ấm áp của **Bưu điện Trung tâm Sài Gòn**.\n\n### Gợi ý lộ trình đi bộ 3 tiếng\n\n- **08:00 — Công trường Công xã Paris**: Thưởng thức cà phê sáng và ngắm cụm kiến trúc biểu tượng.\n- **08:45 — Bưu điện Trung tâm Sài Gòn**: Chiêm ngưỡng mái vòm khung sắt và bản đồ Sài Gòn xưa.\n- **09:45 — Đường sách Nguyễn Văn Bình & Đồng Khởi**: Ghé hiệu sách dưới tán cây xanh rồi tản bộ về **Nhà hát Thành phố**.',
   },
@@ -35,8 +33,6 @@ const CURATED_SAIGON_GUIDES: Article[] = [
     excerpt:
       'Bước qua một con hẻm nhỏ hay cầu thang chung cư cũ, bạn sẽ bắt gặp một Sài Gòn rất khác: chậm rãi, thơm mùi cà phê rang mới và đầy chất thơ.',
     published_at: '2026-12-19T07:00:00+07:00',
-    status: 'published',
-    updated_at: '2026-12-19T07:00:00+07:00',
     body:
       '## Khi những con hẻm kể chuyện Sài Gòn\n\nLinh hồn của văn hóa cà phê Sài Gòn nằm ẩn mình trong các con hẻm rợp bóng mát hoặc trên tầng cao của những khu chung cư xưa quanh Nguyễn Huệ, Tôn Thất Đạm, Pasteur và Lý Tự Trọng.\n\n- **Cà phê sáng sớm bên hiên phố**: Hòa vào nhịp sống đầu ngày với ly bạc xỉu hoặc cà phê đen đá.\n- **Quán nhỏ trong chung cư cổ**: Ngồi bên ban công nhìn xuống dòng xe tấp nập.\n- **Cà phê thủ công buổi chiều**: Thưởng thức hạt Arabica Cầu Đất pha phin truyền thống.',
   },
@@ -49,8 +45,6 @@ const CURATED_SAIGON_GUIDES: Article[] = [
     excerpt:
       'Khoảnh khắc mặt trời lặn dần sau đường chân trời Quận 1 và ánh đèn phản chiếu trên mặt sông Sài Gòn luôn là ký ức đáng nhớ nhất trong ngày.',
     published_at: '2026-12-19T06:00:00+07:00',
-    status: 'published',
-    updated_at: '2026-12-19T06:00:00+07:00',
     body:
       '## Khung giờ vàng bên bờ sông Sài Gòn\n\nTừ **16:45 đến 18:30**, gió sông thổi vào **Công viên Bến Bạch Đằng** mát rượi, trong khi **Bitexco Tower** và **Landmark 81** bắt đầu lên đèn.\n\n- **16:45**: Tản bộ từ Phố đi bộ Nguyễn Huệ ra Bến Bạch Đằng.\n- **17:15**: Ngắm tàu buýt đường sông (Saigon Waterbus) lướt qua mặt nước vàng cam.\n- **18:30**: Thưởng thức bữa tối gần khu vực Hàm Nghi – Hồ Tùng Mậu.',
   },
@@ -63,8 +57,6 @@ const CURATED_SAIGON_GUIDES: Article[] = [
     excerpt:
       'Từ bún riêu, bánh bèo, gỏi cuốn đến những ly chè mát lạnh — cẩm nang chọn món ngon và khung giờ ghé thăm khu vực Chợ Bến Thành.',
     published_at: '2026-12-18T18:00:00+07:00',
-    status: 'published',
-    updated_at: '2026-12-18T18:00:00+07:00',
     body:
       '## Biểu tượng giao thương và ẩm thực hơn trăm năm\n\n**Chợ Bến Thành** là thiên đường ẩm thực thu nhỏ quy tụ hương vị khắp ba miền ngay trung tâm Quận 1.\n\n- **08:00 – 10:30**: Điểm tâm truyền thống và mua đặc sản trà, cà phê.\n- **11:30 – 13:30**: Thưởng thức bún thịt nướng, bánh xèo, gỏi cuốn tôm thịt và chè Nam Bộ.\n- **Sau 18:00**: Phố ẩm thực đêm Phan Bội Châu – Phan Chu Trinh sôi động.',
   },

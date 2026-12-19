@@ -255,7 +255,7 @@ export function HomePage() {
         <div className="saigon-hero-content">
           <span className="saigon-hero-kicker">
             <Compass size={14} aria-hidden="true" />
-            <span>{isVi ? 'Cẩm nang khám phá Sài Gòn · 3D Edition' : 'Saigon City Guide · 3D Edition'}</span>
+            <span>{isVi ? 'Cẩm nang khám phá Sài Gòn · Không gian 3D' : 'Saigon City Guide · 3D Space'}</span>
           </span>
 
           <h1 id="saigon-hero-heading" className="saigon-hero-title">
@@ -461,11 +461,11 @@ export function HomePage() {
           <div className="saigon-map-deck-badges">
             <span className="saigon-map-badge">
               <Layers size={13} aria-hidden="true" />
-              <span>{isVi ? 'Khối đô thị 3D · Góc nghiêng 58°' : '3D Extrusions · 58° Pitch'}</span>
+              <span>{isVi ? 'WebGL 3D · Dinh Độc Lập, Bitexco, Nhà thờ Đức Bà, Bến Thành…' : 'WebGL 3D · Custom Saigon Landmark Models'}</span>
             </span>
             <span className="saigon-map-badge clay">
               <Compass size={13} aria-hidden="true" />
-              <span>{isVi ? 'Bến Bạch Đằng · Quận 1' : 'Bạch Đằng · District 1'}</span>
+              <span>{isVi ? 'Bấm chọn công trình bên dưới để bay camera 3D' : 'Click any landmark pill below to fly 3D camera'}</span>
             </span>
           </div>
           <span style={{ fontSize: 12.5, color: 'var(--sg-ink-muted)', fontWeight: 600 }}>

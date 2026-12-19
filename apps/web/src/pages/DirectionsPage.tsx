@@ -338,7 +338,7 @@ export function DirectionsPage() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 8 }}>
             <span className="saigon-eyebrow" style={{ marginBottom: 0 }}>
               <Navigation size={13} style={{ display: 'inline', marginRight: 6 }} aria-hidden="true" />
-              {isVi ? 'Lộ trình Du ngoạn Sài Gòn · M2' : 'Saigon Route Studio · M2'}
+              {isVi ? 'Lộ trình & Chỉ đường Sài Gòn' : 'Saigon Directions & Route Studio'}
             </span>
             <span className="travel-pilot-pill">
               <Compass size={11} aria-hidden="true" />

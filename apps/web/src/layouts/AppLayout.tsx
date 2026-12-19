@@ -57,7 +57,7 @@ export function AppLayout() {
     { to: '/guides', label: t('nav.guides') },
   ]
   const moreLinks = loading ? [] : [
-    { to: '/directions', label: locale === 'vi' ? 'Chỉ đường (M2)' : 'Directions (M2)' },
+    { to: '/directions', label: locale === 'vi' ? 'Chỉ đường' : 'Directions' },
     { to: '/modules', label: t('nav.modules') },
     { to: '/provider', label: t('nav.provider') },
     { to: '/about', label: t('nav.about') },
