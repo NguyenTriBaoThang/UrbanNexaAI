@@ -3,6 +3,7 @@ import { MapContainer, Marker, Polyline, Popup, TileLayer, useMap } from 'react-
 import L from 'leaflet'
 import {
   AlertTriangle,
+  ArrowLeftRight,
   ArrowRight,
   Bike,
   Car,
@@ -10,12 +11,13 @@ import {
   Compass,
   Footprints,
   LocateFixed,
+  MapPin,
   Navigation,
   Route,
   Search,
   Sparkles,
 } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
   apiErrorMessage,
   computeRoutingInsertionCost,
@@ -27,6 +29,7 @@ import {
   searchRoutingCorridor,
   selectPoiEntrance,
 } from '../api/client'
+import { TiltCard3D } from '../components/3d/TiltCard3D'
 import {
   buildPlannerHref,
   filterSelectableModes,
@@ -67,11 +70,14 @@ function defaultDepartureLocal(): string {
 export function DirectionsPage() {
   const { locale } = useTranslation()
   const isVi = locale === 'vi'
+  const [searchParams] = useSearchParams()
+  const requestedOrigin = searchParams.get('origin') || ''
+  const requestedDest = searchParams.get('dest') || ''
 
   const [capabilities, setCapabilities] = useState<RoutingCapabilities | null>(null)
   const [pois, setPois] = useState<POI[]>([])
-  const [originId, setOriginId] = useState('')
-  const [destId, setDestId] = useState('')
+  const [originId, setOriginId] = useState(requestedOrigin)
+  const [destId, setDestId] = useState(requestedDest)
   const [candidateId, setCandidateId] = useState('')
   const [mode, setMode] = useState<SupportedUiMode>('motorcycle')
   const [departureLocal, setDepartureLocal] = useState(defaultDepartureLocal)
@@ -116,9 +122,16 @@ export function DirectionsPage() {
         if (!active) return
         setPois(rows)
         if (rows.length >= 2) {
-          setOriginId((prev) => prev || rows[0].id)
-          setDestId((prev) => prev || rows[1].id)
-          if (rows.length >= 3) setCandidateId((prev) => prev || rows[2].id)
+          const validOrigin = requestedOrigin && rows.some((r) => r.id === requestedOrigin) ? requestedOrigin : ''
+          const validDest = requestedDest && rows.some((r) => r.id === requestedDest) ? requestedDest : ''
+          const chosenDest = validDest || rows[1].id
+          const chosenOrigin = validOrigin || (rows[0].id !== chosenDest ? rows[0].id : rows[1].id)
+          setOriginId((prev) => (prev && rows.some((r) => r.id === prev) ? prev : chosenOrigin))
+          setDestId((prev) => (prev && rows.some((r) => r.id === prev) ? prev : chosenDest))
+          if (rows.length >= 3) {
+            const third = rows.find((r) => r.id !== chosenOrigin && r.id !== chosenDest) ?? rows[2]
+            setCandidateId((prev) => prev || third.id)
+          }
         }
       })
       .catch(() => {
@@ -159,6 +172,12 @@ export function DirectionsPage() {
     if (destPoi) pts.push([destPoi.latitude, destPoi.longitude])
     return pts
   }, [routePositions, gpsCoords, originPoi, destPoi])
+
+  function swapOriginAndDest() {
+    if (gpsCoords) setGpsCoords(null)
+    setOriginId(destId)
+    setDestId(originId)
+  }
 
   function requestGpsPosition() {
     if (!gpsConsent) {
@@ -313,44 +332,60 @@ export function DirectionsPage() {
   const warnings: string[] = Array.isArray(detailed?.warnings) ? detailed.warnings : []
 
   return (
-    <div className="page-wrap" style={{ paddingTop: 24, paddingBottom: 64 }}>
-      <header style={{ marginBottom: 24 }}>
-        <span className="section-eyebrow">
-          <Navigation size={13} style={{ display: 'inline', marginRight: 6 }} aria-hidden="true" />
-          {isVi ? 'M2 · Chỉ đường & ETA' : 'M2 · Routing & ETA'}
-        </span>
-        <h1 className="page-heading-3d" style={{ marginTop: 8 }}>
-          {isVi ? 'Tìm đường theo mạng giao thông thật' : 'Network-Aware Directions & ETA'}
-        </h1>
-        <p className="page-subtext-3d" style={{ maxWidth: 740, marginTop: 8, color: 'var(--text-muted)' }}>
-          {isVi
-            ? 'Toàn bộ quãng đường, thời gian di chuyển (ETA), hình tuyến và cảnh báo đều lấy trực tiếp từ dịch vụ backend. Ứng dụng không tự vẽ đường thẳng hay tự tính ETA khi không có tuyến.'
-            : 'All distances, ETAs, polylines, and warnings come straight from the backend routing service without client-side estimates or straight-line fallbacks.'}
-        </p>
+    <div className="page-wrap travel-route-studio">
+      <header className="travel-route-banner">
+        <div style={{ maxWidth: 740 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 8 }}>
+            <span className="saigon-eyebrow" style={{ marginBottom: 0 }}>
+              <Navigation size={13} style={{ display: 'inline', marginRight: 6 }} aria-hidden="true" />
+              {isVi ? 'Lộ trình Du ngoạn Sài Gòn · M2' : 'Saigon Route Studio · M2'}
+            </span>
+            <span className="travel-pilot-pill">
+              <Compass size={11} aria-hidden="true" />
+              <span>{isVi ? 'Mạng giao thông thật' : 'Real Street Network'}</span>
+            </span>
+          </div>
+          <h1 className="page-heading-3d">
+            {isVi ? 'Tìm đường & Khám phá điểm ghé dọc hành trình' : 'Smart Directions & Along-the-Way Stops'}
+          </h1>
+          <p className="page-subtext-3d" style={{ marginTop: 8, color: 'var(--sg-ink-secondary)' }}>
+            {isVi
+              ? 'Toàn bộ quãng đường, thời gian di chuyển (ETA), lối vào cổng địa điểm và gợi ý ghé ngang đều được tính trực tiếp từ mạng lưới giao thông thực tế.'
+              : 'All distances, ETAs, entrance selections, and corridor detour suggestions come straight from the verified street network.'}
+          </p>
+        </div>
+
+        <Link to="/map-3d" className="saigon-section-link">
+          <Compass size={15} aria-hidden="true" />
+          <span>{isVi ? 'Xem Bản đồ 3D' : 'Open 3D Map'}</span>
+        </Link>
       </header>
 
-      <div style={{ display: 'grid', gap: 20, gridTemplateColumns: 'minmax(300px, 390px) minmax(0, 1fr)', alignItems: 'start' }}>
-        <form
-          onSubmit={handleSubmit}
-          style={{
-            padding: 20,
-            borderRadius: 16,
-            background: 'var(--bg-surface)',
-            border: '1px solid var(--border-subtle)',
-            display: 'grid',
-            gap: 14,
-          }}
-        >
-          <div style={{ display: 'grid', gap: 6 }}>
-            <label htmlFor="dir-origin" style={{ fontSize: 13, fontWeight: 600 }}>
-              {isVi ? 'Điểm xuất phát' : 'Origin'}
-            </label>
+      <div className="travel-route-studio-grid">
+        <form onSubmit={handleSubmit} className="travel-route-panel">
+          <div className="travel-field-group">
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              <label htmlFor="dir-origin" className="travel-field-label">
+                <MapPin size={14} style={{ color: 'var(--sg-primary)' }} aria-hidden="true" />
+                {isVi ? 'Điểm xuất phát' : 'Origin'}
+              </label>
+              <button
+                type="button"
+                onClick={swapOriginAndDest}
+                className="text-xs font-bold inline-flex items-center gap-1 hover:underline"
+                style={{ color: 'var(--sg-primary)', background: 'transparent', border: 0, cursor: 'pointer' }}
+                title={isVi ? 'Đổi chiều đi / đến' : 'Swap origin and destination'}
+              >
+                <ArrowLeftRight size={13} />
+                <span>{isVi ? 'Đổi chiều' : 'Swap'}</span>
+              </button>
+            </div>
             <select
               id="dir-origin"
+              className="travel-select"
               value={originId}
               disabled={Boolean(gpsCoords)}
               onChange={(e) => setOriginId(e.target.value)}
-              style={{ padding: '9px 12px', borderRadius: 10, border: '1px solid var(--border-subtle)', background: 'var(--bg-deep)', color: 'var(--text-main)' }}
             >
               {pois.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -359,16 +394,16 @@ export function DirectionsPage() {
               ))}
             </select>
             {originEntrance && (
-              <small style={{ color: originEntrance.used_poi_center_fallback ? 'var(--tx-amber)' : 'var(--text-muted)' }}>
+              <small style={{ color: originEntrance.used_poi_center_fallback ? 'var(--sg-accent)' : 'var(--sg-ink-muted)', fontSize: 12 }}>
                 {originEntrance.used_poi_center_fallback
-                  ? (isVi ? `Dùng tâm POI (${originEntrance.warning})` : `POI center fallback (${originEntrance.warning})`)
-                  : (isVi ? `Cổng: ${originEntrance.label || originEntrance.entrance_id}` : `Entrance: ${originEntrance.label || originEntrance.entrance_id}`)}
+                  ? (isVi ? `Dùng tâm địa điểm (${originEntrance.warning})` : `POI center fallback (${originEntrance.warning})`)
+                  : (isVi ? `Cổng đón: ${originEntrance.label || originEntrance.entrance_id}` : `Entrance: ${originEntrance.label || originEntrance.entrance_id}`)}
               </small>
             )}
           </div>
 
-          <div style={{ display: 'grid', gap: 6, padding: 10, borderRadius: 10, background: 'rgba(16,185,129,0.06)', border: '1px solid var(--border-subtle)' }}>
-            <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 12.5, cursor: 'pointer' }}>
+          <div className="travel-gps-box">
+            <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 12.5, cursor: 'pointer', color: 'var(--sg-ink)' }}>
               <input
                 type="checkbox"
                 checked={gpsConsent}
@@ -377,30 +412,31 @@ export function DirectionsPage() {
                   if (!e.target.checked) setGpsCoords(null)
                 }}
               />
-              <span>{isVi ? 'Tôi đồng ý dùng vị trí GPS tạm thời (không lưu)' : 'I consent to temporary browser GPS (not stored)'}</span>
+              <span>{isVi ? 'Đồng ý dùng vị trí GPS tạm thời (không lưu)' : 'Consent to temporary browser GPS (not stored)'}</span>
             </label>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <button type="button" className="btn-secondary-3d" onClick={requestGpsPosition} style={{ fontSize: 12, padding: '6px 10px' }}>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button type="button" className="btn-secondary-3d" onClick={requestGpsPosition} style={{ fontSize: 12, padding: '6px 11px', minHeight: 34 }}>
                 <LocateFixed size={13} /> {isVi ? 'Lấy vị trí hiện tại' : 'Use GPS'}
               </button>
               {gpsCoords && (
-                <button type="button" className="btn-secondary-3d" onClick={() => setGpsCoords(null)} style={{ fontSize: 12, padding: '6px 10px' }}>
+                <button type="button" className="btn-secondary-3d" onClick={() => setGpsCoords(null)} style={{ fontSize: 12, padding: '6px 11px', minHeight: 34 }}>
                   {isVi ? 'Hủy GPS' : 'Clear GPS'}
                 </button>
               )}
             </div>
-            {gpsNote && <small style={{ color: 'var(--text-muted)' }}>{gpsNote}</small>}
+            {gpsNote && <small style={{ color: 'var(--sg-ink-muted)', fontSize: 12 }}>{gpsNote}</small>}
           </div>
 
-          <div style={{ display: 'grid', gap: 6 }}>
-            <label htmlFor="dir-dest" style={{ fontSize: 13, fontWeight: 600 }}>
+          <div className="travel-field-group">
+            <label htmlFor="dir-dest" className="travel-field-label">
+              <Navigation size={14} style={{ color: 'var(--sg-accent)' }} aria-hidden="true" />
               {isVi ? 'Điểm đến' : 'Destination'}
             </label>
             <select
               id="dir-dest"
+              className="travel-select"
               value={destId}
               onChange={(e) => setDestId(e.target.value)}
-              style={{ padding: '9px 12px', borderRadius: 10, border: '1px solid var(--border-subtle)', background: 'var(--bg-deep)', color: 'var(--text-main)' }}
             >
               {pois.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -409,17 +445,17 @@ export function DirectionsPage() {
               ))}
             </select>
             {destEntrance && (
-              <small style={{ color: destEntrance.used_poi_center_fallback ? 'var(--tx-amber)' : 'var(--text-muted)' }}>
+              <small style={{ color: destEntrance.used_poi_center_fallback ? 'var(--sg-accent)' : 'var(--sg-ink-muted)', fontSize: 12 }}>
                 {destEntrance.used_poi_center_fallback
-                  ? (isVi ? `Dùng tâm POI (${destEntrance.warning})` : `POI center fallback (${destEntrance.warning})`)
-                  : (isVi ? `Cổng: ${destEntrance.label || destEntrance.entrance_id}` : `Entrance: ${destEntrance.label || destEntrance.entrance_id}`)}
+                  ? (isVi ? `Dùng tâm địa điểm (${destEntrance.warning})` : `POI center fallback (${destEntrance.warning})`)
+                  : (isVi ? `Cổng vào: ${destEntrance.label || destEntrance.entrance_id}` : `Entrance: ${destEntrance.label || destEntrance.entrance_id}`)}
               </small>
             )}
           </div>
 
-          <div style={{ display: 'grid', gap: 6 }}>
-            <span style={{ fontSize: 13, fontWeight: 600 }}>{isVi ? 'Phương tiện' : 'Travel mode'}</span>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          <div className="travel-field-group">
+            <span className="travel-field-label">{isVi ? 'Phương tiện di chuyển' : 'Travel mode'}</span>
+            <div className="travel-mode-grid">
               {(['walking', 'motorcycle', 'car'] as SupportedUiMode[]).map((m) => {
                 const enabled = selectableModes.includes(m)
                 const { Icon } = MODE_META[m]
@@ -430,78 +466,81 @@ export function DirectionsPage() {
                     type="button"
                     disabled={!enabled}
                     onClick={() => setMode(m)}
-                    className={active ? 'btn-primary-3d' : 'btn-secondary-3d'}
-                    style={{ opacity: enabled ? 1 : 0.45, fontSize: 12.5, padding: '7px 12px' }}
+                    className={`travel-mode-btn ${active ? 'active' : ''}`}
                     title={enabled ? undefined : (isVi ? 'Provider hiện tại chưa hỗ trợ phương tiện này' : 'Not supported by active provider')}
                   >
-                    <Icon size={14} /> {isVi ? MODE_META[m].vi : MODE_META[m].en}
+                    <Icon size={17} />
+                    <span>{isVi ? MODE_META[m].vi : MODE_META[m].en}</span>
                   </button>
                 )
               })}
             </div>
             {capabilities && !selectableModes.includes('walking') && (
-              <small style={{ color: 'var(--text-muted)' }}>
+              <small style={{ color: 'var(--sg-ink-muted)', fontSize: 12 }}>
                 {isVi
-                  ? 'Chưa bật đồ thị đi bộ Valhalla — không tự động chuyển đi bộ sang xe máy/ô tô.'
+                  ? 'Đồ thị đi bộ Valhalla đang tắt — không tự động chuyển đi bộ sang xe máy/ô tô.'
                   : 'Valhalla walking graph offline — walking never falls back to driving.'}
               </small>
             )}
           </div>
 
-          <div style={{ display: 'grid', gap: 6 }}>
-            <label htmlFor="dir-depart" style={{ fontSize: 13, fontWeight: 600 }}>
-              <Clock3 size={13} style={{ display: 'inline', marginRight: 5 }} aria-hidden="true" />
+          <div className="travel-field-group">
+            <label htmlFor="dir-depart" className="travel-field-label">
+              <Clock3 size={14} style={{ color: 'var(--sg-gold)' }} aria-hidden="true" />
               {isVi ? 'Giờ xuất phát (GMT+7)' : 'Departure (GMT+7)'}
             </label>
             <input
               id="dir-depart"
+              className="travel-datetime-input"
               type="datetime-local"
               value={departureLocal}
               onChange={(e) => setDepartureLocal(e.target.value)}
-              style={{ padding: '9px 12px', borderRadius: 10, border: '1px solid var(--border-subtle)', background: 'var(--bg-deep)', color: 'var(--text-main)' }}
             />
           </div>
 
-          <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 12.5, cursor: 'pointer' }}>
+          <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 12.5, cursor: 'pointer', color: 'var(--sg-ink-secondary)' }}>
             <input type="checkbox" checked={requireWheelchair} onChange={(e) => setRequireWheelchair(e.target.checked)} />
-            <span>{isVi ? 'Ưu tiên lối vào xe lăn' : 'Require wheelchair-accessible entrance'}</span>
+            <span>{isVi ? 'Ưu tiên lối vào thân thiện xe lăn' : 'Require wheelchair-accessible entrance'}</span>
           </label>
 
-          <button type="submit" className="btn-primary-3d" disabled={loading || selectableModes.length === 0}>
-            <Route size={15} />
-            <span>{loading ? (isVi ? 'Đang tìm tuyến…' : 'Routing…') : (isVi ? 'Tìm đường' : 'Get route')}</span>
+          <button type="submit" className="place-action-btn-route" style={{ minHeight: 46, fontSize: 14 }} disabled={loading || selectableModes.length === 0}>
+            <Route size={16} />
+            <span>{loading ? (isVi ? 'Đang tìm lộ trình…' : 'Routing…') : (isVi ? 'Khám phá lộ trình' : 'Get route')}</span>
           </button>
 
           {error && (
-            <div role="alert" style={{ padding: 10, borderRadius: 10, border: '1px solid rgba(244,63,94,0.35)', background: 'rgba(244,63,94,0.08)', fontSize: 13 }}>
+            <div role="alert" style={{ padding: 12, borderRadius: 12, border: '1px solid rgba(244,63,94,0.35)', background: 'rgba(244,63,94,0.09)', fontSize: 13 }}>
               {error}
             </div>
           )}
 
-          <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: 12, display: 'grid', gap: 8 }}>
-            <strong style={{ fontSize: 13 }}>{isVi ? 'Công cụ nâng cao (M2-11 / M2-12 / M2-14)' : 'Corridor & Time Tools'}</strong>
-            <label htmlFor="dir-cand" style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-              {isVi ? 'Điểm chèn thử (Detour):' : 'Candidate stop (Detour):'}
+          <div style={{ borderTop: '1.5px dashed var(--sg-border-strong)', paddingTop: 14, display: 'grid', gap: 9 }}>
+            <strong style={{ fontSize: 13, color: 'var(--sg-ink)' }}>
+              {isVi ? 'Gợi ý điểm ghé ngang & Khung giờ đẹp' : 'Along-the-Way Stops & Departure Windows'}
+            </strong>
+            <label htmlFor="dir-cand" style={{ fontSize: 12, color: 'var(--sg-ink-muted)' }}>
+              {isVi ? 'Thử chèn thêm một điểm dừng:' : 'Test adding a stop (Detour):'}
             </label>
             <select
               id="dir-cand"
+              className="travel-select"
+              style={{ minHeight: 38, fontSize: 12.5 }}
               value={candidateId}
               onChange={(e) => setCandidateId(e.target.value)}
-              style={{ padding: '7px 10px', borderRadius: 8, border: '1px solid var(--border-subtle)', background: 'var(--bg-deep)', color: 'var(--text-main)', fontSize: 12.5 }}
             >
               {pois.map((p) => (
                 <option key={p.id} value={p.id}>{p.name}</option>
               ))}
             </select>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-              <button type="button" className="btn-secondary-3d" disabled={Boolean(toolBusy)} onClick={() => void runCorridor()} style={{ fontSize: 12, padding: '6px 10px' }}>
-                <Search size={13} /> {toolBusy === 'corridor' ? '…' : (isVi ? 'Tìm dọc tuyến' : 'Corridor')}
+              <button type="button" className="btn-secondary-3d" disabled={Boolean(toolBusy)} onClick={() => void runCorridor()} style={{ fontSize: 12, padding: '6px 11px', minHeight: 36 }}>
+                <Search size={13} /> {toolBusy === 'corridor' ? '…' : (isVi ? 'Điểm ghé dọc tuyến' : 'Corridor stops')}
               </button>
-              <button type="button" className="btn-secondary-3d" disabled={Boolean(toolBusy)} onClick={() => void runInsertion()} style={{ fontSize: 12, padding: '6px 10px' }}>
-                <Sparkles size={13} /> {toolBusy === 'insertion' ? '…' : (isVi ? 'Tính detour' : 'Detour cost')}
+              <button type="button" className="btn-secondary-3d" disabled={Boolean(toolBusy)} onClick={() => void runInsertion()} style={{ fontSize: 12, padding: '6px 11px', minHeight: 36 }}>
+                <Sparkles size={13} /> {toolBusy === 'insertion' ? '…' : (isVi ? 'Độ lệch thời gian' : 'Detour cost')}
               </button>
-              <button type="button" className="btn-secondary-3d" disabled={Boolean(toolBusy)} onClick={() => void runDepartureGrid()} style={{ fontSize: 12, padding: '6px 10px' }}>
-                <Compass size={13} /> {toolBusy === 'windows' ? '…' : (isVi ? 'Thử giờ đi' : 'Departures')}
+              <button type="button" className="btn-secondary-3d" disabled={Boolean(toolBusy)} onClick={() => void runDepartureGrid()} style={{ fontSize: 12, padding: '6px 11px', minHeight: 36 }}>
+                <Compass size={13} /> {toolBusy === 'windows' ? '…' : (isVi ? 'So sánh giờ đi' : 'Departures')}
               </button>
             </div>
           </div>
@@ -513,16 +552,15 @@ export function DirectionsPage() {
               destinationName: destPoi?.name,
               departureIso,
             })}
-            className="btn-secondary-3d"
-            style={{ justifyContent: 'center' }}
+            className="place-action-btn-secondary"
           >
-            <span>{isVi ? 'Đưa sang Bộ lập lịch trình' : 'Open in Planner'}</span>
+            <span>{isVi ? 'Đưa chặng này vào Bộ lập lịch trình' : 'Open in Trip Planner'}</span>
             <ArrowRight size={15} />
           </Link>
         </form>
 
-        <div style={{ display: 'grid', gap: 16 }}>
-          <div style={{ height: 460, borderRadius: 16, overflow: 'hidden', border: '1px solid var(--border-subtle)', background: 'var(--bg-surface)' }}>
+        <div style={{ display: 'grid', gap: 18 }}>
+          <div className="travel-map-card-3d">
             <MapContainer center={mapCenter} zoom={13} style={{ width: '100%', height: '100%' }}>
               <TileLayer
                 url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -545,68 +583,71 @@ export function DirectionsPage() {
                 </Marker>
               )}
               {routePositions.length >= 2 && (
-                <Polyline positions={routePositions} pathOptions={{ color: '#08705C', weight: 5, opacity: 0.9 }} />
+                <Polyline positions={routePositions} pathOptions={{ color: '#08705C', weight: 5, opacity: 0.92 }} />
               )}
             </MapContainer>
           </div>
 
           {routeData && (
-            <section style={{ padding: 20, borderRadius: 16, background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)', display: 'grid', gap: 12 }}>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', justifyContent: 'space-between' }}>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'baseline' }}>
-                  <strong style={{ fontSize: 22 }}>{formatDurationSeconds(routeData.duration_sec)}</strong>
-                  <span style={{ fontSize: 16, color: 'var(--text-secondary)' }}>{formatDistanceMeters(routeData.distance_m)}</span>
-                </div>
-                <span className="pilot-ward-pill">
-                  status: {routeData.status} · cache: {detailed.cache_status}
-                </span>
-              </div>
-
-              <div style={{ fontSize: 12.5, color: 'var(--text-muted)', display: 'flex', flexWrap: 'wrap', gap: 12 }}>
-                <span>Provider: <strong>{routeData.source}</strong></span>
-                <span>Network version: <code>{routeData.network_version || 'unknown'}</code></span>
-                <span>Realtime traffic: {routeData.is_realtime ? 'yes' : 'no'}</span>
-                {routeData.reason_code && <span>Reason: <code>{routeData.reason_code}</code></span>}
-              </div>
-
-              {(detailed.stale || warnings.length > 0) && (
-                <div role="status" style={{ display: 'flex', gap: 8, alignItems: 'flex-start', padding: 10, borderRadius: 10, background: 'rgba(245,158,11,0.12)', border: '1px solid rgba(245,158,11,0.35)', fontSize: 12.5 }}>
-                  <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 2 }} />
-                  <div>
-                    {detailed.stale && <div>{isVi ? 'Cảnh báo: phiên bản đồ thị cũ (stale), nên tính lại tuyến.' : 'Warning: stale network version.'}</div>}
-                    {warnings.map((w) => <div key={w}>{w}</div>)}
+            <TiltCard3D maxTilt={4} scale={1.006} elevation="postcard">
+              <section className="travel-boarding-ticket-3d">
+                <div className="travel-ticket-metrics">
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}>
+                    <strong className="travel-eta-big">{formatDurationSeconds(routeData.duration_sec)}</strong>
+                    <span className="travel-distance-pill">{formatDistanceMeters(routeData.distance_m)}</span>
                   </div>
+                  <span className="travel-pilot-pill">
+                    {routeData.status} · cache: {detailed.cache_status}
+                  </span>
                 </div>
-              )}
 
-              {detailed.eta_interval && (
-                <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
-                  ETA: {detailed.eta_interval.calibrated
-                    ? `P10 ${formatDurationSeconds(detailed.eta_interval.p10_sec)} · P50 ${formatDurationSeconds(detailed.eta_interval.p50_sec)} · P90 ${formatDurationSeconds(detailed.eta_interval.p90_sec)}`
-                    : detailed.eta_interval.note}
+                <div style={{ fontSize: 12.5, color: 'var(--sg-ink-muted)', display: 'flex', flexWrap: 'wrap', gap: 14 }}>
+                  <span>Provider: <strong style={{ color: 'var(--sg-ink)' }}>{routeData.source}</strong></span>
+                  <span>Network: <code>{routeData.network_version || 'unknown'}</code></span>
+                  <span>Realtime traffic: {routeData.is_realtime ? 'yes' : 'no'}</span>
+                  {routeData.reason_code && <span>Reason: <code>{routeData.reason_code}</code></span>}
                 </div>
-              )}
 
-              {Array.isArray(detailed.maneuvers) && detailed.maneuvers.length > 0 && (
-                <details>
-                  <summary style={{ cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
-                    {isVi ? `Hướng dẫn rẽ chi tiết (${detailed.maneuvers.length} bước)` : `Turn-by-turn steps (${detailed.maneuvers.length})`}
-                  </summary>
-                  <ol style={{ margin: '10px 0 0', paddingLeft: 20, fontSize: 12.5, display: 'grid', gap: 6 }}>
-                    {detailed.maneuvers.map((step: any, idx: number) => (
-                      <li key={idx}>
-                        {step.instruction} ({formatDistanceMeters(step.distance_m)}, {formatDurationSeconds(step.duration_sec)})
-                      </li>
-                    ))}
-                  </ol>
-                </details>
-              )}
-            </section>
+                {(detailed.stale || warnings.length > 0) && (
+                  <div role="status" style={{ display: 'flex', gap: 8, alignItems: 'flex-start', padding: 11, borderRadius: 12, background: 'rgba(245,158,11,0.12)', border: '1px solid rgba(245,158,11,0.35)', fontSize: 12.5 }}>
+                    <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 2 }} />
+                    <div>
+                      {detailed.stale && <div>{isVi ? 'Cảnh báo: phiên bản đồ thị cũ (stale), nên tính lại tuyến.' : 'Warning: stale network version.'}</div>}
+                      {warnings.map((w) => <div key={w}>{w}</div>)}
+                    </div>
+                  </div>
+                )}
+
+                {detailed.eta_interval && (
+                  <div style={{ fontSize: 12.5, color: 'var(--sg-ink-secondary)' }}>
+                    <strong>ETA:</strong>{' '}
+                    {detailed.eta_interval.calibrated
+                      ? `P10 ${formatDurationSeconds(detailed.eta_interval.p10_sec)} · P50 ${formatDurationSeconds(detailed.eta_interval.p50_sec)} · P90 ${formatDurationSeconds(detailed.eta_interval.p90_sec)}`
+                      : detailed.eta_interval.note}
+                  </div>
+                )}
+
+                {Array.isArray(detailed.maneuvers) && detailed.maneuvers.length > 0 && (
+                  <details>
+                    <summary style={{ cursor: 'pointer', fontSize: 13.5, fontWeight: 700, color: 'var(--sg-primary)' }}>
+                      {isVi ? `Chỉ dẫn rẽ từng chặng (${detailed.maneuvers.length} bước)` : `Turn-by-turn steps (${detailed.maneuvers.length})`}
+                    </summary>
+                    <ol style={{ margin: '10px 0 0', paddingLeft: 20, fontSize: 13, display: 'grid', gap: 6, color: 'var(--sg-ink-secondary)' }}>
+                      {detailed.maneuvers.map((step: any, idx: number) => (
+                        <li key={idx}>
+                          {step.instruction} <span style={{ color: 'var(--sg-ink-muted)' }}>({formatDistanceMeters(step.distance_m)}, {formatDurationSeconds(step.duration_sec)})</span>
+                        </li>
+                      ))}
+                    </ol>
+                  </details>
+                )}
+              </section>
+            </TiltCard3D>
           )}
 
           {contextSnap && (
-            <section style={{ padding: 14, borderRadius: 14, background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)', fontSize: 12.5, color: 'var(--text-secondary)' }}>
-              <strong>{isVi ? 'Ngữ cảnh tuyến:' : 'Context snapshot:'}</strong>{' '}
+            <section className="travel-info-card">
+              <strong style={{ color: 'var(--sg-ink)' }}>{isVi ? 'Thời tiết & Ngữ cảnh đường phố:' : 'Street Context Snapshot:'}</strong>{' '}
               Weather: <code>{contextSnap.status}</code>
               {contextSnap.weather?.temperature_c != null ? ` (${contextSnap.weather.temperature_c}°C)` : ''} ·
               Traffic: <code>{contextSnap.traffic?.status ?? 'unknown'}</code> (realtime: no) ·
@@ -615,20 +656,31 @@ export function DirectionsPage() {
           )}
 
           {corridorResult && (
-            <section style={{ padding: 16, borderRadius: 14, background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)', fontSize: 12.5 }}>
-              <strong>{isVi ? 'POI dọc tuyến (xếp theo detour thực):' : 'Corridor POIs (ranked by detour):'}</strong>
-              <div>Index: <code>{corridorResult.spatial_index_mode}</code> · Excluded: {corridorResult.excluded?.length ?? 0}</div>
-              <ul style={{ margin: '8px 0 0', paddingLeft: 18 }}>
+            <section className="travel-info-card">
+              <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+                <strong style={{ color: 'var(--sg-ink)' }}>
+                  {isVi ? 'Điểm ghé thú vị dọc hành trình (xếp theo độ lệch thực):' : 'Along-the-way stops (ranked by real detour):'}
+                </strong>
+                <span style={{ fontSize: 12, color: 'var(--sg-ink-muted)' }}>
+                  Index: <code>{corridorResult.spatial_index_mode}</code> · Excluded: {corridorResult.excluded?.length ?? 0}
+                </span>
+              </div>
+              <div className="travel-corridor-chips">
                 {(corridorResult.candidates ?? []).map((c: any) => (
-                  <li key={c.poi_id}>{c.name} — +{formatDurationSeconds(c.detour_duration_sec)} ({formatDistanceMeters(c.detour_distance_m)})</li>
+                  <Link key={c.poi_id} to={`/places/${encodeURIComponent(c.poi_id)}`} className="travel-corridor-item">
+                    <strong style={{ fontSize: 13.5 }}>{c.name}</strong>
+                    <span style={{ fontSize: 12, color: 'var(--sg-primary)', fontWeight: 700 }}>
+                      +{formatDurationSeconds(c.detour_duration_sec)} · {formatDistanceMeters(c.detour_distance_m)}
+                    </span>
+                  </Link>
                 ))}
-              </ul>
+              </div>
             </section>
           )}
 
           {insertionResult && (
-            <section style={{ padding: 16, borderRadius: 14, background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)', fontSize: 12.5 }}>
-              <strong>{isVi ? 'Chi phí chèn điểm:' : 'Insertion detour cost:'}</strong>{' '}
+            <section className="travel-info-card">
+              <strong style={{ color: 'var(--sg-ink)' }}>{isVi ? 'Độ lệch khi ghé thêm điểm:' : 'Detour insertion impact:'}</strong>{' '}
               Δtravel = <code>{formatDurationSeconds(insertionResult.delta_travel_sec)}</code> ·
               wait = <code>{formatDurationSeconds(insertionResult.wait_sec)}</code> ·
               total impact = <code>{formatDurationSeconds(insertionResult.total_impact_sec)}</code> ·
@@ -637,12 +689,12 @@ export function DirectionsPage() {
           )}
 
           {windowsResult && (
-            <section style={{ padding: 16, borderRadius: 14, background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)', fontSize: 12.5 }}>
-              <strong>{isVi ? 'Thử nghiệm khung giờ xuất phát (không bảo đảm):' : 'Departure window probe (not a guarantee):'}</strong>
-              <ul style={{ margin: '8px 0 0', paddingLeft: 18 }}>
+            <section className="travel-info-card">
+              <strong style={{ color: 'var(--sg-ink)' }}>{isVi ? 'So sánh khung giờ khởi hành (tham khảo):' : 'Departure window probe (not a guarantee):'}</strong>
+              <ul style={{ margin: '8px 0 0', paddingLeft: 18, display: 'grid', gap: 4 }}>
                 {(windowsResult.candidates ?? []).map((w: any) => (
                   <li key={w.departure_at}>
-                    {String(w.departure_at).slice(11, 16)} — {w.feasible ? formatDurationSeconds(w.total_travel_sec) : w.reason_code}
+                    <strong>{String(w.departure_at).slice(11, 16)}</strong> — {w.feasible ? formatDurationSeconds(w.total_travel_sec) : w.reason_code}
                   </li>
                 ))}
               </ul>

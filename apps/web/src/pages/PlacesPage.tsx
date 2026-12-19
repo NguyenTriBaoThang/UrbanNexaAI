@@ -19,6 +19,7 @@ import {
   MapPin as PlacePin,
 } from 'lucide-react'
 import { getPOIs } from '../api/client'
+import { TiltCard3D } from '../components/3d/TiltCard3D'
 import { useTranslation } from '../i18n'
 import type { POI } from '../types'
 
@@ -78,7 +79,8 @@ const inTab = (category: string, tabId: string) =>
 
 export function PlacesPage() {
   const { t } = useTranslation()
-  const catLabel = (slug: string) => t(`places.meta.${({ heritage: 'culture', local_life: 'tham-quan', accommodation: 'cho-o' } as Record<string, string>)[slug] ?? slug}`)
+  const catLabel = (slug: string) =>
+    t(`places.meta.${({ heritage: 'culture', local_life: 'tham-quan', accommodation: 'cho-o' } as Record<string, string>)[slug] ?? slug}`)
   const [places, setPlaces] = useState<POI[]>([])
   const [query, setQuery] = useState('')
   const [selectedCategory, setSelectedCategory] = useState('all')
@@ -90,7 +92,7 @@ export function PlacesPage() {
       .then(setPlaces)
       .catch(() => setError(t('places.loadError')))
       .finally(() => setLoading(false))
-  }, [])
+  }, [t])
 
   const filteredPlaces = useMemo(() => {
     let list = places
@@ -110,14 +112,15 @@ export function PlacesPage() {
 
   return (
     <div className="page-wrap places-page">
-      {/* Hero Header */}
-      <header className="places-page-header">
-        <div className="flex items-center gap-2 mb-2">
+      {/* Travel Atlas Banner Header */}
+      <header className="places-page-header places-atlas-banner">
+        <div className="flex items-center gap-2.5 flex-wrap mb-3">
           <span className="eyebrow-3d">
             <span className="eyebrow-dot" /> {t('places.eyebrow')}
           </span>
-          <span className="whitespace-nowrap text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2.5 py-0.5 rounded-full font-bold uppercase tracking-wider">
-            {t('places.pilot')}
+          <span className="travel-pilot-pill">
+            <Compass size={12} aria-hidden="true" />
+            <span>{t('places.pilot')}</span>
           </span>
         </div>
 
@@ -131,15 +134,15 @@ export function PlacesPage() {
         {/* Live Metrics Row */}
         <div className="places-stats-row">
           <div className="places-stat-pill">
-            <Building2 size={13} className="text-emerald-400" />
+            <Building2 size={14} style={{ color: 'var(--sg-primary)' }} />
             <span><strong>{places.length || 0}</strong> {t('places.statCatalog')}</span>
           </div>
           <div className="places-stat-pill">
-            <Compass size={13} className="text-cyan-400" />
+            <Compass size={14} style={{ color: 'var(--sg-accent)' }} />
             <span><strong>{places.filter((place) => place.details?.catalog_mode === 'hcmc_catalog_candidate').length}</strong> {t('places.statCandidates')}</span>
           </div>
           <div className="places-stat-pill">
-            <ShieldCheck size={13} className="text-amber-400" />
+            <ShieldCheck size={14} style={{ color: 'var(--sg-gold)' }} />
             <span>{t('places.statLicense')}</span>
           </div>
         </div>
@@ -184,7 +187,8 @@ export function PlacesPage() {
               type="button"
               onClick={() => setQuery('')}
               className="search-clear-btn"
-              title={t('places.searchClear')} aria-label={t('places.searchClear')}
+              title={t('places.searchClear')}
+              aria-label={t('places.searchClear')}
             >
               <X size={15} />
             </button>
@@ -201,11 +205,12 @@ export function PlacesPage() {
           {selectedCategory !== 'all' && ` · ${t(`places.cat.${selectedCategory}`)}`}
           {query && ` ${t('places.forKeyword', { query })}`}
         </span>
-        {query && (
+        {(query || selectedCategory !== 'all') && (
           <button
             type="button"
             onClick={() => { setQuery(''); setSelectedCategory('all') }}
-            className="text-xs text-emerald-400 hover:underline"
+            className="text-xs font-bold hover:underline"
+            style={{ color: 'var(--sg-primary)' }}
           >
             {t('places.reset')}
           </button>
@@ -235,95 +240,97 @@ export function PlacesPage() {
             const CategoryIcon = placeCategoryIcons[place.category as keyof typeof placeCategoryIcons] ?? PlacePin
 
             return (
-              <Link
-                className="place-card-elevated group"
-                data-category={place.category}
-                to={`/places/${encodeURIComponent(place.id)}`}
-                key={place.id}
-              >
-                <div className="place-card-photo-box" data-category={place.category} data-has-photo={photoUrl ? 'true' : 'false'}>
-                  {photoUrl ? (
-                    <img
-                      src={photoUrl}
-                      alt={place.name}
-                      loading="lazy"
-                      className="place-card-img"
-                      onError={(e) => {
-                        const img = e.currentTarget
-                        img.style.display = 'none'
-                        img.parentElement?.setAttribute('data-has-photo', 'false')
-                        const fallback = img.parentElement?.querySelector('.place-card-fallback') as HTMLElement
-                        if (fallback) fallback.style.display = 'flex'
-                      }}
-                    />
-                  ) : null}
+              <TiltCard3D key={place.id} maxTilt={6} scale={1.014} className="saigon-place-tilt-wrap">
+                <Link
+                  className="place-card-elevated group"
+                  data-category={place.category}
+                  to={`/places/${encodeURIComponent(place.id)}`}
+                  style={{ height: '100%' }}
+                >
+                  <div className="place-card-photo-box" data-category={place.category} data-has-photo={photoUrl ? 'true' : 'false'}>
+                    {photoUrl ? (
+                      <img
+                        src={photoUrl}
+                        alt={place.name}
+                        loading="lazy"
+                        className="place-card-img"
+                        onError={(e) => {
+                          const img = e.currentTarget
+                          img.style.display = 'none'
+                          img.parentElement?.setAttribute('data-has-photo', 'false')
+                          const fallback = img.parentElement?.querySelector('.place-card-fallback') as HTMLElement
+                          if (fallback) fallback.style.display = 'flex'
+                        }}
+                      />
+                    ) : null}
 
-                  <div
-                    className="place-card-fallback"
-                    style={{ display: photoUrl ? 'none' : 'flex' }}
-                  >
-                    <CategoryIcon size={30} strokeWidth={1.6} aria-hidden="true" />
-                    <span className="text-xs font-semibold text-slate-300">{catInfo.label}</span>
-                  </div>
+                    <div
+                      className="place-card-fallback"
+                      style={{ display: photoUrl ? 'none' : 'flex' }}
+                    >
+                      <CategoryIcon size={32} strokeWidth={1.6} aria-hidden="true" />
+                      <span className="text-xs font-bold">{catInfo.label}</span>
+                    </div>
 
-                  <div className="place-card-gradient-overlay" />
-                  {sourcePhoto && (
-                    <span className="card-photo-credit" title={`${sourcePhoto.attribution || sourcePhoto.credit_line || sourcePhoto.title} · ${sourcePhoto.license}`}>
-                      {sourcePhoto.attribution || sourcePhoto.credit_line || sourcePhoto.title} · {sourcePhoto.license}
-                    </span>
-                  )}
-
-                  {/* Top Badges */}
-                  <div className="place-card-top-badges">
-                    <span className="place-cat-pill">
-                      <CategoryIcon size={14} strokeWidth={1.8} aria-hidden="true" /> {catInfo.label}
-                    </span>
-                    <span className="place-action-circle">
-                      <ArrowUpRight size={14} />
-                    </span>
-                  </div>
-
-                  {/* Bottom Badges */}
-                  <div className="place-card-bottom-badges">
-                    <span className="place-district-pill">
-                      <MapPin size={11} /> {place.district || t('places.defaultDistrict')}
-                    </span>
-                    {place.verification_status === 'verified' && (
-                      <span className="place-verified-pill">
-                        <ShieldCheck size={11} /> {t('places.verified')}
+                    <div className="place-card-gradient-overlay" />
+                    {sourcePhoto && (
+                      <span className="card-photo-credit" title={`${sourcePhoto.attribution || sourcePhoto.credit_line || sourcePhoto.title} · ${sourcePhoto.license}`}>
+                        {sourcePhoto.attribution || sourcePhoto.credit_line || sourcePhoto.title} · {sourcePhoto.license}
                       </span>
                     )}
-                    {place.details?.catalog_mode === 'hcmc_catalog_candidate' && (
-                      <span className="place-verified-pill place-candidate-pill" title={t('places.candidateHint')}>
-                        {t('places.candidate')}
+
+                    {/* Top Badges */}
+                    <div className="place-card-top-badges travel-depth-z2">
+                      <span className="place-cat-pill">
+                        <CategoryIcon size={14} strokeWidth={1.8} aria-hidden="true" /> {catInfo.label}
                       </span>
-                    )}
+                      <span className="place-action-circle">
+                        <ArrowUpRight size={14} />
+                      </span>
+                    </div>
+
+                    {/* Bottom Badges */}
+                    <div className="place-card-bottom-badges travel-depth-z1">
+                      <span className="place-district-pill">
+                        <MapPin size={11} /> {place.district || t('places.defaultDistrict')}
+                      </span>
+                      {place.verification_status === 'verified' && (
+                        <span className="place-verified-pill">
+                          <ShieldCheck size={11} /> {t('places.verified')}
+                        </span>
+                      )}
+                      {place.details?.catalog_mode === 'hcmc_catalog_candidate' && (
+                        <span className="place-verified-pill place-candidate-pill" title={t('places.candidateHint')}>
+                          {t('places.candidate')}
+                        </span>
+                      )}
+                    </div>
                   </div>
-                </div>
 
-                <div className="place-card-body-content">
-                  <h3 className="place-card-title group-hover:text-emerald-400 transition-colors">
-                    {place.name}
-                  </h3>
+                  <div className="place-card-body-content travel-depth-z1">
+                    <h3 className="place-card-title transition-colors">
+                      {place.name}
+                    </h3>
 
-                  <p className="place-card-address">
-                    <MapPin size={12} className="place-address-icon shrink-0 text-emerald-400 mt-0.5" />
-                    <span>{place.address || t('places.defaultAddress')}</span>
-                  </p>
-
-                  {place.description && (
-                    <p className="place-card-desc">
-                      {humanizeDescription(place.description, catLabel, t('places.group'))}
+                    <p className="place-card-address">
+                      <MapPin size={12} className="place-address-icon shrink-0 mt-0.5" style={{ color: 'var(--sg-primary)' }} />
+                      <span>{place.address || t('places.defaultAddress')}</span>
                     </p>
-                  )}
 
-                  <div className="place-card-footer">
-                    <span className="place-card-cta">
-                      {t('places.viewDetail')} <ArrowUpRight size={13} />
-                    </span>
+                    {place.description && (
+                      <p className="place-card-desc">
+                        {humanizeDescription(place.description, catLabel, t('places.group'))}
+                      </p>
+                    )}
+
+                    <div className="place-card-footer">
+                      <span className="place-card-cta">
+                        {t('places.viewDetail')} <ArrowUpRight size={13} />
+                      </span>
+                    </div>
                   </div>
-                </div>
-              </Link>
+                </Link>
+              </TiltCard3D>
             )
           })}
         </div>

@@ -1,0 +1,1219 @@
+/* ========================================================================== */
+/* UrbanNexaAI — Saigon Editorial Travel & 3D Perspective Design System       */
+/* Cohesive across ALL routes in both Light (Saigon Paper) & Dark (Night)     */
+/* ========================================================================== */
+
+:root,
+:root[data-theme='dark'] {
+  --sg-bg: #0A1815;
+  --sg-bg-elevated: #0F221E;
+  --sg-surface: #122823;
+  --sg-surface-soft: #18342D;
+  --sg-header-bg: rgba(12, 27, 23, 0.88);
+  --sg-ink: #F5F2EA;
+  --sg-ink-secondary: #CFE0DB;
+  --sg-ink-muted: #93AFA7;
+  --sg-primary: #10A386;
+  --sg-primary-hover: #13BA99;
+  --sg-accent: #E78463;
+  --sg-accent-bg: rgba(231, 132, 99, 0.16);
+  --sg-gold: #F5B041;
+  --sg-border: rgba(245, 242, 234, 0.13);
+  --sg-border-strong: rgba(245, 242, 234, 0.25);
+  --sg-shadow-card: 0 18px 38px -18px rgba(0, 0, 0, 0.62);
+  --sg-shadow-card-hover: 0 28px 54px -18px rgba(0, 0, 0, 0.78), 0 0 24px -6px rgba(16, 163, 134, 0.2);
+
+  /* Harmonize legacy tokens in Dark Mode to match Tropical Saigon Night */
+  --bg-deep: #0A1815;
+  --bg-surface: #112621;
+  --bg-surface-elevated: #17332C;
+  --bg-card: rgba(18, 40, 35, 0.9);
+  --bg-card-hover: rgba(24, 52, 45, 0.96);
+  --border-subtle: rgba(245, 242, 234, 0.13);
+  --border-highlight: rgba(245, 242, 234, 0.22);
+  --text-main: #F5F2EA;
+  --text-secondary: #CFE0DB;
+  --text-muted: #93AFA7;
+}
+
+:root[data-theme='light'] {
+  --sg-bg: #FAF7F0;
+  --sg-bg-elevated: #FFFFFF;
+  --sg-surface: #FFFFFF;
+  --sg-surface-soft: #F3EFE4;
+  --sg-header-bg: rgba(250, 247, 240, 0.9);
+  --sg-ink: #173A33;
+  --sg-ink-secondary: #35544D;
+  --sg-ink-muted: #5C766F;
+  --sg-primary: #08705C;
+  --sg-primary-hover: #065949;
+  --sg-accent: #B95132;
+  --sg-accent-bg: rgba(185, 81, 50, 0.11);
+  --sg-gold: #C97A10;
+  --sg-border: rgba(23, 58, 51, 0.12);
+  --sg-border-strong: rgba(23, 58, 51, 0.24);
+  --sg-shadow-card: 0 14px 32px -18px rgba(23, 58, 51, 0.18);
+  --sg-shadow-card-hover: 0 26px 48px -18px rgba(23, 58, 51, 0.26), 0 8px 20px -10px rgba(185, 81, 50, 0.12);
+
+  /* Harmonize legacy tokens across ALL inner pages in Light Mode */
+  --bg-deep: #FAF7F0;
+  --bg-surface: #FFFFFF;
+  --bg-surface-elevated: #FFFFFF;
+  --bg-card: #FFFFFF;
+  --bg-card-hover: #FFFDF9;
+  --border-subtle: rgba(23, 58, 51, 0.12);
+  --border-highlight: rgba(23, 58, 51, 0.22);
+  --border-focus: rgba(8, 112, 92, 0.45);
+  --text-main: #173A33;
+  --text-strong: #173A33;
+  --text-secondary: #35544D;
+  --text-muted: #5C766F;
+  --text-dim: #5C766F;
+  --emerald: #08705C;
+  --emerald-glow: #065949;
+  --tx-emerald: #08705C;
+  --tx-amber: #B45309;
+  --tx-cyan: #0E7490;
+}
+
+/* Global travel paper / tropical night atmosphere across every route */
+body,
+.app-frame-3d {
+  background-color: var(--sg-bg) !important;
+  color: var(--sg-ink);
+  font-family: 'Be Vietnam Pro', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+:root[data-theme='light'] body {
+  background-image:
+    radial-gradient(circle at 12% 6%, rgba(8, 112, 92, 0.055) 0%, transparent 38%),
+    radial-gradient(circle at 88% 10%, rgba(185, 81, 50, 0.06) 0%, transparent 36%);
+}
+
+:root[data-theme='dark'] body {
+  background-image:
+    radial-gradient(circle at 14% 8%, rgba(16, 163, 134, 0.11) 0%, transparent 40%),
+    radial-gradient(circle at 86% 14%, rgba(231, 132, 99, 0.08) 0%, transparent 38%);
+}
+
+.app-frame-3d::before,
+.app-frame-3d::after {
+  display: none !important;
+}
+
+/* Consistent floating 3D glass navigation header on ALL pages & themes */
+.header-outer-sticky {
+  padding: 10px 0 8px;
+  background: linear-gradient(180deg, var(--sg-bg) 72%, transparent 100%);
+}
+
+.site-header-3d {
+  width: min(1320px, calc(100% - 32px));
+  border-radius: 16px;
+  background: var(--sg-header-bg);
+  border: 1px solid var(--sg-border);
+  box-shadow: 0 14px 32px -18px rgba(10, 28, 24, 0.28);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  transition: transform 200ms ease, box-shadow 200ms ease;
+}
+
+/* ========================================================================== */
+/* 1. Hardware-Accelerated 3D Tilt & Multi-Plane Parallax Primitives          */
+/* ========================================================================== */
+
+.tilt-card-3d {
+  position: relative;
+  transform-style: preserve-3d;
+  transform:
+    perspective(var(--tilt-perspective, 1100px))
+    rotateX(var(--rx, 0deg))
+    rotateY(var(--ry, 0deg))
+    scale3d(var(--tilt-scale, 1), var(--tilt-scale, 1), var(--tilt-scale, 1));
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 320ms ease;
+  will-change: transform;
+}
+
+.tilt-card-3d.is-tilting {
+  transition: transform 110ms ease-out, box-shadow 220ms ease;
+}
+
+.tilt-glare {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background: radial-gradient(
+    circle at var(--gx, 50%) var(--gy, 50%),
+    rgba(255, 252, 242, 0.72) 0%,
+    rgba(255, 252, 242, 0.16) 34%,
+    rgba(255, 252, 242, 0) 68%
+  );
+  opacity: var(--glare-opacity, 0);
+  transition: opacity 260ms ease;
+  z-index: 12;
+  mix-blend-mode: soft-light;
+}
+
+.travel-depth-z1 {
+  transform: translateZ(16px);
+  transform-style: preserve-3d;
+}
+
+.travel-depth-z2 {
+  transform: translateZ(28px);
+  transform-style: preserve-3d;
+}
+
+.travel-depth-z3 {
+  transform: translateZ(42px);
+  transform-style: preserve-3d;
+}
+
+@keyframes compassSlowSpin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+@keyframes ringOrbit3D {
+  0% { transform: rotateX(64deg) rotateY(-12deg) rotateZ(0deg); }
+  100% { transform: rotateX(64deg) rotateY(-12deg) rotateZ(360deg); }
+}
+
+@keyframes gentleFloat3D {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -7px, 0); }
+}
+
+.compass-spin-slow {
+  animation: compassSlowSpin 22s linear infinite;
+}
+
+/* ========================================================================== */
+/* 2. Homepage 3D Sunset Hero & Floating Postcard Deck                        */
+/* ========================================================================== */
+
+.saigon-hero {
+  min-height: 550px;
+  border-radius: 22px;
+  justify-content: space-between;
+  gap: 28px;
+  border: 1px solid rgba(250, 247, 240, 0.18);
+  box-shadow:
+    0 28px 60px -24px rgba(14, 38, 32, 0.45),
+    0 8px 20px -12px rgba(185, 81, 50, 0.2);
+}
+
+.saigon-hero-photo {
+  transition: transform 900ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.saigon-hero:hover .saigon-hero-photo {
+  transform: scale(1.028);
+}
+
+.saigon-hero-atmosphere {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 82% 24%, rgba(245, 176, 65, 0.24) 0%, transparent 42%),
+    linear-gradient(180deg, rgba(9, 25, 21, 0.12) 0%, rgba(9, 25, 21, 0.44) 100%);
+  pointer-events: none;
+}
+
+.saigon-hero .hero-ai-prompt-bar {
+  transition: transform 220ms ease, box-shadow 220ms ease;
+}
+
+.saigon-hero .hero-ai-prompt-bar:focus-within {
+  transform: translateY(-2px);
+  box-shadow: 0 22px 44px -12px rgba(6, 20, 17, 0.52), 0 0 0 3px rgba(250, 247, 240, 0.35);
+}
+
+/* Right-side 3D Saigon Postcard & Compass Stage (Desktop >= 1060px) */
+.hero-3d-deck-stage {
+  position: relative;
+  z-index: 3;
+  width: 316px;
+  flex-shrink: 0;
+  margin-right: 44px;
+  perspective: 1300px;
+  animation: gentleFloat3D 6.5s ease-in-out infinite;
+}
+
+.hero-3d-compass-halo {
+  position: absolute;
+  inset: -34px -28px;
+  pointer-events: none;
+  transform-style: preserve-3d;
+}
+
+.hero-3d-compass-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1px dashed rgba(250, 247, 240, 0.28);
+}
+
+.hero-3d-compass-ring.ring-outer {
+  animation: ringOrbit3D 26s linear infinite;
+}
+
+.hero-3d-compass-ring.ring-inner {
+  inset: 28px;
+  border-style: solid;
+  border-color: rgba(245, 176, 65, 0.28);
+  animation: ringOrbit3D 18s linear infinite reverse;
+}
+
+.hero-3d-back-postcard {
+  position: absolute;
+  inset: 8px -10px -8px 14px;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 2px solid rgba(250, 247, 240, 0.45);
+  background: #173A33;
+  transform: rotate(5.5deg) translate3d(10px, -6px, -28px);
+  box-shadow: 0 22px 44px -16px rgba(0, 0, 0, 0.55);
+  cursor: pointer;
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.hero-3d-deck-stage:hover .hero-3d-back-postcard {
+  transform: rotate(8deg) translate3d(18px, -10px, -32px);
+}
+
+.hero-3d-back-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.72;
+}
+
+.hero-3d-back-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(16, 40, 34, 0.25), rgba(16, 40, 34, 0.75));
+}
+
+.hero-3d-front-postcard {
+  border-radius: 18px;
+  background: rgba(250, 247, 240, 0.96);
+  color: #173A33;
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  padding: 10px 10px 14px;
+  box-shadow:
+    0 28px 56px -18px rgba(5, 18, 15, 0.65),
+    0 2px 0 0 rgba(255, 255, 255, 0.75) inset;
+}
+
+.hero-3d-floating-compass {
+  position: absolute;
+  top: -13px;
+  right: 14px;
+  z-index: 8;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: #173A33;
+  color: #FAF7F0;
+  border: 1px solid rgba(245, 176, 65, 0.55);
+  box-shadow: 0 10px 22px -6px rgba(9, 25, 21, 0.55);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.hero-3d-floating-compass svg {
+  color: #F5B041;
+}
+
+.hero-3d-postcard-media {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10.5;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #19352E;
+}
+
+.hero-3d-postcard-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 420ms ease;
+}
+
+.hero-3d-front-postcard:hover .hero-3d-postcard-img {
+  transform: scale(1.06);
+}
+
+.hero-3d-postcard-vignette {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(13, 33, 28, 0.05) 45%, rgba(13, 33, 28, 0.62) 100%);
+  pointer-events: none;
+}
+
+.hero-3d-postcard-stamp {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(250, 247, 240, 0.92);
+  color: #B95132;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.25);
+}
+
+.hero-3d-postcard-body {
+  padding: 12px 6px 0;
+}
+
+.hero-3d-postcard-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 5px;
+}
+
+.hero-3d-postcard-code {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: #5C766F;
+  text-transform: uppercase;
+}
+
+.hero-3d-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.hero-3d-dot {
+  width: 7px;
+  height: 7px;
+  padding: 0;
+  border-radius: 999px;
+  border: 0;
+  background: rgba(23, 58, 51, 0.22);
+  cursor: pointer;
+  transition: width 180ms ease, background-color 180ms ease;
+}
+
+.hero-3d-dot.active {
+  width: 18px;
+  background: #08705C;
+}
+
+.hero-3d-postcard-title-link {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  text-decoration: none;
+  color: #173A33;
+}
+
+.hero-3d-postcard-title {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 800;
+  line-height: 1.3;
+  color: #173A33;
+}
+
+.hero-3d-postcard-title-link:hover .hero-3d-postcard-title {
+  color: #08705C;
+}
+
+.hero-3d-postcard-go {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: rgba(8, 112, 92, 0.12);
+  color: #08705C;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  transition: background-color 160ms ease, color 160ms ease, transform 160ms ease;
+}
+
+.hero-3d-postcard-title-link:hover .hero-3d-postcard-go {
+  background: #08705C;
+  color: #FFFFFF;
+  transform: translate(1px, -1px);
+}
+
+.hero-3d-postcard-area {
+  margin: 4px 0 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #5C766F;
+}
+
+.hero-3d-postcard-area svg {
+  color: #08705C;
+}
+
+.hero-3d-ticket-divider {
+  margin: 11px 0 10px;
+  border-top: 1.5px dashed rgba(23, 58, 51, 0.18);
+  position: relative;
+}
+
+.hero-3d-quick-links {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+
+.hero-3d-mini-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: rgba(8, 112, 92, 0.1);
+  color: #08705C;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+
+.hero-3d-mini-pill:hover {
+  background: #08705C;
+  color: #FFFFFF;
+}
+
+.hero-3d-mini-pill.accent {
+  background: rgba(185, 81, 50, 0.12);
+  color: #B95132;
+}
+
+.hero-3d-mini-pill.accent:hover {
+  background: #B95132;
+  color: #FFFFFF;
+}
+
+@media (max-width: 1080px) {
+  .hero-3d-deck-stage {
+    display: none;
+  }
+}
+
+/* ========================================================================== */
+/* 3. Curated 3D Travel Moods / Trails Strip ("Hành trình theo cảm hứng")     */
+/* ========================================================================== */
+
+.saigon-trails-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.saigon-trail-tilt {
+  border-radius: 18px;
+  height: 100%;
+}
+
+.saigon-trail-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 256px;
+  padding: 18px;
+  border-radius: 18px;
+  overflow: hidden;
+  text-decoration: none;
+  color: #FAF7F0;
+  background: #173A33;
+  border: 1px solid var(--sg-border-strong);
+  box-shadow: var(--sg-shadow-card);
+  isolation: isolate;
+}
+
+.saigon-trail-photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: -2;
+  transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.saigon-trail-card:hover .saigon-trail-photo {
+  transform: scale(1.07);
+}
+
+.saigon-trail-shade {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    180deg,
+    rgba(11, 29, 24, 0.28) 0%,
+    rgba(11, 29, 24, 0.56) 46%,
+    rgba(11, 29, 24, 0.92) 100%
+  );
+}
+
+.saigon-trail-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.saigon-trail-icon-orb {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: rgba(250, 247, 240, 0.18);
+  border: 1px solid rgba(250, 247, 240, 0.32);
+  backdrop-filter: blur(10px);
+  display: grid;
+  place-items: center;
+  color: #FAF7F0;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.24);
+}
+
+.saigon-trail-stamp {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(9, 25, 21, 0.55);
+  border: 1px solid rgba(250, 247, 240, 0.24);
+  backdrop-filter: blur(8px);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #F5E9D4;
+}
+
+.saigon-trail-bottom {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.saigon-trail-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.28;
+  color: #FAF7F0;
+}
+
+.saigon-trail-desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: rgba(250, 247, 240, 0.85);
+}
+
+.saigon-trail-cta {
+  margin-top: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #9BF0D9;
+}
+
+@media (max-width: 1080px) {
+  .saigon-trails-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .saigon-trails-grid {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .saigon-trail-card {
+    min-height: 210px;
+  }
+}
+
+/* ========================================================================== */
+/* 4. 3D Postcard Upgrades for "Một vòng Sài Gòn" & Map 3D Viewport           */
+/* ========================================================================== */
+
+.saigon-place-tilt-wrap {
+  border-radius: 16px;
+  height: 100%;
+}
+
+.saigon-place-card {
+  height: 100%;
+  border-radius: 16px;
+  position: relative;
+}
+
+.saigon-place-stamp-pill {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(250, 247, 240, 0.92);
+  color: #173A33;
+  border: 1px solid rgba(23, 58, 51, 0.12);
+  backdrop-filter: blur(8px);
+  font-size: 11.5px;
+  font-weight: 700;
+  box-shadow: 0 8px 18px -6px rgba(10, 28, 24, 0.35);
+}
+
+.saigon-place-open-orb {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 3;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: rgba(23, 58, 51, 0.72);
+  color: #FAF7F0;
+  backdrop-filter: blur(6px);
+  display: grid;
+  place-items: center;
+  transition: background-color 180ms ease, transform 180ms ease;
+}
+
+.saigon-place-card:hover .saigon-place-open-orb {
+  background: #08705C;
+  transform: translate(2px, -2px);
+}
+
+.saigon-map-deck-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 16px 16px 0 0;
+  background: var(--sg-surface);
+  border: 1px solid var(--sg-border-strong);
+  border-bottom: 0;
+}
+
+.saigon-map-deck-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.saigon-map-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(8, 112, 92, 0.1);
+  color: var(--sg-primary);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.saigon-map-badge.clay {
+  background: var(--sg-accent-bg);
+  color: var(--sg-accent);
+}
+
+.saigon-map-frame.with-deck {
+  border-radius: 0 0 18px 18px;
+  box-shadow: var(--sg-shadow-card-hover);
+}
+
+/* ========================================================================== */
+/* 5. Saigon Destination Atlas (`/places`) & Place Detail Boarding Ticket     */
+/* ========================================================================== */
+
+.places-atlas-banner {
+  position: relative;
+  padding: 28px 30px;
+  margin-bottom: 24px;
+  border-radius: 20px;
+  background: linear-gradient(135deg, var(--sg-surface) 0%, var(--sg-surface-soft) 100%);
+  border: 1px solid var(--sg-border-strong);
+  box-shadow: var(--sg-shadow-card);
+  overflow: hidden;
+}
+
+.places-atlas-banner::after {
+  content: '';
+  position: absolute;
+  right: -40px;
+  top: -40px;
+  width: 220px;
+  height: 220px;
+  border-radius: 50%;
+  border: 1px dashed var(--sg-border-strong);
+  opacity: 0.65;
+  pointer-events: none;
+}
+
+.travel-pilot-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: var(--sg-accent-bg);
+  color: var(--sg-accent);
+  border: 1px solid rgba(185, 81, 50, 0.25);
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+:root[data-theme='light'] .places-stat-pill {
+  background: var(--sg-surface);
+  border: 1px solid var(--sg-border);
+  color: var(--sg-ink);
+  box-shadow: 0 4px 12px -6px rgba(23, 58, 51, 0.12);
+}
+
+:root[data-theme='light'] .places-controls-bar {
+  background: var(--sg-surface);
+  border: 1px solid var(--sg-border);
+  box-shadow: var(--sg-shadow-card);
+}
+
+:root[data-theme='light'] .places-cat-btn {
+  background: var(--sg-surface-soft);
+  color: var(--sg-ink-secondary);
+  border-color: var(--sg-border);
+}
+
+:root[data-theme='light'] .places-cat-btn:hover {
+  background: rgba(8, 112, 92, 0.08);
+  color: var(--sg-ink);
+}
+
+:root[data-theme='light'] .places-cat-btn.active {
+  background: var(--sg-primary);
+  color: #FFFFFF;
+  border-color: var(--sg-primary);
+}
+
+:root[data-theme='light'] .places-cat-btn.active .cat-count-badge {
+  background: rgba(255, 255, 255, 0.22);
+  color: #FFFFFF;
+}
+
+/* Fix Light Mode place card fallback & card contrast */
+:root[data-theme='light'] .place-card-elevated {
+  background: var(--sg-surface);
+  border: 1px solid var(--sg-border);
+  box-shadow: var(--sg-shadow-card);
+}
+
+:root[data-theme='light'] .place-card-elevated:hover {
+  border-color: var(--sg-border-strong);
+  box-shadow: var(--sg-shadow-card-hover);
+}
+
+:root[data-theme='light'] .place-card-photo-box[data-has-photo='false'],
+:root[data-theme='light'] .place-card-fallback {
+  background: linear-gradient(140deg, #EFE9DA 0%, #E3DEC9 100%) !important;
+  color: #173A33 !important;
+}
+
+:root[data-theme='light'] .place-card-fallback span {
+  color: #35544D !important;
+}
+
+:root[data-theme='light'] .place-card-title {
+  color: var(--sg-ink) !important;
+}
+
+:root[data-theme='light'] .place-card-elevated:hover .place-card-title {
+  color: var(--sg-primary) !important;
+}
+
+:root[data-theme='light'] .place-card-address,
+:root[data-theme='light'] .place-card-desc {
+  color: var(--sg-ink-secondary) !important;
+}
+
+/* PlaceDetailPage Light & Dark Travel Boarding Pass Polish */
+.place-ticket-sidebar {
+  position: relative;
+  border-radius: 20px !important;
+  background: var(--sg-surface) !important;
+  border: 1px solid var(--sg-border-strong) !important;
+  box-shadow: var(--sg-shadow-card) !important;
+  color: var(--sg-ink) !important;
+}
+
+.place-ticket-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 14px;
+  margin-bottom: 16px;
+  border-bottom: 1.5px dashed var(--sg-border-strong);
+}
+
+.place-ticket-code {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--sg-accent-bg);
+  color: var(--sg-accent);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+:root[data-theme='light'] .place-detail-breadcrumb {
+  color: var(--sg-ink-muted) !important;
+}
+
+:root[data-theme='light'] .place-detail-breadcrumb-current {
+  color: var(--sg-ink) !important;
+}
+
+:root[data-theme='light'] .place-back-pill {
+  background: var(--sg-surface);
+  color: var(--sg-ink);
+  border: 1px solid var(--sg-border-strong);
+}
+
+:root[data-theme='light'] .place-detail-card {
+  background: var(--sg-surface) !important;
+  border: 1px solid var(--sg-border) !important;
+  box-shadow: var(--sg-shadow-card) !important;
+  color: var(--sg-ink) !important;
+}
+
+:root[data-theme='light'] .place-sidebar-card h3,
+:root[data-theme='light'] .place-sidebar-card p,
+:root[data-theme='light'] .place-detail-card .text-slate-200,
+:root[data-theme='light'] .place-detail-card .text-slate-300,
+:root[data-theme='light'] .place-sidebar-card .text-slate-200,
+:root[data-theme='light'] .place-sidebar-card .text-slate-300 {
+  color: var(--sg-ink) !important;
+}
+
+:root[data-theme='light'] .place-sidebar-card .text-slate-400,
+:root[data-theme='light'] .place-detail-card .text-slate-400 {
+  color: var(--sg-ink-muted) !important;
+}
+
+:root[data-theme='light'] .place-sidebar-card .border-slate-800 {
+  border-color: var(--sg-border) !important;
+}
+
+.place-action-btn-route {
+  width: 100%;
+  min-height: 42px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--sg-primary);
+  color: #FFFFFF !important;
+  font-size: 13px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-decoration: none;
+  border: 0;
+  cursor: pointer;
+  box-shadow: 0 10px 22px -10px rgba(8, 112, 92, 0.55);
+  transition: background-color 160ms ease, transform 160ms ease;
+}
+
+.place-action-btn-route:hover {
+  background: var(--sg-primary-hover);
+  transform: translateY(-1px);
+}
+
+.place-action-btn-secondary {
+  width: 100%;
+  min-height: 40px;
+  padding: 9px 14px;
+  border-radius: 12px;
+  background: var(--sg-surface-soft);
+  color: var(--sg-ink) !important;
+  border: 1px solid var(--sg-border-strong);
+  font-size: 12.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+
+.place-action-btn-secondary:hover {
+  background: rgba(8, 112, 92, 0.1);
+  border-color: var(--sg-primary);
+  color: var(--sg-primary) !important;
+}
+
+/* ========================================================================== */
+/* 6. 3D Travel Route & Detour Studio (`/directions`)                         */
+/* ========================================================================== */
+
+.travel-route-studio {
+  padding-top: 20px;
+  padding-bottom: 72px;
+}
+
+.travel-route-banner {
+  position: relative;
+  padding: 26px 30px;
+  margin-bottom: 24px;
+  border-radius: 20px;
+  background: linear-gradient(135deg, var(--sg-surface) 0%, var(--sg-surface-soft) 100%);
+  border: 1px solid var(--sg-border-strong);
+  box-shadow: var(--sg-shadow-card);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.travel-route-studio-grid {
+  display: grid;
+  grid-template-columns: minmax(310px, 400px) minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+
+@media (max-width: 960px) {
+  .travel-route-studio-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.travel-route-panel {
+  padding: 22px;
+  border-radius: 20px;
+  background: var(--sg-surface);
+  border: 1px solid var(--sg-border-strong);
+  box-shadow: var(--sg-shadow-card);
+  display: grid;
+  gap: 15px;
+}
+
+.travel-field-group {
+  display: grid;
+  gap: 6px;
+}
+
+.travel-field-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--sg-ink);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.travel-select,
+.travel-datetime-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--sg-border-strong);
+  background: var(--sg-bg);
+  color: var(--sg-ink);
+  font-size: 13.5px;
+  font-weight: 500;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.travel-select:focus,
+.travel-datetime-input:focus {
+  outline: none;
+  border-color: var(--sg-primary);
+  box-shadow: 0 0 0 3px rgba(8, 112, 92, 0.16);
+}
+
+.travel-gps-box {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(8, 112, 92, 0.07);
+  border: 1px solid rgba(8, 112, 92, 0.2);
+}
+
+.travel-mode-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.travel-mode-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 10px 8px;
+  border-radius: 12px;
+  border: 1px solid var(--sg-border-strong);
+  background: var(--sg-bg);
+  color: var(--sg-ink-secondary);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 160ms ease;
+}
+
+.travel-mode-btn:hover:not(:disabled) {
+  border-color: var(--sg-primary);
+  color: var(--sg-primary);
+  transform: translateY(-1px);
+}
+
+.travel-mode-btn.active {
+  background: var(--sg-primary);
+  border-color: var(--sg-primary);
+  color: #FFFFFF;
+  box-shadow: 0 10px 20px -10px rgba(8, 112, 92, 0.6);
+}
+
+.travel-mode-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.travel-map-card-3d {
+  height: 470px;
+  border-radius: 20px;
+  overflow: hidden;
+  border: 1px solid var(--sg-border-strong);
+  box-shadow: var(--sg-shadow-card-hover);
+  background: var(--sg-surface-soft);
+}
+
+.travel-boarding-ticket-3d {
+  padding: 22px;
+  border-radius: 20px;
+  background: var(--sg-surface);
+  border: 1px solid var(--sg-border-strong);
+  box-shadow: var(--sg-shadow-card);
+  display: grid;
+  gap: 14px;
+}
+
+.travel-ticket-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding-bottom: 14px;
+  border-bottom: 1.5px dashed var(--sg-border-strong);
+}
+
+.travel-eta-big {
+  font-size: clamp(1.6rem, 2.5vw, 2.1rem);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: var(--sg-primary);
+}
+
+.travel-distance-pill {
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--sg-surface-soft);
+  border: 1px solid var(--sg-border);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--sg-ink);
+}
+
+.travel-info-card {
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: var(--sg-surface);
+  border: 1px solid var(--sg-border);
+  box-shadow: var(--sg-shadow-card);
+  font-size: 13px;
+  color: var(--sg-ink-secondary);
+}
+
+.travel-corridor-chips {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.travel-corridor-item {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--sg-bg);
+  border: 1px solid var(--sg-border);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  text-decoration: none;
+  color: var(--sg-ink);
+  transition: border-color 160ms ease, transform 160ms ease;
+}
+
+.travel-corridor-item:hover {
+  border-color: var(--sg-primary);
+  transform: translateY(-2px);
+}
+
+/* ========================================================================== */
+/* 7. Reduced Motion Accessibility Guarantee                                  */
+/* ========================================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  .tilt-card-3d,
+  .hero-3d-deck-stage,
+  .hero-3d-compass-ring,
+  .compass-spin-slow,
+  .saigon-hero-photo,
+  .saigon-trail-photo,
+  .saigon-place-img {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+
+  .tilt-glare {
+    display: none !important;
+  }
+}

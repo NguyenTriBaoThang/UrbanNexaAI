@@ -1,7 +1,19 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { ArrowRight, Compass, MapPin, Sparkles } from 'lucide-react'
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Coffee,
+  Compass,
+  Landmark,
+  Layers,
+  MapPin,
+  Navigation,
+  Sparkles,
+} from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { getPOIs } from '../api/client'
+import { TiltCard3D } from '../components/3d/TiltCard3D'
+import { TravelHeroDeck3D, type HeroPostcardStop } from '../components/3d/TravelHeroDeck3D'
 import { HomeContentSections } from '../components/content/HomeContentSections'
 import { MapGL3DHero } from '../components/map/MapGL3DHero'
 import { useTranslation } from '../i18n'
@@ -97,9 +109,7 @@ export function HomePage() {
 
   const [promptDraft, setPromptDraft] = useState('')
   const [heroSrc, setHeroSrc] = useState(HERO_PRIMARY_IMAGE)
-  const [places, setPlaces] = useState<HomePlaceItem[]>(
-    CATALOG_SEED_PLACES
-  )
+  const [places, setPlaces] = useState<HomePlaceItem[]>(CATALOG_SEED_PLACES)
 
   useEffect(() => {
     let active = true
@@ -121,7 +131,10 @@ export function HomePage() {
       const photo = getVerifiedPlacePhoto(place)
       return Boolean(photo && photo.startsWith('/images/places/'))
     })
-    const pool = withRealLocalPhoto.length >= 6 ? withRealLocalPhoto : places.filter((p) => Boolean(getVerifiedPlacePhoto(p)))
+    const pool =
+      withRealLocalPhoto.length >= 6
+        ? withRealLocalPhoto
+        : places.filter((p) => Boolean(getVerifiedPlacePhoto(p)))
 
     const byId = new Map(pool.map((place) => [place.id, place]))
     const picked: typeof pool = []
@@ -145,6 +158,68 @@ export function HomePage() {
     return translated === key ? slug : translated
   }
 
+  const heroPostcardStops = useMemo<HeroPostcardStop[]>(() => {
+    return featuredPlaces.slice(0, 3).map((place, idx) => ({
+      id: place.id,
+      name: place.name,
+      area: place.district || place.address || (isVi ? 'Trung tâm Sài Gòn' : 'Central Saigon'),
+      photoUrl: getVerifiedPlacePhoto(place) || CATALOG_SEED_PLACES[idx]?.image_urls?.[0] || HERO_SECONDARY_IMAGE,
+      tagVi: categoryLabel(place.category),
+      tagEn: categoryLabel(place.category),
+    }))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [featuredPlaces, isVi])
+
+  const curatedTrails = useMemo(
+    () => [
+      {
+        code: 'SGN · 01',
+        to: '/places',
+        photo: '/images/places/district1/way_39514793.jpg',
+        Icon: Landmark,
+        title: isVi ? 'Di sản & Kiến trúc' : 'Heritage & Architecture',
+        desc: isVi
+          ? 'Dạo bước qua Bưu điện Trung tâm, Nhà thờ Đức Bà và những dinh thự trăm năm.'
+          : 'Stroll past the Central Post Office, Notre-Dame, and century-old landmarks.',
+        cta: isVi ? 'Mở cẩm nang địa điểm' : 'Browse landmarks',
+      },
+      {
+        code: 'SGN · 02',
+        to: '/explore?intent=food',
+        photo: '/images/places/district1/way_39514795.jpg',
+        Icon: Coffee,
+        title: isVi ? 'Cà phê Hẻm & Ẩm thực' : 'Alley Cafés & Street Food',
+        desc: isVi
+          ? 'Khám phá góc cà phê vợt, chợ truyền thống và hương vị bản địa đúng khung giờ.'
+          : 'Uncover hidden courtyard cafés, bustling markets, and local flavors by time slot.',
+        cta: isVi ? 'Khám phá trải nghiệm' : 'Explore flavors',
+      },
+      {
+        code: 'SGN · 03',
+        to: '/map-3d',
+        photo: '/images/places/district1/way_472074784.jpg',
+        Icon: Layers,
+        title: isVi ? 'Không gian Đô thị 3D' : '3D Skyline & Riverfront',
+        desc: isVi
+          ? 'Xoay góc nhìn 3D ven sông Bạch Đằng, quan sát khối công trình và các trạm dừng.'
+          : 'Tilt and orbit Saigon’s 3D riverfront skyline and landmark extrusions.',
+        cta: isVi ? 'Trải nghiệm Bản đồ 3D' : 'Launch 3D Map',
+      },
+      {
+        code: 'SGN · 04',
+        to: '/directions',
+        photo: '/images/places/district1/way_39598493.jpg',
+        Icon: Navigation,
+        title: isVi ? 'Lộ trình & Ghé Ngang' : 'Smart Routes & Detours',
+        desc: isVi
+          ? 'Tìm đường theo mạng giao thông thật và gợi ý điểm ghé thú vị dọc hành trình.'
+          : 'Get real street-network directions and discover low-detour stops along your way.',
+        cta: isVi ? 'Mở Studio tìm đường' : 'Plan route',
+      },
+    ],
+    [isVi]
+  )
+
   const handlePromptSubmit = (event: FormEvent) => {
     event.preventDefault()
     const trimmed = promptDraft.trim()
@@ -163,7 +238,7 @@ export function HomePage() {
 
   return (
     <div className="saigon-home">
-      {/* 1. Wide Saigon Riverside Sunset Hero */}
+      {/* 1. Wide Saigon Riverside Sunset Hero + 3D Floating Postcard Deck */}
       <section className="saigon-hero" aria-labelledby="saigon-hero-heading">
         <img
           src={heroSrc}
@@ -174,12 +249,13 @@ export function HomePage() {
             setHeroSrc((prev) => (prev === HERO_PRIMARY_IMAGE ? HERO_SECONDARY_IMAGE : HERO_FALLBACK_IMAGE))
           }}
         />
+        <div className="saigon-hero-atmosphere" />
         <div className="saigon-hero-gradient" />
 
         <div className="saigon-hero-content">
           <span className="saigon-hero-kicker">
             <Compass size={14} aria-hidden="true" />
-            <span>{isVi ? 'Cẩm nang khám phá Sài Gòn' : 'Saigon City Guide'}</span>
+            <span>{isVi ? 'Cẩm nang khám phá Sài Gòn · 3D Edition' : 'Saigon City Guide · 3D Edition'}</span>
           </span>
 
           <h1 id="saigon-hero-heading" className="saigon-hero-title">
@@ -224,9 +300,61 @@ export function HomePage() {
             ))}
           </div>
         </div>
+
+        {/* Interactive 3D Saigon Postcard & Gyroscope Compass Deck (Desktop) */}
+        <TravelHeroDeck3D isVi={isVi} stops={heroPostcardStops} />
       </section>
 
-      {/* 2. Place Discovery: "Một vòng Sài Gòn" */}
+      {/* 2. Curated 3D Travel Moods & Trails */}
+      <section className="saigon-section" aria-labelledby="saigon-trails-heading">
+        <div className="saigon-section-head">
+          <div>
+            <span className="saigon-eyebrow">
+              {isVi ? 'Chủ đề du ngoạn 3D' : '3D Travel Trails'}
+            </span>
+            <h2 id="saigon-trails-heading" className="saigon-section-title">
+              {isVi ? 'Hành trình theo cảm hứng' : 'Curated Saigon Trails'}
+            </h2>
+          </div>
+
+          <Link to="/planner" className="saigon-section-link">
+            <span>{isVi ? 'Tự thiết kế lịch trình' : 'Build custom trip'}</span>
+            <ArrowRight size={16} aria-hidden="true" />
+          </Link>
+        </div>
+
+        <div className="saigon-trails-grid">
+          {curatedTrails.map((trail) => {
+            const Icon = trail.Icon
+            return (
+              <TiltCard3D key={trail.code} maxTilt={8} scale={1.02} className="saigon-trail-tilt">
+                <Link to={trail.to} className="saigon-trail-card">
+                  <img src={trail.photo} alt={trail.title} loading="lazy" className="saigon-trail-photo" />
+                  <div className="saigon-trail-shade" />
+
+                  <div className="saigon-trail-top travel-depth-z2">
+                    <span className="saigon-trail-icon-orb" aria-hidden="true">
+                      <Icon size={19} strokeWidth={2} />
+                    </span>
+                    <span className="saigon-trail-stamp">{trail.code}</span>
+                  </div>
+
+                  <div className="saigon-trail-bottom travel-depth-z1">
+                    <h3 className="saigon-trail-title">{trail.title}</h3>
+                    <p className="saigon-trail-desc">{trail.desc}</p>
+                    <span className="saigon-trail-cta">
+                      <span>{trail.cta}</span>
+                      <ArrowRight size={14} aria-hidden="true" />
+                    </span>
+                  </div>
+                </Link>
+              </TiltCard3D>
+            )
+          })}
+        </div>
+      </section>
+
+      {/* 3. Place Discovery: "Một vòng Sài Gòn" (3D Postcard Grid) */}
       <section className="saigon-section" aria-labelledby="around-saigon-heading">
         <div className="saigon-section-head">
           <div>
@@ -248,63 +376,80 @@ export function HomePage() {
           {featuredPlaces.map((place) => {
             const photoUrl = getVerifiedPlacePhoto(place)
             const area = place.district || place.address
+            const label = place.category ? categoryLabel(place.category) : ''
             return (
-              <Link
-                key={place.id}
-                to={`/places/${encodeURIComponent(place.id)}`}
-                className="saigon-place-card"
-              >
-                <div className="saigon-place-media">
-                  {photoUrl && (
-                    <img
-                      src={photoUrl}
-                      alt={place.name}
-                      loading="lazy"
-                      className="saigon-place-img"
-                    />
-                  )}
-                </div>
-
-                <div className="saigon-place-body">
-                  {place.category && (
-                    <span className="saigon-place-category">
-                      {categoryLabel(place.category)}
+              <TiltCard3D key={place.id} maxTilt={7} scale={1.016} className="saigon-place-tilt-wrap">
+                <Link
+                  to={`/places/${encodeURIComponent(place.id)}`}
+                  className="saigon-place-card"
+                >
+                  <div className="saigon-place-media">
+                    {photoUrl && (
+                      <img
+                        src={photoUrl}
+                        alt={place.name}
+                        loading="lazy"
+                        className="saigon-place-img"
+                        onError={(e) => {
+                          e.currentTarget.src = HERO_SECONDARY_IMAGE
+                        }}
+                      />
+                    )}
+                    {label && (
+                      <span className="saigon-place-stamp-pill travel-depth-z2">
+                        {label}
+                      </span>
+                    )}
+                    <span className="saigon-place-open-orb travel-depth-z2" aria-hidden="true">
+                      <ArrowUpRight size={15} />
                     </span>
-                  )}
+                  </div>
 
-                  <h3 className="saigon-place-name">{place.name}</h3>
+                  <div className="saigon-place-body travel-depth-z1">
+                    {label && (
+                      <span className="saigon-place-category">
+                        {label}
+                      </span>
+                    )}
 
-                  {area && (
-                    <div className="saigon-place-area">
-                      <MapPin size={14} aria-hidden="true" />
-                      <span>{area}</span>
-                    </div>
-                  )}
-                </div>
-              </Link>
+                    <h3 className="saigon-place-name">{place.name}</h3>
+
+                    {area && (
+                      <div className="saigon-place-area">
+                        <MapPin size={14} aria-hidden="true" />
+                        <span>{area}</span>
+                      </div>
+                    )}
+                  </div>
+                </Link>
+              </TiltCard3D>
             )
           })}
         </div>
       </section>
 
-      {/* 3. Full-Width Interactive Map: "Khám phá trên bản đồ" */}
+      {/* 4. Full-Width Interactive 3D Map: "Khám phá trên bản đồ" */}
       <section className="saigon-section" aria-labelledby="saigon-map-heading">
         <div className="saigon-section-head">
           <div>
             <span className="saigon-eyebrow">
-              {isVi ? 'Bản đồ tương tác' : 'Interactive map'}
+              {isVi ? 'Bản đồ tương tác 3D' : 'Interactive 3D map'}
             </span>
             <h2 id="saigon-map-heading" className="saigon-section-title">
               {isVi ? 'Khám phá trên bản đồ' : 'Explore on the map'}
             </h2>
             <p className="saigon-section-sub">
               {isVi
-                ? 'Quan sát trực quan đường phố, vị trí các điểm trải nghiệm và xoay góc nhìn khu trung tâm Sài Gòn.'
-                : 'Browse central streets, inspect experience markers, and explore downtown Saigon interactively.'}
+                ? 'Quan sát trực quan khối kiến trúc nổi 3D, vị trí các điểm trải nghiệm và xoay góc nhìn khu trung tâm Sài Gòn.'
+                : 'Inspect 3D building extrusions, experience markers, and orbit downtown Saigon interactively.'}
             </p>
           </div>
 
           <div className="saigon-map-actions">
+            <Link to="/directions" className="saigon-section-link">
+              <Navigation size={15} aria-hidden="true" />
+              <span>{isVi ? 'Tìm đường' : 'Directions'}</span>
+            </Link>
             <Link to="/map-3d" className="saigon-section-link">
               <span>{isVi ? 'Mở Bản đồ 3D' : 'Open 3D Map'}</span>
               <ArrowRight size={16} aria-hidden="true" />
@@ -312,7 +457,23 @@ export function HomePage() {
           </div>
         </div>
 
-        <div className="saigon-map-frame">
+        <div className="saigon-map-deck-bar">
+          <div className="saigon-map-deck-badges">
+            <span className="saigon-map-badge">
+              <Layers size={13} aria-hidden="true" />
+              <span>{isVi ? 'Khối đô thị 3D · Góc nghiêng 58°' : '3D Extrusions · 58° Pitch'}</span>
+            </span>
+            <span className="saigon-map-badge clay">
+              <Compass size={13} aria-hidden="true" />
+              <span>{isVi ? 'Bến Bạch Đằng · Quận 1' : 'Bạch Đằng · District 1'}</span>
+            </span>
+          </div>
+          <span style={{ fontSize: 12.5, color: 'var(--sg-ink-muted)', fontWeight: 600 }}>
+            {isVi ? 'Kéo chuột hoặc giữ Ctrl + kéo để xoay góc nhìn 3D' : 'Drag or Ctrl + drag to orbit 3D view'}
+          </span>
+        </div>
+
+        <div className="saigon-map-frame with-deck">
           <MapGL3DHero />
         </div>
       </section>
