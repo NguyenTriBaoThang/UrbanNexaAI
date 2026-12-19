@@ -1,0 +1,172 @@
+{
+  "generated_at": "2026-12-19T15:15:54.252813+00:00",
+  "config": {
+    "routing_provider": "goong",
+    "departure_bucket_minutes": 15,
+    "entrance_snap_threshold_m": 60.0,
+    "max_matrix_size": 25,
+    "max_candidates": 20,
+    "max_concurrency": 4,
+    "circuit_failure_threshold": 3,
+    "circuit_cooldown_seconds": 30
+  },
+  "gps_field_eval_status": "pending_field_collection",
+  "gps_sample_size": 0,
+  "residual_learning_gate": {
+    "status": "blocked_insufficient_gps",
+    "sample_size": 0,
+    "distinct_trips": 0,
+    "distinct_days": 0,
+    "thresholds": {
+      "min_samples": 200,
+      "min_trips": 30,
+      "min_days": 5
+    },
+    "split_strategy": "grouped_by_trip_hash_and_date",
+    "active_model_version": null,
+    "promotion_allowed": false,
+    "reason": "Insufficient consented field GPS observations; using network ETA baseline."
+  },
+  "route_artifacts_count": 6,
+  "comparison_serialize_ms": 0.457,
+  "provider_telemetry_snapshot": {
+    "goong_directions_v2": {
+      "requests": 0,
+      "successes": 0,
+      "errors": 0,
+      "retries": 0,
+      "circuit_open_rejects": 0,
+      "cache_hits": 0,
+      "cache_misses": 0,
+      "quota_pauses": 0,
+      "error_codes": {},
+      "latency_ms": {
+        "p50": 0.0,
+        "p95": 0.0,
+        "max": 0.0,
+        "sample_size": 0
+      },
+      "estimated_cost_units": 0.0,
+      "circuit_breaker": {
+        "state": "closed",
+        "consecutive_failures": 0,
+        "last_error_code": null,
+        "retry_after_sec": null
+      }
+    },
+    "mock": {
+      "requests": 0,
+      "successes": 0,
+      "errors": 0,
+      "retries": 0,
+      "circuit_open_rejects": 0,
+      "cache_hits": 0,
+      "cache_misses": 0,
+      "quota_pauses": 0,
+      "error_codes": {},
+      "latency_ms": {
+        "p50": 0.0,
+        "p95": 0.0,
+        "max": 0.0,
+        "sample_size": 0
+      },
+      "estimated_cost_units": 0.0,
+      "circuit_breaker": {
+        "state": "closed",
+        "consecutive_failures": 0,
+        "last_error_code": null,
+        "retry_after_sec": null
+      }
+    },
+    "valhalla_pedestrian": {
+      "requests": 0,
+      "successes": 0,
+      "errors": 0,
+      "retries": 0,
+      "circuit_open_rejects": 0,
+      "cache_hits": 0,
+      "cache_misses": 0,
+      "quota_pauses": 0,
+      "error_codes": {},
+      "latency_ms": {
+        "p50": 0.0,
+        "p95": 0.0,
+        "max": 0.0,
+        "sample_size": 0
+      },
+      "estimated_cost_units": 0.0,
+      "circuit_breaker": {
+        "state": "closed",
+        "consecutive_failures": 0,
+        "last_error_code": null,
+        "retry_after_sec": null
+      }
+    }
+  },
+  "provider_registry": [
+    {
+      "provider_id": "goong_directions_v2",
+      "supported_modes": [
+        "motorcycle",
+        "car",
+        "driving"
+      ],
+      "supports_matrix": false,
+      "supports_maneuvers": true,
+      "supports_departure_time": false,
+      "is_realtime": false,
+      "estimated_cost_per_call": 1.0,
+      "attribution": "Goong Directions",
+      "source_uri": "https://help.goong.io/kb/rest-api-v2/directions-rest-api-v2/directions-v2/",
+      "circuit_breaker": {
+        "state": "closed",
+        "consecutive_failures": 0,
+        "last_error_code": null,
+        "retry_after_sec": null
+      }
+    },
+    {
+      "provider_id": "valhalla_pedestrian",
+      "supported_modes": [
+        "walking"
+      ],
+      "supports_matrix": true,
+      "supports_maneuvers": true,
+      "supports_departure_time": false,
+      "is_realtime": false,
+      "estimated_cost_per_call": 0.0,
+      "attribution": "Valhalla · © OpenStreetMap contributors",
+      "source_uri": "https://www.openstreetmap.org/copyright",
+      "circuit_breaker": {
+        "state": "closed",
+        "consecutive_failures": 0,
+        "last_error_code": null,
+        "retry_after_sec": null
+      }
+    },
+    {
+      "provider_id": "mock",
+      "supported_modes": [
+        "walking",
+        "bicycling",
+        "driving",
+        "motorcycle",
+        "car",
+        "transit"
+      ],
+      "supports_matrix": false,
+      "supports_maneuvers": false,
+      "supports_departure_time": false,
+      "is_realtime": false,
+      "estimated_cost_per_call": 0.0,
+      "attribution": "Mock straight-line estimate",
+      "source_uri": null,
+      "circuit_breaker": {
+        "state": "closed",
+        "consecutive_failures": 0,
+        "last_error_code": null,
+        "retry_after_sec": null
+      }
+    }
+  ]
+}

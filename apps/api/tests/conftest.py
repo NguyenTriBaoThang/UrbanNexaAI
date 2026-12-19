@@ -53,6 +53,18 @@ def client(db_session: Session) -> Generator[TestClient, None, None]:
     app.dependency_overrides.clear()
 
 
+@pytest.fixture(autouse=True)
+def _reset_routing_state() -> Generator[None, None, None]:
+    from app.services.routing_cache import routing_cache
+    from app.services.routing_registry import reset_routing_runtime_state
+
+    routing_cache.clear()
+    reset_routing_runtime_state()
+    yield
+    routing_cache.clear()
+    reset_routing_runtime_state()
+
+
 @pytest.fixture
 def sample_experience(db_session: Session) -> Experience:
     provider = Provider(name="Demo provider", status="simulated")

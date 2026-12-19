@@ -57,12 +57,13 @@ export function AppLayout() {
     { to: '/guides', label: t('nav.guides') },
   ]
   const moreLinks = loading ? [] : [
+    { to: '/directions', label: locale === 'vi' ? 'Chỉ đường (M2)' : 'Directions (M2)' },
     { to: '/modules', label: t('nav.modules') },
     { to: '/provider', label: t('nav.provider') },
     { to: '/about', label: t('nav.about') },
     ...(isStaff ? [{ to: user?.role === 'admin' ? '/admin' : '/provider-portal', label: user?.role === 'admin' ? t('nav.admin') : t('nav.providerPortal') }] : []),
   ]
-  const isMoreActive = ['/modules', '/m1-m5', '/provider', '/about', '/admin', '/provider-portal'].some(
+  const isMoreActive = ['/directions', '/routing', '/modules', '/m1-m5', '/provider', '/about', '/admin', '/provider-portal'].some(
     (prefix) => location.pathname === prefix || location.pathname.startsWith(`${prefix}/`)
   )
   const moreLabel = locale === 'vi' ? 'Thêm' : 'More'

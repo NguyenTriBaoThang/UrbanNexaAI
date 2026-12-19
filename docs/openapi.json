@@ -5773,6 +5773,624 @@
         }
       }
     },
+    "/api/routing/route/detailed": {
+      "post": {
+        "tags": [
+          "routing and geocoding"
+        ],
+        "summary": "Detailed Route",
+        "description": "Resolve one directed leg with entrance selection, endpoint check, maneuvers, cache status, and context.",
+        "operationId": "detailed_route_api_routing_route_detailed_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DetailedRouteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailedRouteResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/routing/matrix": {
+      "post": {
+        "tags": [
+          "routing and geocoding"
+        ],
+        "summary": "Route Matrix",
+        "description": "Compute an asymmetric origin x destination matrix keeping exact input axis ID order.",
+        "operationId": "route_matrix_api_routing_matrix_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MatrixRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatrixResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/routing/entrances/select": {
+      "post": {
+        "tags": [
+          "routing and geocoding"
+        ],
+        "summary": "Select Entrance",
+        "description": "Select an entrance by travel mode, opening hours, and accessibility with explicit fallback warning.",
+        "operationId": "select_entrance_api_routing_entrances_select_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EntranceSelectionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntranceSelectionResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/routing/corridor/search": {
+      "post": {
+        "tags": [
+          "routing and geocoding"
+        ],
+        "summary": "Corridor Search",
+        "description": "Find reachable POIs inside a route polyline buffer and rank strictly by routed detour.",
+        "operationId": "corridor_search_api_routing_corridor_search_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorridorSearchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorridorSearchResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/routing/insertion-cost": {
+      "post": {
+        "tags": [
+          "routing and geocoding"
+        ],
+        "summary": "Insertion Cost",
+        "description": "Compute exact directed detour delta tau(i,p)+tau(p,j)-tau(i,j), wait, and downstream impact.",
+        "operationId": "insertion_cost_api_routing_insertion_cost_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InsertionCostRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InsertionCostResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/routing/position/simulate": {
+      "post": {
+        "tags": [
+          "routing and geocoding"
+        ],
+        "summary": "Simulate Position",
+        "description": "Interpolate travelling, waiting, or visiting estimated position along a schedule.",
+        "operationId": "simulate_position_api_routing_position_simulate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SimulatedPositionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimulatedPositionResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/routing/departure-windows": {
+      "post": {
+        "tags": [
+          "routing and geocoding"
+        ],
+        "summary": "Departure Windows",
+        "description": "Evaluate a bounded grid of departure times against stop windows, deadline, and budget.",
+        "operationId": "departure_windows_api_routing_departure_windows_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DepartureWindowRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DepartureWindowResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/routing/replan/gps-delay": {
+      "post": {
+        "tags": [
+          "routing and geocoding"
+        ],
+        "summary": "Gps Delay Replan",
+        "description": "Compute remaining legs from consented GPS or manual position without mutating completed stops.",
+        "operationId": "gps_delay_replan_api_routing_replan_gps_delay_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GpsDelayReplanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GpsDelayReplanResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/routing/context": {
+      "get": {
+        "tags": [
+          "routing and geocoding"
+        ],
+        "summary": "Routing Context",
+        "description": "Return weather/AQI/traffic/flood context with explicit source, expiry, and unknown defaults.",
+        "operationId": "routing_context_api_routing_context_get",
+        "parameters": [
+          {
+            "name": "latitude",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "maximum": 90,
+              "minimum": -90,
+              "title": "Latitude"
+            }
+          },
+          {
+            "name": "longitude",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "maximum": 180,
+              "minimum": -180,
+              "title": "Longitude"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoutingContextSnapshot"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/routing/telemetry": {
+      "get": {
+        "tags": [
+          "routing and geocoding"
+        ],
+        "summary": "Routing Telemetry Snapshot",
+        "description": "Per-provider routing latency, error codes, cache hit/miss, cost units, and circuit state.",
+        "operationId": "routing_telemetry_snapshot_api_routing_telemetry_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/routing/invalidation/events": {
+      "post": {
+        "tags": [
+          "routing and geocoding"
+        ],
+        "summary": "Ingest Invalidation Event",
+        "description": "Idempotently consume PoiPublished, EntranceChanged, or GraphVersionUpdated events.",
+        "operationId": "ingest_invalidation_event_api_routing_invalidation_events_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvalidationEventRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidationEventResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/routing/extensions/road-trip": {
+      "get": {
+        "tags": [
+          "routing and geocoding"
+        ],
+        "summary": "Road Trip Corridor",
+        "description": "Return the conditional P2 TP.HCM-Da Lat corridor reference scaffold.",
+        "operationId": "road_trip_corridor_api_routing_extensions_road_trip_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/routing/extensions/ev-estimate": {
+      "post": {
+        "tags": [
+          "routing and geocoding"
+        ],
+        "summary": "Ev Estimate",
+        "description": "Illustrative EV consumption estimator that never promises live charger availability.",
+        "operationId": "ev_estimate_api_routing_extensions_ev_estimate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EVEstimateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/routing/gps-dataset/manifest": {
+      "get": {
+        "tags": [
+          "routing and geocoding"
+        ],
+        "summary": "Gps Dataset Manifest",
+        "description": "Return anonymized GPS evaluation dataset manifest, baseline ETA metrics, and ML gate status.",
+        "operationId": "gps_dataset_manifest_api_routing_gps_dataset_manifest_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/routing/gps-dataset/records": {
+      "post": {
+        "tags": [
+          "routing and geocoding"
+        ],
+        "summary": "Upload Gps Trip Record",
+        "description": "Accept a single consented anonymized trip observation without logging raw GPS.",
+        "operationId": "upload_gps_trip_record_api_routing_gps_dataset_records_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GpsTripUploadRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/routing/gps-dataset/records/{trip_hash}": {
+      "delete": {
+        "tags": [
+          "routing and geocoding"
+        ],
+        "summary": "Delete Gps Trip Record",
+        "description": "Delete anonymized GPS evaluation records matching the supplied trip hash.",
+        "operationId": "delete_gps_trip_record_api_routing_gps_dataset_records__trip_hash__delete",
+        "parameters": [
+          {
+            "name": "trip_hash",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 64,
+              "pattern": "^[a-f0-9]+$",
+              "title": "Trip Hash"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/routing/road": {
       "post": {
         "tags": [
@@ -12341,6 +12959,318 @@
         ],
         "title": "CollectionPayload"
       },
+      "CorridorCandidate": {
+        "properties": {
+          "poi_id": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Poi Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "latitude": {
+            "type": "number",
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Longitude"
+          },
+          "entrance_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entrance Id"
+          },
+          "used_poi_center_fallback": {
+            "type": "boolean",
+            "title": "Used Poi Center Fallback",
+            "default": false
+          },
+          "spatial_distance_m": {
+            "type": "number",
+            "title": "Spatial Distance M"
+          },
+          "h3_r9": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "H3 R9"
+          },
+          "detour_distance_m": {
+            "type": "integer",
+            "title": "Detour Distance M"
+          },
+          "detour_duration_sec": {
+            "type": "integer",
+            "title": "Detour Duration Sec"
+          },
+          "total_impact_sec": {
+            "type": "integer",
+            "title": "Total Impact Sec"
+          },
+          "leg_to_poi_status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "fallback_haversine",
+              "unreachable",
+              "unavailable"
+            ],
+            "title": "Leg To Poi Status"
+          },
+          "leg_from_poi_status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "fallback_haversine",
+              "unreachable",
+              "unavailable"
+            ],
+            "title": "Leg From Poi Status"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "poi_id",
+          "name",
+          "category",
+          "latitude",
+          "longitude",
+          "spatial_distance_m",
+          "detour_distance_m",
+          "detour_duration_sec",
+          "total_impact_sec",
+          "leg_to_poi_status",
+          "leg_from_poi_status"
+        ],
+        "title": "CorridorCandidate"
+      },
+      "CorridorSearchRequest": {
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "motorcycle",
+              "car",
+              "driving",
+              "walking",
+              "bicycling",
+              "transit"
+            ],
+            "title": "Mode"
+          },
+          "departure_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Departure At"
+          },
+          "network_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Network Version",
+            "description": "Requested network revision, if known."
+          },
+          "origin": {
+            "$ref": "#/components/schemas/RouteEndpoint"
+          },
+          "destination": {
+            "$ref": "#/components/schemas/RouteEndpoint"
+          },
+          "polyline": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RouteGeometry"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "buffer_m": {
+            "type": "number",
+            "maximum": 5000.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Buffer M",
+            "default": 350.0
+          },
+          "max_candidates": {
+            "type": "integer",
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Max Candidates",
+            "default": 12
+          },
+          "categories": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Categories"
+          },
+          "max_price_vnd": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Price Vnd"
+          },
+          "visit_duration_min": {
+            "type": "integer",
+            "maximum": 480.0,
+            "minimum": 0.0,
+            "title": "Visit Duration Min",
+            "default": 30
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "mode",
+          "departure_at",
+          "origin",
+          "destination"
+        ],
+        "title": "CorridorSearchRequest"
+      },
+      "CorridorSearchResponse": {
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "motorcycle",
+              "car",
+              "driving",
+              "walking",
+              "bicycling",
+              "transit"
+            ],
+            "title": "Mode"
+          },
+          "network_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Network Version"
+          },
+          "spatial_index_mode": {
+            "type": "string",
+            "enum": [
+              "h3_r9",
+              "approx_grid_fallback"
+            ],
+            "title": "Spatial Index Mode"
+          },
+          "h3_cells": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "H3 Cells"
+          },
+          "base_route_status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "fallback_haversine",
+              "unreachable",
+              "unavailable"
+            ],
+            "title": "Base Route Status"
+          },
+          "base_duration_sec": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Duration Sec"
+          },
+          "base_distance_m": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Distance M"
+          },
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/CorridorCandidate"
+            },
+            "type": "array",
+            "title": "Candidates"
+          },
+          "excluded": {
+            "items": {
+              "$ref": "#/components/schemas/ExcludedCorridorCandidate"
+            },
+            "type": "array",
+            "title": "Excluded"
+          },
+          "truncated": {
+            "type": "boolean",
+            "title": "Truncated",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "mode",
+          "spatial_index_mode",
+          "base_route_status"
+        ],
+        "title": "CorridorSearchResponse"
+      },
       "Day": {
         "properties": {
           "title": {
@@ -12373,6 +13303,492 @@
           "stops"
         ],
         "title": "Day"
+      },
+      "DepartureWindowCandidate": {
+        "properties": {
+          "departure_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Departure At"
+          },
+          "estimated_finish_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Finish At"
+          },
+          "total_distance_m": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Distance M"
+          },
+          "total_travel_sec": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Travel Sec"
+          },
+          "total_wait_sec": {
+            "type": "integer",
+            "title": "Total Wait Sec",
+            "default": 0
+          },
+          "total_cost_vnd": {
+            "type": "integer",
+            "title": "Total Cost Vnd",
+            "default": 0
+          },
+          "feasible": {
+            "type": "boolean",
+            "title": "Feasible"
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason Code"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "departure_at",
+          "feasible"
+        ],
+        "title": "DepartureWindowCandidate"
+      },
+      "DepartureWindowRequest": {
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "motorcycle",
+              "car",
+              "driving",
+              "walking",
+              "bicycling",
+              "transit"
+            ],
+            "title": "Mode"
+          },
+          "window_start": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Window Start"
+          },
+          "window_end": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Window End"
+          },
+          "step_minutes": {
+            "type": "integer",
+            "maximum": 180.0,
+            "minimum": 5.0,
+            "title": "Step Minutes",
+            "default": 30
+          },
+          "max_departures": {
+            "type": "integer",
+            "maximum": 24.0,
+            "minimum": 1.0,
+            "title": "Max Departures",
+            "default": 12
+          },
+          "deadline_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deadline At"
+          },
+          "max_budget_vnd": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Budget Vnd"
+          },
+          "network_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Network Version"
+          },
+          "stops": {
+            "items": {
+              "$ref": "#/components/schemas/DepartureWindowStop"
+            },
+            "type": "array",
+            "minItems": 2,
+            "title": "Stops"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "mode",
+          "window_start",
+          "window_end",
+          "stops"
+        ],
+        "title": "DepartureWindowRequest"
+      },
+      "DepartureWindowResponse": {
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "motorcycle",
+              "car",
+              "driving",
+              "walking",
+              "bicycling",
+              "transit"
+            ],
+            "title": "Mode"
+          },
+          "network_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Network Version"
+          },
+          "is_guarantee": {
+            "type": "boolean",
+            "title": "Is Guarantee",
+            "default": false
+          },
+          "search_truncated": {
+            "type": "boolean",
+            "title": "Search Truncated",
+            "default": false
+          },
+          "evaluated_departures": {
+            "type": "integer",
+            "title": "Evaluated Departures"
+          },
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/DepartureWindowCandidate"
+            },
+            "type": "array",
+            "title": "Candidates"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "mode",
+          "evaluated_departures"
+        ],
+        "title": "DepartureWindowResponse"
+      },
+      "DepartureWindowStop": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Id"
+          },
+          "latitude": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 90.0,
+                "minimum": -90.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latitude"
+          },
+          "longitude": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 180.0,
+                "minimum": -180.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Longitude"
+          },
+          "entrance_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entrance Id"
+          },
+          "visit_duration_sec": {
+            "type": "integer",
+            "maximum": 28800.0,
+            "minimum": 0.0,
+            "title": "Visit Duration Sec",
+            "default": 1800
+          },
+          "open_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open At"
+          },
+          "close_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Close At"
+          },
+          "cost_vnd": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Cost Vnd",
+            "default": 0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "title": "DepartureWindowStop"
+      },
+      "DetailedRouteRequest": {
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "motorcycle",
+              "car",
+              "driving",
+              "walking",
+              "bicycling",
+              "transit"
+            ],
+            "title": "Mode"
+          },
+          "departure_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Departure At"
+          },
+          "network_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Network Version",
+            "description": "Requested network revision, if known."
+          },
+          "origin": {
+            "$ref": "#/components/schemas/RouteEndpoint"
+          },
+          "destination": {
+            "$ref": "#/components/schemas/RouteEndpoint"
+          },
+          "require_wheelchair": {
+            "type": "boolean",
+            "title": "Require Wheelchair",
+            "default": false
+          },
+          "include_maneuvers": {
+            "type": "boolean",
+            "title": "Include Maneuvers",
+            "default": true
+          },
+          "include_context": {
+            "type": "boolean",
+            "title": "Include Context",
+            "default": true
+          },
+          "snap_threshold_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 500.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snap Threshold M"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "mode",
+          "departure_at",
+          "origin",
+          "destination"
+        ],
+        "title": "DetailedRouteRequest"
+      },
+      "DetailedRouteResult": {
+        "properties": {
+          "route": {
+            "$ref": "#/components/schemas/RouteResult"
+          },
+          "maneuvers": {
+            "items": {
+              "$ref": "#/components/schemas/RouteManeuver"
+            },
+            "type": "array",
+            "title": "Maneuvers"
+          },
+          "origin_entrance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EntranceSelectionResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "destination_entrance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EntranceSelectionResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "endpoint_check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EndpointCheck"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cache_status": {
+            "type": "string",
+            "enum": [
+              "hit",
+              "miss",
+              "bypass"
+            ],
+            "title": "Cache Status",
+            "default": "bypass"
+          },
+          "stale": {
+            "type": "boolean",
+            "title": "Stale",
+            "default": false
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          },
+          "context": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoutingContextSnapshot"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "eta_interval": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ETAInterval"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "route"
+        ],
+        "title": "DetailedRouteResult"
       },
       "DisruptionIn": {
         "properties": {
@@ -12428,6 +13844,389 @@
           "version"
         ],
         "title": "DisruptionIn"
+      },
+      "ETAInterval": {
+        "properties": {
+          "point_eta_sec": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Point Eta Sec"
+          },
+          "p10_sec": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P10 Sec"
+          },
+          "p50_sec": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P50 Sec"
+          },
+          "p90_sec": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P90 Sec"
+          },
+          "calibrated": {
+            "type": "boolean",
+            "title": "Calibrated",
+            "default": false
+          },
+          "coverage": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage"
+          },
+          "mean_width_sec": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean Width Sec"
+          },
+          "scenario": {
+            "type": "string",
+            "title": "Scenario",
+            "default": "dry_baseline"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note",
+            "default": "Insufficient field GPS samples for calibrated intervals."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ETAInterval"
+      },
+      "EVEstimateRequest": {
+        "properties": {
+          "distance_m": {
+            "type": "integer",
+            "maximum": 2000000.0,
+            "minimum": 0.0,
+            "title": "Distance M"
+          },
+          "battery_kwh": {
+            "type": "number",
+            "maximum": 300.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Battery Kwh",
+            "default": 60.0
+          },
+          "current_soc_pct": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Current Soc Pct",
+            "default": 80.0
+          },
+          "consumption_kwh_per_100km": {
+            "type": "number",
+            "maximum": 100.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Consumption Kwh Per 100Km",
+            "default": 16.5
+          },
+          "connector_type": {
+            "type": "string",
+            "enum": [
+              "CCS2",
+              "Type2",
+              "GB/T",
+              "VinFast"
+            ],
+            "title": "Connector Type",
+            "default": "CCS2"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "distance_m"
+        ],
+        "title": "EVEstimateRequest"
+      },
+      "EndpointCheck": {
+        "properties": {
+          "origin_offset_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origin Offset M"
+          },
+          "destination_offset_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination Offset M"
+          },
+          "threshold_m": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Threshold M"
+          },
+          "within_threshold": {
+            "type": "boolean",
+            "title": "Within Threshold",
+            "default": true
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "threshold_m"
+        ],
+        "title": "EndpointCheck"
+      },
+      "EntranceSelectionRequest": {
+        "properties": {
+          "poi_id": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Poi Id"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "motorcycle",
+              "car",
+              "driving",
+              "walking",
+              "bicycling",
+              "transit"
+            ],
+            "title": "Mode"
+          },
+          "at_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At Time"
+          },
+          "require_wheelchair": {
+            "type": "boolean",
+            "title": "Require Wheelchair",
+            "default": false
+          },
+          "explicit_entrance_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Explicit Entrance Id"
+          },
+          "snap_threshold_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 500.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snap Threshold M"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "poi_id",
+          "mode"
+        ],
+        "title": "EntranceSelectionRequest"
+      },
+      "EntranceSelectionResult": {
+        "properties": {
+          "poi_id": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Poi Id"
+          },
+          "entrance_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entrance Id"
+          },
+          "access_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Access Type"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "latitude": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 90.0,
+                "minimum": -90.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latitude"
+          },
+          "longitude": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 180.0,
+                "minimum": -180.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Longitude"
+          },
+          "used_poi_center_fallback": {
+            "type": "boolean",
+            "title": "Used Poi Center Fallback",
+            "default": false
+          },
+          "warning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warning"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "fallback_center",
+              "unavailable"
+            ],
+            "title": "Status",
+            "default": "ok"
+          },
+          "snap_distance_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snap Distance M"
+          },
+          "within_snap_threshold": {
+            "type": "boolean",
+            "title": "Within Snap Threshold",
+            "default": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "poi_id"
+        ],
+        "title": "EntranceSelectionResult"
       },
       "EvidenceCreateRequest": {
         "properties": {
@@ -12524,6 +14323,37 @@
           "expires_at"
         ],
         "title": "EvidenceCreateRequest"
+      },
+      "ExcludedCorridorCandidate": {
+        "properties": {
+          "poi_id": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Poi Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "spatial_distance_m": {
+            "type": "number",
+            "title": "Spatial Distance M"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "poi_id",
+          "name",
+          "spatial_distance_m",
+          "reason"
+        ],
+        "title": "ExcludedCorridorCandidate"
       },
       "ExperienceDraftRequest": {
         "properties": {
@@ -13536,6 +15366,318 @@
         ],
         "title": "GeocodeResponse"
       },
+      "GpsDelayReplanRequest": {
+        "properties": {
+          "itinerary_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Itinerary Id"
+          },
+          "input_source": {
+            "type": "string",
+            "enum": [
+              "gps",
+              "manual"
+            ],
+            "title": "Input Source"
+          },
+          "consent_granted": {
+            "type": "boolean",
+            "title": "Consent Granted",
+            "default": false
+          },
+          "current_position": {
+            "$ref": "#/components/schemas/RouteEndpoint"
+          },
+          "current_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Current Time"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "motorcycle",
+              "car",
+              "driving",
+              "walking",
+              "bicycling",
+              "transit"
+            ],
+            "title": "Mode"
+          },
+          "completed_stop_ids": {
+            "items": {
+              "type": "string",
+              "maxLength": 128,
+              "minLength": 1
+            },
+            "type": "array",
+            "title": "Completed Stop Ids"
+          },
+          "remaining_stops": {
+            "items": {
+              "$ref": "#/components/schemas/DepartureWindowStop"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Remaining Stops"
+          },
+          "planned_next_arrival_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planned Next Arrival At"
+          },
+          "network_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Network Version"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "input_source",
+          "current_position",
+          "current_time",
+          "mode",
+          "remaining_stops"
+        ],
+        "title": "GpsDelayReplanRequest"
+      },
+      "GpsDelayReplanResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "consent_required",
+              "unavailable"
+            ],
+            "title": "Status"
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason Code"
+          },
+          "input_source": {
+            "type": "string",
+            "enum": [
+              "gps",
+              "manual"
+            ],
+            "title": "Input Source"
+          },
+          "preserved_completed_stop_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Preserved Completed Stop Ids"
+          },
+          "delay_sec": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delay Sec"
+          },
+          "remaining_legs": {
+            "items": {
+              "$ref": "#/components/schemas/RouteResult"
+            },
+            "type": "array",
+            "title": "Remaining Legs"
+          },
+          "m5_replan_payload": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "M5 Replan Payload"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "status",
+          "input_source"
+        ],
+        "title": "GpsDelayReplanResponse"
+      },
+      "GpsTripUploadRequest": {
+        "properties": {
+          "trip_key": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Trip Key"
+          },
+          "consent_granted": {
+            "type": "boolean",
+            "title": "Consent Granted"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "motorcycle",
+              "car",
+              "driving",
+              "walking",
+              "bicycling",
+              "transit"
+            ],
+            "title": "Mode"
+          },
+          "departure_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Departure At"
+          },
+          "arrival_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Arrival At"
+          },
+          "predicted_duration_sec": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Predicted Duration Sec"
+          },
+          "distance_m": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Distance M"
+          },
+          "provider": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Provider"
+          },
+          "network_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Network Version"
+          },
+          "weather_condition": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weather Condition"
+          },
+          "road_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Road Type"
+          },
+          "device_label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device Label"
+          },
+          "waypoints": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "number",
+                  "maximum": 180.0,
+                  "minimum": -180.0
+                },
+                {
+                  "type": "number",
+                  "maximum": 90.0,
+                  "minimum": -90.0
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "maxItems": 500,
+            "title": "Waypoints"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "trip_key",
+          "consent_granted",
+          "mode",
+          "departure_at",
+          "arrival_at",
+          "predicted_duration_sec",
+          "distance_m",
+          "provider"
+        ],
+        "title": "GpsTripUploadRequest"
+      },
       "GroupReviewIn": {
         "properties": {
           "source_version": {
@@ -13569,6 +15711,245 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "InsertionCostRequest": {
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "motorcycle",
+              "car",
+              "driving",
+              "walking",
+              "bicycling",
+              "transit"
+            ],
+            "title": "Mode"
+          },
+          "departure_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Departure At"
+          },
+          "network_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Network Version",
+            "description": "Requested network revision, if known."
+          },
+          "from_point": {
+            "$ref": "#/components/schemas/RouteEndpoint"
+          },
+          "to_point": {
+            "$ref": "#/components/schemas/RouteEndpoint"
+          },
+          "candidate_poi": {
+            "$ref": "#/components/schemas/RouteEndpoint"
+          },
+          "visit_duration_sec": {
+            "type": "integer",
+            "maximum": 28800.0,
+            "minimum": 0.0,
+            "title": "Visit Duration Sec",
+            "default": 1800
+          },
+          "candidate_open_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidate Open At"
+          },
+          "candidate_close_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidate Close At"
+          },
+          "downstream_deadline_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Downstream Deadline At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "mode",
+          "departure_at",
+          "from_point",
+          "to_point",
+          "candidate_poi"
+        ],
+        "title": "InsertionCostRequest"
+      },
+      "InsertionCostResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "unreachable",
+              "unavailable"
+            ],
+            "title": "Status"
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason Code"
+          },
+          "direct_leg": {
+            "$ref": "#/components/schemas/RouteResult"
+          },
+          "leg_to_poi": {
+            "$ref": "#/components/schemas/RouteResult"
+          },
+          "leg_from_poi": {
+            "$ref": "#/components/schemas/RouteResult"
+          },
+          "haversine_delta_m": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Haversine Delta M"
+          },
+          "delta_distance_m": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delta Distance M"
+          },
+          "delta_travel_sec": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delta Travel Sec"
+          },
+          "wait_sec": {
+            "type": "integer",
+            "title": "Wait Sec",
+            "default": 0
+          },
+          "visit_duration_sec": {
+            "type": "integer",
+            "title": "Visit Duration Sec",
+            "default": 0
+          },
+          "downstream_shift_sec": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Downstream Shift Sec"
+          },
+          "total_impact_sec": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Impact Sec"
+          },
+          "estimated_arrival_at_candidate": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Arrival At Candidate"
+          },
+          "estimated_arrival_at_destination": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Arrival At Destination"
+          },
+          "downstream_feasible": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Downstream Feasible"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "status",
+          "direct_leg",
+          "leg_to_poi",
+          "leg_from_poi"
+        ],
+        "title": "InsertionCostResponse"
       },
       "IntegrationSettingsUpdate": {
         "properties": {
@@ -13610,6 +15991,125 @@
           "experience_b_id"
         ],
         "title": "IntentSimilarityRequest"
+      },
+      "InvalidationEventRequest": {
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Event Id"
+          },
+          "event_type": {
+            "type": "string",
+            "enum": [
+              "PoiPublished",
+              "EntranceChanged",
+              "GraphVersionUpdated"
+            ],
+            "title": "Event Type"
+          },
+          "poi_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poi Id"
+          },
+          "entrance_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entrance Id"
+          },
+          "old_network_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Old Network Version"
+          },
+          "new_network_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Network Version"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "event_id",
+          "event_type"
+        ],
+        "title": "InvalidationEventRequest"
+      },
+      "InvalidationEventResponse": {
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "title": "Event Id"
+          },
+          "event_type": {
+            "type": "string",
+            "title": "Event Type"
+          },
+          "duplicate_ignored": {
+            "type": "boolean",
+            "title": "Duplicate Ignored"
+          },
+          "cache_entries_invalidated": {
+            "type": "integer",
+            "title": "Cache Entries Invalidated"
+          },
+          "affected_itinerary_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Affected Itinerary Ids"
+          },
+          "stale_flagged": {
+            "type": "boolean",
+            "title": "Stale Flagged"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "event_id",
+          "event_type",
+          "duplicate_ignored",
+          "cache_entries_invalidated",
+          "stale_flagged"
+        ],
+        "title": "InvalidationEventResponse"
       },
       "ItemPatch": {
         "properties": {
@@ -14078,6 +16578,297 @@
           "outcome"
         ],
         "title": "MarkBody"
+      },
+      "MatrixCell": {
+        "if": {
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "fallback_haversine"
+              ]
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "distance_m": {
+              "type": "integer"
+            },
+            "duration_sec": {
+              "type": "integer"
+            }
+          }
+        },
+        "else": {
+          "properties": {
+            "distance_m": {
+              "type": "null"
+            },
+            "duration_sec": {
+              "type": "null"
+            }
+          }
+        },
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "fallback_haversine",
+              "unreachable",
+              "unavailable"
+            ],
+            "title": "Status"
+          },
+          "distance_m": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance M",
+            "description": "Distance in metres, null for a failed leg."
+          },
+          "duration_sec": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Sec",
+            "description": "Estimated travel time in seconds, null for a failed leg."
+          },
+          "origin_id": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Origin Id"
+          },
+          "destination_id": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Destination Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "status",
+          "distance_m",
+          "duration_sec",
+          "origin_id",
+          "destination_id"
+        ],
+        "title": "MatrixCell"
+      },
+      "MatrixEndpoint": {
+        "anyOf": [
+          {
+            "properties": {
+              "entrance_id": {
+                "type": "string"
+              },
+              "latitude": {
+                "type": "null"
+              },
+              "longitude": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "entrance_id"
+            ]
+          },
+          {
+            "properties": {
+              "latitude": {
+                "type": "number"
+              },
+              "longitude": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "latitude",
+              "longitude"
+            ]
+          }
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Id"
+          },
+          "entrance_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entrance Id"
+          },
+          "latitude": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 90.0,
+                "minimum": -90.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latitude"
+          },
+          "longitude": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 180.0,
+                "minimum": -180.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Longitude"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "title": "MatrixEndpoint"
+      },
+      "MatrixRequest": {
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "motorcycle",
+              "car",
+              "driving",
+              "walking",
+              "bicycling",
+              "transit"
+            ],
+            "title": "Mode"
+          },
+          "departure_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Departure At"
+          },
+          "network_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Network Version",
+            "description": "Requested network revision, if known."
+          },
+          "origins": {
+            "items": {
+              "$ref": "#/components/schemas/MatrixEndpoint"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Origins"
+          },
+          "destinations": {
+            "items": {
+              "$ref": "#/components/schemas/MatrixEndpoint"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Destinations"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "mode",
+          "departure_at",
+          "origins",
+          "destinations"
+        ],
+        "title": "MatrixRequest"
+      },
+      "MatrixResult": {
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "motorcycle",
+              "car",
+              "driving",
+              "walking",
+              "bicycling",
+              "transit"
+            ],
+            "title": "Mode"
+          },
+          "departure_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Departure At"
+          },
+          "network_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Network Version",
+            "description": "Actual graph revision, null if unknown."
+          },
+          "cells": {
+            "items": {
+              "$ref": "#/components/schemas/MatrixCell"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Cells"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "mode",
+          "departure_at",
+          "network_version",
+          "cells"
+        ],
+        "title": "MatrixResult"
       },
       "MfaChallenge": {
         "properties": {
@@ -17761,6 +20552,85 @@
         ],
         "title": "RouteLeg"
       },
+      "RouteManeuver": {
+        "properties": {
+          "instruction": {
+            "type": "string",
+            "title": "Instruction"
+          },
+          "distance_m": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance M"
+          },
+          "duration_sec": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Sec"
+          },
+          "maneuver_type": {
+            "type": "string",
+            "title": "Maneuver Type",
+            "default": "continue"
+          },
+          "street_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Street Name"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "prefixItems": [
+                  {
+                    "type": "number",
+                    "maximum": 180.0,
+                    "minimum": -180.0
+                  },
+                  {
+                    "type": "number",
+                    "maximum": 90.0,
+                    "minimum": -90.0
+                  }
+                ],
+                "type": "array",
+                "maxItems": 2,
+                "minItems": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "instruction"
+        ],
+        "title": "RouteManeuver"
+      },
       "RoutePoint": {
         "properties": {
           "lat": {
@@ -18073,6 +20943,99 @@
         ],
         "title": "RouteResult"
       },
+      "RoutingContextSnapshot": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "unknown",
+              "stale"
+            ],
+            "title": "Status"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "observed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observed At"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "is_realtime": {
+            "type": "boolean",
+            "title": "Is Realtime",
+            "default": false
+          },
+          "weather": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weather"
+          },
+          "air_quality": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Air Quality"
+          },
+          "traffic": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Traffic"
+          },
+          "flood": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Flood"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "RoutingContextSnapshot"
+      },
       "SendMessageRequest": {
         "properties": {
           "chat_id": {
@@ -18195,6 +21158,224 @@
           "current"
         ],
         "title": "SessionRead"
+      },
+      "SimulatedPositionRequest": {
+        "properties": {
+          "at_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At Time"
+          },
+          "stops": {
+            "items": {
+              "$ref": "#/components/schemas/SimulationStop"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Stops"
+          },
+          "legs": {
+            "items": {
+              "$ref": "#/components/schemas/SimulationLeg"
+            },
+            "type": "array",
+            "title": "Legs"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "at_time",
+          "stops"
+        ],
+        "title": "SimulatedPositionRequest"
+      },
+      "SimulatedPositionResponse": {
+        "properties": {
+          "at_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At Time"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "before_start",
+              "travelling",
+              "waiting",
+              "visiting",
+              "completed",
+              "unavailable"
+            ],
+            "title": "State"
+          },
+          "latitude": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 90.0,
+                "minimum": -90.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latitude"
+          },
+          "longitude": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 180.0,
+                "minimum": -180.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Longitude"
+          },
+          "is_estimated": {
+            "type": "boolean",
+            "title": "Is Estimated",
+            "default": true
+          },
+          "active_stop_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Stop Id"
+          },
+          "active_leg_order": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Leg Order"
+          },
+          "progress_ratio": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Progress Ratio"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "at_time",
+          "state"
+        ],
+        "title": "SimulatedPositionResponse"
+      },
+      "SimulationLeg": {
+        "properties": {
+          "leg_order": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Leg Order"
+          },
+          "from_stop_id": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "From Stop Id"
+          },
+          "to_stop_id": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "To Stop Id"
+          },
+          "departure_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Departure At"
+          },
+          "arrival_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Arrival At"
+          },
+          "geometry": {
+            "$ref": "#/components/schemas/RouteGeometry"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "leg_order",
+          "from_stop_id",
+          "to_stop_id",
+          "departure_at",
+          "arrival_at",
+          "geometry"
+        ],
+        "title": "SimulationLeg"
+      },
+      "SimulationStop": {
+        "properties": {
+          "stop_id": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Stop Id"
+          },
+          "latitude": {
+            "type": "number",
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Longitude"
+          },
+          "arrive_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Arrive At"
+          },
+          "visit_start_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Visit Start At"
+          },
+          "visit_end_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Visit End At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "stop_id",
+          "latitude",
+          "longitude",
+          "arrive_at",
+          "visit_start_at",
+          "visit_end_at"
+        ],
+        "title": "SimulationStop"
       },
       "SiteSettingsPayload": {
         "properties": {

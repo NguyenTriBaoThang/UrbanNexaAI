@@ -365,6 +365,75 @@ export async function getRoutingCapabilities(): Promise<RoutingCapabilities> {
   return data
 }
 
+export async function getDetailedRoute(payload: {
+  origin: { id?: string | null; entrance_id?: string | null; latitude?: number | null; longitude?: number | null }
+  destination: { id?: string | null; entrance_id?: string | null; latitude?: number | null; longitude?: number | null }
+  mode: 'motorcycle' | 'car' | 'driving' | 'walking' | 'bicycling' | 'transit'
+  departure_at: string
+  network_version?: string | null
+  require_wheelchair?: boolean
+  include_maneuvers?: boolean
+  include_context?: boolean
+}) {
+  const { data } = await api.post<Record<string, any>>('/routing/route/detailed', payload)
+  return data
+}
+
+export async function searchRoutingCorridor(payload: {
+  origin: { id?: string | null; latitude: number; longitude: number }
+  destination: { id?: string | null; latitude: number; longitude: number }
+  mode: 'motorcycle' | 'car' | 'walking'
+  departure_at: string
+  buffer_m?: number
+  max_candidates?: number
+  visit_duration_min?: number
+  network_version?: string | null
+}) {
+  const { data } = await api.post<Record<string, any>>('/routing/corridor/search', payload)
+  return data
+}
+
+export async function computeRoutingInsertionCost(payload: {
+  from_point: { id?: string | null; latitude: number; longitude: number }
+  to_point: { id?: string | null; latitude: number; longitude: number }
+  candidate_poi: { id?: string | null; latitude: number; longitude: number }
+  mode: 'motorcycle' | 'car' | 'walking'
+  departure_at: string
+  visit_duration_sec?: number
+  network_version?: string | null
+}) {
+  const { data } = await api.post<Record<string, any>>('/routing/insertion-cost', payload)
+  return data
+}
+
+export async function evaluateRoutingDepartures(payload: {
+  mode: 'motorcycle' | 'car' | 'walking'
+  window_start: string
+  window_end: string
+  step_minutes?: number
+  max_departures?: number
+  network_version?: string | null
+  stops: Array<{ id: string; latitude: number; longitude: number; visit_duration_sec?: number; cost_vnd?: number }>
+}) {
+  const { data } = await api.post<Record<string, any>>('/routing/departure-windows', payload)
+  return data
+}
+
+export async function selectPoiEntrance(payload: {
+  poi_id: string
+  mode: 'motorcycle' | 'car' | 'walking'
+  at_time?: string
+  require_wheelchair?: boolean
+}) {
+  const { data } = await api.post<Record<string, any>>('/routing/entrances/select', payload)
+  return data
+}
+
+export async function getRoutingContext(latitude: number, longitude: number) {
+  const { data } = await api.get<Record<string, any>>('/routing/context', { params: { latitude, longitude } })
+  return data
+}
+
 export async function getNotifications() {
   const { data } = await api.get<Array<{ event_id: string; itinerary_id: string; stop_id: string; slot_id: string; message: string }>>('/notifications')
   return data

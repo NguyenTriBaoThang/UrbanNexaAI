@@ -19,6 +19,7 @@ class RouteEstimate:
     duration_sec: int | None = None
     network_version: str | None = None
     attribution: str | None = None
+    maneuvers: tuple[dict, ...] = ()
 
     @property
     def travel_seconds(self) -> int:

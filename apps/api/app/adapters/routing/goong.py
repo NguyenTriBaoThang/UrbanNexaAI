@@ -3,7 +3,9 @@ from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from functools import lru_cache
 from hashlib import sha256
+from html import unescape
 from math import ceil, isfinite
+import re
 from threading import Lock
 from time import monotonic
 from typing import Any
@@ -290,6 +292,35 @@ class GoongDirectionsProvider:
         if geometry and len(geometry) < 2:
             geometry = None
 
+        maneuvers: list[dict[str, Any]] = []
+        raw_steps = legs[0].get("steps")
+        if isinstance(raw_steps, list):
+            for step in raw_steps:
+                if not isinstance(step, dict):
+                    continue
+                raw_html = step.get("html_instructions") or step.get("instructions") or ""
+                clean_text = " ".join(unescape(re.sub(r"<[^>]+>", " ", str(raw_html))).split())
+                if self.api_key and self.api_key in clean_text:
+                    continue
+                s_dist = (step.get("distance") or {}).get("value") if isinstance(step.get("distance"), dict) else None
+                s_dur = (step.get("duration") or {}).get("value") if isinstance(step.get("duration"), dict) else None
+                s_loc = step.get("start_location")
+                loc_pair = None
+                if isinstance(s_loc, dict) and type(s_loc.get("lat")) in (int, float) and type(s_loc.get("lng")) in (int, float):
+                    if isfinite(s_loc["lat"]) and isfinite(s_loc["lng"]):
+                        loc_pair = [float(s_loc["lng"]), float(s_loc["lat"])]
+                if clean_text:
+                    maneuvers.append(
+                        {
+                            "instruction": clean_text[:300],
+                            "distance_m": round(s_dist) if type(s_dist) in (int, float) and isfinite(s_dist) and s_dist >= 0 else None,
+                            "duration_sec": ceil(s_dur) if type(s_dur) in (int, float) and isfinite(s_dur) and s_dur >= 0 else None,
+                            "maneuver_type": str(step.get("maneuver") or "continue")[:64],
+                            "street_name": str(step.get("name") or "")[:160] or None,
+                            "location": loc_pair,
+                        }
+                    )
+
         estimate = RouteEstimate(
             distance_m=round(distance),
             # Round up: hard return-deadline checks must not underestimate seconds.
@@ -303,6 +334,7 @@ class GoongDirectionsProvider:
             source_uri=GOONG_DIRECTIONS_DOCS,
             attribution=GOONG_ATTRIBUTION,
             geometry=geometry,
+            maneuvers=tuple(maneuvers),
         )
         self._route_cache[key] = estimate
         return estimate

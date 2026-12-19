@@ -1,0 +1,7 @@
+source_artifact,feature_id,mode,provider,network_version,status,distance_m,duration_sec,vertex_count
+m2-01-hcmc,Bưu điện Trung tâm Sài Gòn,motorcycle,goong_directions_v2,,ok,1437,,39
+m2-01-goong-example,"Trần Cung, Hà Nội",car,goong_directions_v2,,ok,2828,502,43
+m2-04-walking,city2,walking,valhalla_pedestrian,hcmc-2026-12-16-6ad2875f886906f2,ok,1158,840,37
+m2-04-walking,river,walking,valhalla_pedestrian,hcmc-2026-12-16-6ad2875f886906f2,ok,826,595,7
+m2-04-walking,bridge,walking,valhalla_pedestrian,hcmc-2026-12-16-6ad2875f886906f2,ok,93,67,2
+m2-04-walking,gate,walking,valhalla_pedestrian,hcmc-2026-12-16-6ad2875f886906f2,unreachable,,,0

@@ -31,9 +31,17 @@ class WalkingRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     locations: tuple[Location, Location]
     costing: Literal["pedestrian"]
+    include_maneuvers: bool = False
 
 
-def walk(locations: tuple[Location, Location]) -> dict:
+class MatrixRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    sources: list[Location] = Field(min_length=1, max_length=25)
+    targets: list[Location] = Field(min_length=1, max_length=25)
+    costing: Literal["pedestrian"]
+
+
+def walk(locations: tuple[Location, Location], *, include_maneuvers: bool = False) -> dict:
     with lock:
         trip = actor.route(
             {
@@ -43,7 +51,7 @@ def walk(locations: tuple[Location, Location]) -> dict:
                 ],
                 "units": "kilometers",
                 "shape_format": "polyline6",
-                "directions_type": "none",
+                "directions_type": "maneuvers" if include_maneuvers else "none",
             }
         )["trip"]
     leg = trip["legs"][0]
@@ -82,8 +90,35 @@ def route(request: WalkingRequest):
     if not all(west <= p.lon <= east and south <= p.lat <= north for p in request.locations):
         return JSONResponse({"network_version": version, "error_code": "OUTSIDE_PILOT"}, status_code=400)
     try:
-        trip = walk(request.locations)
+        trip = walk(request.locations, include_maneuvers=request.include_maneuvers)
     except valhalla.ValhallaError as error:
         # Never pass raw exception text or input coordinates to API clients.
         return JSONResponse({"network_version": version, "error_code": error.code}, status_code=error.http_code)
     return {"network_version": version, "trip": trip}
+
+
+@app.post("/sources_to_targets")
+def sources_to_targets(request: MatrixRequest):
+    west, south, east, north = network["bbox"]
+    all_pts = [*request.sources, *request.targets]
+    if not all(west <= p.lon <= east and south <= p.lat <= north for p in all_pts):
+        return JSONResponse({"network_version": version, "error_code": "OUTSIDE_PILOT"}, status_code=400)
+    with lock:
+        try:
+            result = actor.matrix(
+                {
+                    **PROFILE,
+                    "sources": [
+                        {**p.model_dump(), "search_cutoff": CUTOFF_M, "minimum_reachability": 0}
+                        for p in request.sources
+                    ],
+                    "targets": [
+                        {**p.model_dump(), "search_cutoff": CUTOFF_M, "minimum_reachability": 0}
+                        for p in request.targets
+                    ],
+                    "units": "kilometers",
+                }
+            )
+        except valhalla.ValhallaError as error:
+            return JSONResponse({"network_version": version, "error_code": error.code}, status_code=error.http_code)
+    return {"network_version": version, "sources_to_targets": result.get("sources_to_targets", [])}

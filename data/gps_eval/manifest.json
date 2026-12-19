@@ -1,0 +1,31 @@
+{
+  "dataset_id": "urbannexa-m2-gps-eval",
+  "version": "1.0.0",
+  "created_at": "2026-12-19T15:00:00Z",
+  "status": "pending_field_collection",
+  "sample_size": 0,
+  "consent_required": true,
+  "raw_gps_logged": false,
+  "anonymization": "SHA-256 salted 16-hex trip_hash; no user email, name, IP, or raw coordinate trace logged",
+  "retention_days": 30,
+  "erasure_endpoint": "DELETE /api/routing/gps-dataset/records/{trip_hash}",
+  "schema_fields": [
+    "trip_hash",
+    "consent_granted",
+    "mode",
+    "departure_at",
+    "arrival_at",
+    "time_bucket",
+    "actual_duration_sec",
+    "predicted_duration_sec",
+    "distance_m",
+    "provider",
+    "network_version",
+    "weather_condition",
+    "road_type",
+    "device_label",
+    "recorded_at",
+    "expires_at"
+  ],
+  "notes": "No fabricated GPS field traces are bundled. Collect consented samples via POST /api/routing/gps-dataset/records following docs/baselines/M2-field-test-protocol.md."
+}
