@@ -1098,6 +1098,7 @@ export function ChatPage() {
                 mapFooterLabel={[
                   locale === 'en' ? 'Preview only · not yet saved' : 'Bản xem trước · chưa lưu lịch trình',
                   planPreview.routes?.some(leg => leg.provider === 'goong_directions_v2') && 'Goong Directions',
+                  planPreview.routes?.some(leg => leg.provider === 'valhalla_pedestrian') && 'Valhalla · © OpenStreetMap contributors',
                   planPreview.routes?.some(leg => leg.provider === 'mock') && (locale === 'en' ? 'Simulated' : 'Mô phỏng'),
                 ].filter(Boolean).join(' · ')}
               />

@@ -88,3 +88,15 @@ test('a second visit uses its own departure after a hub and a walk', () => {
   trip.days[0].legs = []
   assert.equal(roadSegments(trip, places, 'car')[2].departureAt, '2030-10-01T04:30:00.000Z')
 })
+
+test('walking uses a ready graph revision and never sends it with a vehicle request', () => {
+  const trip = { stay_place_id: null, days: [{ stops: [], legs: [
+    { from_place_id: 1, to_place_id: 2, mode: 'walk' },
+    { from_place_id: 2, to_place_id: 3, mode: 'xe-may' },
+  ] }] } as Itinerary
+  assert.deepEqual(roadSegments(trip, places, 'car', null).map(leg => leg.mode), ['motorcycle'])
+  const [walk, moto] = roadSegments(trip, places, 'car', 'hcmc-test')
+  assert.equal(walk.mode, 'walking')
+  assert.equal(routeRequest(walk, '2030-01-01T01:00:00Z').network_version, 'hcmc-test')
+  assert.equal(routeRequest(moto, '2030-01-01T01:00:00Z').network_version, undefined)
+})

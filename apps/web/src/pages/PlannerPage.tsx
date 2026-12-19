@@ -90,7 +90,7 @@ export function PlannerPage() {
   const transportModes = useMemo(() => [
     { id: 'motorcycle', label: locale === 'en' ? 'Motorcycle' : 'Xe máy', icon: '🛵', note: locale === 'en' ? 'Goong motorcycle profile' : 'Tuyến xe máy từ Goong' },
     { id: 'car', label: locale === 'en' ? 'Car' : 'Ô tô', icon: '🚗', note: locale === 'en' ? 'Goong car profile' : 'Tuyến ô tô từ Goong' },
-    { id: 'walking', label: locale === 'en' ? 'Walking' : 'Đi bộ', icon: '🚶', note: locale === 'en' ? 'Goong walking profile' : 'Tuyến đi bộ từ Goong' },
+    { id: 'walking', label: locale === 'en' ? 'Walking' : 'Đi bộ', icon: '🚶', note: locale === 'en' ? 'Pedestrian network' : 'Mạng đường đi bộ' },
   ], [locale])
 
   const [date, setDate] = useTripField('date')
@@ -697,7 +697,8 @@ export function PlannerPage() {
             {trip.demo && <p className="routing-provider-note">{locale === 'en' ? 'Demo experiences and availability are simulated. Routes still come from the configured map routing API; ETAs are estimates, not live traffic.' : 'Trải nghiệm và tình trạng chỗ đang mô phỏng. Tuyến đường vẫn lấy từ API chỉ đường đã cấu hình; ETA là ước tính, không phải giao thông thời gian thực.'}</p>}
             {routingCapabilities && (
               <p className="routing-provider-note">
-                {locale === 'en' ? 'Routing provider' : 'Nhà cung cấp tuyến đường'}: {routingCapabilities.provider}. {routingCapabilities.eta_is_realtime ? (locale === 'en' ? 'Live traffic ETA.' : 'ETA giao thông thời gian thực.') : (locale === 'en' ? 'ETAs are estimates, not live traffic.' : 'ETA là ước tính, không phải giao thông thời gian thực.')}
+                {locale === 'en' ? 'Routing provider' : 'Nhà cung cấp tuyến đường'}: {transport === 'walking' && routingCapabilities.walking_network_version
+                  ? 'Valhalla · © OpenStreetMap contributors' : routingCapabilities.provider}. {routingCapabilities.eta_is_realtime ? (locale === 'en' ? 'Live traffic ETA.' : 'ETA giao thông thời gian thực.') : (locale === 'en' ? 'ETAs are estimates, not live traffic.' : 'ETA là ước tính, không phải giao thông thời gian thực.')}
                 {!routingCapabilities.configured && ` · ${locale === 'en' ? 'Routing provider is not configured' : 'Chưa cấu hình nhà cung cấp tuyến đường'}`}
                 {routingCapabilities.geocoding_configured === false && ` · ${locale === 'en' ? `Geocoding provider/key unavailable (${routingCapabilities.geocoding_provider})` : `Nhà cung cấp/khóa geocoding chưa sẵn sàng (${routingCapabilities.geocoding_provider})`}`}
               </p>

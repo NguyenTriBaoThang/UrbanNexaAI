@@ -1,4 +1,4 @@
-import { api } from '../../api/client'
+import { api, getRoutingCapabilities } from '../../api/client'
 import { roadCoordinates, roadSegments, routeRequest } from './roadRoutes'
 import type { RouteResult } from '../../types/routing'
 import { GOONG_MAPTILES_KEY } from '../map/goongConfig'
@@ -26,6 +26,16 @@ export default function TripMap(props: Props) {
   const [error, setError] = useState<string | null>(null)
   const [roadStatus, setRoadStatus] = useState('')
   const [roadCredit, setRoadCredit] = useState('')
+  const [walkingVersion, setWalkingVersion] = useState<string | null>()
+  const [walkingShown, setWalkingShown] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    void getRoutingCapabilities().then(caps => {
+      if (active) setWalkingVersion(caps.supported_modes.includes('walking') ? caps.walking_network_version ?? null : null)
+    }).catch(() => { if (active) setWalkingVersion(null) })
+    return () => { active = false }
+  }, [])
   const [mapPoint, setMapPoint] = useState<{ lat: number; lon: number } | null>(null)
   const [inspectSearchPin, setInspectSearchPin] = useState<Place | null>(null)
   const [tour, setTour] = useState<number | null>(null)
@@ -107,7 +117,7 @@ export default function TripMap(props: Props) {
   }, [ready, props.itinerary, props.places, props.searchPins, props.center, t, locale])
 
   useEffect(() => {
-    if (!ready || !map.current) return
+    if (!ready || !map.current || walkingVersion === undefined) return
     const m = map.current
     const controller = new AbortController()
     const features: any[] = []
@@ -123,9 +133,10 @@ export default function TripMap(props: Props) {
     }
     // Clear the previous itinerary even if no new leg is routable or every request fails.
     if (m.getSource('trip-routes')) update()
-    const segments = roadSegments(props.itinerary, props.places, travelMode)
+    const segments = roadSegments(props.itinerary, props.places, travelMode, walkingVersion)
     const previewTime = new Date().toISOString()
     setRoadCredit('')
+    setWalkingShown(false)
     setRoadStatus(segments.length ? t('tripChat.loadingRoute') : '')
     let blocked = ''
     let timedOut = false
@@ -136,12 +147,12 @@ export default function TripMap(props: Props) {
         if (controller.signal.aborted) return
         const index = nextIndex++
         const { origin, destination, day, mode, departureAt } = segments[index]
-        const key = `${departureAt ?? 'preview'}:${mode}:${origin.lat.toFixed(5)},${origin.lon.toFixed(5)}->${destination.lat.toFixed(5)},${destination.lon.toFixed(5)}`
+        const key = `${segments[index].networkVersion ?? ''}:${departureAt ?? 'preview'}:${mode}:${origin.lat.toFixed(5)},${origin.lon.toFixed(5)}->${destination.lat.toFixed(5)},${destination.lon.toFixed(5)}`
         try {
           let cached = roadCache.current.get(key)
           if (!cached || Date.now() - cached.at >= 24 * 3600 * 1000) {
             // Stop queuing new requests on quota or credential errors. Cached legs still apply.
-            if (blocked) throw new Error(blocked)
+            if (blocked && mode !== 'walking') throw new Error(blocked)
             const request = routeRequest(segments[index], previewTime)
             const { data } = await api.post<RouteResult>('/routing/route', request, { signal: controller.signal })
             if (controller.signal.aborted) return
@@ -150,6 +161,9 @@ export default function TripMap(props: Props) {
             } else if (data.reason_code === 'ROUTING_ACCESS_DENIED' || data.reason_code === 'ROUTING_NOT_CONFIGURED') {
               blocked = locale === 'en' ? 'Routing service is unavailable.' : 'Dịch vụ chỉ đường chưa khả dụng.'
             } else if (data.reason_code === 'ROUTING_TIMEOUT') timedOut = true
+            if (mode === 'walking' && (data.source !== 'valhalla_pedestrian' || data.network_version !== walkingVersion)) {
+              throw new Error('Walking graph unavailable')
+            }
             const coordinates = roadCoordinates(data)
             const credit = data.source === 'goong_directions_v2' ? data.attribution || 'Goong Directions' : ''
             cached = { at: Date.now(), coordinates, credit }
@@ -158,6 +172,7 @@ export default function TripMap(props: Props) {
           }
           const { coordinates, credit } = cached
           if (credit) setRoadCredit(credit)
+          if (mode === 'walking') setWalkingShown(true)
           features.push({ type: 'Feature', properties: { color: COLORS[day % COLORS.length] },
             geometry: { type: 'LineString', coordinates } })
           update()
@@ -182,7 +197,7 @@ export default function TripMap(props: Props) {
     }
     void Promise.all(Array.from({ length: Math.min(3, segments.length) }, worker))
     return () => controller.abort()
-  }, [ready, props.itinerary, props.places, travelMode, t, locale])
+  }, [ready, props.itinerary, props.places, travelMode, walkingVersion, t, locale])
 
   const selectedId = selectedPlace(props.itinerary, props.selected)
   const selected = selectedId == null ? undefined : props.places[selectedId]
@@ -219,10 +234,14 @@ export default function TripMap(props: Props) {
       <small>
         {roadCredit && <><a href="https://help.goong.io/kb/rest-api-v2/directions-rest-api-v2/directions-v2/"
           target="_blank" rel="noopener noreferrer" className="underline">{roadCredit}</a> · </>}
+        {walkingShown && <><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer"
+          className="underline">Valhalla · © OpenStreetMap contributors</a> · </>}
         {roadStatus || (props.itinerary
-          ? (locale === 'en' ? 'No motorized route to display.' : 'Không có tuyến xe để hiển thị.')
+          ? (locale === 'en' ? 'No route to display.' : 'Không có tuyến đường để hiển thị.')
           : (locale === 'en' ? 'Select an itinerary to view routes.' : 'Chọn lịch trình để xem đường đi.'))}
-        {' '}{locale === 'en'
+        {' '}{walkingVersion
+          ? (locale === 'en' ? 'Estimated travel times.' : 'Thời gian di chuyển là ước tính.')
+          : locale === 'en'
           ? 'Walking routes are unavailable. Travel times are estimates.'
           : 'Chưa có chỉ đường đi bộ. Thời gian di chuyển là ước tính.'}
       </small>

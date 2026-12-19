@@ -79,6 +79,8 @@ All `4xx` and `5xx` application errors follow `error_response()` in `apps/api/ap
 
 The single-leg endpoint `POST /api/routing/route` returns HTTP 200 with `status`, `reason_code` and optional `retry_after_sec` for provider failures. Successful Goong routes include `attribution` and a public `source_uri`. The legacy `/routing/road` endpoint retains HTTP 503 on routing failure. See the [Goong adapter and error mapping](./baselines/M2-03-goong-adapter.md).
 
+When the [Valhalla walking pilot](./baselines/M2-04-valhalla-walking.md) is ready, `GET /api/routing/capabilities` includes `walking` in `supported_modes` and returns a non-null `walking_network_version`. Send that value as `network_version` with `mode=walking` to `POST /api/routing/route`. Successful walks use `source=valhalla_pedestrian`. A disconnected entrance yields `unreachable / NO_ROUTE`. Endpoints outside the extract yield `unavailable / OUTSIDE_PILOT`. Both failures have null metrics and geometry.
+
 ---
 
 ## 4. Pagination Standards

@@ -14,6 +14,8 @@ from app.adapters.routing.provider import (
     RoutingProviderError,
     UnsupportedTravelMode,
 )
+from app.adapters.routing.valhalla import SOURCE as WALKING_SOURCE
+from app.adapters.routing.valhalla import ValhallaWalkingProvider
 from app.core.config import settings
 from app.models.entities import POI, POIEntrance
 from app.schemas.routing import RouteEndpoint, RouteGeometry, RouteRequest, RouteResult
@@ -39,6 +41,17 @@ def make_routing_provider(db: Session | None = None) -> RoutingProvider:
     except IntegrationSecretConfigurationError as error:
         raise RoutingConfigurationError("Routing integration configuration is unavailable.") from error
     raise RoutingConfigurationError(f"Unsupported ROUTING_PROVIDER '{provider_name}'.")
+
+
+def walking_provider() -> ValhallaWalkingProvider | None:
+    url = (settings.valhalla_base_url or "").strip()
+    return ValhallaWalkingProvider(url, settings.valhalla_timeout_seconds) if url else None
+
+
+def routing_reason(provider: str) -> str:
+    if provider == WALKING_SOURCE:
+        return "VALHALLA_ROUTING"
+    return "MOCK_ROUTING" if provider == "mock" else "GOONG_ROUTING"
 
 
 def make_geocoding_provider(db: Session | None = None) -> GoongGeocodingProvider:
@@ -84,14 +97,15 @@ def _coordinates(point: RouteEndpoint, db: Session) -> tuple[float, float] | Non
 
 
 def _failed(
-    request: RouteRequest, reason: str, *, unreachable: bool = False, retry_after_sec: int | None = None
+    request: RouteRequest, reason: str, *, unreachable: bool = False, retry_after_sec: int | None = None,
+    network_version: str | None = None,
 ) -> RouteResult:
     return RouteResult(
         origin=request.origin,
         destination=request.destination,
         mode=request.mode,
         departure_at=request.departure_at,
-        network_version=None,
+        network_version=network_version,
         source="routing",
         status="unreachable" if unreachable else "unavailable",
         reason_code=reason,
@@ -142,12 +156,14 @@ def resolve_route(request: RouteRequest, db: Session) -> RouteResult:
     if start is None or end is None:
         return _failed(request, "ENTRANCE_UNAVAILABLE")
     try:
-        estimate = make_routing_provider(db).get_route(start, end, request.mode)
+        estimate = RoutingService(db=db).get_route(start, end, request.mode)
         return route_result(request, estimate)
     except UnsupportedTravelMode:
         return _failed(request, "UNSUPPORTED_TRAVEL_MODE")
-    except NoRouteFound:
-        return _failed(request, "NO_ROUTE", unreachable=True)
+    except NoRouteFound as error:
+        if request.network_version and request.network_version != error.network_version:
+            return _failed(request, "NETWORK_VERSION_UNAVAILABLE")
+        return _failed(request, "NO_ROUTE", unreachable=True, network_version=error.network_version)
     except RoutingConfigurationError:
         return _failed(request, "ROUTING_NOT_CONFIGURED")
     except RoutingProviderError as error:
@@ -159,8 +175,14 @@ def resolve_route(request: RouteRequest, db: Session) -> RouteResult:
 class RoutingService:
     def __init__(self, provider: RoutingProvider | None = None, db: Session | None = None):
         self.provider = provider or make_routing_provider(db)
+        # Explicitly injected providers (including planner demos) keep their own behavior.
+        self.walking = (
+            walking_provider() if provider is None and isinstance(self.provider, GoongDirectionsProvider) else None
+        )
 
     def get_route(self, origin: tuple[float, float], destination: tuple[float, float], mode: str) -> RouteEstimate:
+        if mode == "walking" and self.walking is not None:
+            return self.walking.get_route(origin, destination, mode)
         return self.provider.get_route(origin, destination, mode)
 
     @staticmethod

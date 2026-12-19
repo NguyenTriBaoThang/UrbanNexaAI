@@ -49,7 +49,9 @@ class UnsupportedTravelMode(RoutingProviderError):
 
 
 class NoRouteFound(RoutingProviderError):
-    pass
+    def __init__(self, message: str, *, network_version: str | None = None):
+        super().__init__(message, code="NO_ROUTE")
+        self.network_version = network_version
 
 
 class MockRoutingProvider:

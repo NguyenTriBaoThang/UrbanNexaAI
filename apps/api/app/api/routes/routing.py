@@ -15,7 +15,7 @@ from app.models.entities import User
 from app.schemas.geocoding import GeocodeResponse
 from app.schemas.routing import RouteRequest, RouteResult
 from app.services.integration_config import IntegrationSecretConfigurationError, resolve_integration_value
-from app.services.routing_service import make_geocoding_provider, make_routing_provider, resolve_route
+from app.services.routing_service import make_geocoding_provider, make_routing_provider, resolve_route, walking_provider
 
 router = APIRouter(prefix="/api", tags=["routing and geocoding"])
 
@@ -77,11 +77,20 @@ def routing_capabilities(db: Session = Depends(get_db)):
         "mock": ["walking", "bicycling", "driving", "motorcycle", "car", "transit"],
         "goong": ["motorcycle", "car"],
     }.get(routing_provider, [])
+    walking = walking_provider() if routing_provider == "goong" else None
+    graph = walking.ready_version() if walking else None
+    if graph:
+        # An active local graph works without a Goong credential.
+        modes = [*modes, "walking"] if goong_api_key else ["walking"]
     mock_allowed = not settings.real_data_only
+    configured = bool(graph) or (routing_provider == "mock" and mock_allowed) or (
+        routing_provider == "goong" and bool(goong_api_key)
+    )
     return {
-        "provider": routing_provider,
-        "configured": (routing_provider == "mock" and mock_allowed) or (routing_provider == "goong" and bool(goong_api_key)),
+        "provider": "valhalla" if graph and not goong_api_key else routing_provider,
+        "configured": configured,
         "supported_modes": modes,
+        "walking_network_version": graph,
         "eta_is_realtime": False,
         "geocoding_provider": geocoding_provider,
         "geocoding_configured": geocoding_provider == "goong" and bool(goong_api_key),
