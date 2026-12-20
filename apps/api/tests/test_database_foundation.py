@@ -167,7 +167,7 @@ def test_alembic_single_head_and_migration_on_db_copy(tmp_path: Path):
     cfg.set_main_option("script_location", str(API_ROOT / "migrations"))
     script = ScriptDirectory.from_config(cfg)
     heads = script.get_heads()
-    assert heads == ["0031_m0_frame_schema"]
+    assert heads == ["0032_m1_geoai_hybrid_admin"]
 
     sqlite_seed = API_ROOT / "local_explorer.sqlite3"
     if not sqlite_seed.exists():
@@ -200,7 +200,7 @@ def test_alembic_single_head_and_migration_on_db_copy(tmp_path: Path):
         check=False,
     )
     assert current.returncode == 0, current.stderr
-    assert "0031_m0_frame_schema" in current.stdout
+    assert "0032_m1_geoai_hybrid_admin" in current.stdout
 
     # Verify backup & restore round-trip on the migrated database copy
     backup_file = tmp_path / "urbannexa-copy.sqlite3.bak"
@@ -219,15 +219,23 @@ def test_alembic_single_head_and_migration_on_db_copy(tmp_path: Path):
         "pois",
         "poi_entrances",
         "poi_footprints",
+        "poi_footprint_links",
+        "poi_aliases",
+        "poi_versions",
+        "catalog_outbox_events",
+        "administrative_units",
+        "administrative_boundaries",
+        "admin_h3_lookup",
+        "mapops_tasks",
         "operator_orgs",
         "quotes",
         "users",
         "itinerary_legs",
     }.issubset(tables)
     assert "operator_org_id" in user_cols
-    assert {"stable_key", "h3_r9", "data_version"}.issubset(poi_cols)
+    assert {"stable_key", "h3_r9", "data_version", "admin_unit_id", "ward_code"}.issubset(poi_cols)
     assert {"stop_type", "entrance_id"}.issubset(stop_cols)
-    assert alembic_ver == ("0031_m0_frame_schema",)
+    assert alembic_ver == ("0032_m1_geoai_hybrid_admin",)
 
 
 def test_postgres_backup_and_restore_scripts_contract():
