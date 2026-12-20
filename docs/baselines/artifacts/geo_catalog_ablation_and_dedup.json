@@ -1,0 +1,117 @@
+{
+  "generated_at": "2026-12-20T12:37:34.568561+00:00",
+  "spatial_benchmark_and_ablation": {
+    "dialect": "sqlite",
+    "boundary_version": "hcmc-pilot-2026.1",
+    "iterations_per_ward": 20,
+    "ward_parity": [
+      {
+        "ward_code": "07901001",
+        "ward_name": "Phường Tân Định",
+        "full_polygon_count": 64,
+        "hybrid_count": 64,
+        "recall": 1.0,
+        "precision": 1.0,
+        "exact_id_parity": true
+      },
+      {
+        "ward_code": "07901002",
+        "ward_name": "Phường Sài Gòn",
+        "full_polygon_count": 185,
+        "hybrid_count": 185,
+        "recall": 1.0,
+        "precision": 1.0,
+        "exact_id_parity": true
+      },
+      {
+        "ward_code": "07901003",
+        "ward_name": "Phường Bến Thành",
+        "full_polygon_count": 104,
+        "hybrid_count": 104,
+        "recall": 1.0,
+        "precision": 1.0,
+        "exact_id_parity": true
+      },
+      {
+        "ward_code": "07901004",
+        "ward_name": "Phường Cầu Ông Lãnh",
+        "full_polygon_count": 104,
+        "hybrid_count": 104,
+        "recall": 1.0,
+        "precision": 1.0,
+        "exact_id_parity": true
+      }
+    ],
+    "ablation": {
+      "no_lookup_full_polygon": {
+        "mean_ms": 19.7626,
+        "p50_ms": 18.9643,
+        "p95_ms": 31.0399
+      },
+      "single_resolution_r9_all_refined": {
+        "mean_ms": 24.703,
+        "p50_ms": 23.9204,
+        "p95_ms": 39.3033
+      },
+      "multi_resolution_hybrid_core_border": {
+        "mean_ms": 25.6492,
+        "p50_ms": 24.0681,
+        "p95_ms": 38.037
+      }
+    },
+    "explain_plan": [
+      "(3, 0, 60, 'SEARCH pois USING INDEX ix_pois_h3_r9_status (h3_r9=? AND catalog_status=?)')"
+    ],
+    "caveat": "Measured on active database dialect; small datasets can exhibit similar sub-millisecond latency across index strategies, while exact recall=1.0 parity is enforced in all 3 modes."
+  },
+  "cross_border_duplicate_evaluation": {
+    "threshold": 0.65,
+    "confusion_matrix": {
+      "tp": 2,
+      "fp": 0,
+      "tn": 3,
+      "fn": 0
+    },
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "total_pairs": 5,
+    "cases": [
+      {
+        "label_id": "pair-cross-border-cafe-dup",
+        "actual": true,
+        "predicted": true,
+        "score": 0.9578,
+        "classification": "likely_duplicate"
+      },
+      {
+        "label_id": "pair-heritage-alias-dup",
+        "actual": true,
+        "predicted": true,
+        "score": 0.9716,
+        "classification": "likely_duplicate"
+      },
+      {
+        "label_id": "pair-chain-distinct-branches",
+        "actual": false,
+        "predicted": false,
+        "score": 0.3123,
+        "classification": "distinct_branch"
+      },
+      {
+        "label_id": "pair-same-building-distinct-shops",
+        "actual": false,
+        "predicted": false,
+        "score": 0.6297,
+        "classification": "uncertain"
+      },
+      {
+        "label_id": "pair-nearby-distinct-museums",
+        "actual": false,
+        "predicted": false,
+        "score": 0.5705,
+        "classification": "uncertain"
+      }
+    ]
+  }
+}

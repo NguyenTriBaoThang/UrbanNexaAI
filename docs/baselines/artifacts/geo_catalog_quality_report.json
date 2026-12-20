@@ -1,0 +1,106 @@
+{
+  "generated_at": "2026-12-20T12:37:34.568561+00:00",
+  "lookup_build": {
+    "boundary_version": "hcmc-pilot-2026.1",
+    "resolutions": [
+      8,
+      9,
+      10
+    ],
+    "core_cells": 1358,
+    "border_cells": 547,
+    "multi_unit_r9_cells": 30,
+    "pois_assigned": 456,
+    "pois_ambiguous": 1,
+    "pois_outside": 631
+  },
+  "dashboard": {
+    "catalog_version": "v1",
+    "boundary_version": "hcmc-pilot-2026.1",
+    "poi_counts": {
+      "total_published": 1087,
+      "draft_or_archived": 0,
+      "real_verified": 1076,
+      "simulated_or_demo": 0,
+      "unverified_or_pending": 11
+    },
+    "experience_slot_health": {
+      "total_experiences": 187,
+      "experiences_with_active_slots": 177,
+      "total_open_slots": 19029
+    },
+    "missing_field_rates": {
+      "missing_hours_count": 664,
+      "missing_hours_rate": 0.6109,
+      "missing_entrance_count": 1087,
+      "missing_entrance_rate": 1.0,
+      "missing_address_count": 0,
+      "missing_address_rate": 0.0,
+      "missing_source_count": 10,
+      "missing_source_rate": 0.0092,
+      "boundary_ambiguous_count": 1
+    },
+    "queues": {
+      "pending_poi_versions": 0,
+      "pending_duplicate_candidates": 0,
+      "open_mapops_tasks": 0,
+      "pending_outbox_events": 1
+    },
+    "spatial_coverage": {
+      "boundary_version": "hcmc-pilot-2026.1",
+      "denominator_definition": "Unique R9 hexagonal cells intersecting active valid administrative polygons, excluding non-buildable river/canal waterway cells.",
+      "units": [
+        {
+          "admin_unit_id": "unit-ward-07901001",
+          "ward_code": "07901001",
+          "ward_name": "Phường Tân Định",
+          "valid_r9_cells": 43,
+          "eligible_r9_cells": 66,
+          "excluded_r9_cells": 0,
+          "exclusion_reasons": [],
+          "coverage_ratio": 0.6515
+        },
+        {
+          "admin_unit_id": "unit-ward-07901002",
+          "ward_code": "07901002",
+          "ward_name": "Phường Sài Gòn",
+          "valid_r9_cells": 38,
+          "eligible_r9_cells": 55,
+          "excluded_r9_cells": 6,
+          "exclusion_reasons": [
+            "saigon_river_waterway"
+          ],
+          "coverage_ratio": 0.6909
+        },
+        {
+          "admin_unit_id": "unit-ward-07901003",
+          "ward_code": "07901003",
+          "ward_name": "Phường Bến Thành",
+          "valid_r9_cells": 46,
+          "eligible_r9_cells": 54,
+          "excluded_r9_cells": 0,
+          "exclusion_reasons": [],
+          "coverage_ratio": 0.8519
+        },
+        {
+          "admin_unit_id": "unit-ward-07901004",
+          "ward_code": "07901004",
+          "ward_name": "Phường Cầu Ông Lãnh",
+          "valid_r9_cells": 48,
+          "eligible_r9_cells": 83,
+          "excluded_r9_cells": 4,
+          "exclusion_reasons": [
+            "ben_nghe_canal_waterway"
+          ],
+          "coverage_ratio": 0.5783
+        }
+      ],
+      "overall_deduplicated": {
+        "valid_r9_cells": 147,
+        "eligible_r9_cells": 226,
+        "excluded_r9_cells": 10,
+        "coverage_ratio": 0.6504
+      }
+    }
+  }
+}

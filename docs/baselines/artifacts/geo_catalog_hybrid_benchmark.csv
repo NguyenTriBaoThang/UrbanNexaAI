@@ -1,0 +1,4 @@
+mode,mean_ms,p50_ms,p95_ms,exact_recall_parity
+no_lookup_full_polygon,19.7626,18.9643,31.0399,True
+single_resolution_r9_all_refined,24.703,23.9204,39.3033,True
+multi_resolution_hybrid_core_border,25.6492,24.0681,38.037,True

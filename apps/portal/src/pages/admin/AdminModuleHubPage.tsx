@@ -1,61 +1,73 @@
 import { useState } from 'react'
-import { Box, CalendarCheck, Compass, Database, Navigation, Sparkles } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { Box, CalendarCheck, Compass, Database, Hexagon, Navigation, Sparkles } from 'lucide-react'
 import { Badge, Button, Card, CardHeader, MapShell, Modal, PageHeader, type PortalMapLayer } from '../../components/ui'
 import { PAGE7_PILOT_MOCK, useSharedSelection } from '../../lib/sharedState'
 
 type PortalModuleSpec = {
-  code: 'M1' | 'M2' | 'M3' | 'M4' | 'M5'
+  id: string
+  category: string
   title: string
   owner: string
   contract: string
   description: string
   endpoints: string[]
   icon: typeof Database
+  actionTo?: string
 }
 
 const PORTAL_MODULES: PortalModuleSpec[] = [
   {
-    code: 'M1',
-    title: 'POI & Entrance QA (H3 Res 9)',
-    owner: 'M1 Data & Admin QA',
-    contract: 'POI · POIEntrance · POIFootprint · Evidence · PlaceImportBatch',
-    description: 'Kiểm định POI đa nguồn, gắn cổng tiếp cận poi_entrances, chỉ mục lục giác H3 Res 9 và nhật ký phiên bản.',
-    endpoints: ['/api/admin/places', '/api/admin/place-imports', '/api/admin/duplicates'],
+    id: 'geo-catalog',
+    category: 'Dữ liệu Không gian',
+    title: 'Quản trị POI, Địa giới & Lưới lục giác H3',
+    owner: 'Danh mục Không gian & Kiểm định chất lượng',
+    contract: 'POI · POIEntrance · POIFootprint · AdministrativeBoundary · AdminH3Lookup',
+    description: 'Kiểm định POI đa nguồn, cổng tiếp cận, lưới lục giác H3 đa độ phân giải kết hợp địa giới hành chính và lọc trùng xuyên biên.',
+    endpoints: ['/api/catalog/pois', '/api/h3/cells', '/api/boundaries/geojson', '/api/admin/geo-catalog/dashboard'],
     icon: Database,
+    actionTo: '/admin/geo-catalog',
   },
   {
-    code: 'M2',
-    title: 'Smart Routing Matrix & Weather/Flood Guard',
-    owner: 'M2 Routing Engine',
-    contract: 'RouteRequest · MatrixResult (distance_m, duration_s, status, network_version)',
-    description: 'Kiểm tra ma trận khoảng cách theo mét/giây, chế độ di chuyển và cảnh báo thời tiết/ngập.',
+    id: 'smart-routing',
+    category: 'Định tuyến',
+    title: 'Định tuyến Thông minh & Cảnh báo Ngập',
+    owner: 'Động cơ Định tuyến & Thời tiết',
+    contract: 'RouteRequest · MatrixResult (distance_m, duration_sec, status, network_version)',
+    description: 'Tính toán ma trận khoảng cách theo mét/giây, chế độ di chuyển đa phương thức và cảnh báo thời tiết/ngập.',
     endpoints: ['/api/routing/road', '/api/routing/capabilities', '/api/ml/location-context'],
     icon: Navigation,
+    actionTo: '/admin/flood-risk',
   },
   {
-    code: 'M3',
-    title: 'AI Concierge & Experience Ranker Gate',
-    owner: 'M3 AI & Ranking',
+    id: 'ai-concierge',
+    category: 'Trí tuệ Nhân tạo',
+    title: 'Trợ lý Du lịch AI & Xếp hạng Trải nghiệm',
+    owner: 'Hội thoại AI & Cá nhân hóa',
     contract: 'StructuredTripRequest · session_revision · Prompt Workflow',
-    description: 'Quản lý prompt AI, ngữ cảnh hội thoại đa lượt và trạng thái triển khai mô hình xếp hạng.',
+    description: 'Quản lý prompt AI, ngữ cảnh hội thoại đa lượt và trạng thái mô hình xếp hạng trải nghiệm.',
     endpoints: ['/api/admin/ai/prompts', '/api/chat/status', '/api/ml/status'],
     icon: Sparkles,
+    actionTo: '/admin/ai-tools',
   },
   {
-    code: 'M4',
-    title: '3D Digital Twin & GeoViz Registry',
-    owner: 'M4 3D GeoViz',
+    id: 'digital-twin-3d',
+    category: 'Không gian 3D',
+    title: 'Bản sao Số 3D & Di sản Kiến trúc',
+    owner: 'Trực quan hóa 3D Đô thị',
     contract: 'GeoJSON / GLB Registry · Calibration · Landmark Stories',
     description: 'Quản lý mô hình 3D GLB, thông số hiệu chuẩn vị trí/độ cao trên nền SRID 4326 và câu chuyện địa danh.',
     endpoints: ['/api/models-3d/calibration', '/api/landmark-stories', '/api/meshy/jobs'],
     icon: Box,
+    actionTo: '/admin/meshy',
   },
   {
-    code: 'M5',
-    title: 'Slot-Aware Planner, Booking & B2B Quotes',
-    owner: 'M5 Planner & B2B',
+    id: 'itinerary-planner',
+    category: 'Lịch trình & Đặt chỗ',
+    title: 'Tối ưu Lịch trình, Giữ chỗ & Báo giá Tour',
+    owner: 'Điều phối Lịch trình & Đối tác',
     contract: 'PlanPreview · ItineraryLeg · Booking Hold (15m) · Operator Quotes',
-    description: 'Điều phối lịch trình có ràng buộc khung giờ, giữ chỗ đặt chỗ, tái lập kế hoạch và báo giá tour.',
+    description: 'Điều phối lịch trình theo khung giờ hoạt động, giữ chỗ đặt dịch vụ, tái lập kế hoạch và báo giá tour.',
     endpoints: ['/api/itineraries/preview', '/api/provider/me/bookings', '/api/operator/quotes'],
     icon: CalendarCheck,
   },
@@ -70,7 +82,12 @@ export function AdminModuleHubPage() {
     <div className="space-y-6">
       <PageHeader
         title="Trung tâm Tính năng GeoAI"
-        description="Không gian tổng quan 5 phân hệ cốt lõi trên UrbanNexaAI Portal."
+        description="Không gian điều phối các phân hệ cốt lõi trên UrbanNexaAI Portal."
+        actions={
+          <Link to="/admin/geo-catalog">
+            <Button icon={Hexagon}>Mở Bản đồ H3 & Địa giới</Button>
+          </Link>
+        }
       />
 
       <Card className="overflow-hidden border-slate-800 bg-[#06101E] text-white">
@@ -127,16 +144,23 @@ export function AdminModuleHubPage() {
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {PORTAL_MODULES.map((mod) => (
-          <Card key={mod.code}>
+          <Card key={mod.id}>
             <CardHeader
-              title={<span className="flex items-center gap-2"><Badge tone="brand">{mod.code}</Badge> {mod.title}</span>}
+              title={<span className="flex items-center gap-2"><Badge tone="brand">{mod.category}</Badge> {mod.title}</span>}
               description={mod.owner}
             />
             <div className="space-y-4 p-5">
               <p className="text-sm text-slate-600">{mod.description}</p>
-              <Button variant="secondary" size="sm" onClick={() => setSelected(mod)}>
-                Xem hợp đồng tích hợp
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="secondary" size="sm" onClick={() => setSelected(mod)}>
+                  Xem hợp đồng tích hợp
+                </Button>
+                {mod.actionTo && (
+                  <Link to={mod.actionTo}>
+                    <Button size="sm">Mở công cụ</Button>
+                  </Link>
+                )}
+              </div>
             </div>
           </Card>
         ))}
@@ -145,7 +169,7 @@ export function AdminModuleHubPage() {
       <Modal
         open={selected !== null}
         onClose={() => setSelected(null)}
-        title={selected ? `${selected.code} — ${selected.title}` : ''}
+        title={selected ? selected.title : ''}
         description={selected?.contract}
         footer={<Button variant="secondary" onClick={() => setSelected(null)}>Đóng</Button>}
       >
