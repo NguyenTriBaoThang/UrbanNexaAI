@@ -65,22 +65,14 @@ def upgrade() -> None:
         op.execute("CREATE INDEX IF NOT EXISTS ix_poi_footprints_geom ON poi_footprints USING GIST (geom)")
 
     existing_itinerary_cols = {col["name"] for col in sa.inspect(bind).get_columns("itineraries")}
-    missing_itinerary_cols = [
-        col
-        for col in ("data_version", "network_version")
-        if col not in existing_itinerary_cols
-    ]
+    missing_itinerary_cols = [col for col in ("data_version", "network_version") if col not in existing_itinerary_cols]
     if missing_itinerary_cols:
         with op.batch_alter_table("itineraries") as batch:
             for col in missing_itinerary_cols:
                 batch.add_column(sa.Column(col, sa.String(length=64), nullable=False, server_default="v1"))
 
     existing_version_cols = {col["name"] for col in sa.inspect(bind).get_columns("itinerary_versions")}
-    missing_version_cols = [
-        col
-        for col in ("data_version", "network_version")
-        if col not in existing_version_cols
-    ]
+    missing_version_cols = [col for col in ("data_version", "network_version") if col not in existing_version_cols]
     if missing_version_cols:
         with op.batch_alter_table("itinerary_versions") as batch:
             for col in missing_version_cols:
