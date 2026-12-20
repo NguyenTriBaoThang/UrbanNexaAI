@@ -2,7 +2,7 @@ export type CatalogOpenState = 'open' | 'closed' | 'temporarily_closed' | 'unkno
 export type CatalogVisitMode = 'FREE_VISIT' | 'BOOKED_SLOT' | 'HYBRID'
 export type H3RelationType = 'core' | 'border' | 'unindexed'
 
-export interface M1EntranceView {
+export interface EntranceView {
   id: string
   poi_id: string
   label: string
@@ -17,7 +17,7 @@ export interface M1EntranceView {
   active: boolean
 }
 
-export interface M1CatalogPOIItem {
+export interface CatalogPOIItem {
   id: string
   resolved_from_alias: string | null
   stable_key: string | null
@@ -50,11 +50,11 @@ export interface M1CatalogPOIItem {
   distance_m: number | null
   source_attribution: string | null
   source_url: string | null
-  entrances: M1EntranceView[]
+  entrances: EntranceView[]
   updated_at: string | null
 }
 
-export interface M1H3CellUnitRef {
+export interface H3CellUnitRef {
   admin_unit_id: string
   code: string
   name: string
@@ -62,7 +62,7 @@ export interface M1H3CellUnitRef {
   overlap_ratio: number
 }
 
-export interface M1H3CellSummary {
+export interface H3CellSummary {
   h3_cell: string
   resolution: number
   parent_r8: string | null
@@ -70,7 +70,7 @@ export interface M1H3CellSummary {
   center_lon: number
   boundary_geojson: Record<string, unknown>
   relation_type: H3RelationType
-  admin_units: M1H3CellUnitRef[]
+  admin_units: H3CellUnitRef[]
   published_poi_count: number
   verified_poi_count: number
   open_at_count: number | null

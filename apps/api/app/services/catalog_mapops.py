@@ -1,4 +1,4 @@
-"""M1-02, M1-07..08, M1-15..16, M1-18, M1-20..24, M1-28, M1-51, M1-53..56: MapOps, Quality, Atomic Publish & KPI."""
+"""MapOps, Quality, Atomic Publish & KPI."""
 
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ from app.models.entities import (
     POIVersion,
     User,
 )
-from app.schemas.m1_catalog import (
+from app.schemas.geo_catalog import (
     EntranceInput,
     EntranceUpdateInput,
     FootprintInput,
@@ -99,7 +99,7 @@ def _multipoly_geom_value(db: Session, wkt: str):
 
 
 # ---------------------------------------------------------------------------
-# M1-53: Versioned POI Quality Score
+# Versioned POI Quality Score
 # ---------------------------------------------------------------------------
 
 
@@ -215,7 +215,7 @@ def compute_poi_quality_score(
 
 
 # ---------------------------------------------------------------------------
-# M1-02 & M1-18: Entrances & Shared Building Footprints (M:N)
+# Entrances & Shared Building Footprints (M:N)
 # ---------------------------------------------------------------------------
 
 
@@ -252,7 +252,7 @@ def create_poi_entrance(
     )
     db.add(ent)
     poi.data_revision = (poi.data_revision or 1) + 1
-    poi.data_version = f"m1-v{poi.data_revision}"
+    poi.data_version = f"catalog-v{poi.data_revision}"
     db.add(
         CatalogOutboxEvent(
             id=str(uuid4()),
@@ -272,7 +272,7 @@ def create_poi_entrance(
         AuditLog(
             id=str(uuid4()),
             actor_id=actor_id,
-            action="m1.entrance.created",
+            action="catalog.entrance.created",
             target_type="poi_entrance",
             target_id=ent.id,
             details={"poi_id": poi_id, "label": ent.label, "access_type": ent.access_type},
@@ -329,7 +329,7 @@ def update_poi_entrance(
     cat_ver = "v1"
     if poi is not None:
         poi.data_revision = (poi.data_revision or 1) + 1
-        poi.data_version = f"m1-v{poi.data_revision}"
+        poi.data_version = f"catalog-v{poi.data_revision}"
         cat_ver = poi.data_version
 
     db.add(
@@ -351,7 +351,7 @@ def update_poi_entrance(
         AuditLog(
             id=str(uuid4()),
             actor_id=actor_id,
-            action="m1.entrance.updated",
+            action="catalog.entrance.updated",
             target_type="poi_entrance",
             target_id=ent.id,
             details={"poi_id": ent.poi_id, "old_cell": old_cell, "new_cell": new_cell},
@@ -372,7 +372,7 @@ def soft_delete_poi_entrance(db: Session, entrance_id: str, *, actor_id: str | N
     cat_ver = "v1"
     if poi is not None:
         poi.data_revision = (poi.data_revision or 1) + 1
-        poi.data_version = f"m1-v{poi.data_revision}"
+        poi.data_version = f"catalog-v{poi.data_revision}"
         cat_ver = poi.data_version
 
     db.add(
@@ -394,7 +394,7 @@ def soft_delete_poi_entrance(db: Session, entrance_id: str, *, actor_id: str | N
         AuditLog(
             id=str(uuid4()),
             actor_id=actor_id,
-            action="m1.entrance.soft_deleted",
+            action="catalog.entrance.soft_deleted",
             target_type="poi_entrance",
             target_id=ent.id,
             details={"poi_id": ent.poi_id},
@@ -410,7 +410,7 @@ def create_footprint_and_link(
     *,
     actor_id: str | None = None,
 ) -> dict:
-    """M1-02: Create building footprint polygon by explicit POI ID (never by fuzzy name matching)."""
+    """Create building footprint polygon by explicit POI ID (never by fuzzy name matching)."""
     poi = db.get(POI, req.poi_id)
     if poi is None:
         raise LookupError(f"POI not found: {req.poi_id}")
@@ -440,7 +440,7 @@ def create_footprint_and_link(
         AuditLog(
             id=str(uuid4()),
             actor_id=actor_id,
-            action="m1.footprint.created",
+            action="catalog.footprint.created",
             target_type="poi_footprint",
             target_id=fp.id,
             details={"poi_id": poi.id, "height_m": req.height_m},
@@ -457,7 +457,7 @@ def link_shared_footprint_to_poi(
     *,
     actor_id: str | None = None,
 ) -> dict:
-    """M1-02: Share an existing building footprint across multiple co-located POIs via explicit ID link."""
+    """Share an existing building footprint across multiple co-located POIs via explicit ID link."""
     fp = db.get(POIFootprint, footprint_id)
     poi = db.get(POI, req.poi_id)
     if fp is None or poi is None:
@@ -486,7 +486,7 @@ def link_shared_footprint_to_poi(
         AuditLog(
             id=str(uuid4()),
             actor_id=actor_id,
-            action="m1.footprint.linked",
+            action="catalog.footprint.linked",
             target_type="poi_footprint",
             target_id=fp.id,
             details={"poi_id": poi.id, "relation_role": req.relation_role, "floor_label": req.floor_label},
@@ -498,7 +498,7 @@ def link_shared_footprint_to_poi(
 
 
 # ---------------------------------------------------------------------------
-# M1-01, M1-07, M1-18, M1-20, M1-21, M1-23: Drafts, Proposals & Atomic Publish
+# Drafts, Proposals & Atomic Publish
 # ---------------------------------------------------------------------------
 
 
@@ -570,7 +570,7 @@ def save_poi_draft(
     *,
     actor_id: str | None = None,
 ) -> dict:
-    """M1-01 & M1-18: Save draft POI or draft version on an existing POI without leaking to public catalog."""
+    """Save draft POI or draft version on an existing POI without leaking to public catalog."""
     lat, lon = validate_lat_lon(req.latitude, req.longitude)
     new_r9 = lat_lon_to_cell(lat, lon, 9)
     new_r8 = cell_to_parent(new_r9, 8)
@@ -604,7 +604,7 @@ def save_poi_draft(
             published_version=1,
             verification_status="unverified",
             data_revision=1,
-            data_version="m1-draft-v1",
+            data_version="catalog-draft-v1",
         )
         db.add(poi)
         db.flush()
@@ -670,7 +670,7 @@ def save_poi_draft(
         AuditLog(
             id=str(uuid4()),
             actor_id=actor_id,
-            action="m1.poi.draft_saved",
+            action="catalog.poi.draft_saved",
             target_type="poi",
             target_id=poi.id,
             details={"version_number": next_ver_num, "coord_shift_m": coord_shift_m, "new_h3_r9": new_r9},
@@ -700,7 +700,7 @@ def submit_provider_proposal(
     user: User,
     req: ProviderProposalRequest,
 ) -> dict:
-    """M1-07 & M1-20: Partner submits evidence-backed POI proposal into `pending_review` (ownership enforced)."""
+    """Partner submits evidence-backed POI proposal into `pending_review` (ownership enforced)."""
     poi = db.scalars(select(POI).options(selectinload(POI.experiences)).where(POI.id == req.poi_id)).first()
     if poi is None:
         raise LookupError(f"POI not found: {req.poi_id}")
@@ -767,7 +767,7 @@ def submit_provider_proposal(
         AuditLog(
             id=str(uuid4()),
             actor_id=user.id,
-            action="m1.provider.proposal_submitted",
+            action="catalog.provider.proposal_submitted",
             target_type="poi",
             target_id=poi.id,
             details={"version_number": ver_num, "evidence_id": ev.id, "fields": list(req.proposed_changes.keys())},
@@ -789,7 +789,7 @@ def publish_poi_atomic(
     *,
     actor_id: str | None = None,
 ) -> dict:
-    """M1-20 & M1-21: Atomic DB transaction committing POI, entrances, H3, version snapshot, audit & outbox."""
+    """Atomic DB transaction committing POI, entrances, H3, version snapshot, audit & outbox."""
     poi = db.scalars(select(POI).options(selectinload(POI.entrances)).where(POI.id == poi_id)).first()
     if poi is None:
         raise LookupError(f"POI not found: {poi_id}")
@@ -878,7 +878,7 @@ def publish_poi_atomic(
 
     # Bump revision & catalog_version
     poi.data_revision = (poi.data_revision or 1) + 1
-    new_cat_ver = f"m1-v{poi.data_revision}"
+    new_cat_ver = f"catalog-v{poi.data_revision}"
     poi.data_version = new_cat_ver
     poi.catalog_status = "published"
 
@@ -902,7 +902,7 @@ def publish_poi_atomic(
 
     q_res = compute_poi_quality_score(db, poi)
     if poi.verification_status == "verified" and not q_res["operationally_verified"]:
-        # M1-07 & M1-53: Missing required fields / unexpired evidence cannot be stamped verified!
+        # Missing required fields / unexpired evidence cannot be stamped verified!
         poi.verification_status = "pending_review"
         q_res = compute_poi_quality_score(db, poi)
 
@@ -971,7 +971,7 @@ def publish_poi_atomic(
         AuditLog(
             id=str(uuid4()),
             actor_id=actor_id,
-            action="m1.poi.published",
+            action="catalog.poi.published",
             target_type="poi",
             target_id=poi.id,
             details={
@@ -1008,7 +1008,7 @@ def rollback_poi_version(
     *,
     actor_id: str | None = None,
 ) -> dict:
-    """M1-21 & M1-23: Rollback POI to an earlier version by creating a new version (immutable history)."""
+    """Rollback POI to an earlier version by creating a new version (immutable history)."""
     poi = db.scalars(select(POI).options(selectinload(POI.entrances)).where(POI.id == poi_id)).first()
     if poi is None:
         raise LookupError(f"POI not found: {poi_id}")
@@ -1054,7 +1054,7 @@ def rollback_poi_version(
     poi.boundary_ambiguous = assign.boundary_ambiguous
 
     poi.data_revision = (poi.data_revision or 1) + 1
-    new_cat_ver = f"m1-v{poi.data_revision}"
+    new_cat_ver = f"catalog-v{poi.data_revision}"
     poi.data_version = new_cat_ver
 
     for prev_v in db.scalars(
@@ -1106,7 +1106,7 @@ def rollback_poi_version(
         AuditLog(
             id=str(uuid4()),
             actor_id=actor_id,
-            action="m1.poi.rolled_back",
+            action="catalog.poi.rolled_back",
             target_type="poi",
             target_id=poi.id,
             details={
@@ -1150,7 +1150,7 @@ def list_poi_versions(db: Session, poi_id: str) -> list[dict]:
 
 
 # ---------------------------------------------------------------------------
-# M1-15, M1-16, M1-51: Anonymous Priority Scoring & MapOps Task Assignment
+# Anonymous Priority Scoring & MapOps Task Assignment
 # ---------------------------------------------------------------------------
 
 
@@ -1161,7 +1161,7 @@ def compute_scope_priority(
     poi_id: str | None = None,
     weights: dict[str, float] | None = None,
 ) -> dict:
-    """M1-16: Compute priority score using anonymous traffic, itinerary dependencies, staleness & missing fields."""
+    """Compute priority score using anonymous traffic, itinerary dependencies, staleness & missing fields."""
     w = dict(DEFAULT_PRIORITY_WEIGHTS)
     if weights:
         w.update(weights)
@@ -1242,7 +1242,7 @@ def create_mapops_task(
     *,
     actor_id: str | None = None,
 ) -> MapOpsTask:
-    """M1-15 & M1-51: Create territory/H3 work package enforcing zero overlapping open cell scopes."""
+    """Create territory/H3 work package enforcing zero overlapping open cell scopes."""
     active_statuses = ["open", "in_progress", "in_review"]
     cells = sorted({c.strip().lower() for c in req.h3_cells if c.strip()})
 
@@ -1302,7 +1302,7 @@ def create_mapops_task(
         AuditLog(
             id=str(uuid4()),
             actor_id=actor_id,
-            action="m1.mapops_task.created",
+            action="catalog.mapops_task.created",
             target_type="mapops_task",
             target_id=task.id,
             details={"scope_type": task.scope_type, "cells": cells, "priority": task.priority},
@@ -1352,7 +1352,7 @@ def update_mapops_task(
         AuditLog(
             id=str(uuid4()),
             actor_id=actor_id,
-            action="m1.mapops_task.updated",
+            action="catalog.mapops_task.updated",
             target_type="mapops_task",
             target_id=task.id,
             details={"changes": changes, "note": req.note},
@@ -1396,7 +1396,7 @@ def list_mapops_tasks(db: Session, *, status: str | None = None, assignee_id: st
 
 
 # ---------------------------------------------------------------------------
-# M1-54 & M1-55: Spatial Coverage Metric & Anti-Double-Count KPI
+# Spatial Coverage Metric & Anti-Double-Count KPI
 # ---------------------------------------------------------------------------
 
 
@@ -1405,7 +1405,7 @@ def compute_spatial_coverage(
     *,
     boundary_version: str | None = None,
 ) -> dict:
-    """M1-54 & M1-60: Compute `valid_r9_cells / eligible_r9_cells` per ward and deduplicated pilot union."""
+    """Compute `valid_r9_cells / eligible_r9_cells` per ward and deduplicated pilot union."""
     b_ver = active_boundary_version(db, boundary_version)
     if not b_ver:
         return {"boundary_version": None, "units": [], "overall": {}}
@@ -1499,7 +1499,7 @@ def compute_mapops_kpi(
     lock_period: bool = False,
     weights: dict[str, float] | None = None,
 ) -> dict:
-    """M1-55 & M1-60: Compute deduplicated KPI leaderboard; repeated edits on same POI/cell never double-count."""
+    """Compute deduplicated KPI leaderboard; repeated edits on same POI/cell never double-count."""
     b_ver = active_boundary_version(db, boundary_version) or "hcmc-pilot-2026.1"
     w = dict(DEFAULT_KPI_WEIGHTS)
     if weights:
@@ -1626,12 +1626,12 @@ def compute_mapops_kpi(
 
 
 # ---------------------------------------------------------------------------
-# M1-08, M1-24, M1-28, M1-56: Dashboard, CSV Export & Pilot Dataset Manifest
+# Dashboard, CSV Export & Pilot Dataset Manifest
 # ---------------------------------------------------------------------------
 
 
-def build_m1_dashboard(db: Session, *, boundary_version: str | None = None) -> dict:
-    """M1-08, M1-24, M1-56: Comprehensive GeoAI Admin & MapOps operational dashboard."""
+def build_catalog_dashboard(db: Session, *, boundary_version: str | None = None) -> dict:
+    """Comprehensive GeoAI Admin & MapOps operational dashboard."""
     b_ver = active_boundary_version(db, boundary_version)
     pois = db.scalars(
         select(POI).options(selectinload(POI.entrances), selectinload(POI.experiences).selectinload(Experience.slots))
@@ -1714,9 +1714,9 @@ def build_m1_dashboard(db: Session, *, boundary_version: str | None = None) -> d
     }
 
 
-def export_m1_dashboard_csv(db: Session, *, boundary_version: str | None = None) -> str:
-    """M1-24 & M1-56: Versioned CSV export of administrative coverage & POI quality metrics."""
-    dash = build_m1_dashboard(db, boundary_version=boundary_version)
+def export_catalog_dashboard_csv(db: Session, *, boundary_version: str | None = None) -> str:
+    """Versioned CSV export of administrative coverage & POI quality metrics."""
+    dash = build_catalog_dashboard(db, boundary_version=boundary_version)
     buf = io.StringIO()
     writer = csv.writer(buf)
     writer.writerow(
@@ -1780,7 +1780,7 @@ def export_m1_dashboard_csv(db: Session, *, boundary_version: str | None = None)
 
 
 def inspect_poi_dependents(db: Session, poi_id: str) -> dict:
-    """Return itineraries and bookings referencing `poi_id` (used by M1-19 impact preview & M1-22 outbox)."""
+    """Return itineraries and bookings referencing `poi_id` (used by impact preview & outbox)."""
     stop_rows = db.scalars(select(ItineraryStop).where(ItineraryStop.poi_id == poi_id)).all()
     itin_ids = sorted({s.itinerary_id for s in stop_rows})
     itins = db.scalars(select(Itinerary).where(Itinerary.id.in_(itin_ids))).all() if itin_ids else []

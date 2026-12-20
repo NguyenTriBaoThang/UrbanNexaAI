@@ -1,4 +1,4 @@
-"""M1-09, M1-34, M1-37, M1-39, M1-42, M1-43: Multi-resolution H3 hexagonal index & WGS84 polygon engine.
+"""Multi-resolution H3 hexagonal index & WGS84 polygon engine.
 
 Implements a deterministic, zero-external-C-dependency Aperture-7 Eisenstein hexagonal hierarchy
 for resolutions R7..R11 producing canonical 15-character lowercase hexadecimal cell IDs
@@ -78,7 +78,7 @@ def validate_lat_lon(latitude: float, longitude: float, *, require_vn_bounds: bo
 
 
 def resolution_for_zoom(zoom: float) -> int:
-    """M1-09, M1-17, M1-37, M1-50: Map slippy-map zoom level to canonical H3 resolution."""
+    """Map slippy-map zoom level to canonical H3 resolution."""
     if zoom < 12.5:
         return 7
     if zoom < 14.5:
@@ -174,7 +174,7 @@ def _decode_cell(cell_id: str) -> tuple[int, int, int] | None:
 
 
 def is_valid_h3_cell(cell_id: str | None) -> bool:
-    """Accept canonical 15-char M1 cells as well as legacy 15-char lowercase H3 hex IDs."""
+    """Accept canonical 15-char cells as well as legacy 15-char lowercase H3 hex IDs."""
     if not isinstance(cell_id, str):
         return False
     token = cell_id.strip().lower()
@@ -314,7 +314,7 @@ def grid_disk(cell_id: str, k: int = 1) -> list[str]:
 
 
 def cells_covering_radius(latitude: float, longitude: float, radius_m: float, resolution: int = 9) -> list[str]:
-    """M1-42: Compute conservative H3 k-ring superset guaranteed to cover a geodesic circle of `radius_m`."""
+    """Compute conservative H3 k-ring superset guaranteed to cover a geodesic circle of `radius_m`."""
     center_cell = lat_lon_to_cell(latitude, longitude, resolution)
     inradius_m = hex_edge_length_m(resolution) * (SQRT3 / 2.0)
     k = max(1, math.ceil(radius_m / max(1.0, inradius_m)) + 1)
@@ -360,7 +360,7 @@ def cells_covering_bbox(
 
 
 # ---------------------------------------------------------------------------
-# Polygon / MultiPolygon Geometry Validation & Spatial Predicates (M1-34..39)
+# Polygon / MultiPolygon Geometry Validation & Spatial Predicates
 # ---------------------------------------------------------------------------
 
 
@@ -472,7 +472,7 @@ def multipolygon_to_wkt(multipolygon: list[list[list[tuple[float, float]]]]) -> 
 
 
 def validate_polygon_geojson(geojson: dict) -> PolygonValidationResult:
-    """M1-34: Validate CRS/bounds, ring closure, area, self-intersection, and holes without auto-fixing."""
+    """Validate CRS/bounds, ring closure, area, self-intersection, and holes without auto-fixing."""
     errors: list[str] = []
     crs_prop = geojson.get("crs")
     if isinstance(crs_prop, dict):
@@ -551,7 +551,7 @@ def point_to_segment_distance_meters(
 
 
 def point_to_polyline_distance_meters(lat: float, lon: float, polyline_lat_lon: list[tuple[float, float]]) -> float:
-    """M1-43: Minimum geodesic distance in meters from `(lat, lon)` to a multi-segment route polyline."""
+    """Minimum geodesic distance in meters from `(lat, lon)` to a multi-segment route polyline."""
     if not polyline_lat_lon:
         return float("inf")
     if len(polyline_lat_lon) == 1:
@@ -571,7 +571,7 @@ def cells_covering_polyline(
     buffer_m: float,
     resolution: int = 9,
 ) -> list[str]:
-    """M1-43: Sample a route polyline and emit H3 k-ring cells covering the full meter corridor."""
+    """Sample a route polyline and emit H3 k-ring cells covering the full meter corridor."""
     if not polyline_lat_lon:
         return []
     step_m = max(25.0, hex_edge_length_m(resolution) * 0.6)
@@ -625,7 +625,7 @@ def point_in_multipolygon_detail(
     *,
     boundary_eps_m: float = 0.75,
 ) -> str:
-    """M1-36: Return `'inside'`, `'on_boundary'`, or `'outside'` using `Covers` semantics with hole support."""
+    """Return `'inside'`, `'on_boundary'`, or `'outside'` using `Covers` semantics with hole support."""
     for rings in multipolygon:
         if not rings:
             continue
@@ -658,7 +658,7 @@ def classify_cell_against_multipolygon(
     cell_id: str,
     multipolygon: list[list[list[tuple[float, float]]]],
 ) -> tuple[str, float]:
-    """M1-38 & M1-39: Classify `(cell_id, multipolygon)` into `('core'|'border'|'outside', overlap_ratio)`.
+    """Classify `(cell_id, multipolygon)` into `('core'|'border'|'outside', overlap_ratio)`.
 
     Accounts for exterior boundaries, interior holes, and small island polygons inside a hex cell.
     """
@@ -723,7 +723,7 @@ def polygons_overlap(
     mp_a: list[list[list[tuple[float, float]]]],
     mp_b: list[list[list[tuple[float, float]]]],
 ) -> bool:
-    """M1-34: Detect whether two administrative multipolygons have overlapping interior area (not just shared edge)."""
+    """Detect whether two administrative multipolygons have overlapping interior area (not just shared edge)."""
     for rings_a in mp_a:
         outer_a = rings_a[0]
         for i in range(len(outer_a) - 1):

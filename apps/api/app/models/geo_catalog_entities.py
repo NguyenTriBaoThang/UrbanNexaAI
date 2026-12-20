@@ -1,4 +1,4 @@
-"""Work Package M1 & M1-Supplement ORM models: GeoAI POI Catalog, H3 & Hybrid Administrative Boundaries."""
+"""ORM models: GeoAI POI Catalog, H3 & Hybrid Administrative Boundaries."""
 
 from __future__ import annotations
 
@@ -35,7 +35,7 @@ def _utcnow() -> datetime:
 
 
 class AdministrativeUnit(Base):
-    """M1-33: Hierarchical administrative units preserving leading-zero string codes."""
+    """Hierarchical administrative units preserving leading-zero string codes."""
 
     __tablename__ = "administrative_units"
     __table_args__ = (
@@ -63,7 +63,7 @@ class AdministrativeUnit(Base):
 
 
 class AdministrativeBoundary(Base):
-    """M1-10 & M1-34: Versioned administrative polygons (SRID 4326) with geometry validation state."""
+    """Versioned administrative polygons (SRID 4326) with geometry validation state."""
 
     __tablename__ = "administrative_boundaries"
     __table_args__ = (
@@ -104,7 +104,7 @@ class AdministrativeBoundary(Base):
 
 
 class AdministrativeUnitMapping(Base):
-    """M1-35: Many-to-many historical ward merger / split crosswalk across boundary versions."""
+    """Many-to-many historical ward merger / split crosswalk across boundary versions."""
 
     __tablename__ = "administrative_unit_mappings"
     __table_args__ = (
@@ -133,7 +133,7 @@ class AdministrativeUnitMapping(Base):
 
 
 class AdminH3Lookup(Base):
-    """M1-38 & M1-39: Versioned H3 <-> Administrative Unit lookup supporting multi-ward border cells."""
+    """Versioned H3 <-> Administrative Unit lookup supporting multi-ward border cells."""
 
     __tablename__ = "admin_h3_lookup"
     __table_args__ = (
@@ -162,7 +162,7 @@ class AdminH3Lookup(Base):
 
 
 class POIFootprintLink(Base):
-    """M1-02: Many-to-many link allowing multiple POIs to share a single building footprint."""
+    """Many-to-many link allowing multiple POIs to share a single building footprint."""
 
     __tablename__ = "poi_footprint_links"
     __table_args__ = (UniqueConstraint("poi_id", "footprint_id", name="uq_poi_footprint_links_pair"),)
@@ -178,7 +178,7 @@ class POIFootprintLink(Base):
 
 
 class POIAlias(Base):
-    """M1-01, M1-05, M1-23, M1-46: Legacy ID crosswalk, source IDs, name aliases, and merged POI redirects."""
+    """Legacy ID crosswalk, source IDs, name aliases, and merged POI redirects."""
 
     __tablename__ = "poi_aliases"
     __table_args__ = (
@@ -199,7 +199,7 @@ class POIAlias(Base):
 
 
 class POIVersion(Base):
-    """M1-01, M1-20, M1-21, M1-23: Immutable POI draft/published/rolled-back version snapshots."""
+    """Immutable POI draft/published/rolled-back version snapshots."""
 
     __tablename__ = "poi_versions"
     __table_args__ = (
@@ -225,7 +225,7 @@ class POIVersion(Base):
 
 
 class CatalogOutboxEvent(Base):
-    """M1-21, M1-22, M1-63: Transactional domain event outbox with idempotent processing."""
+    """Transactional domain event outbox with idempotent processing."""
 
     __tablename__ = "catalog_outbox_events"
     __table_args__ = (
@@ -256,7 +256,7 @@ class CatalogOutboxEvent(Base):
 
 
 class DuplicateCandidate(Base):
-    """M1-44..46: Cross-border duplicate candidate pairs with weighted similarity breakdown and review decision."""
+    """Cross-border duplicate candidate pairs with weighted similarity breakdown and review decision."""
 
     __tablename__ = "duplicate_candidates"
     __table_args__ = (
@@ -293,7 +293,7 @@ class DuplicateCandidate(Base):
 
 
 class MapOpsTask(Base):
-    """M1-15, M1-16, M1-51: Territory/H3 cell cluster or POI review work package with conflict control."""
+    """Territory/H3 cell cluster or POI review work package with conflict control."""
 
     __tablename__ = "mapops_tasks"
     __table_args__ = (
@@ -339,7 +339,7 @@ class MapOpsTask(Base):
 
 
 class MapOpsKpiSnapshot(Base):
-    """M1-55: Locked-period KPI measurement snapshot preventing double counting of POIs or covered R9 cells."""
+    """Locked-period KPI measurement snapshot preventing double counting of POIs or covered R9 cells."""
 
     __tablename__ = "mapops_kpi_snapshots"
     __table_args__ = (

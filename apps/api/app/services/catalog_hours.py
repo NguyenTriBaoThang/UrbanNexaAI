@@ -1,4 +1,4 @@
-"""M1-03: Multi-window Vietnamese opening-hours parser and evaluator (Asia/Ho_Chi_Minh).
+"""Multi-window Vietnamese opening-hours parser and evaluator (Asia/Ho_Chi_Minh).
 
 Handles multiple time windows per day (e.g. lunch break closures), overnight cross-midnight
 windows (e.g. 18:00-02:00), Vietnamese public holidays / special-date overrides, temporary

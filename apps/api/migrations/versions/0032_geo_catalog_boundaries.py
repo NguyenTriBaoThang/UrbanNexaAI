@@ -1,6 +1,6 @@
-"""M1 GeoAI catalog, multi-resolution H3, administrative boundaries, hybrid lookup, dedup & MapOps.
+"""GeoAI catalog, multi-resolution H3, administrative boundaries, hybrid lookup, dedup & MapOps.
 
-Revision ID: 0032_m1_geoai_hybrid_admin
+Revision ID: 0032_geo_catalog_boundaries
 Revises: 0031_m0_frame_schema
 """
 
@@ -10,7 +10,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 
 from app.db.spatial import MultiPolygonGeometry
 
-revision = "0032_m1_geoai_hybrid_admin"
+revision = "0032_geo_catalog_boundaries"
 down_revision = "0031_m0_frame_schema"
 branch_labels = None
 depends_on = None

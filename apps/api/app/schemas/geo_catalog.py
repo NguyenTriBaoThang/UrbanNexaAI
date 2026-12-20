@@ -1,4 +1,4 @@
-"""Pydantic v2 contracts for Work Package M1 & M1-Supplement (GeoAI Catalog, H3, Boundaries & MapOps)."""
+"""Pydantic v2 contracts for (GeoAI Catalog, H3, Boundaries & MapOps)."""
 
 from __future__ import annotations
 

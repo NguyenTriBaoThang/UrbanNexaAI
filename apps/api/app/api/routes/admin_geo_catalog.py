@@ -1,4 +1,4 @@
-"""Work Package M1 & M1-Supplement Admin GeoAI MapOps, Approval, Outbox Propagation & Analytics APIs."""
+"""Admin GeoAI MapOps, Approval, Outbox Propagation & Analytics APIs."""
 
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ from app.models.entities import (
     POIVersion,
     User,
 )
-from app.schemas.m1_catalog import (
+from app.schemas.geo_catalog import (
     BoundaryImportRequest,
     DuplicateDecisionRequest,
     DuplicateScanRequest,
@@ -62,14 +62,14 @@ from app.services.catalog_hybrid_query import run_hybrid_spatial_benchmark_and_a
 from app.services.catalog_mapops import (
     OptimisticLockConflictError,
     TaskScopeConflictError,
-    build_m1_dashboard,
+    build_catalog_dashboard,
     compute_mapops_kpi,
     compute_poi_quality_score,
     compute_spatial_coverage,
     create_footprint_and_link,
     create_mapops_task,
     create_poi_entrance,
-    export_m1_dashboard_csv,
+    export_catalog_dashboard_csv,
     inspect_poi_dependents,
     link_shared_footprint_to_poi,
     list_mapops_tasks,
@@ -84,11 +84,11 @@ from app.services.catalog_mapops import (
 from app.services.routing_cache import process_invalidation_event, routing_cache
 from app.services.routing_service import resolve_route
 
-router = APIRouter(prefix="/api/admin/m1", tags=["admin-m1-mapops"])
+router = APIRouter(prefix="/api/admin/geo-catalog", tags=["admin-geo-catalog"])
 
 
 # ---------------------------------------------------------------------------
-# Drafts, Impact Preview (M1-19), Atomic Publish (M1-21) & Rollback (M1-23)
+# Drafts, Impact Preview, Atomic Publish & Rollback
 # ---------------------------------------------------------------------------
 
 
@@ -130,7 +130,7 @@ def api_preview_poi_impact(
     mode: str = Query(default="walking", pattern="^(walking|motorbike|car)$"),
     db: Session = Depends(get_db),
 ):
-    """M1-19: Preview coordinate/entrance H3 shift, M2 route snap/ETA delta & dependent M5 plans/bookings."""
+    """Preview coordinate/entrance H3 shift, route snap/ETA delta and dependent plans/bookings."""
     poi = db.scalars(select(POI).options(selectinload(POI.entrances)).where(POI.id == poi_id)).first()
     if poi is None:
         raise HTTPException(status_code=404, detail=f"POI not found: {poi_id}")
@@ -275,7 +275,7 @@ def api_get_poi_quality_score(poi_id: str, db: Session = Depends(get_db)):
 
 
 # ---------------------------------------------------------------------------
-# Entrances & Shared Footprints (M1-02, M1-18)
+# Entrances & Shared Footprints
 # ---------------------------------------------------------------------------
 
 
@@ -524,7 +524,7 @@ def api_update_mapops_task(
 
 
 def process_pending_catalog_outbox(db: Session, *, actor_id: str | None = None, limit: int = 100) -> dict:
-    """M1-22, M1-27, M1-31, M1-63: Idempotent outbox worker propagating M1 changes to M2..M5 safely."""
+    """Idempotent outbox worker propagating catalog changes to routing and planner safely."""
     pending_events = db.scalars(
         select(CatalogOutboxEvent)
         .where(CatalogOutboxEvent.status == "pending")
@@ -542,18 +542,14 @@ def process_pending_catalog_outbox(db: Session, *, actor_id: str | None = None, 
         poi_id = str((ev.payload or {}).get("poi_id") or (ev.aggregate_id if ev.aggregate_type == "poi" else ""))
         ent_id = str((ev.payload or {}).get("entrance_id") or "") or None
 
-        # 1. Propagate route cache invalidation & routing_stale flag via M2 consumer
+        # 1. Propagate route cache invalidation & routing_stale flag via the routing consumer
         if ev.event_type in {"PoiPublished", "EntranceChanged", "PoiMerged"} and poi_id:
-            m2_event_type = (
-                "EntranceUpdated"
-                if ev.event_type == "EntranceChanged" or (ev.payload or {}).get("coordinates_moved")
-                else "PoiEntranceMoved"
-            )
+            routing_event_type = "EntranceChanged" if ev.event_type == "EntranceChanged" else "PoiPublished"
             inv_res = process_invalidation_event(
                 db,
                 InvalidationEventRequest(
-                    event_id=f"m1-outbox-{ev.id}",
-                    event_type=m2_event_type,  # type: ignore[arg-type]
+                    event_id=f"catalog-outbox-{ev.id}",
+                    event_type=routing_event_type,  # type: ignore[arg-type]
                     poi_id=poi_id,
                     entrance_id=ent_id,
                 ),
@@ -576,7 +572,7 @@ def process_pending_catalog_outbox(db: Session, *, actor_id: str | None = None, 
                 itin.constraints = constraints
                 affected_itineraries.add(itin.id)
 
-            # CRITICAL (M1-22, M1-31, M1-63): Confirmed bookings MUST NEVER be auto-cancelled!
+            # CRITICAL: Confirmed bookings MUST NEVER be auto-cancelled!
             exp_ids = list(db.scalars(select(Experience.id).where(Experience.poi_id == poi_id)).all())
             if exp_ids:
                 conf_bookings = db.scalars(
@@ -588,7 +584,7 @@ def process_pending_catalog_outbox(db: Session, *, actor_id: str | None = None, 
                         AuditLog(
                             id=str(uuid4()),
                             actor_id=actor_id,
-                            action="m1.booking.preserved_with_warning",
+                            action="catalog.booking.preserved_with_warning",
                             target_type="booking",
                             target_id=bk.id,
                             details={
@@ -626,11 +622,11 @@ def api_process_outbox(
 
 
 @router.get("/dashboard", dependencies=[Depends(require_user(P.ADMIN_DASHBOARD))])
-def api_get_m1_dashboard(
+def api_get_catalog_dashboard(
     boundary_version: str | None = Query(default=None),
     db: Session = Depends(get_db),
 ):
-    return build_m1_dashboard(db, boundary_version=boundary_version)
+    return build_catalog_dashboard(db, boundary_version=boundary_version)
 
 
 @router.get("/coverage", dependencies=[Depends(require_user(P.ADMIN_DASHBOARD))])
@@ -656,20 +652,20 @@ def api_get_mapops_kpi(
     response_class=PlainTextResponse,
     dependencies=[Depends(require_user(P.ADMIN_DASHBOARD))],
 )
-def api_export_m1_csv(
+def api_export_catalog_csv(
     boundary_version: str | None = Query(default=None),
     db: Session = Depends(get_db),
 ):
-    csv_body = export_m1_dashboard_csv(db, boundary_version=boundary_version)
+    csv_body = export_catalog_dashboard_csv(db, boundary_version=boundary_version)
     return PlainTextResponse(
         content=csv_body,
         media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": 'attachment; filename="urbannexa_m1_geoai_report.csv"'},
+        headers={"Content-Disposition": 'attachment; filename="urbannexa_geo_catalog_report.csv"'},
     )
 
 
 @router.get("/benchmark", dependencies=[Depends(require_user(P.ADMIN_DASHBOARD))])
-def api_run_m1_benchmark(
+def api_run_catalog_benchmark(
     iterations: int = Query(default=10, ge=3, le=50),
     db: Session = Depends(get_db),
 ):

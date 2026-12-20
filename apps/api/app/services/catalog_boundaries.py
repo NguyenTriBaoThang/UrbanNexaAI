@@ -1,4 +1,4 @@
-"""M1-08, M1-10, M1-33..36, M1-38..40: Administrative units, versioned boundaries & H3 lookup builder."""
+"""Administrative units, versioned boundaries & H3 lookup builder."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ from app.models.entities import (
     AuditLog,
     CatalogOutboxEvent,
 )
-from app.schemas.m1_catalog import BoundaryImportRequest, HistoricalRemapRequest
+from app.schemas.geo_catalog import BoundaryImportRequest, HistoricalRemapRequest
 from app.services.catalog_h3_geometry import (
     cell_to_lat_lon,
     cell_to_parent,
@@ -82,7 +82,7 @@ PILOT_4_WARDS_SPEC: tuple[dict, ...] = (
         "code": "07901002",
         "name": "Phường Sài Gòn",
         "geojson": _rect_polygon_geojson(106.6975, 10.7685, 106.7155, 10.7845),
-        # Saigon River eastern water strip excluded from terrestrial POI coverage denominator (M1-54)
+        # Saigon River eastern water strip excluded from terrestrial POI coverage denominator
         "non_buildable_boxes": [(10.7700, 106.7132, 10.7845, 106.7155, "saigon_river_waterway")],
     },
     {
@@ -309,7 +309,7 @@ def import_boundary_version(
     *,
     actor_id: str | None = None,
 ) -> dict:
-    """M1-34 & M1-49: Validate & store versioned boundary polygons; quarantine invalid geometries."""
+    """Validate & store versioned boundary polygons; quarantine invalid geometries."""
     code_to_unit: dict[str, AdministrativeUnit] = {
         u.code: u for u in db.scalars(select(AdministrativeUnit)).all()
     }
@@ -410,7 +410,7 @@ def import_boundary_version(
         AuditLog(
             id=str(uuid4()),
             actor_id=actor_id,
-            action="m1.boundary.imported",
+            action="catalog.boundary.imported",
             target_type="boundary_version",
             target_id=req.boundary_version[:36],
             details={
@@ -461,7 +461,7 @@ def assign_point_to_admin_unit(
     boundary_version: str | None = None,
     preloaded_boundaries: list[tuple[AdministrativeUnit, AdministrativeBoundary, list]] | None = None,
 ) -> SpatialUnitAssignment:
-    """M1-10 & M1-36: Assign `admin_unit_id` strictly from polygon geometry (`Covers`), never from H3 cell."""
+    """Assign `admin_unit_id` strictly from polygon geometry (`Covers`), never from H3 cell."""
     lat, lon = validate_lat_lon(latitude, longitude)
     b_ver = boundary_version or active_boundary_version(db)
     if not b_ver:
@@ -526,7 +526,7 @@ def rebuild_admin_h3_lookup(
     resolutions: tuple[int, ...] = (8, 9, 10),
     actor_id: str | None = None,
 ) -> dict:
-    """M1-38..40: Transactional, idempotent rebuild of `admin_h3_lookup` and POI spatial tags."""
+    """Transactional, idempotent rebuild of `admin_h3_lookup` and POI spatial tags."""
     b_ver = boundary_version or active_boundary_version(db)
     if not b_ver:
         ensure_pilot_boundaries_seeded(db, rebuild_lookup=False)
@@ -633,7 +633,7 @@ def rebuild_admin_h3_lookup(
         AuditLog(
             id=str(uuid4()),
             actor_id=actor_id,
-            action="m1.h3_lookup.rebuilt",
+            action="catalog.h3_lookup.rebuilt",
             target_type="boundary_version",
             target_id=b_ver[:36],
             details={
@@ -668,7 +668,7 @@ def remap_historical_pois(
     *,
     actor_id: str | None = None,
 ) -> dict:
-    """M1-35: Batch reassign POIs across historical ward mergers/splits without changing POI IDs."""
+    """Batch reassign POIs across historical ward mergers/splits without changing POI IDs."""
     code_to_unit = {u.code: u for u in db.scalars(select(AdministrativeUnit)).all()}
     created_mappings = 0
 
@@ -759,7 +759,7 @@ def remap_historical_pois(
         AuditLog(
             id=str(uuid4()),
             actor_id=actor_id,
-            action="m1.boundary.historical_remap",
+            action="catalog.boundary.historical_remap",
             target_type="mapping_version",
             target_id=req.mapping_version[:36],
             details={

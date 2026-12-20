@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://urbannexa.ai/contracts/m1_catalog.schema.json",
-  "title": "UrbanNexaAI M1 GeoAI Catalog, H3 & Hybrid Administrative Boundary Contracts",
+  "$id": "https://urbannexa.ai/contracts/geo_catalog.schema.json",
+  "title": "UrbanNexaAI GeoAI Catalog, H3 & Hybrid Administrative Boundary Contracts",
   "type": "object",
   "$defs": {
     "CatalogPOIItem": {

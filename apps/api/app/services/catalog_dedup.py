@@ -1,4 +1,4 @@
-"""M1-05, M1-06, M1-23, M1-44..46, M1-52, M1-59: Staging ingestion, cross-border deduplication & merge."""
+"""Staging ingestion, cross-border deduplication & merge."""
 
 from __future__ import annotations
 
@@ -25,9 +25,9 @@ from app.models.entities import (
     PlaceImportCandidate,
     POIAlias,
     POIFootprintLink,
-    TripPlace,
 )
-from app.schemas.m1_catalog import (
+from app.models.trip_entities import TripPlace
+from app.schemas.geo_catalog import (
     DuplicateDecisionRequest,
     DuplicateScanRequest,
     StagingImportRecord,
@@ -69,7 +69,7 @@ def _string_similarity(a: str, b: str) -> float:
 
 
 def validate_import_record(rec: StagingImportRecord) -> list[str]:
-    """M1-06, M1-26, M1-52: Row-level validation flags without fabricating missing fields."""
+    """Row-level validation flags without fabricating missing fields."""
     flags: list[str] = []
     if rec.latitude is None or rec.longitude is None:
         flags.append("missing_coordinates")
@@ -96,7 +96,7 @@ def import_staging_package(
     *,
     actor_id: str | None = None,
 ) -> dict:
-    """M1-06 & M1-52: Idempotent upsert into staging (`(source_name, external_id)`) + diff against catalog."""
+    """Idempotent upsert into staging (`(source_name, external_id)`) + diff against catalog."""
     canonical_payload = json.dumps(
         {"source_name": req.source_name.strip().lower(), "task_id": req.task_id or ""},
         sort_keys=True,
@@ -109,7 +109,7 @@ def import_staging_package(
             id=str(uuid4()),
             source_name=req.source_name.strip(),
             source_sha256=batch_hash,
-            worksheet_name=req.task_id or "m1_staging",
+            worksheet_name=req.task_id or "catalog_staging",
             imported_by=actor_id,
             record_count=0,
             quality_summary={},
@@ -243,7 +243,7 @@ def import_staging_package(
         AuditLog(
             id=str(uuid4()),
             actor_id=actor_id,
-            action="m1.import.staging_upserted",
+            action="catalog.import.staging_upserted",
             target_type="place_import_batch",
             target_id=batch.id,
             details=summary,
@@ -262,7 +262,7 @@ def import_staging_package(
 
 
 def sync_legacy_trip_place_aliases(db: Session) -> dict:
-    """M1-05: Deterministic crosswalk between `TripPlace` / `POI` by exact ext_id; fuzzy pairs go to queue."""
+    """Deterministic crosswalk between `TripPlace` / `POI` by exact ext_id; fuzzy pairs go to queue."""
     pois = db.scalars(select(POI)).all()
     trip_places = db.scalars(select(TripPlace)).all()
     existing_aliases = {
@@ -311,7 +311,7 @@ def score_poi_pair(
     radius_m: float = 120.0,
     weights: dict[str, float] | None = None,
 ) -> dict:
-    """M1-45: Score a candidate duplicate pair and distinguish branches & same-building distinct shops."""
+    """Score a candidate duplicate pair and distinguish branches & same-building distinct shops."""
     w = dict(DEFAULT_DEDUP_WEIGHTS)
     if weights:
         w.update(weights)
@@ -417,7 +417,7 @@ def scan_cross_border_duplicates(
     *,
     actor_id: str | None = None,
 ) -> dict:
-    """M1-44 & M1-45: Scan H3 R9 + k-ring neighbors WITHOUT ward blocking so cross-border duplicates surface."""
+    """Scan H3 R9 + k-ring neighbors WITHOUT ward blocking so cross-border duplicates surface."""
     pois = db.scalars(select(POI).where(POI.catalog_status != "archived")).all()
     by_cell: dict[str, list[POI]] = {}
     for p in pois:
@@ -514,7 +514,7 @@ def scan_cross_border_duplicates(
         AuditLog(
             id=str(uuid4()),
             actor_id=actor_id,
-            action="m1.duplicates.scanned",
+            action="catalog.duplicates.scanned",
             target_type="duplicate_scan",
             target_id="cross_border_kring",
             details={
@@ -539,7 +539,7 @@ def decide_duplicate_candidate(
     *,
     actor_id: str | None = None,
 ) -> dict:
-    """M1-23 & M1-46: Execute human review decision (`merge`, `keep_both`, `split`) with full preservation."""
+    """Execute human review decision (`merge`, `keep_both`, `split`) with full preservation."""
     cand = db.get(DuplicateCandidate, candidate_id)
     if cand is None:
         raise LookupError(f"Duplicate candidate not found: {candidate_id}")
@@ -554,7 +554,7 @@ def decide_duplicate_candidate(
             AuditLog(
                 id=str(uuid4()),
                 actor_id=actor_id,
-                action="m1.duplicates.kept_separate",
+                action="catalog.duplicates.kept_separate",
                 target_type="duplicate_candidate",
                 target_id=cand.id,
                 details={"poi_a_id": cand.poi_a_id, "poi_b_id": cand.poi_b_id, "note": req.note},
@@ -572,7 +572,7 @@ def decide_duplicate_candidate(
             AuditLog(
                 id=str(uuid4()),
                 actor_id=actor_id,
-                action="m1.duplicates.split",
+                action="catalog.duplicates.split",
                 target_type="duplicate_candidate",
                 target_id=cand.id,
                 details={"poi_a_id": cand.poi_a_id, "poi_b_id": cand.poi_b_id, "note": req.note},
@@ -612,7 +612,7 @@ def merge_pois_preserving_history(
     actor_id: str | None = None,
     commit: bool = True,
 ) -> dict:
-    """M1-23 & M1-46: Merge duplicate POI into canonical POI, writing redirect alias & preserving bookings/stops."""
+    """Merge duplicate POI into canonical POI, writing redirect alias & preserving bookings/stops."""
     if canonical_poi_id == duplicate_poi_id:
         raise ValueError("Cannot merge a POI into itself")
     canonical = db.get(POI, canonical_poi_id)
@@ -669,7 +669,7 @@ def merge_pois_preserving_history(
                     poi_id=canonical.id,
                     alias_type="merged_redirect",
                     alias_value=redirect_val,
-                    source_name="m1_dedup_merge",
+                    source_name="catalog_dedup_merge",
                     is_active=True,
                 )
             )
@@ -677,7 +677,7 @@ def merge_pois_preserving_history(
     # 4. Archive duplicate POI (never hard-delete so audit history stays intact) and bump canonical revision
     duplicate.catalog_status = "archived"
     canonical.data_revision = (canonical.data_revision or 1) + 1
-    canonical.data_version = f"m1-v{canonical.data_revision}"
+    canonical.data_version = f"catalog-v{canonical.data_revision}"
 
     db.add(
         CatalogOutboxEvent(
@@ -704,7 +704,7 @@ def merge_pois_preserving_history(
         AuditLog(
             id=str(uuid4()),
             actor_id=actor_id,
-            action="m1.poi.merged",
+            action="catalog.poi.merged",
             target_type="poi",
             target_id=canonical.id,
             details={
@@ -731,7 +731,7 @@ def evaluate_labeled_duplicate_pairs(
     threshold: float = 0.65,
     radius_m: float = 120.0,
 ) -> dict:
-    """M1-45 & M1-59: Compute confusion matrix, precision, recall, and F1 on labeled cross-border pairs."""
+    """Compute confusion matrix, precision, recall, and F1 on labeled cross-border pairs."""
     tp = fp = tn = fn = 0
     details: list[dict] = []
     for item in labeled_pairs:

@@ -1095,9 +1095,9 @@ class ExternalApiUsage(Base):
 
 
 from app.models import auth_entities  # noqa: E402,F401
-from app.models import m1_entities  # noqa: E402,F401
+from app.models import geo_catalog_entities  # noqa: E402,F401
 from app.models import trip_entities  # noqa: E402,F401
-from app.models.m1_entities import (  # noqa: E402,F401
+from app.models.geo_catalog_entities import (  # noqa: E402,F401
     AdminH3Lookup,
     AdministrativeBoundary,
     AdministrativeUnit,

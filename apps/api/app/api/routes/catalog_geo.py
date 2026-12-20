@@ -1,4 +1,4 @@
-"""Work Package M1 & M1-Supplement public catalog, H3, boundary & provider proposal routes."""
+"""public catalog, H3, boundary & provider proposal routes."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from app.api.guards import public, require_user
 from app.api.permissions import P
 from app.db.session import get_db
 from app.models.entities import AdministrativeBoundary, AdministrativeUnit, User
-from app.schemas.m1_catalog import (
+from app.schemas.geo_catalog import (
     AdministrativeUnitView,
     CatalogSearchResponse,
     CorridorSearchRequest,
@@ -30,7 +30,7 @@ from app.services.catalog_hybrid_query import (
 )
 from app.services.catalog_mapops import OwnershipPermissionError, submit_provider_proposal
 
-router = APIRouter(prefix="/api", tags=["m1-geoai-catalog"])
+router = APIRouter(prefix="/api", tags=["geo-catalog"])
 
 
 def _parse_bbox_param(bbox: str | None) -> tuple[float, float, float, float] | None:
@@ -261,7 +261,7 @@ def api_get_boundaries_geojson(
     return {"type": "FeatureCollection", "boundary_version": b_ver, "features": features}
 
 
-@router.post("/provider/m1/proposals")
+@router.post("/provider/geo-catalog/proposals")
 def api_submit_provider_proposal(
     req: ProviderProposalRequest,
     user: User = Depends(require_user(P.PROVIDER_POI)),

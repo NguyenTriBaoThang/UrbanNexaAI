@@ -1,4 +1,4 @@
-"""M1-11..14, M1-30, M1-41..43, M1-47..48, M1-61..62: Two-stage H3 + boundary hybrid spatial query & benchmarks."""
+"""Two-stage H3 + boundary hybrid spatial query & benchmarks."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ from app.models.entities import (
     Experience,
     POIAlias,
 )
-from app.schemas.m1_catalog import (
+from app.schemas.geo_catalog import (
     CatalogPOIItem,
     CatalogSearchResponse,
     CorridorSearchRequest,
@@ -36,7 +36,6 @@ from app.services.catalog_h3_geometry import (
     cell_to_boundary_geojson,
     cell_to_lat_lon,
     cell_to_parent,
-    cells_covering_bbox,
     cells_covering_polyline,
     cells_covering_radius,
     extract_multipolygon,
@@ -193,7 +192,7 @@ def _load_evidence_map(db: Session, poi_ids: list[str]) -> dict[str, list[Eviden
 
 
 def resolve_poi_id_or_alias(db: Session, identifier: str) -> tuple[str | None, str | None]:
-    """M1-05, M1-14, M1-23: Resolve direct POI id, stable_key, or POIAlias redirect to canonical POI id."""
+    """Resolve direct POI id, stable_key, or POIAlias redirect to canonical POI id."""
     direct = db.get(POI, identifier)
     if direct is not None and direct.catalog_status == "published":
         return direct.id, None
@@ -234,7 +233,7 @@ def query_pois_by_admin_unit_hybrid(
     boundary_version: str | None = None,
     force_full_polygon: bool = False,
 ) -> tuple[set[str], str]:
-    """M1-41: Two-stage H3 lookup (`core` fast-accept + `border` polygon check) with full-spatial fallback."""
+    """Two-stage H3 lookup (`core` fast-accept + `border` polygon check) with full-spatial fallback."""
     b_ver = active_boundary_version(db, boundary_version)
     unit_ids, primary_unit = _resolve_target_unit_ids(db, admin_unit_ref)
     if not unit_ids:
@@ -359,7 +358,7 @@ def search_catalog_pois(
     page: int = 1,
     page_size: int = 24,
 ) -> CatalogSearchResponse:
-    """M1-14, M1-41, M1-42, M1-48: Unified hybrid GeoAI catalog query for M2/M3/M4/M5 & Web."""
+    """Unified hybrid GeoAI catalog query for routing, chat, 3D view, planner and the web apps."""
     eval_now = datetime.now(timezone.utc)
     b_ver = active_boundary_version(db, boundary_version)
     cat_ver = current_catalog_version(db)
@@ -524,7 +523,7 @@ def search_catalog_pois(
 
 
 def search_corridor_pois(db: Session, req: CorridorSearchRequest) -> CatalogSearchResponse:
-    """M1-43: Multi-ward route polyline corridor POI filter retaining mandatory POIs."""
+    """Multi-ward route polyline corridor POI filter retaining mandatory POIs."""
     eval_now = datetime.now(timezone.utc)
     b_ver = active_boundary_version(db)
     cat_ver = current_catalog_version(db)
@@ -595,7 +594,7 @@ def summarize_h3_cells(
     party_size: int | None = None,
     include_empty_lookup_cells: bool = True,
 ) -> H3CellsResponse:
-    """M1-09, M1-13, M1-37, M1-48, M1-50: Multi-resolution H3 cell summary without double counting."""
+    """Multi-resolution H3 cell summary without double counting."""
     if resolution not in SUPPORTED_RESOLUTIONS:
         raise ValueError(f"Unsupported H3 resolution: {resolution}")
 
@@ -741,7 +740,7 @@ def get_h3_cell_detail(
     open_at: datetime | None = None,
     party_size: int | None = None,
 ) -> H3CellDetailResponse:
-    """M1-13, M1-17, M1-50: Detailed inspection of a single H3 cell, its intersecting wards, and POIs."""
+    """Detailed inspection of a single H3 cell, its intersecting wards, and POIs."""
     from app.services.catalog_h3_geometry import cell_resolution
 
     res = cell_resolution(cell_id)
@@ -840,7 +839,7 @@ def run_hybrid_spatial_benchmark_and_ablation(
     *,
     iterations: int = 15,
 ) -> dict:
-    """M1-12, M1-30, M1-47, M1-61, M1-62: Honest empirical benchmark, query plan & 3-mode ablation."""
+    """Honest empirical benchmark, query plan & 3-mode ablation."""
     b_ver = active_boundary_version(db)
     wards = db.scalars(
         select(AdministrativeUnit).where(AdministrativeUnit.level == "ward", AdministrativeUnit.status == "active")
