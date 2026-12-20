@@ -6,7 +6,7 @@ import statistics
 import time
 from datetime import datetime, timezone
 
-from sqlalchemy import or_, select, text
+from sqlalchemy import func, or_, select, text
 from sqlalchemy.orm import Session, selectinload
 
 from app.db.spatial import geodesic_distance_meters
@@ -18,6 +18,7 @@ from app.models.entities import (
     AdministrativeUnitMapping,
     Evidence,
     Experience,
+    ExperienceSlot,
     POIAlias,
 )
 from app.schemas.geo_catalog import (
@@ -71,14 +72,19 @@ def _poi_evidence_state(poi: POI, evidence_by_poi: dict[str, list[Evidence]], no
     return "pending_review"
 
 
-def _poi_visit_mode_and_price(poi: POI) -> tuple[str, int | None]:
+def _poi_visit_mode_and_price(poi: POI, slotted_exp_ids: set[str] | None = None) -> tuple[str, int | None]:
     exps: list[Experience] = list(poi.experiences or [])
     if not exps:
         return "FREE_VISIT", 0
-    has_slots = any(bool(exp.slots) for exp in exps)
+    if slotted_exp_ids is not None:
+        has_slots = any(exp.id in slotted_exp_ids for exp in exps)
+        has_unslotted = any(exp.id not in slotted_exp_ids for exp in exps)
+    else:
+        has_slots = any(bool(exp.slots) for exp in exps)
+        has_unslotted = any(not exp.slots for exp in exps)
     prices = [int(exp.price_vnd) for exp in exps if exp.price_vnd is not None]
     min_price = min(prices) if prices else None
-    if has_slots and any(not exp.slots for exp in exps):
+    if has_slots and has_unslotted:
         return "HYBRID", min_price
     return ("BOOKED_SLOT" if has_slots else "FREE_VISIT"), min_price
 
@@ -112,6 +118,7 @@ def serialize_catalog_poi(
     poi: POI,
     *,
     evidence_by_poi: dict[str, list[Evidence]],
+    slotted_exp_ids: set[str] | None = None,
     when: datetime | None = None,
     distance_m: float | None = None,
     resolved_from_alias: str | None = None,
@@ -119,7 +126,7 @@ def serialize_catalog_poi(
 ) -> CatalogPOIItem:
     eval_now = now or datetime.now(timezone.utc)
     hours_eval = evaluate_poi_hours(poi.structured_hours, poi.opening_hours, when)
-    visit_mode, min_price = _poi_visit_mode_and_price(poi)
+    visit_mode, min_price = _poi_visit_mode_and_price(poi, slotted_exp_ids=slotted_exp_ids)
     active_entrances = [
         EntranceView(
             id=ent.id,
@@ -414,9 +421,14 @@ def search_catalog_pois(
             evaluated_at=eval_now,
         )
 
+    exp_loader = (
+        selectinload(POI.experiences).selectinload(Experience.slots)
+        if party_size is not None
+        else selectinload(POI.experiences)
+    )
     stmt = (
         select(POI)
-        .options(selectinload(POI.entrances), selectinload(POI.experiences).selectinload(Experience.slots))
+        .options(selectinload(POI.entrances), exp_loader)
         .where(POI.catalog_status == "published")
     )
     strategies: list[str] = []
@@ -505,9 +517,28 @@ def search_catalog_pois(
     start_idx = max(0, (page - 1) * page_size)
     page_slice = filtered[start_idx : start_idx + page_size]
     ev_map = _load_evidence_map(db, [p.id for p, _ in page_slice])
+    page_exp_ids = [e.id for p, _ in page_slice for e in (p.experiences or [])]
+    slotted_ids = (
+        set(
+            db.scalars(
+                select(func.distinct(ExperienceSlot.experience_id)).where(
+                    ExperienceSlot.experience_id.in_(page_exp_ids)
+                )
+            ).all()
+        )
+        if (party_size is None and page_exp_ids)
+        else None
+    )
 
     items = [
-        serialize_catalog_poi(p, evidence_by_poi=ev_map, when=open_at, distance_m=d, now=eval_now)
+        serialize_catalog_poi(
+            p,
+            evidence_by_poi=ev_map,
+            slotted_exp_ids=slotted_ids,
+            when=open_at,
+            distance_m=d,
+            now=eval_now,
+        )
         for p, d in page_slice
     ]
     return CatalogSearchResponse(
@@ -602,9 +633,14 @@ def summarize_h3_cells(
     b_ver = active_boundary_version(db, boundary_version)
     cat_ver = current_catalog_version(db)
 
+    cell_loader_opts = (
+        [selectinload(POI.entrances), selectinload(POI.experiences).selectinload(Experience.slots)]
+        if party_size is not None
+        else [selectinload(POI.entrances)]
+    )
     stmt = (
         select(POI)
-        .options(selectinload(POI.entrances), selectinload(POI.experiences).selectinload(Experience.slots))
+        .options(*cell_loader_opts)
         .where(POI.catalog_status == "published")
     )
     if bbox is not None:

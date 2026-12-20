@@ -8,6 +8,8 @@ export const INITIAL_SELECTION_STATE: SharedSelectionState = {
   selectedPlanId: null,
   planVersion: null,
   selectedLegId: null,
+  cursorTime: null,
+  mapMode: '3d',
 }
 
 export interface SharedSelectionStore {
@@ -18,6 +20,8 @@ export interface SharedSelectionStore {
   selectPlan: (planId: string | null, version?: number | null) => void
   setPlanVersion: (version: number | null) => void
   selectLeg: (legId: string | null) => void
+  setCursorTime: (cursorTime: string | null) => void
+  setMapMode: (mapMode: '2d' | '3d') => void
   patch: (next: Partial<SharedSelectionState>) => void
   reset: () => void
 }
@@ -44,7 +48,9 @@ export function createSharedSelectionStore(
       next.selectedEntranceId !== state.selectedEntranceId ||
       next.selectedPlanId !== state.selectedPlanId ||
       next.planVersion !== state.planVersion ||
-      next.selectedLegId !== state.selectedLegId
+      next.selectedLegId !== state.selectedLegId ||
+      next.cursorTime !== state.cursorTime ||
+      next.mapMode !== state.mapMode
 
     if (!changed) return
     state = next
@@ -95,6 +101,13 @@ export function createSharedSelectionStore(
     },
     selectLeg: (legId) => {
       update({ ...state, selectedLegId: legId })
+    },
+    setCursorTime: (cursorTime) => {
+      update({ ...state, cursorTime })
+    },
+    setMapMode: (mapMode) => {
+      // Switching 2D <-> 3D strictly preserves POI, entrance, plan, leg, and cursorTime selection
+      update({ ...state, mapMode })
     },
     patch: (next) => {
       update({ ...state, ...next })

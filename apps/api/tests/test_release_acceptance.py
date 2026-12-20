@@ -29,7 +29,7 @@ def test_m032_release_acceptance_50_feasible_10_infeasible_and_drills(tmp_path):
     artifact_out = tmp_path / "m032_artifact.json"
     report = runner.run_release_acceptance(artifact_path=artifact_out)
 
-    assert report["alembic_head"] == "0032_geo_catalog_boundaries"
+    assert report["alembic_head"] == "0033_digital_twin_assets"
     assert report["e2e_workload"] == {
         "feasible_total": 50,
         "feasible_passed": 50,

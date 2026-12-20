@@ -57,9 +57,9 @@ const PORTAL_MODULES: PortalModuleSpec[] = [
     owner: 'Trực quan hóa 3D Đô thị',
     contract: 'GeoJSON / GLB Registry · Calibration · Landmark Stories',
     description: 'Quản lý mô hình 3D GLB, thông số hiệu chuẩn vị trí/độ cao trên nền SRID 4326 và câu chuyện địa danh.',
-    endpoints: ['/api/models-3d/calibration', '/api/landmark-stories', '/api/meshy/jobs'],
+    endpoints: ['/api/digital-twin/scene', '/api/models-3d/calibration', '/api/landmark-stories', '/api/meshy/jobs'],
     icon: Box,
-    actionTo: '/admin/meshy',
+    actionTo: '/admin/digital-twin',
   },
   {
     id: 'itinerary-planner',
