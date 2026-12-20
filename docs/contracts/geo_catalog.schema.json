@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://urbannexa.ai/contracts/geo_catalog.schema.json",
+  "title": "UrbanNexaAI GeoAI Catalog, H3 & Hybrid Administrative Boundary Contracts",
+  "type": "object",
+  "$defs": {
+    "CatalogPOIItem": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "category",
+        "latitude",
+        "longitude",
+        "catalog_status",
+        "verification_status",
+        "published_version",
+        "data_version",
+        "visit_mode",
+        "open_state"
+      ],
+      "properties": {
+        "id": { "type": "string" },
+        "resolved_from_alias": { "type": ["string", "null"] },
+        "stable_key": { "type": ["string", "null"] },
+        "name": { "type": "string" },
+        "aliases": { "type": "array", "items": { "type": "string" } },
+        "category": { "type": "string" },
+        "latitude": { "type": "number", "minimum": -90, "maximum": 90 },
+        "longitude": { "type": "number", "minimum": -180, "maximum": 180 },
+        "address": { "type": "string" },
+        "admin_unit_id": { "type": ["string", "null"] },
+        "ward_code": { "type": ["string", "null"] },
+        "boundary_version": { "type": ["string", "null"] },
+        "boundary_ambiguous": { "type": "boolean" },
+        "h3_r9": { "type": ["string", "null"], "pattern": "^[0-9a-f]{15}$" },
+        "h3_r8": { "type": ["string", "null"], "pattern": "^[0-9a-f]{15}$" },
+        "catalog_status": { "type": "string", "enum": ["draft", "pending_review", "published", "archived"] },
+        "verification_status": { "type": "string" },
+        "evidence_state": {
+          "type": "string",
+          "enum": ["missing_evidence", "pending_review", "verified", "expired"]
+        },
+        "published_version": { "type": "integer", "minimum": 1 },
+        "data_version": { "type": "string" },
+        "open_state": { "type": "string", "enum": ["open", "closed", "temporarily_closed", "unknown"] },
+        "visit_mode": { "type": "string", "enum": ["FREE_VISIT", "BOOKED_SLOT", "HYBRID"] },
+        "quality_score": { "type": ["number", "null"], "minimum": 0, "maximum": 100 },
+        "quality_version": { "type": ["string", "null"] }
+      }
+    },
+    "H3CellSummary": {
+      "type": "object",
+      "required": [
+        "h3_cell",
+        "resolution",
+        "center_lat",
+        "center_lon",
+        "boundary_geojson",
+        "relation_type",
+        "published_poi_count"
+      ],
+      "properties": {
+        "h3_cell": { "type": "string", "pattern": "^[0-9a-f]{15}$" },
+        "resolution": { "type": "integer", "minimum": 7, "maximum": 11 },
+        "parent_r8": { "type": ["string", "null"] },
+        "center_lat": { "type": "number" },
+        "center_lon": { "type": "number" },
+        "boundary_geojson": { "type": "object" },
+        "relation_type": { "type": "string", "enum": ["core", "border", "unindexed"] },
+        "published_poi_count": { "type": "integer", "minimum": 0 },
+        "verified_poi_count": { "type": "integer", "minimum": 0 },
+        "open_at_count": { "type": ["integer", "null"] },
+        "capacity_ok_count": { "type": ["integer", "null"] },
+        "missing_hours_count": { "type": "integer", "minimum": 0 },
+        "missing_entrance_count": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}

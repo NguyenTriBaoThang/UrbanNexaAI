@@ -57,6 +57,7 @@ def classify_app_file(rel_path: str) -> str:
         "api/routes/ops.py",
         "api/routes/analytics.py",
         "api/routes/site_content.py",
+        "api/routes/admin_geo_catalog.py",
     }:
         return "admin_ops"
 

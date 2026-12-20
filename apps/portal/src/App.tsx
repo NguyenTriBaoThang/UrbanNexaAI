@@ -22,6 +22,7 @@ import { AdminIntegrationsPage } from './pages/admin/AdminIntegrationsPage'
 import { AdminOperationsPage } from './pages/admin/AdminOperationsPage'
 import { AdminAiToolsPage } from './pages/admin/AdminAiToolsPage'
 import { AdminFloodRiskPage } from './pages/admin/AdminFloodRiskPage'
+import { AdminGeoCatalogPage } from './pages/admin/AdminGeoCatalogPage'
 import { AccountPage } from './pages/AccountPage'
 import { AuditLogPage } from './pages/AuditLogPage'
 import { adminApi, partnerApi } from './lib/api'
@@ -159,6 +160,7 @@ export function App() {
                   </Route>
                   <Route element={<RequirePermission permission="admin:places" />}>
                     <Route path="places" element={<AdminPlacesPage />} />
+                    <Route path="geo-catalog" element={<AdminGeoCatalogPage />} />
                   </Route>
                   <Route element={<RequirePermission permission="admin:places" />}>
                     <Route path="places/:placeId" element={<AdminPlaceEditorPage />} />

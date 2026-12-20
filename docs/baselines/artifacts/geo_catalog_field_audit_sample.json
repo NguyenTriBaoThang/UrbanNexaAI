@@ -1,0 +1,231 @@
+{
+  "generated_at": "2026-12-20T12:37:34.568561+00:00",
+  "sample_size": 15,
+  "items": [
+    {
+      "poi_id": "60b02f0b-f358-4190-bd06-09c728bc3bd2",
+      "name": "Điểm demo 01: Góc thủ công giấy",
+      "ward_code": "07901002",
+      "h3_r9": "8979800001fffff",
+      "coordinates": [
+        10.7752,
+        106.7018
+      ],
+      "active_entrances": 0,
+      "has_opening_hours": false,
+      "source_url": null,
+      "verification_status": "hidden",
+      "quality_score": 41.0
+    },
+    {
+      "poi_id": "96c45b7f-f6aa-49b5-96e0-fc01c5070d4b",
+      "name": "Điểm demo 02: Bàn trải nghiệm gốm",
+      "ward_code": "07901003",
+      "h3_r9": "89797ffffa00002",
+      "coordinates": [
+        10.7791,
+        106.6957
+      ],
+      "active_entrances": 0,
+      "has_opening_hours": false,
+      "source_url": null,
+      "verification_status": "hidden",
+      "quality_score": 41.0
+    },
+    {
+      "poi_id": "1f5cfa72-a562-4111-bd98-da4e546aef97",
+      "name": "Điểm demo 03: Bếp món Nam bộ",
+      "ward_code": "07901002",
+      "h3_r9": "89797ffff9fffff",
+      "coordinates": [
+        10.7715,
+        106.6981
+      ],
+      "active_entrances": 0,
+      "has_opening_hours": false,
+      "source_url": null,
+      "verification_status": "hidden",
+      "quality_score": 41.0
+    },
+    {
+      "poi_id": "72979a25-ea56-44eb-839d-0dacc8f9c186",
+      "name": "Điểm demo 04: Bữa thử món địa phương",
+      "ward_code": "07901004",
+      "h3_r9": "8979800005ffffc",
+      "coordinates": [
+        10.7682,
+        106.704
+      ],
+      "active_entrances": 0,
+      "has_opening_hours": false,
+      "source_url": null,
+      "verification_status": "hidden",
+      "quality_score": 41.0
+    },
+    {
+      "poi_id": "0f2f01d4-2c80-471a-b4d5-3bf17cba630a",
+      "name": "Điểm demo 05: Chuyện phố qua ảnh",
+      "ward_code": "07901002",
+      "h3_r9": "897980000200001",
+      "coordinates": [
+        10.7797,
+        106.7004
+      ],
+      "active_entrances": 0,
+      "has_opening_hours": false,
+      "source_url": null,
+      "verification_status": "hidden",
+      "quality_score": 41.0
+    },
+    {
+      "poi_id": "f1b50c19-5f65-4566-bac8-c7d389cc22e8",
+      "name": "Điểm demo 06: Góc ký ức đô thị",
+      "ward_code": "07901003",
+      "h3_r9": "89797ffff200001",
+      "coordinates": [
+        10.7733,
+        106.6918
+      ],
+      "active_entrances": 0,
+      "has_opening_hours": false,
+      "source_url": null,
+      "verification_status": "hidden",
+      "quality_score": 41.0
+    },
+    {
+      "poi_id": "aca4c4c4-ab1e-4d03-b8f3-2bbec21c04a3",
+      "name": "Điểm demo 07: Vườn xanh trong phố",
+      "ward_code": "07901002",
+      "h3_r9": "897980000e00000",
+      "coordinates": [
+        10.782,
+        106.706
+      ],
+      "active_entrances": 0,
+      "has_opening_hours": false,
+      "source_url": null,
+      "verification_status": "hidden",
+      "quality_score": 41.0
+    },
+    {
+      "poi_id": "0beaaddd-548b-4b7a-8609-3ebee1c5ffa2",
+      "name": "Điểm demo 08: Đi bộ quan sát cây phố",
+      "ward_code": "07901004",
+      "h3_r9": "89797ffff9ffffe",
+      "coordinates": [
+        10.7676,
+        106.6962
+      ],
+      "active_entrances": 0,
+      "has_opening_hours": false,
+      "source_url": null,
+      "verification_status": "hidden",
+      "quality_score": 41.0
+    },
+    {
+      "poi_id": "8875cc08-9e8e-43cb-b206-4cbd13e182bb",
+      "name": "Điểm demo 09: Khoảng nghỉ trà thảo mộc",
+      "ward_code": "07901003",
+      "h3_r9": "89797ffff200004",
+      "coordinates": [
+        10.7812,
+        106.6909
+      ],
+      "active_entrances": 0,
+      "has_opening_hours": false,
+      "source_url": null,
+      "verification_status": "hidden",
+      "quality_score": 41.0
+    },
+    {
+      "poi_id": "acfcff41-ac6a-492b-b7a8-c8caea4be302",
+      "name": "Điểm demo 10: Tự làm quà lưu niệm",
+      "ward_code": "07901002",
+      "h3_r9": "8979800009ffffc",
+      "coordinates": [
+        10.7697,
+        106.7072
+      ],
+      "active_entrances": 0,
+      "has_opening_hours": false,
+      "source_url": null,
+      "verification_status": "hidden",
+      "quality_score": 41.0
+    },
+    {
+      "poi_id": "sai-gon-dinh-doc-lap",
+      "name": "Dinh Độc Lập",
+      "ward_code": "07901003",
+      "h3_r9": "89797ffffa00001",
+      "coordinates": [
+        10.7769,
+        106.6953
+      ],
+      "active_entrances": 0,
+      "has_opening_hours": true,
+      "source_url": "https://www.openstreetmap.org/way/39598493",
+      "verification_status": "verified",
+      "quality_score": 91.0
+    },
+    {
+      "poi_id": "sai-gon-bao-tang-chung-tich-chien-tranh",
+      "name": "Bảo tàng Chứng tích Chiến tranh",
+      "ward_code": "07901003",
+      "h3_r9": "89797ffff600003",
+      "coordinates": [
+        10.7794,
+        106.6923
+      ],
+      "active_entrances": 0,
+      "has_opening_hours": true,
+      "source_url": "https://www.openstreetmap.org/way/186249226",
+      "verification_status": "verified",
+      "quality_score": 91.0
+    },
+    {
+      "poi_id": "sai-gon-nha-tho-duc-ba-sai-gon",
+      "name": "Nhà thờ Đức Bà Sài Gòn",
+      "ward_code": "07901002",
+      "h3_r9": "89797ffffe00002",
+      "coordinates": [
+        10.7798,
+        106.699
+      ],
+      "active_entrances": 0,
+      "has_opening_hours": false,
+      "source_url": "https://www.openstreetmap.org/way/801950766",
+      "verification_status": "verified",
+      "quality_score": 86.0
+    },
+    {
+      "poi_id": "sai-gon-buu-dien-trung-tam-sai-gon",
+      "name": "Bưu điện Trung tâm Sài Gòn",
+      "ward_code": "07901002",
+      "h3_r9": "897980000200001",
+      "coordinates": [
+        10.7799,
+        106.6999
+      ],
+      "active_entrances": 0,
+      "has_opening_hours": true,
+      "source_url": "https://www.openstreetmap.org/way/39514793",
+      "verification_status": "verified",
+      "quality_score": 91.0
+    },
+    {
+      "poi_id": "sai-gon-cho-ben-thanh",
+      "name": "Chợ Bến Thành",
+      "ward_code": "07901002",
+      "h3_r9": "89797ffffdfffff",
+      "coordinates": [
+        10.7725,
+        106.698
+      ],
+      "active_entrances": 0,
+      "has_opening_hours": true,
+      "source_url": "https://www.openstreetmap.org/way/39514795",
+      "verification_status": "verified",
+      "quality_score": 91.0
+    }
+  ]
+}

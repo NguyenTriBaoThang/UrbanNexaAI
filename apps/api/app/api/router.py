@@ -9,11 +9,13 @@ from fastapi import APIRouter, FastAPI
 from app.api.routes import (
     admin,
     admin_bot,
+    admin_geo_catalog,
     ai,
     analytics,
     auth,
     bookings,
     catalog,
+    catalog_geo,
     chat,
     collaboration,
     health,
@@ -63,6 +65,8 @@ MODULE_ROUTERS: tuple[RouterMount, ...] = (
     RouterMount("M0", site_content.router),
     # M1 POI Data & Admin QA
     RouterMount("M1", catalog.router),
+    RouterMount("M1", catalog_geo.router),
+    RouterMount("M1", admin_geo_catalog.router),
     RouterMount("M1", places_admin.router),
     RouterMount("M1", admin.router),
     RouterMount("M1", admin_bot.router),

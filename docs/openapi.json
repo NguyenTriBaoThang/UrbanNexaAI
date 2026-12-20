@@ -3204,6 +3204,2144 @@
         }
       }
     },
+    "/api/catalog/pois": {
+      "get": {
+        "tags": [
+          "geo-catalog"
+        ],
+        "summary": "Api Search Catalog Pois",
+        "operationId": "api_search_catalog_pois_api_catalog_pois_get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Direct POI id, stable_key, or redirect alias",
+              "title": "Id"
+            },
+            "description": "Direct POI id, stable_key, or redirect alias"
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 160
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 60
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category"
+            }
+          },
+          {
+            "name": "admin_unit_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Admin Unit Id"
+            }
+          },
+          {
+            "name": "boundary_version",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Boundary Version"
+            }
+          },
+          {
+            "name": "bbox",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "min_lat,min_lon,max_lat,max_lon",
+              "title": "Bbox"
+            },
+            "description": "min_lat,min_lon,max_lat,max_lon"
+          },
+          {
+            "name": "lat",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 90.0,
+                  "minimum": -90.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lat"
+            }
+          },
+          {
+            "name": "lon",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 180.0,
+                  "minimum": -180.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lon"
+            }
+          },
+          {
+            "name": "radius_m",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 50000.0,
+                  "exclusiveMinimum": 0.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Radius M"
+            }
+          },
+          {
+            "name": "open_at",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Open At"
+            }
+          },
+          {
+            "name": "party_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 200,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Party Size"
+            }
+          },
+          {
+            "name": "max_budget_vnd",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Max Budget Vnd"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 24,
+              "title": "Page Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogSearchResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/catalog/corridor": {
+      "post": {
+        "tags": [
+          "geo-catalog"
+        ],
+        "summary": "Api Search Corridor Pois",
+        "operationId": "api_search_corridor_pois_api_catalog_corridor_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/app__schemas__geo_catalog__CorridorSearchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogSearchResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/h3/cells": {
+      "get": {
+        "tags": [
+          "geo-catalog"
+        ],
+        "summary": "Api List H3 Cells",
+        "operationId": "api_list_h3_cells_api_h3_cells_get",
+        "parameters": [
+          {
+            "name": "resolution",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 11,
+                  "minimum": 7
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Resolution"
+            }
+          },
+          {
+            "name": "zoom",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 22.0,
+                  "minimum": 1.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Zoom"
+            }
+          },
+          {
+            "name": "bbox",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "min_lat,min_lon,max_lat,max_lon",
+              "title": "Bbox"
+            },
+            "description": "min_lat,min_lon,max_lat,max_lon"
+          },
+          {
+            "name": "admin_unit_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Admin Unit Id"
+            }
+          },
+          {
+            "name": "boundary_version",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Boundary Version"
+            }
+          },
+          {
+            "name": "open_at",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Open At"
+            }
+          },
+          {
+            "name": "party_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 200,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Party Size"
+            }
+          },
+          {
+            "name": "include_empty",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true,
+              "title": "Include Empty"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/H3CellsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/h3/cells/{cell_id}": {
+      "get": {
+        "tags": [
+          "geo-catalog"
+        ],
+        "summary": "Api Get H3 Cell Detail",
+        "operationId": "api_get_h3_cell_detail_api_h3_cells__cell_id__get",
+        "parameters": [
+          {
+            "name": "cell_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Cell Id"
+            }
+          },
+          {
+            "name": "boundary_version",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Boundary Version"
+            }
+          },
+          {
+            "name": "open_at",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Open At"
+            }
+          },
+          {
+            "name": "party_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 200,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Party Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/H3CellDetailResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/boundaries/units": {
+      "get": {
+        "tags": [
+          "geo-catalog"
+        ],
+        "summary": "Api List Administrative Units",
+        "operationId": "api_list_administrative_units_api_boundaries_units_get",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(active|historical|merged)$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "level",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(province|district|ward)$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Level"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "name": "seed_pilot_if_empty",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true,
+              "title": "Seed Pilot If Empty"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AdministrativeUnitView"
+                  },
+                  "title": "Response Api List Administrative Units Api Boundaries Units Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/boundaries/geojson": {
+      "get": {
+        "tags": [
+          "geo-catalog"
+        ],
+        "summary": "Api Get Boundaries Geojson",
+        "operationId": "api_get_boundaries_geojson_api_boundaries_geojson_get",
+        "parameters": [
+          {
+            "name": "boundary_version",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Boundary Version"
+            }
+          },
+          {
+            "name": "seed_pilot_if_empty",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true,
+              "title": "Seed Pilot If Empty"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/provider/geo-catalog/proposals": {
+      "post": {
+        "tags": [
+          "geo-catalog"
+        ],
+        "summary": "Api Submit Provider Proposal",
+        "operationId": "api_submit_provider_proposal_api_provider_geo_catalog_proposals_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProviderProposalRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/geo-catalog/pois/draft": {
+      "post": {
+        "tags": [
+          "admin-geo-catalog"
+        ],
+        "summary": "Api Save Poi Draft",
+        "operationId": "api_save_poi_draft_api_admin_geo_catalog_pois_draft_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/POIDraftCreateOrEditRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/geo-catalog/pois/{poi_id}/versions": {
+      "get": {
+        "tags": [
+          "admin-geo-catalog"
+        ],
+        "summary": "Api List Poi Versions",
+        "operationId": "api_list_poi_versions_api_admin_geo_catalog_pois__poi_id__versions_get",
+        "parameters": [
+          {
+            "name": "poi_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Poi Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/geo-catalog/pois/{poi_id}/impact-preview": {
+      "get": {
+        "tags": [
+          "admin-geo-catalog"
+        ],
+        "summary": "Api Preview Poi Impact",
+        "description": "Preview coordinate/entrance H3 shift, route snap/ETA delta and dependent plans/bookings.",
+        "operationId": "api_preview_poi_impact_api_admin_geo_catalog_pois__poi_id__impact_preview_get",
+        "parameters": [
+          {
+            "name": "poi_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Poi Id"
+            }
+          },
+          {
+            "name": "proposed_lat",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 90.0,
+                  "minimum": -90.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Proposed Lat"
+            }
+          },
+          {
+            "name": "proposed_lon",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 180.0,
+                  "minimum": -180.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Proposed Lon"
+            }
+          },
+          {
+            "name": "mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(walking|motorbike|car)$",
+              "default": "walking",
+              "title": "Mode"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/geo-catalog/pois/{poi_id}/publish": {
+      "post": {
+        "tags": [
+          "admin-geo-catalog"
+        ],
+        "summary": "Api Publish Poi",
+        "operationId": "api_publish_poi_api_admin_geo_catalog_pois__poi_id__publish_post",
+        "parameters": [
+          {
+            "name": "poi_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Poi Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/POIPublishRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/geo-catalog/pois/{poi_id}/rollback": {
+      "post": {
+        "tags": [
+          "admin-geo-catalog"
+        ],
+        "summary": "Api Rollback Poi",
+        "operationId": "api_rollback_poi_api_admin_geo_catalog_pois__poi_id__rollback_post",
+        "parameters": [
+          {
+            "name": "poi_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Poi Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/POIRollbackRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/geo-catalog/pois/{poi_id}/quality": {
+      "get": {
+        "tags": [
+          "admin-geo-catalog"
+        ],
+        "summary": "Api Get Poi Quality Score",
+        "operationId": "api_get_poi_quality_score_api_admin_geo_catalog_pois__poi_id__quality_get",
+        "parameters": [
+          {
+            "name": "poi_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Poi Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/geo-catalog/pois/{poi_id}/entrances": {
+      "post": {
+        "tags": [
+          "admin-geo-catalog"
+        ],
+        "summary": "Api Create Entrance",
+        "operationId": "api_create_entrance_api_admin_geo_catalog_pois__poi_id__entrances_post",
+        "parameters": [
+          {
+            "name": "poi_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Poi Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EntranceInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/geo-catalog/entrances/{entrance_id}": {
+      "patch": {
+        "tags": [
+          "admin-geo-catalog"
+        ],
+        "summary": "Api Update Entrance",
+        "operationId": "api_update_entrance_api_admin_geo_catalog_entrances__entrance_id__patch",
+        "parameters": [
+          {
+            "name": "entrance_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Entrance Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EntranceUpdateInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "admin-geo-catalog"
+        ],
+        "summary": "Api Delete Entrance",
+        "operationId": "api_delete_entrance_api_admin_geo_catalog_entrances__entrance_id__delete",
+        "parameters": [
+          {
+            "name": "entrance_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Entrance Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/geo-catalog/footprints": {
+      "post": {
+        "tags": [
+          "admin-geo-catalog"
+        ],
+        "summary": "Api Create Footprint",
+        "operationId": "api_create_footprint_api_admin_geo_catalog_footprints_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FootprintInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/geo-catalog/footprints/{footprint_id}/link": {
+      "post": {
+        "tags": [
+          "admin-geo-catalog"
+        ],
+        "summary": "Api Link Shared Footprint",
+        "operationId": "api_link_shared_footprint_api_admin_geo_catalog_footprints__footprint_id__link_post",
+        "parameters": [
+          {
+            "name": "footprint_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Footprint Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FootprintLinkInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/geo-catalog/imports/staging": {
+      "post": {
+        "tags": [
+          "admin-geo-catalog"
+        ],
+        "summary": "Api Import Staging Package",
+        "operationId": "api_import_staging_package_api_admin_geo_catalog_imports_staging_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StagingPackageImportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/geo-catalog/aliases/sync-legacy": {
+      "post": {
+        "tags": [
+          "admin-geo-catalog"
+        ],
+        "summary": "Api Sync Legacy Aliases",
+        "operationId": "api_sync_legacy_aliases_api_admin_geo_catalog_aliases_sync_legacy_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/geo-catalog/duplicates": {
+      "get": {
+        "tags": [
+          "admin-geo-catalog"
+        ],
+        "summary": "Api List Duplicates",
+        "operationId": "api_list_duplicates_api_admin_geo_catalog_duplicates_get",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "cross_border_only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Cross Border Only"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/geo-catalog/duplicates/scan": {
+      "post": {
+        "tags": [
+          "admin-geo-catalog"
+        ],
+        "summary": "Api Scan Duplicates",
+        "operationId": "api_scan_duplicates_api_admin_geo_catalog_duplicates_scan_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DuplicateScanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/geo-catalog/duplicates/{candidate_id}/decide": {
+      "post": {
+        "tags": [
+          "admin-geo-catalog"
+        ],
+        "summary": "Api Decide Duplicate",
+        "operationId": "api_decide_duplicate_api_admin_geo_catalog_duplicates__candidate_id__decide_post",
+        "parameters": [
+          {
+            "name": "candidate_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Candidate Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DuplicateDecisionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/geo-catalog/boundaries": {
+      "get": {
+        "tags": [
+          "admin-geo-catalog"
+        ],
+        "summary": "Api List Admin Boundaries",
+        "operationId": "api_list_admin_boundaries_api_admin_geo_catalog_boundaries_get",
+        "parameters": [
+          {
+            "name": "boundary_version",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Boundary Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/geo-catalog/boundaries/seed-pilot": {
+      "post": {
+        "tags": [
+          "admin-geo-catalog"
+        ],
+        "summary": "Api Seed Pilot Boundaries",
+        "operationId": "api_seed_pilot_boundaries_api_admin_geo_catalog_boundaries_seed_pilot_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/geo-catalog/boundaries/import": {
+      "post": {
+        "tags": [
+          "admin-geo-catalog"
+        ],
+        "summary": "Api Import Boundaries",
+        "operationId": "api_import_boundaries_api_admin_geo_catalog_boundaries_import_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BoundaryImportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/geo-catalog/boundaries/rebuild-lookup": {
+      "post": {
+        "tags": [
+          "admin-geo-catalog"
+        ],
+        "summary": "Api Rebuild H3 Lookup",
+        "operationId": "api_rebuild_h3_lookup_api_admin_geo_catalog_boundaries_rebuild_lookup_post",
+        "parameters": [
+          {
+            "name": "boundary_version",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Boundary Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/geo-catalog/boundaries/remap-history": {
+      "post": {
+        "tags": [
+          "admin-geo-catalog"
+        ],
+        "summary": "Api Remap Historical Units",
+        "operationId": "api_remap_historical_units_api_admin_geo_catalog_boundaries_remap_history_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HistoricalRemapRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/geo-catalog/tasks": {
+      "get": {
+        "tags": [
+          "admin-geo-catalog"
+        ],
+        "summary": "Api List Mapops Tasks",
+        "operationId": "api_list_mapops_tasks_api_admin_geo_catalog_tasks_get",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "assignee_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Assignee Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "admin-geo-catalog"
+        ],
+        "summary": "Api Create Mapops Task",
+        "operationId": "api_create_mapops_task_api_admin_geo_catalog_tasks_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MapOpsTaskCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/geo-catalog/tasks/{task_id}": {
+      "patch": {
+        "tags": [
+          "admin-geo-catalog"
+        ],
+        "summary": "Api Update Mapops Task",
+        "operationId": "api_update_mapops_task_api_admin_geo_catalog_tasks__task_id__patch",
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Task Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MapOpsTaskUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/geo-catalog/outbox/process": {
+      "post": {
+        "tags": [
+          "admin-geo-catalog"
+        ],
+        "summary": "Api Process Outbox",
+        "operationId": "api_process_outbox_api_admin_geo_catalog_outbox_process_post",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/geo-catalog/dashboard": {
+      "get": {
+        "tags": [
+          "admin-geo-catalog"
+        ],
+        "summary": "Api Get Catalog Dashboard",
+        "operationId": "api_get_catalog_dashboard_api_admin_geo_catalog_dashboard_get",
+        "parameters": [
+          {
+            "name": "boundary_version",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Boundary Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/geo-catalog/coverage": {
+      "get": {
+        "tags": [
+          "admin-geo-catalog"
+        ],
+        "summary": "Api Get Spatial Coverage",
+        "operationId": "api_get_spatial_coverage_api_admin_geo_catalog_coverage_get",
+        "parameters": [
+          {
+            "name": "boundary_version",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Boundary Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/geo-catalog/kpi": {
+      "get": {
+        "tags": [
+          "admin-geo-catalog"
+        ],
+        "summary": "Api Get Mapops Kpi",
+        "operationId": "api_get_mapops_kpi_api_admin_geo_catalog_kpi_get",
+        "parameters": [
+          {
+            "name": "period_key",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 40,
+              "default": "2026-12",
+              "title": "Period Key"
+            }
+          },
+          {
+            "name": "boundary_version",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Boundary Version"
+            }
+          },
+          {
+            "name": "lock_period",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Lock Period"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/geo-catalog/export.csv": {
+      "get": {
+        "tags": [
+          "admin-geo-catalog"
+        ],
+        "summary": "Api Export Catalog Csv",
+        "operationId": "api_export_catalog_csv_api_admin_geo_catalog_export_csv_get",
+        "parameters": [
+          {
+            "name": "boundary_version",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Boundary Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/geo-catalog/benchmark": {
+      "get": {
+        "tags": [
+          "admin-geo-catalog"
+        ],
+        "summary": "Api Run Catalog Benchmark",
+        "operationId": "api_run_catalog_benchmark_api_admin_geo_catalog_benchmark_get",
+        "parameters": [
+          {
+            "name": "iterations",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 3,
+              "default": 10,
+              "title": "Iterations"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/places": {
       "get": {
         "tags": [
@@ -5911,7 +8049,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CorridorSearchRequest"
+                "$ref": "#/components/schemas/app__schemas__routing__CorridorSearchRequest"
               }
             }
           },
@@ -12005,6 +14143,95 @@
         ],
         "title": "AdminUserUpdateRequest"
       },
+      "AdministrativeUnitView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "level": {
+            "type": "string",
+            "title": "Level"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "valid_from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid From"
+          },
+          "valid_to": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid To"
+          },
+          "source_name": {
+            "type": "string",
+            "title": "Source Name"
+          },
+          "has_active_boundary": {
+            "type": "boolean",
+            "title": "Has Active Boundary",
+            "default": false
+          },
+          "active_boundary_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Boundary Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "name",
+          "level",
+          "status",
+          "source_name"
+        ],
+        "title": "AdministrativeUnitView"
+      },
       "ApplyIn": {
         "properties": {
           "option": {
@@ -12507,6 +14734,130 @@
         "type": "object",
         "title": "BotConfigPatch"
       },
+      "BoundaryImportRequest": {
+        "properties": {
+          "boundary_version": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 2,
+            "title": "Boundary Version"
+          },
+          "source_name": {
+            "type": "string",
+            "maxLength": 160,
+            "title": "Source Name",
+            "default": "vn_admin_import"
+          },
+          "license": {
+            "type": "string",
+            "maxLength": 120,
+            "title": "License",
+            "default": "ODbL-1.0"
+          },
+          "activate": {
+            "type": "boolean",
+            "title": "Activate",
+            "default": true
+          },
+          "units": {
+            "items": {
+              "$ref": "#/components/schemas/BoundaryImportUnitItem"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Units"
+          }
+        },
+        "type": "object",
+        "required": [
+          "boundary_version",
+          "units"
+        ],
+        "title": "BoundaryImportRequest"
+      },
+      "BoundaryImportUnitItem": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 180,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "province",
+              "district",
+              "ward"
+            ],
+            "title": "Level",
+            "default": "ward"
+          },
+          "parent_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Code"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "historical",
+              "merged"
+            ],
+            "title": "Status",
+            "default": "active"
+          },
+          "valid_from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid From"
+          },
+          "valid_to": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid To"
+          },
+          "geojson": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Geojson"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "geojson"
+        ],
+        "title": "BoundaryImportUnitItem"
+      },
       "CalibrationPayload": {
         "properties": {
           "latitude": {
@@ -12568,6 +14919,356 @@
           "longitude"
         ],
         "title": "CalibrationPayload"
+      },
+      "CatalogPOIItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "resolved_from_alias": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved From Alias"
+          },
+          "stable_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stable Key"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "aliases": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Aliases"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "latitude": {
+            "type": "number",
+            "title": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "title": "Longitude"
+          },
+          "address": {
+            "type": "string",
+            "title": "Address"
+          },
+          "district": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "District"
+          },
+          "admin_unit_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Admin Unit Id"
+          },
+          "ward_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ward Code"
+          },
+          "boundary_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Boundary Version"
+          },
+          "boundary_ambiguous": {
+            "type": "boolean",
+            "title": "Boundary Ambiguous",
+            "default": false
+          },
+          "h3_r9": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "H3 R9"
+          },
+          "h3_r8": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "H3 R8"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tags"
+          },
+          "catalog_status": {
+            "type": "string",
+            "title": "Catalog Status",
+            "default": "published"
+          },
+          "verification_status": {
+            "type": "string",
+            "title": "Verification Status"
+          },
+          "evidence_state": {
+            "type": "string",
+            "title": "Evidence State",
+            "default": "missing_evidence"
+          },
+          "published_version": {
+            "type": "integer",
+            "title": "Published Version",
+            "default": 1
+          },
+          "data_revision": {
+            "type": "integer",
+            "title": "Data Revision",
+            "default": 1
+          },
+          "data_version": {
+            "type": "string",
+            "title": "Data Version",
+            "default": "v1"
+          },
+          "opening_hours": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opening Hours"
+          },
+          "open_state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "closed",
+              "temporarily_closed",
+              "unknown"
+            ],
+            "title": "Open State",
+            "default": "unknown"
+          },
+          "visit_mode": {
+            "type": "string",
+            "enum": [
+              "FREE_VISIT",
+              "BOOKED_SLOT",
+              "HYBRID"
+            ],
+            "title": "Visit Mode",
+            "default": "FREE_VISIT"
+          },
+          "min_price_vnd": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Price Vnd"
+          },
+          "quality_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quality Score"
+          },
+          "quality_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quality Version"
+          },
+          "distance_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance M"
+          },
+          "source_attribution": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Attribution"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "entrances": {
+            "items": {
+              "$ref": "#/components/schemas/EntranceView"
+            },
+            "type": "array",
+            "title": "Entrances"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "category",
+          "latitude",
+          "longitude",
+          "address",
+          "verification_status"
+        ],
+        "title": "CatalogPOIItem"
+      },
+      "CatalogSearchResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CatalogPOIItem"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "page_size": {
+            "type": "integer",
+            "title": "Page Size"
+          },
+          "query_strategy": {
+            "type": "string",
+            "title": "Query Strategy"
+          },
+          "catalog_version": {
+            "type": "string",
+            "title": "Catalog Version"
+          },
+          "boundary_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Boundary Version"
+          },
+          "evaluated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Evaluated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size",
+          "query_strategy",
+          "catalog_version",
+          "evaluated_at"
+        ],
+        "title": "CatalogSearchResponse"
       },
       "ChatDestinationContext": {
         "properties": {
@@ -13069,106 +15770,6 @@
           "leg_from_poi_status"
         ],
         "title": "CorridorCandidate"
-      },
-      "CorridorSearchRequest": {
-        "properties": {
-          "mode": {
-            "type": "string",
-            "enum": [
-              "motorcycle",
-              "car",
-              "driving",
-              "walking",
-              "bicycling",
-              "transit"
-            ],
-            "title": "Mode"
-          },
-          "departure_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Departure At"
-          },
-          "network_version": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 128,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Network Version",
-            "description": "Requested network revision, if known."
-          },
-          "origin": {
-            "$ref": "#/components/schemas/RouteEndpoint"
-          },
-          "destination": {
-            "$ref": "#/components/schemas/RouteEndpoint"
-          },
-          "polyline": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/RouteGeometry"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "buffer_m": {
-            "type": "number",
-            "maximum": 5000.0,
-            "exclusiveMinimum": 0.0,
-            "title": "Buffer M",
-            "default": 350.0
-          },
-          "max_candidates": {
-            "type": "integer",
-            "maximum": 50.0,
-            "minimum": 1.0,
-            "title": "Max Candidates",
-            "default": 12
-          },
-          "categories": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Categories"
-          },
-          "max_price_vnd": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": 0.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Max Price Vnd"
-          },
-          "visit_duration_min": {
-            "type": "integer",
-            "maximum": 480.0,
-            "minimum": 0.0,
-            "title": "Visit Duration Min",
-            "default": 30
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "mode",
-          "departure_at",
-          "origin",
-          "destination"
-        ],
-        "title": "CorridorSearchRequest"
       },
       "CorridorSearchResponse": {
         "properties": {
@@ -13845,6 +16446,75 @@
         ],
         "title": "DisruptionIn"
       },
+      "DuplicateDecisionRequest": {
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "merge",
+              "keep_both",
+              "split"
+            ],
+            "title": "Decision"
+          },
+          "canonical_poi_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Canonical Poi Id"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Note",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "decision"
+        ],
+        "title": "DuplicateDecisionRequest"
+      },
+      "DuplicateScanRequest": {
+        "properties": {
+          "radius_m": {
+            "type": "number",
+            "maximum": 1000.0,
+            "exclusiveMinimum": 5.0,
+            "title": "Radius M",
+            "default": 120.0
+          },
+          "min_score": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.1,
+            "title": "Min Score",
+            "default": 0.45
+          },
+          "weights": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weights"
+          }
+        },
+        "type": "object",
+        "title": "DuplicateScanRequest"
+      },
       "ETAInterval": {
         "properties": {
           "point_eta_sec": {
@@ -14035,6 +16705,81 @@
           "threshold_m"
         ],
         "title": "EndpointCheck"
+      },
+      "EntranceInput": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Label"
+          },
+          "access_type": {
+            "type": "string",
+            "enum": [
+              "main",
+              "pedestrian",
+              "dropoff",
+              "wheelchair",
+              "ticket_gate"
+            ],
+            "title": "Access Type",
+            "default": "main"
+          },
+          "latitude": {
+            "type": "number",
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Longitude"
+          },
+          "allowed_modes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Allowed Modes"
+          },
+          "opening_hours": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Opening Hours"
+          },
+          "priority": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Priority",
+            "default": 1
+          },
+          "wheelchair_accessible": {
+            "type": "boolean",
+            "title": "Wheelchair Accessible",
+            "default": false
+          },
+          "is_primary": {
+            "type": "boolean",
+            "title": "Is Primary",
+            "default": true
+          },
+          "active": {
+            "type": "boolean",
+            "title": "Active",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "label",
+          "latitude",
+          "longitude"
+        ],
+        "title": "EntranceInput"
       },
       "EntranceSelectionRequest": {
         "properties": {
@@ -14227,6 +16972,213 @@
           "poi_id"
         ],
         "title": "EntranceSelectionResult"
+      },
+      "EntranceUpdateInput": {
+        "properties": {
+          "label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "access_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "main",
+                  "pedestrian",
+                  "dropoff",
+                  "wheelchair",
+                  "ticket_gate"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Access Type"
+          },
+          "latitude": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 90.0,
+                "minimum": -90.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latitude"
+          },
+          "longitude": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 180.0,
+                "minimum": -180.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Longitude"
+          },
+          "allowed_modes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allowed Modes"
+          },
+          "opening_hours": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opening Hours"
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Priority"
+          },
+          "wheelchair_accessible": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wheelchair Accessible"
+          },
+          "is_primary": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Primary"
+          },
+          "active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active"
+          }
+        },
+        "type": "object",
+        "title": "EntranceUpdateInput"
+      },
+      "EntranceView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "poi_id": {
+            "type": "string",
+            "title": "Poi Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "access_type": {
+            "type": "string",
+            "title": "Access Type"
+          },
+          "latitude": {
+            "type": "number",
+            "title": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "title": "Longitude"
+          },
+          "allowed_modes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Allowed Modes"
+          },
+          "opening_hours": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Opening Hours"
+          },
+          "priority": {
+            "type": "integer",
+            "title": "Priority"
+          },
+          "wheelchair_accessible": {
+            "type": "boolean",
+            "title": "Wheelchair Accessible"
+          },
+          "is_primary": {
+            "type": "boolean",
+            "title": "Is Primary"
+          },
+          "active": {
+            "type": "boolean",
+            "title": "Active"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "poi_id",
+          "label",
+          "access_type",
+          "latitude",
+          "longitude",
+          "allowed_modes",
+          "opening_hours",
+          "priority",
+          "wheelchair_accessible",
+          "is_primary",
+          "active"
+        ],
+        "title": "EntranceView"
       },
       "EvidenceCreateRequest": {
         "properties": {
@@ -15129,6 +18081,104 @@
         ],
         "title": "FloodRiskSample"
       },
+      "FootprintInput": {
+        "properties": {
+          "poi_id": {
+            "type": "string",
+            "title": "Poi Id"
+          },
+          "geojson": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Geojson"
+          },
+          "height_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height M"
+          },
+          "levels": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 200.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Levels"
+          },
+          "glb_model_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Glb Model Id"
+          },
+          "source_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Ref"
+          }
+        },
+        "type": "object",
+        "required": [
+          "poi_id",
+          "geojson"
+        ],
+        "title": "FootprintInput"
+      },
+      "FootprintLinkInput": {
+        "properties": {
+          "poi_id": {
+            "type": "string",
+            "title": "Poi Id"
+          },
+          "relation_role": {
+            "type": "string",
+            "maxLength": 32,
+            "title": "Relation Role",
+            "default": "tenant"
+          },
+          "floor_label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Floor Label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "poi_id"
+        ],
+        "title": "FootprintLinkInput"
+      },
       "ForgotPasswordRequest": {
         "properties": {
           "email": {
@@ -15699,6 +18749,248 @@
         ],
         "title": "GroupReviewIn"
       },
+      "H3CellDetailResponse": {
+        "properties": {
+          "cell": {
+            "$ref": "#/components/schemas/H3CellSummary"
+          },
+          "pois": {
+            "items": {
+              "$ref": "#/components/schemas/CatalogPOIItem"
+            },
+            "type": "array",
+            "title": "Pois"
+          },
+          "catalog_version": {
+            "type": "string",
+            "title": "Catalog Version"
+          },
+          "boundary_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Boundary Version"
+          },
+          "evaluated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Evaluated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cell",
+          "pois",
+          "catalog_version",
+          "evaluated_at"
+        ],
+        "title": "H3CellDetailResponse"
+      },
+      "H3CellSummary": {
+        "properties": {
+          "h3_cell": {
+            "type": "string",
+            "title": "H3 Cell"
+          },
+          "resolution": {
+            "type": "integer",
+            "title": "Resolution"
+          },
+          "parent_r8": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent R8"
+          },
+          "center_lat": {
+            "type": "number",
+            "title": "Center Lat"
+          },
+          "center_lon": {
+            "type": "number",
+            "title": "Center Lon"
+          },
+          "boundary_geojson": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Boundary Geojson"
+          },
+          "relation_type": {
+            "type": "string",
+            "enum": [
+              "core",
+              "border",
+              "unindexed"
+            ],
+            "title": "Relation Type",
+            "default": "unindexed"
+          },
+          "admin_units": {
+            "items": {
+              "$ref": "#/components/schemas/H3CellUnitRef"
+            },
+            "type": "array",
+            "title": "Admin Units"
+          },
+          "published_poi_count": {
+            "type": "integer",
+            "title": "Published Poi Count",
+            "default": 0
+          },
+          "verified_poi_count": {
+            "type": "integer",
+            "title": "Verified Poi Count",
+            "default": 0
+          },
+          "open_at_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open At Count"
+          },
+          "capacity_ok_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacity Ok Count"
+          },
+          "missing_hours_count": {
+            "type": "integer",
+            "title": "Missing Hours Count",
+            "default": 0
+          },
+          "missing_entrance_count": {
+            "type": "integer",
+            "title": "Missing Entrance Count",
+            "default": 0
+          },
+          "avg_quality_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Quality Score"
+          }
+        },
+        "type": "object",
+        "required": [
+          "h3_cell",
+          "resolution",
+          "center_lat",
+          "center_lon",
+          "boundary_geojson"
+        ],
+        "title": "H3CellSummary"
+      },
+      "H3CellUnitRef": {
+        "properties": {
+          "admin_unit_id": {
+            "type": "string",
+            "title": "Admin Unit Id"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "relation_type": {
+            "type": "string",
+            "enum": [
+              "core",
+              "border"
+            ],
+            "title": "Relation Type"
+          },
+          "overlap_ratio": {
+            "type": "number",
+            "title": "Overlap Ratio"
+          }
+        },
+        "type": "object",
+        "required": [
+          "admin_unit_id",
+          "code",
+          "name",
+          "relation_type",
+          "overlap_ratio"
+        ],
+        "title": "H3CellUnitRef"
+      },
+      "H3CellsResponse": {
+        "properties": {
+          "cells": {
+            "items": {
+              "$ref": "#/components/schemas/H3CellSummary"
+            },
+            "type": "array",
+            "title": "Cells"
+          },
+          "resolution": {
+            "type": "integer",
+            "title": "Resolution"
+          },
+          "total_unique_pois": {
+            "type": "integer",
+            "title": "Total Unique Pois"
+          },
+          "catalog_version": {
+            "type": "string",
+            "title": "Catalog Version"
+          },
+          "boundary_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Boundary Version"
+          },
+          "evaluated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Evaluated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cells",
+          "resolution",
+          "total_unique_pois",
+          "catalog_version",
+          "evaluated_at"
+        ],
+        "title": "H3CellsResponse"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -15711,6 +19003,76 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "HistoricalMappingItem": {
+        "properties": {
+          "old_code": {
+            "type": "string",
+            "title": "Old Code"
+          },
+          "new_code": {
+            "type": "string",
+            "title": "New Code"
+          },
+          "relation_type": {
+            "type": "string",
+            "enum": [
+              "merged_into",
+              "split_from",
+              "renamed",
+              "unchanged"
+            ],
+            "title": "Relation Type",
+            "default": "merged_into"
+          },
+          "overlap_ratio": {
+            "type": "number",
+            "maximum": 1.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Overlap Ratio",
+            "default": 1.0
+          },
+          "notes": {
+            "type": "string",
+            "title": "Notes",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "old_code",
+          "new_code"
+        ],
+        "title": "HistoricalMappingItem"
+      },
+      "HistoricalRemapRequest": {
+        "properties": {
+          "mapping_version": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 2,
+            "title": "Mapping Version"
+          },
+          "target_boundary_version": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 2,
+            "title": "Target Boundary Version"
+          },
+          "mappings": {
+            "items": {
+              "$ref": "#/components/schemas/HistoricalMappingItem"
+            },
+            "type": "array",
+            "title": "Mappings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mapping_version",
+          "target_boundary_version"
+        ],
+        "title": "HistoricalRemapRequest"
       },
       "InsertionCostRequest": {
         "properties": {
@@ -16553,6 +19915,180 @@
         ],
         "title": "LoginRequest"
       },
+      "MapOpsTaskCreateRequest": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 3,
+            "title": "Title"
+          },
+          "scope_type": {
+            "type": "string",
+            "enum": [
+              "h3_cluster",
+              "cell_unit_intersection",
+              "poi_record"
+            ],
+            "title": "Scope Type"
+          },
+          "h3_cells": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "H3 Cells"
+          },
+          "admin_unit_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Admin Unit Id"
+          },
+          "poi_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poi Id"
+          },
+          "boundary_version": {
+            "type": "string",
+            "title": "Boundary Version",
+            "default": "hcmc-pilot-2026.1"
+          },
+          "border_rule": {
+            "type": "string",
+            "enum": [
+              "dominant_overlap",
+              "explicit_intersection",
+              "primary_ward"
+            ],
+            "title": "Border Rule",
+            "default": "dominant_overlap"
+          },
+          "missing_fields_focus": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missing Fields Focus"
+          },
+          "assignee_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee Id"
+          },
+          "reviewer_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewer Id"
+          },
+          "deadline": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deadline"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "scope_type"
+        ],
+        "title": "MapOpsTaskCreateRequest"
+      },
+      "MapOpsTaskUpdateRequest": {
+        "properties": {
+          "assignee_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee Id"
+          },
+          "reviewer_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewer Id"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "open",
+                  "in_progress",
+                  "in_review",
+                  "completed",
+                  "cancelled"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "deadline": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deadline"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Note",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "MapOpsTaskUpdateRequest"
+      },
       "MarkBody": {
         "properties": {
           "outcome": {
@@ -17361,6 +20897,168 @@
         ],
         "title": "POIDetailRead"
       },
+      "POIDraftCreateOrEditRequest": {
+        "properties": {
+          "poi_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poi Id"
+          },
+          "expected_revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Revision"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 180,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "aliases": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Aliases"
+          },
+          "category": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Category"
+          },
+          "latitude": {
+            "type": "number",
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Longitude"
+          },
+          "address": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Address",
+            "default": ""
+          },
+          "description": {
+            "type": "string",
+            "title": "Description",
+            "default": ""
+          },
+          "opening_hours": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opening Hours"
+          },
+          "structured_hours": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Structured Hours"
+          },
+          "ticket_info": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ticket Info"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tags"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "source_attribution": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Attribution"
+          },
+          "entrances": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/EntranceInput"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entrances"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Reason",
+            "default": "Admin draft edit"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "category",
+          "latitude",
+          "longitude"
+        ],
+        "title": "POIDraftCreateOrEditRequest"
+      },
       "POIDraftRequest": {
         "properties": {
           "name": {
@@ -17450,6 +21148,55 @@
           "reason"
         ],
         "title": "POIMergeRequest"
+      },
+      "POIPublishRequest": {
+        "properties": {
+          "expected_revision": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Expected Revision"
+          },
+          "version_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Number"
+          },
+          "verification_status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "verified",
+                  "unverified",
+                  "simulated",
+                  "pending_review"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verification Status"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 2,
+            "title": "Reason",
+            "default": "Approved for catalog release"
+          }
+        },
+        "type": "object",
+        "required": [
+          "expected_revision"
+        ],
+        "title": "POIPublishRequest"
       },
       "POIRead": {
         "properties": {
@@ -17615,6 +21362,33 @@
           "verification_status"
         ],
         "title": "POIRead"
+      },
+      "POIRollbackRequest": {
+        "properties": {
+          "target_version_number": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Target Version Number"
+          },
+          "expected_revision": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Expected Revision"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "target_version_number",
+          "expected_revision",
+          "reason"
+        ],
+        "title": "POIRollbackRequest"
       },
       "PageViewPayload": {
         "properties": {
@@ -19166,6 +22940,57 @@
           "action"
         ],
         "title": "ProviderDecisionRequest"
+      },
+      "ProviderProposalRequest": {
+        "properties": {
+          "poi_id": {
+            "type": "string",
+            "title": "Poi Id"
+          },
+          "proposed_changes": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Proposed Changes"
+          },
+          "source_uri": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 5,
+            "title": "Source Uri"
+          },
+          "source_label": {
+            "type": "string",
+            "maxLength": 180,
+            "title": "Source Label",
+            "default": "Partner field submission"
+          },
+          "license": {
+            "type": "string",
+            "maxLength": 120,
+            "title": "License",
+            "default": "partner-supplied"
+          },
+          "fields_covered": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Fields Covered"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Reason",
+            "default": "Partner update proposal"
+          }
+        },
+        "type": "object",
+        "required": [
+          "poi_id",
+          "proposed_changes",
+          "source_uri"
+        ],
+        "title": "ProviderProposalRequest"
       },
       "PushSubscriptionPayload": {
         "properties": {
@@ -21694,6 +25519,164 @@
         ],
         "title": "SourceEvidenceRead"
       },
+      "StagingImportRecord": {
+        "properties": {
+          "external_id": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "External Id"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 180,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "category": {
+            "type": "string",
+            "maxLength": 80,
+            "title": "Category",
+            "default": "attraction"
+          },
+          "latitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latitude"
+          },
+          "longitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Longitude"
+          },
+          "address": {
+            "type": "string",
+            "title": "Address",
+            "default": ""
+          },
+          "opening_hours": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opening Hours"
+          },
+          "structured_hours": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Structured Hours"
+          },
+          "price_vnd": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Vnd"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tags"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "license": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "License"
+          },
+          "raw_tags": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Raw Tags"
+          }
+        },
+        "type": "object",
+        "required": [
+          "external_id",
+          "name"
+        ],
+        "title": "StagingImportRecord"
+      },
+      "StagingPackageImportRequest": {
+        "properties": {
+          "source_name": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 2,
+            "title": "Source Name"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Id"
+          },
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/StagingImportRecord"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Records"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source_name",
+          "records"
+        ],
+        "title": "StagingPackageImportRequest"
+      },
       "Stop": {
         "properties": {
           "name": {
@@ -22761,6 +26744,208 @@
           "message"
         ],
         "title": "ChatMessage"
+      },
+      "app__schemas__geo_catalog__CorridorSearchRequest": {
+        "properties": {
+          "coordinates": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "minItems": 2,
+            "title": "Coordinates"
+          },
+          "buffer_m": {
+            "type": "number",
+            "maximum": 5000.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Buffer M",
+            "default": 250.0
+          },
+          "mandatory_poi_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Mandatory Poi Ids"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "open_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open At"
+          },
+          "party_size": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 200.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Party Size"
+          },
+          "max_budget_vnd": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Budget Vnd"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Page",
+            "default": 1
+          },
+          "page_size": {
+            "type": "integer",
+            "maximum": 200.0,
+            "minimum": 1.0,
+            "title": "Page Size",
+            "default": 50
+          }
+        },
+        "type": "object",
+        "required": [
+          "coordinates"
+        ],
+        "title": "CorridorSearchRequest"
+      },
+      "app__schemas__routing__CorridorSearchRequest": {
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "motorcycle",
+              "car",
+              "driving",
+              "walking",
+              "bicycling",
+              "transit"
+            ],
+            "title": "Mode"
+          },
+          "departure_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Departure At"
+          },
+          "network_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Network Version",
+            "description": "Requested network revision, if known."
+          },
+          "origin": {
+            "$ref": "#/components/schemas/RouteEndpoint"
+          },
+          "destination": {
+            "$ref": "#/components/schemas/RouteEndpoint"
+          },
+          "polyline": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RouteGeometry"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "buffer_m": {
+            "type": "number",
+            "maximum": 5000.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Buffer M",
+            "default": 350.0
+          },
+          "max_candidates": {
+            "type": "integer",
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Max Candidates",
+            "default": 12
+          },
+          "categories": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Categories"
+          },
+          "max_price_vnd": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Price Vnd"
+          },
+          "visit_duration_min": {
+            "type": "integer",
+            "maximum": 480.0,
+            "minimum": 0.0,
+            "title": "Visit Duration Min",
+            "default": 30
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "mode",
+          "departure_at",
+          "origin",
+          "destination"
+        ],
+        "title": "CorridorSearchRequest"
       }
     }
   }
