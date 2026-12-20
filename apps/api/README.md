@@ -1,163 +1,104 @@
-# Local Explorer AI — Backend API (`apps/api`)
+# UrbanNexaAI: Intelligent GeoAI Platform — Backend API (`apps/api`)
 
-> **Enterprise FastAPI Backend Application**  
-> **Framework:** FastAPI 0.142+ · Python 3.12+ · SQLAlchemy 2.0 · PostgreSQL 16 + PostGIS 3.4 / SQLite · Uvicorn  
-> **Port:** `8000` · **OpenAPI Documentation:** `http://localhost:8000/docs`
-
----
-
-## 1. Architectural Role & Service Boundaries
-
-`apps/api` provides the core business logic, geospatial intelligence, itinerary optimization, machine learning inference, and data governance for Local Explorer AI.
-
-### Key Architectural Boundaries
-- **Deterministic Planning Core:** Guarantees temporal and physical feasibility (opening hours, capacity, remaining budget, locked stops, travel order) before any ranking algorithm is applied.
-- **Machine Learning & Heuristic Gate:** The active ranker defaults to `rule-baseline-v1`. Experimental models (XGBoost bootstrap ranker, Tour quote win model) are governed by integrity checks and explicit deployment flags.
-- **Two-Phase Booking Commerce:** 15-minute optimistic seat holds with version-checked state transitions, provider approval, and cryptographically verified payment callbacks (VNPay / MoMo).
-- **Hardened Security & RBAC:** RS256 JWT cookies with rotating refresh tokens, Argon2id password hashing, RFC 6238 TOTP MFA for administrators, and Fernet encryption for third-party secrets.
+> **Core GeoAI, Street-Network Routing, AI Concierge & Slot-Aware Planning Engine**  
+> **Stack:** FastAPI 0.142+ · Python 3.12+ · SQLAlchemy 2.0 · GeoAlchemy2 · PostgreSQL 16 + PostGIS 3.4 / SQLite · Alembic  
+> **Default Port:** `8000` · **Interactive OpenAPI Docs:** `http://localhost:8000/docs`
 
 ---
 
-## 2. API Router Catalog (33 Modular Routers)
+## 1. End-to-End Platform & Functional Pipelines
 
-The API endpoints are modularized in `app/api/routes/` and registered in `app/main.py`:
+`apps/api` powers the geospatial catalog, network-aware routing, conversational AI constraint extraction, deterministic itinerary optimization, booking holds, and RBAC security for **UrbanNexaAI**.
 
-| Router Domain | Prefix / Namespace | Description | Key Source File |
+<p align="center">
+  <img src="../../assets/diagrams/end-to-end-pipeline.jpg" alt="UrbanNexaAI End-to-End Project Pipeline" width="100%"/>
+</p>
+
+<p align="center">
+  <img src="../../assets/diagrams/baselines-functional-modules.jpg" alt="UrbanNexaAI Baselines & Major Functional Modules" width="100%"/>
+</p>
+
+### Smart Routing & Slot-Aware Itinerary Pipeline
+<p align="center">
+  <img src="../../assets/diagrams/smart-routing-itinerary-pipeline.jpg" alt="UrbanNexaAI Smart Routing and Slot-Aware Itinerary Pipeline" width="100%"/>
+</p>
+
+### AI Concierge & Multi-Turn Chatbot Pipeline
+<p align="center">
+  <img src="../../assets/diagrams/ai-concierge-chatbot-pipeline.jpg" alt="UrbanNexaAI AI Concierge and Chatbot Pipeline" width="100%"/>
+</p>
+
+---
+
+## 2. Core Service Boundaries
+
+1. **Verified Catalog & Spatial Frame (`catalog.py`, `places_admin.py`):**
+   - Canonical POI schema with stable keys, H3 Resolution 9 cell indexing (`h3_r9`), multi-gate entrances (`poi_entrances`), building footprints (`poi_footprints`), and field-scoped expiring `Evidence`.
+2. **Intelligent Street-Network Routing Engine (`routing.py`, `services/routing_*.py`):**
+   - Capability registry with circuit breaker, bounded retries, and per-provider telemetry (`Goong` for driving/motorcycle + optional local `Valhalla` pedestrian graph; walking never silently falls back to vehicle routing).
+   - Mode-, hours-, and wheelchair-aware entrance selection (`/api/routing/entrances/select`) with explicit `POI_CENTER_FALLBACK_*` warnings.
+   - Directed asymmetric travel-time matrices (`/api/routing/matrix`), polyline buffer corridor POI search (`/api/routing/corridor`), detour insertion cost $\Delta\tau$ (`/api/routing/insertion-cost`), departure window probing (`/api/routing/departure-windows`), consent-gated delay replanning (`/api/routing/replan`), and Open-Meteo weather/AQI context (`/api/routing/context`).
+3. **AI Concierge & Heuristic/ML Ranking (`trips.py`, `chat.py`, `ml.py`):**
+   - Streaming Server-Sent Events (`/api/trips/stream`) with versioned prompt catalog (`v3.2.0`) and deterministic offline parser fallback.
+   - Active production ranker defaults to explainable `rule-baseline-v1`; experimental XGBoost rankers and E5 semantic search remain behind explicit governance flags (`MODEL_VERSIONING.md`).
+4. **Slot-Aware Planner, Two-Phase Bookings & B2B Quotes (`planner.py`, `bookings.py`, `operator_*.py`):**
+   - Deterministic feasibility verification across opening hours, seat capacity, budget, and directed travel legs (`itinerary_legs`, `itinerary_versions`).
+   - 15-minute optimistic seat holds, VNPay/MoMo HMAC-verified payment callbacks, and B2B tour operator quote & margin guardrails.
+5. **Hardened Authentication & RBAC (`auth.py`, `mfa.py`, `rbac.py`):**
+   - RS256 JWT access cookies + rotating opaque refresh cookies with replay detection, Argon2id password hashing, RFC 6238 TOTP MFA, database-backed role-permission matrix (`traveler`, `provider`, `operator`, `admin`), and Fernet-encrypted integration secrets.
+
+---
+
+## 3. Modular API Router Summary
+
+| Domain | Prefix | Key Responsibilities | Source |
 |---|---|---|---|
-| **Authentication** | `/api/auth` | Register, login, logout, password recovery, session status, Google OAuth PKCE | `routes/auth.py` |
-| **Multi-Factor Auth** | `/api/auth/mfa` | TOTP setup, QR code generation, code verification, backup recovery codes | `routes/mfa.py` |
-| **Role-Based Access** | `/api/admin/rbac` | Role permissions matrix, service accounts, permission audits | `routes/rbac.py` |
-| **Places & Catalog** | `/api/pois`, `/api/experiences` | Public catalog of places, activities, and dated slots with evidence provenance | `routes/catalog.py` |
-| **Places Admin** | `/api/admin/places` | POI moderation, catalog updates, duplicate detection, photo reviews | `routes/places_admin.py` |
-| **Itinerary Planner** | `/api/itineraries` | Deterministic multi-objective itinerary solver, replanning advice, version history | `routes/planner.py` |
-| **Interactive Trips** | `/api/trips` | Multi-turn conversational planning via Server-Sent Events (SSE), follow-ups, stop pinning | `routes/trips.py` |
-| **Routing & Geo** | `/api/routing`, `/api/geocoding` | Goong Directions routing, ETA calculation, road polylines, forward geocoding | `routes/routing.py` |
-| **AI Workflows** | `/api/ai`, `/api/chat` | Versioned prompt catalog (v3.2.0), conversation parser, offline fallback | `routes/ai.py`, `routes/chat.py` |
-| **Machine Learning** | `/api/ml` | Active ranker status, candidate experience ranking, advisory flood risk | `routes/ml.py` |
-| **Operator Orgs** | `/api/operator` | Tour operator tenant profiles, company settings, member management | `routes/operator.py` |
-| **Operator Quotes** | `/api/operator/quotes` | B2B customized tour quotation generator, cost breakdown, margin guard | `routes/operator_quotes.py` |
-| **Operator Rate Cards**| `/api/operator/rate-cards` | Supplier rate cards (transport, guide, hotels, meals, tickets) | `routes/operator_rate_cards.py` |
-| **Operator Reconcile** | `/api/operator/reconcile` | Quote-to-actual cost variance analysis, financial margin audits | `routes/operator_reconcile.py` |
-| **Public Quotes** | `/api/public/quotes` | Customer-facing shareable quote landing page, hold confirmation | `routes/public_quotes.py` |
-| **Booking & Seats** | `/api/bookings` | 15-minute seat holds, ticket generation, provider confirmation | `routes/bookings.py` |
-| **Place Reviews** | `/api/place-reviews` | Verified traveler reviews, ratings, and moderation flags | `routes/place_reviews.py` |
-| **Trip Reviews** | `/api/reviews` | Completed itinerary feedback and rubric labeling for ML training | `routes/reviews.py` |
-| **Collaboration** | `/api/collaborations` | Multi-user shared itinerary collaboration and invite links | `routes/collaboration.py` |
-| **3D Landmarks** | `/api/models-3d` | 3D Digital Twin GLB landmark models, scale/heading calibration | `routes/models_3d.py` |
-| **Landmark Stories** | `/api/landmark-stories` | Cultural stories, historical facts, and audio narration scripts | `routes/landmark_stories.py` |
-| **Meshy 3D Engine** | `/api/meshy` | Generative Text-to-3D and Image-to-3D job dispatch and GLB download | `routes/meshy.py` |
-| **Web Push** | `/api/push-notifications` | Browser Web Push subscription registration and VAPID public key | `routes/push_notifications.py` |
-| **Platform Ops** | `/health`, `/ready`, `/ops` | Health check, DB migration state, outbox backlog, uptime telemetry | `routes/health.py`, `routes/ops.py` |
-| **Admin Bots** | `/api/admin/bot` | Telegram webhook receiver, n8n workflow sync, Zalo integration | `routes/admin_bot.py` |
+| **Auth, MFA & RBAC** | `/api/auth`, `/api/admin/rbac` | Login, register, Google OAuth PKCE, TOTP MFA, session rotation, permission matrix | `routes/auth.py`, `mfa.py`, `rbac.py` |
+| **Catalog & Reviews** | `/api/pois`, `/api/experiences` | Verified POIs, dated slots, partner profiles, traveler place & booking reviews | `routes/catalog.py`, `place_reviews.py`, `reviews.py` |
+| **Smart Routing & Geo** | `/api/routing`, `/api/geocoding` | Detailed route & maneuvers, matrix, corridor search, detour cost, departures, context | `routes/routing.py` |
+| **Planner & Trips SSE** | `/api/itineraries`, `/api/trips` | Slot-aware itinerary preview/plan, SSE conversational planner, collaboration links | `routes/planner.py`, `trips.py`, `collaboration.py` |
+| **AI & ML Inference** | `/api/chat`, `/api/ai`, `/api/ml` | Prompt workflows, context ranking, flood-risk advisory, location context | `routes/chat.py`, `ai.py`, `ml.py` |
+| **3D Landmarks & Content** | `/models-3d`, `/api/content` | 3D GLB calibration, landmark stories, Meshy 3D jobs, Saigon travel guides, site config | `routes/models_3d.py`, `site_content.py`, `meshy.py` |
+| **Bookings & B2B Quotes** | `/api/bookings`, `/api/operator` | Seat holds, VNPay/MoMo callbacks, B2B operator rate cards, quotes & reconciliation | `routes/bookings.py`, `operator_*.py` |
+| **Admin & Operations** | `/api/admin`, `/health`, `/ready` | POI staging imports, partner approvals, metrics, audit logs, notification outbox | `routes/admin.py`, `places_admin.py`, `ops.py` |
 
 ---
 
-## 3. Database Architecture & Migrations
+## 4. Database Migrations (`0001` → `0031_m0_frame_schema`)
 
-The database layer utilizes **SQLAlchemy 2.0** with **Alembic** for schema versioning. It supports PostgreSQL 16 + PostGIS 3.4 for production and SQLite for lightweight local development.
-
-### Migration Sequence (30 Revisions)
-Revisions are located in `apps/api/migrations/versions/`:
-- `0001_initial` to `0010_place_import_staging`: Core entities (User, Provider, POI, Experience, Slot, Evidence, AuditLog).
-- `0011_auth_foundation` to `0015_partner_onboarding`: RS256 Auth, RBAC permissions, MFA TOTP, password recovery.
-- `0016_portal_platform` to `0018_web_push_notifications`: Dedicated portal multi-tenancy, Web Push subscriptions.
-- `0019_itinerary_collaboration` to `0024_itinerary_completion`: Group sharing, landmark stories, place reviews, Meshy jobs.
-- `0025_operator_orgs` to `0030_quote_channel_msg`: B2B Tour Operator module (OperatorOrg, TourTemplate, RateCard, Quote, QuoteRevision, CostActual).
-
-To run migrations:
-```bash
-alembic upgrade head
-```
+Schema revisions live in `apps/api/migrations/versions/` and run cleanly on **PostgreSQL 16 + PostGIS 3.4** as well as **SQLite** for local development and CI tests:
+- `0001`–`0012`: Core entities, sourced catalog `Evidence`, booking ledger, notification outbox, encrypted secrets, staging imports, UTC slot normalization.
+- `0011_auth`–`0016`: Auth sessions, RBAC matrix, account recovery, TOTP MFA, partner onboarding, portal content & analytics.
+- `0017`–`0024`: Consent-gated personalization, 3D landmark stories, Meshy jobs, web push, itinerary collaboration, AI trip planner, place reviews.
+- `0025`–`0030`: B2B Tour Operator tenancy, rate cards, quotes, deposit payments, cost actuals, idempotent bot channel messages.
+- `0031_m0_frame_schema`: Canonical spatial frame (`pois.stable_key`, `pois.h3_r9`, `poi_entrances`, `poi_footprints`, `itinerary_legs`, `data_version` & `network_version`).
 
 ---
 
-## 4. Machine Learning & Heuristic Services
+## 5. Local Setup & Verification
 
-1. **Active Production Ranker (`rule-baseline-v1`):**
-   - Implemented in `app/services/ranking_service.py`.
-   - Deterministic utility function balancing user intent weights, weather conditions, indoor suitability, and travel distance.
-   - Zero load overhead, 100% explainable, active by default.
-2. **Bootstrap XGBoost Ranker (`models/ai-ranker/`):**
-   - XGBRanker model trained on weak scenario labels (`ranker-features-v2`, 15 features).
-   - Blocked from production by default (`deployment_eligible=false`). Enabled only when `ENABLE_BOOTSTRAP_RANKER=true` is set.
-3. **Tour Quote Win Optimizer (`models/quote-win/`):**
-   - XGBoost classifier trained on 21,980 synthetic quote history records (`quote-win-features-v1`, 18 features).
-   - Monotonic price constraints ensure reasonable price sensitivity. Backtest demonstrates +9.5% profit on balanced strategy.
-4. **Multilingual Semantic Search (`models/e5/`):**
-   - Dense vector embeddings via `intfloat/multilingual-e5-small`. Weights excluded from git to keep repo lean.
-
----
-
-## 5. Security Architecture & Hardening
-
-1. **Token Authentication:**
-   - Access Token: RS256 JWT signed with private key (`AUTH_JWT_PRIVATE_KEY_B64`), 15-minute lifetime, stored in HTTP-only cookie (`le_at`).
-   - Refresh Token: High-entropy opaque string, stored in HTTP-only cookie (`le_rt`), hashed in database (`refresh_hash`) with automatic replay detection.
-2. **Password Security:**
-   - Hashed using **Argon2id** (`argon2-cffi`). Passwords meeting legacy hash formats are seamlessly upgraded upon login.
-3. **Multi-Factor Authentication:**
-   - RFC 6238 TOTP with encrypted backup recovery codes. Enforced for administrators in production (`ADMIN_MFA_REQUIRED=true`).
-4. **Integration Secrets Vault:**
-   - External API keys (Goong, VNPay, MoMo, OpenAI, Meshy) stored in database are encrypted at rest using **Fernet AES-128-CBC** (`INTEGRATION_SECRETS_KEY`).
-5. **CSRF Protection:**
-   - State-changing HTTP methods (`POST`, `PUT`, `PATCH`, `DELETE`) with cookie authentication require explicit Origin matching against `CORS_ORIGINS`.
-
----
-
-## 6. Local Setup & Testing
-
-### 6.1. Environment Setup
 ```powershell
 cd apps/api
-
-# Create and activate virtual environment
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-
-# Install core dependencies
 pip install -r requirements.txt
 
-# (Optional) Install ML and Vector dependencies
-pip install -r requirements-ml.txt
-pip install -r requirements-e5.txt
-```
-
-### 6.2. Configuration
-Copy the template `.env.example` from repository root or configure `apps/api/.env`:
-```env
-APP_ENV=development
-DATABASE_URL=sqlite:///local_explorer.sqlite3
-ROUTING_PROVIDER=goong
-GOONG_API_KEY=your-goong-api-key
-AUTH_JWT_KEY_ID=dev-key
-AUTH_JWT_PRIVATE_KEY_B64=your-base64-rsa-private-key
-APP_SIGNING_SECRET=your-secure-app-signing-secret
-INTEGRATION_SECRETS_KEY=your-fernet-master-key-base64
-```
-
-*Generate RS256 Auth Keys:*
-```powershell
+# Configure environment & generate RS256 signing keys
+Copy-Item ..\..\.env.example .env
 python -m scripts.generate_auth_keys
-```
 
-*Generate Fernet Secret Key:*
-```powershell
-python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
-```
-
-### 6.3. Run Migrations & Start Server
-```powershell
-# Upgrade database schema
+# Apply migrations & sync RBAC permissions
 alembic upgrade head
+python -m scripts.sync_rbac
 
-# Start API server with auto-reload
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000 --no-access-log --ws-max-size 65536
+# Start development server
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8000 --ws-max-size 65536
 ```
 
-### 6.4. Running Tests
-Run the test suite using pytest. On Windows, explicitly pass `APP_ENV=test` and disable cacheprovider to avoid file permission conflicts:
+### Running Lint & Tests
 ```powershell
-$env:APP_ENV="test"
-pytest -p no:cacheprovider -q
+cd apps/api
+.\.venv\Scripts\python.exe -m ruff check app/ tests/ --select E9,F63,F7,F82
+$env:APP_ENV = "test"
+.\.venv\Scripts\python.exe -m pytest -p no:cacheprovider -q
 ```
-*(346+ core tests pass with 0 failures).*

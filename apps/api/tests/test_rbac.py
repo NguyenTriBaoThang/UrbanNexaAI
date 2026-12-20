@@ -43,6 +43,8 @@ PUBLIC_ROUTES = {
     # The high-entropy invite is the credential for read-only access; proposing still needs a traveler session.
     ("collaboration", "GET", "/api/collaborations/{token}"),
     ("routing", "GET", "/api/geocoding/forward"), ("routing", "GET", "/api/routing/capabilities"),
+    ("routing", "GET", "/api/routing/context"), ("routing", "GET", "/api/routing/extensions/road-trip"),
+    ("routing", "POST", "/api/routing/extensions/ev-estimate"),
 }
 
 

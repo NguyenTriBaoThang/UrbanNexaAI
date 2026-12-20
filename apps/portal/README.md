@@ -1,34 +1,60 @@
-# Local Explorer Portal
+# UrbanNexaAI: Intelligent GeoAI Platform — Partner, Operator & Admin Portal (`apps/portal`)
 
-Cổng dùng chung cho **đối tác** và **quản trị viên** (React + Vite + Tailwind, light mode), tách khỏi web khách (`apps/web`).
+> **Dedicated Governance, POI H3 QA, Partner Slot Management & B2B Tour Operator Console**  
+> **Stack:** React 18.3 · TypeScript 5.6 · Vite 6 · Tailwind CSS · Leaflet · Three.js  
+> **Default Port:** `8081` (Proxies `/api` to `http://127.0.0.1:8000` and `/images/places/` to `http://127.0.0.1:8080`)
 
-## Luồng
+---
 
-1. Đăng nhập (`/login`) hoặc đăng ký đối tác (`/register`, form 4 bước).
-2. Vào Home (`/`) có 2 widget **Portal Đối tác** và **Portal Quản trị**. Bấm vào thì mới kiểm tra quyền theo `role`:
-   - `provider` → `/partner`
-   - `admin` → `/admin`
-   - `traveler` bấm Portal Đối tác → được mời gửi hồ sơ đối tác (`POST /api/auth/partner/apply`).
-3. Đối tác `pending` / `rejected` / `suspended` xem được portal nhưng **không ghi được** (API trả `PROVIDER_NOT_APPROVED`).
-4. Tài khoản bật xác thực hai lớp nhập thêm mã TOTP (hoặc mã khôi phục) khi đăng nhập. Khi `ADMIN_MFA_REQUIRED` bật
-   (mặc định ở production), quản trị viên chưa có MFA chỉ thấy màn hình bật MFA cho tới khi hoàn tất.
+## 1. Admin POI Management & H3 Spatial QA Pipeline
 
-| Khu vực | Trang |
-|---|---|
-| Đối tác | Tổng quan, Trải nghiệm & Slot (mở slot lặp nhiều ngày, cập nhật số chỗ), Đặt chỗ, Hồ sơ (gửi lại khi bị từ chối) |
-| Quản trị | Tổng quan, Đối tác (hàng chờ duyệt, duyệt / từ chối / tạm khóa / mở lại), Người dùng (tìm kiếm, đổi vai trò, khóa, đăng xuất mọi thiết bị) |
+`apps/portal` isolates operational, partner, and administrative workflows from the public traveler web app (`apps/web`), enforcing role-based and permission-based guards (`provider`, `operator`, `admin`) plus TOTP MFA when required.
 
-## Chạy
+<p align="center">
+  <img src="../../assets/diagrams/admin-poi-qa-pipeline.jpg" alt="UrbanNexaAI Admin POI Management and QA Pipeline" width="100%"/>
+</p>
 
-```bash
-npm install
-npm run dev            # http://localhost:8081, proxy /api -> http://127.0.0.1:8000
-API_PROXY_TARGET=http://127.0.0.1:8010 npm run dev   # API ở cổng khác
+<p align="center">
+  <img src="../../assets/screenshots/provider.png" alt="UrbanNexaAI Partner, Operator and Admin Portal" width="92%"/>
+</p>
+
+---
+
+## 2. Role Workspaces & Capabilities
+
+| Workspace | Target Role | Core Modules |
+|---|---|---|
+| **Partner Portal (`/partner`)** | `provider` | Dashboard & analytics, Experience & recurring Slot calendar management, Booking holds & confirmations, Owned POI submissions, Source Evidence uploads, AI Slot Assistant, Customer review responses, Audit trail. |
+| **Tour Operator Console (`/operator`)** | `operator` | B2B Quote & Margin Copilot: Supplier rate cards, customized tour quote builder, margin floor guardrails, shareable customer quote links & deposit tracking, quote-vs-actual cost reconciliation, ROI analytics. |
+| **Admin Governance Console (`/admin`)** | `admin` | Multi-source POI intake & staging quarantine (`CSV`/`XLSX`/`OSM`), Map-based validation & H3 Resolution 9 cell assignment, Partner onboarding review (`approve`/`reject`/`suspend`), Editorial Guides & Collections CMS, 3D Landmark Stories & Meshy 3D jobs, Flood-risk & AI tools, RBAC permission matrix, Encrypted integration secrets, System operations & audit logs. |
+
+---
+
+## 3. Access Control & Lifecycle Rules
+
+1. **Role & Permission Guards (`src/auth/guards.tsx`):**
+   - Every route checks both the authenticated session role and granular database permissions (e.g., `provider:experience`, `operator:quote`, `admin:rbac`).
+2. **Partner Verification Lifecycle:**
+   - Self-registered partners start in `pending` status: they can inspect the portal and update their application profile, while publishing experiences or slots stays locked (`PROVIDER_NOT_APPROVED`) until an administrator verifies their dossier.
+3. **Administrator MFA Enforcement:**
+   - Accounts with TOTP enabled complete a single-use MFA ticket challenge (`/api/auth/login/mfa`). When `ADMIN_MFA_REQUIRED=true` (default in production), administrators without MFA are guided directly to enrollment before accessing admin routes.
+
+---
+
+## 4. Local Development & Build
+
+```powershell
+cd apps/portal
+
+# Install dependencies
+npm ci
+
+# Start Vite dev server at http://localhost:8081
+npm run dev
+
+# Type-check & build production bundle
+npm run lint
 npm run build
 ```
 
-Docker: service `portal` trong `docker-compose.yml` (cổng `PORTAL_PORT`, mặc định 5174). Nginx proxy `/api` cùng origin
-nên cookie đăng nhập là host-only và tách biệt với web khách.
-
-API cần `PORTAL_APP_URL` để link trong email (xác minh, đặt lại mật khẩu) của tài khoản đối tác/quản trị trỏ về portal
-và để origin của portal qua được kiểm tra CSRF.
+> **Multi-Account Local Testing Tip:** Because `localhost:8080` and `localhost:8081` share cookies on the `localhost` domain during local development, open `http://localhost:8081` in an **Incognito / Private** window (or a second browser profile) when testing `provider` or `admin` alongside a `traveler` session on `http://localhost:8080`. In Docker/production, separate origins or host-only cookies isolate sessions automatically.

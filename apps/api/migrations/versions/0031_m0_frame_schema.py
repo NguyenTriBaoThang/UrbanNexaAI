@@ -64,13 +64,27 @@ def upgrade() -> None:
     if is_postgres:
         op.execute("CREATE INDEX IF NOT EXISTS ix_poi_footprints_geom ON poi_footprints USING GIST (geom)")
 
-    with op.batch_alter_table("itineraries") as batch:
-        batch.add_column(sa.Column("data_version", sa.String(length=64), nullable=False, server_default="v1"))
-        batch.add_column(sa.Column("network_version", sa.String(length=64), nullable=False, server_default="v1"))
+    existing_itinerary_cols = {col["name"] for col in sa.inspect(bind).get_columns("itineraries")}
+    missing_itinerary_cols = [
+        col
+        for col in ("data_version", "network_version")
+        if col not in existing_itinerary_cols
+    ]
+    if missing_itinerary_cols:
+        with op.batch_alter_table("itineraries") as batch:
+            for col in missing_itinerary_cols:
+                batch.add_column(sa.Column(col, sa.String(length=64), nullable=False, server_default="v1"))
 
-    with op.batch_alter_table("itinerary_versions") as batch:
-        batch.add_column(sa.Column("data_version", sa.String(length=64), nullable=False, server_default="v1"))
-        batch.add_column(sa.Column("network_version", sa.String(length=64), nullable=False, server_default="v1"))
+    existing_version_cols = {col["name"] for col in sa.inspect(bind).get_columns("itinerary_versions")}
+    missing_version_cols = [
+        col
+        for col in ("data_version", "network_version")
+        if col not in existing_version_cols
+    ]
+    if missing_version_cols:
+        with op.batch_alter_table("itinerary_versions") as batch:
+            for col in missing_version_cols:
+                batch.add_column(sa.Column(col, sa.String(length=64), nullable=False, server_default="v1"))
 
     with op.batch_alter_table("itinerary_stops") as batch:
         batch.add_column(sa.Column("stop_type", sa.String(length=32), nullable=False, server_default="experience_slot"))

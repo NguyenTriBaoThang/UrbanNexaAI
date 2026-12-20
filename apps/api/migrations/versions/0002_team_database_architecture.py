@@ -24,6 +24,8 @@ depends_on = None
 LATER_COLUMNS: list[tuple[str, str]] = [
     ("intent_similarities", "can_substitute_purpose"),
     ("intent_similarities", "prompt_version"),
+    ("itinerary_versions", "data_version"),
+    ("itinerary_versions", "network_version"),
 ]
 
 
