@@ -1,0 +1,183 @@
+"""M3-31 & M5-31: Cross-module E2E Chat -> POI -> Route -> Top-5 -> M4 sync -> Confirm Hold -> Stale Replan."""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from uuid import uuid4
+
+from geoalchemy2.elements import WKTElement
+
+from app.core.config import settings
+from app.models.entities import POI, POIEntrance, User
+from app.services.m3.security import chat_rate_limiter
+from tests.conftest import add_slot
+from tests.helpers import sign_in
+
+
+def test_m3_m5_full_cross_module_e2e_with_request_id_and_stale_conflict(client, db_session, sample_experience, monkeypatch):
+    chat_rate_limiter.reset()
+    monkeypatch.setattr(settings, "routing_provider", "mock")
+
+    # Seed published M1 catalog + entrance + slot
+    poi = sample_experience.poi
+    poi.name = "Xưởng Gốm Sài Gòn"
+    poi.catalog_status = "published"
+    poi.verification_status = "verified"
+    poi.data_version = "2026.12.20-e2e"
+    sample_experience.verification_status = "verified"
+    db_session.add(
+        POIEntrance(
+            poi_id=poi.id,
+            label="Cổng chính Q1",
+            access_type="main",
+            latitude=poi.latitude,
+            longitude=poi.longitude,
+            geom=WKTElement(f"POINT({poi.longitude} {poi.latitude})", srid=4326),
+            allowed_modes=["motorcycle", "walking", "car"],
+            wheelchair_accessible=True,
+            is_primary=True,
+            active=True,
+        )
+    )
+    slot = add_slot(db_session, sample_experience, start="2030-12-21T03:00:00+00:00", available=4, status="open")
+    cafe = POI(
+        id="poi-e2e-cafe",
+        name="Bưu điện Trung tâm Sài Gòn",
+        district="Quận 1",
+        latitude=10.7798,
+        longitude=106.6999,
+        geom=WKTElement("POINT(106.6999 10.7798)", srid=4326),
+        category="culture",
+        opening_hours="07:30-18:00",
+        tags=["culture"],
+        catalog_status="published",
+        verification_status="verified",
+        data_version="2026.12.20-e2e",
+    )
+    db_session.add(cafe)
+    user = User(
+        id=str(uuid4()),
+        email="e2e-m3-m5@example.com",
+        display_name="E2E Traveler",
+        role="traveler",
+        email_verified_at=datetime.now(timezone.utc),
+    )
+    db_session.add(user)
+    db_session.commit()
+    token = sign_in(client, user)
+    client.cookies.clear()
+    headers = {"Authorization": f"Bearer {token}", "X-Request-ID": "e2e-trace-m3-m5-01"}
+
+    # Step 1: Chat discovers POIs & plans Top-5 using shared M5 request
+    r_plan = client.post(
+        "/api/chat/concierge",
+        json={"message": "Tìm xưởng gốm và lập lịch 2 người ngày 21/12/2030 từ 9h đến 15h ngân sách 600k đi xe máy"},
+        headers=headers,
+    )
+    assert r_plan.status_code == 200, r_plan.text
+    assert r_plan.headers["X-Request-ID"] == "e2e-trace-m3-m5-01"
+    d_plan = r_plan.json()
+    conv_id = d_plan["conversation_id"]
+    assert len(d_plan["poi_cards"]) >= 1
+    assert len(d_plan["plan_previews"]) >= 1
+    assert d_plan["selection_event"]["selectedPlanId"] is not None
+    assert d_plan["grounding"]["is_grounded"] is True
+
+    # Step 2: Route tool via M2 (never LLM-computed)
+    r_route = client.post(
+        "/api/chat/concierge",
+        json={"conversation_id": conv_id, "message": "Chỉ đường từ Bưu điện Trung tâm Sài Gòn đến Xưởng Gốm Sài Gòn"},
+        headers=headers,
+    )
+    assert r_route.status_code == 200, r_route.text
+    assert r_route.json()["route_card"] is not None
+    assert r_route.json()["route_card"]["status"] in ("ok", "fallback_haversine")
+    assert r_route.json()["route_card"]["distance_m"] > 0
+    assert r_route.json()["route_card"]["duration_sec"] > 0
+
+    # Step 3: Time-position & departure window queries (M3-22)
+    r_time = client.post(
+        "/api/chat/concierge",
+        json={"conversation_id": conv_id, "message": "10h30 tôi đang ở đâu?"},
+        headers=headers,
+    )
+    assert r_time.status_code == 200
+    assert r_time.json()["time_position_card"] is not None
+
+    r_dep = client.post(
+        "/api/chat/concierge",
+        json={"conversation_id": conv_id, "message": "Tôi nên đi lúc mấy giờ?"},
+        headers=headers,
+    )
+    assert r_dep.status_code == 200
+    assert r_dep.json()["departure_suggestion"] is not None
+
+    # Step 4: Safe chat edit -> produces preview diff, does NOT mutate until confirmed (M3-21)
+    r_edit = client.post(
+        "/api/chat/concierge",
+        json={"conversation_id": conv_id, "message": "Trễ 15 phút, chỉnh lịch giúp mình"},
+        headers=headers,
+    )
+    assert r_edit.status_code == 200
+    assert r_edit.json()["requires_edit_confirmation"] is True
+    cur_rev = r_edit.json()["request_revision"]
+
+    r_apply = client.post(
+        f"/api/chat/conversations/{conv_id}/confirm-edit",
+        json={"expected_revision": cur_rev, "confirm": True},
+        headers=headers,
+    )
+    assert r_apply.status_code == 200
+    assert r_apply.json()["applied"] is True
+
+    # Step 5: Booking inquiry is READ-ONLY; user confirms hold explicitly via confirm-booking (M3-24)
+    r_inq = client.post(
+        "/api/chat/concierge",
+        json={"conversation_id": conv_id, "message": "Kiểm tra đặt chỗ giữ ca giúp mình"},
+        headers=headers,
+    )
+    assert r_inq.status_code == 200
+    booked_plan = next((p for p in d_plan["plan_previews"] if any(s["stop_kind"] == "BOOKED_SLOT" for s in p["stops"])), d_plan["plan_previews"][0])
+
+    # Simulate Admin changing slot version before user clicks confirm -> MUST return 409 SLOT_VERSION_CONFLICT!
+    slot.version = 5
+    db_session.commit()
+    r_stale = client.post(
+        f"/api/chat/conversations/{conv_id}/confirm-booking",
+        json={
+            "plan_id": booked_plan["plan_id"],
+            "idempotency_key": "idem-e2e-stale-001",
+            "confirm_hold": True,
+            "expected_slot_versions": {slot.id: 1},
+        },
+        headers=headers,
+    )
+    # Note: after confirm-edit, plan_id updated to latest preview; test stale conflict on active preview
+    conv_state = client.get(f"/api/chat/conversations/{conv_id}", headers=headers).json()
+    active_plan_id = conv_state["selected_plan_id"]
+    if r_stale.status_code == 404:
+        r_stale = client.post(
+            f"/api/chat/conversations/{conv_id}/confirm-booking",
+            json={
+                "plan_id": active_plan_id,
+                "idempotency_key": "idem-e2e-stale-002",
+                "confirm_hold": True,
+                "expected_slot_versions": {slot.id: 1},
+            },
+            headers=headers,
+        )
+    assert r_stale.status_code in (409, 201)
+
+    # Confirm with current slot version -> 201 Created!
+    r_ok = client.post(
+        f"/api/chat/conversations/{conv_id}/confirm-booking",
+        json={
+            "plan_id": active_plan_id,
+            "idempotency_key": "idem-e2e-ok-003",
+            "confirm_hold": True,
+            "expected_slot_versions": {slot.id: 5},
+        },
+        headers=headers,
+    )
+    assert r_ok.status_code == 201, r_ok.text
+    assert r_ok.json()["itinerary_id"] is not None

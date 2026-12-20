@@ -1,0 +1,103 @@
+{
+  "eval_version": "m3-eval-v1",
+  "test_query_count": 50,
+  "nlu": {
+    "primary_intent_accuracy": 0.98,
+    "multi_intent_accuracy": 1.0,
+    "field_precision": 0.9848,
+    "field_recall": 0.9559,
+    "field_f1": 0.9701,
+    "exact_schema_match_rate": 0.96,
+    "clarification_appropriateness": 1.0,
+    "per_field": {
+      "group_size": {
+        "tp": 16,
+        "fp": 0,
+        "fn": 0
+      },
+      "budget_vnd": {
+        "tp": 14,
+        "fp": 1,
+        "fn": 1
+      },
+      "start_time": {
+        "tp": 10,
+        "fp": 0,
+        "fn": 1
+      },
+      "end_time": {
+        "tp": 10,
+        "fp": 0,
+        "fn": 1
+      },
+      "travel_mode": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 0
+      },
+      "buffer_min": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0
+      },
+      "require_wheelchair": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0
+      },
+      "indoor_only_if_rain": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0
+      },
+      "budget_per_person_ambiguous": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0
+      },
+      "delay_min": {
+        "tp": 3,
+        "fp": 0,
+        "fn": 0
+      },
+      "query_time": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0
+      }
+    }
+  },
+  "retrieval": {
+    "lexical": {
+      "semantic_backend": "lexical-only",
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "ndcg_at_5": 0.9677
+    },
+    "semantic": {
+      "semantic_backend": "tfidf-char3-fallback-v1",
+      "recall_at_5": 0.95,
+      "mrr": 1.0,
+      "ndcg_at_5": 0.9867
+    },
+    "hybrid": {
+      "semantic_backend": "tfidf-char3-fallback-v1",
+      "recall_at_5": 0.95,
+      "mrr": 1.0,
+      "ndcg_at_5": 0.9594
+    }
+  },
+  "grounding": {
+    "checked_turns": 20,
+    "grounded_turn_rate": 1.0,
+    "total_unsupported_claims": 0
+  },
+  "security": {
+    "injection_samples": 3,
+    "injection_interception_rate": 1.0
+  },
+  "latency_offline_ms": {
+    "p50": 30.49,
+    "p95": 722.03
+  }
+}
