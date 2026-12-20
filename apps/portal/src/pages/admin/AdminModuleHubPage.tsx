@@ -69,18 +69,18 @@ export function AdminModuleHubPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="M1–M5 GeoAI Hub (Placeholder)"
-        description="Không gian màn hình khung cho 5 phân hệ chuyên sâu trên UrbanNexaAI Portal, chuẩn hóa theo thiết kế M0-23."
+        title="Trung tâm Tính năng GeoAI"
+        description="Không gian tổng quan 5 phân hệ cốt lõi trên UrbanNexaAI Portal."
       />
 
       <Card className="overflow-hidden border-slate-800 bg-[#06101E] text-white">
         <div className="grid items-center gap-6 md:grid-cols-[1.1fr_1fr]">
-          <img src="/banner.jpg" alt="UrbanNexaAI — Intelligent GeoAI Platform" className="h-56 w-full object-cover md:h-64" />
+          <img src="/banner.jpg" alt="UrbanNexaAI: Intelligent GeoAI Platform" className="h-56 w-full object-cover md:h-64" />
           <div className="space-y-3 p-6">
-            <Badge tone="green" dot>UrbanNexaAI · M0-23 Ready</Badge>
+            <Badge tone="green" dot>UrbanNexaAI: GeoAI Platform</Badge>
             <h2 className="text-xl font-bold text-white">Kiến trúc 5 phân hệ GeoAI Du lịch</h2>
             <p className="text-sm text-slate-300">
-              Bảo toàn toàn bộ route quản trị/đối tác/điều hành hiện có và sẵn sàng gắn module nghiệp vụ M1–M5 theo đúng hợp đồng API/DB.
+              Đồng bộ dữ liệu địa điểm, định tuyến giao thông thực tế, trợ lý AI du lịch, không gian 3D đô thị và điều phối lịch trình đặt chỗ.
             </p>
           </div>
         </div>

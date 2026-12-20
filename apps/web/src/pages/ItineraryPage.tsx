@@ -12,6 +12,7 @@ import {
   CheckCircle2,
   AlertCircle,
   Car,
+  Footprints,
   Copy,
   Check,
   Star,
@@ -57,6 +58,7 @@ const getReasonCopy = (code: string, locale: string): string => {
     SLOT_AVAILABLE: 'Khung giờ trải nghiệm khớp với mốc thời gian di chuyển của chuyến đi.',
     CAPACITY_UNKNOWN: 'Sức chứa chưa được cập nhật chính thức; hãy liên hệ trước khi đến.',
     MOCK_ROUTING: 'Thời gian di chuyển là ước tính theo ma trận mô phỏng, không phải dữ liệu giao thông thời gian thực.',
+    VALHALLA_ROUTING: 'Valhalla ước tính thời gian đi bộ trên mạng đường của OpenStreetMap.',
     GOONG_ROUTING: 'Quãng đường và thời gian đến dự kiến lấy từ Goong Directions; đây không phải dữ liệu giao thông trực tiếp.',
     SIMULATED_DATA: 'Dữ liệu trải nghiệm và giá tiền trong bản demo mô phỏng.',
     VERIFIED_DATA: 'POI, hoạt động và khung giờ có nguồn được duyệt, còn hiệu lực tại thời điểm lập lịch.',
@@ -77,6 +79,7 @@ const getReasonCopy = (code: string, locale: string): string => {
     SLOT_AVAILABLE: 'Experience timeslot synchronizes with transit schedule.',
     CAPACITY_UNKNOWN: 'Capacity not yet officially reported; please call ahead.',
     MOCK_ROUTING: 'Transit duration is estimated with a simulated routing matrix, not live traffic data.',
+    VALHALLA_ROUTING: 'Valhalla estimates walking times on the OpenStreetMap network.',
     GOONG_ROUTING: 'Distance and estimated duration come from Goong Directions; this is not live traffic data.',
     SIMULATED_DATA: 'Experience and pricing data in transparent simulated demo mode.',
     VERIFIED_DATA: 'POIs, experiences, and slots have approved, current source evidence at planning time.',
@@ -1122,13 +1125,17 @@ export function ItineraryPage() {
                         >
                           Chặng {legIdx + 1}
                         </span>
-                        <Car size={14} style={{ color: legColor }} />
+                        {nextLeg.mode === 'walking'
+                          ? <Footprints size={14} style={{ color: legColor }} />
+                          : <Car size={14} style={{ color: legColor }} />}
                         <span style={{ color: '#e2e8f0', fontWeight: 600, fontSize: '0.85rem' }}>
                           {nextLeg.duration_min} {locale === 'en' ? 'mins travel' : 'phút di chuyển'}
                           {nextLeg.distance_m ? ` (~${(nextLeg.distance_m / 1000).toFixed(1)} km)` : ''}
                         </span>
                         <small style={{ color: '#94a3b8', fontSize: '0.75rem', marginLeft: 'auto' }}>
-                          · Goong Directions
+                          {nextLeg.provider === 'goong_directions_v2' ? 'Goong Directions'
+                            : nextLeg.provider === 'valhalla_pedestrian' ? 'Valhalla'
+                            : nextLeg.provider === 'mock' ? (locale === 'en' ? 'Simulated' : 'Mô phỏng') : nextLeg.provider}
                         </small>
                       </div>
                     </div>
@@ -1164,6 +1171,10 @@ export function ItineraryPage() {
 
           <div className="map-route-caption">
             <span className="route-dot-active" />
+            {itinerary.routes?.some(leg => leg.provider === 'valhalla_pedestrian') &&
+              <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
+                Valhalla · © OpenStreetMap contributors
+              </a>}
             <span>{itinerary.routes?.some((leg) => leg.provider === 'mock') ? (locale === 'en' ? 'Simulated routes and ETA for testing the itinerary flow.' : 'Tuyến và thời gian di chuyển mô phỏng để thử luồng lập lịch.') : t('itinerary.routeMatrixNote')}</span>
           </div>
 

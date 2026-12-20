@@ -74,6 +74,12 @@ All `4xx` and `5xx` application errors follow `error_response()` in `apps/api/ap
 | `429` | `RATE_LIMITED` | Client exceeded per-minute rate bucket (`auth`, `chat`, `costly`, `general`) |
 | `502` | `LLM_PROVIDER_ERROR` / `PAYMENT_PROVIDER_ERROR` | Upstream external provider error |
 | `503` | `LLM_NOT_CONFIGURED` / `ROUTING_NOT_CONFIGURED` / `PAYMENT_GATEWAY_NOT_CONFIGURED` | Optional external integration unconfigured |
+| `503` | `ROUTING_QUOTA_EXCEEDED` / `GEOCODING_QUOTA_EXCEEDED` | Upstream quota pause. Check `Retry-After`. |
+| `504` | `ROUTING_TIMEOUT` / `GEOCODING_TIMEOUT` | The upstream service timed out. |
+
+The single-leg endpoint `POST /api/routing/route` returns HTTP 200 with `status`, `reason_code` and optional `retry_after_sec` for provider failures. Successful Goong routes include `attribution` and a public `source_uri`. The legacy `/routing/road` endpoint retains HTTP 503 on routing failure. See the [Goong adapter and error mapping](./baselines/M2-03-goong-adapter.md).
+
+When the [Valhalla walking pilot](./baselines/M2-04-valhalla-walking.md) is ready, `GET /api/routing/capabilities` includes `walking` in `supported_modes` and returns a non-null `walking_network_version`. Send that value as `network_version` with `mode=walking` to `POST /api/routing/route`. Successful walks use `source=valhalla_pedestrian`. A disconnected entrance yields `unreachable / NO_ROUTE`. Endpoints outside the extract yield `unavailable / OUTSIDE_PILOT`. Both failures have null metrics and geometry.
 
 ---
 

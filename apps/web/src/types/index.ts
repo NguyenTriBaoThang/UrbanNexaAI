@@ -279,6 +279,7 @@ export interface RoutingCapabilities {
   provider: string
   configured: boolean
   supported_modes: string[]
+  walking_network_version?: string | null
   eta_is_realtime: boolean
   geocoding_provider?: string
   geocoding_configured?: boolean

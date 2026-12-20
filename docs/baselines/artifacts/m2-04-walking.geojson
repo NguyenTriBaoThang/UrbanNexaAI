@@ -1,0 +1,307 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "id": "city2",
+      "properties": {
+        "name": "Trung tâm TP.HCM",
+        "origin": [
+          106.6999,
+          10.7799
+        ],
+        "destination": [
+          106.698,
+          10.772
+        ],
+        "mode": "walking",
+        "source": "valhalla_pedestrian",
+        "network_version": "hcmc-2026-12-16-6ad2875f886906f2",
+        "attribution": "Valhalla · © OpenStreetMap contributors",
+        "source_uri": "https://www.openstreetmap.org/copyright",
+        "status": "ok",
+        "distance_m": 1158,
+        "duration_sec": 840
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            106.699686,
+            10.779671
+          ],
+          [
+            106.699803,
+            10.779566
+          ],
+          [
+            106.699828,
+            10.779543
+          ],
+          [
+            106.699889,
+            10.779488
+          ],
+          [
+            106.699816,
+            10.779409
+          ],
+          [
+            106.70011,
+            10.77914
+          ],
+          [
+            106.69993,
+            10.778942
+          ],
+          [
+            106.699754,
+            10.778747
+          ],
+          [
+            106.699666,
+            10.77865
+          ],
+          [
+            106.699325,
+            10.778276
+          ],
+          [
+            106.698872,
+            10.777777
+          ],
+          [
+            106.698604,
+            10.777482
+          ],
+          [
+            106.698466,
+            10.77733
+          ],
+          [
+            106.698046,
+            10.776868
+          ],
+          [
+            106.697983,
+            10.776799
+          ],
+          [
+            106.698064,
+            10.776725
+          ],
+          [
+            106.698459,
+            10.776364
+          ],
+          [
+            106.698517,
+            10.776311
+          ],
+          [
+            106.698578,
+            10.776256
+          ],
+          [
+            106.698959,
+            10.775904
+          ],
+          [
+            106.699046,
+            10.775821
+          ],
+          [
+            106.699094,
+            10.775751
+          ],
+          [
+            106.699109,
+            10.775717
+          ],
+          [
+            106.699489,
+            10.774854
+          ],
+          [
+            106.699521,
+            10.774782
+          ],
+          [
+            106.699524,
+            10.774775
+          ],
+          [
+            106.699569,
+            10.774664
+          ],
+          [
+            106.699623,
+            10.774525
+          ],
+          [
+            106.699756,
+            10.774197
+          ],
+          [
+            106.699988,
+            10.773646
+          ],
+          [
+            106.70001,
+            10.773592
+          ],
+          [
+            106.700037,
+            10.773527
+          ],
+          [
+            106.69985,
+            10.77333
+          ],
+          [
+            106.699789,
+            10.773266
+          ],
+          [
+            106.698927,
+            10.772359
+          ],
+          [
+            106.698835,
+            10.772261
+          ],
+          [
+            106.698108,
+            10.771826
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "river",
+      "properties": {
+        "name": "Cầu Thủ Thiêm",
+        "origin": [
+          106.7167359,
+          10.788806
+        ],
+        "destination": [
+          106.7202574,
+          10.7822406
+        ],
+        "mode": "walking",
+        "source": "valhalla_pedestrian",
+        "network_version": "hcmc-2026-12-16-6ad2875f886906f2",
+        "attribution": "Valhalla · © OpenStreetMap contributors",
+        "source_uri": "https://www.openstreetmap.org/copyright",
+        "osm_url": "https://www.openstreetmap.org/way/35470085",
+        "status": "ok",
+        "distance_m": 826,
+        "duration_sec": 595
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            106.716736,
+            10.788806
+          ],
+          [
+            106.717465,
+            10.787415
+          ],
+          [
+            106.717513,
+            10.787323
+          ],
+          [
+            106.717805,
+            10.786769
+          ],
+          [
+            106.719095,
+            10.784392
+          ],
+          [
+            106.719944,
+            10.78282
+          ],
+          [
+            106.720257,
+            10.782241
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "bridge",
+      "properties": {
+        "name": "Cầu Mống",
+        "origin": [
+          106.7038486,
+          10.7676822
+        ],
+        "destination": [
+          106.7035132,
+          10.7684517
+        ],
+        "mode": "walking",
+        "source": "valhalla_pedestrian",
+        "network_version": "hcmc-2026-12-16-6ad2875f886906f2",
+        "attribution": "Valhalla · © OpenStreetMap contributors",
+        "source_uri": "https://www.openstreetmap.org/copyright",
+        "osm_url": "https://www.openstreetmap.org/way/203215339",
+        "status": "ok",
+        "distance_m": 93,
+        "duration_sec": 67
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            106.703849,
+            10.767682
+          ],
+          [
+            106.703513,
+            10.768452
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "gate",
+      "properties": {
+        "name": "Cổng không có đường đi bộ nối tới",
+        "origin": [
+          106.6999,
+          10.7799
+        ],
+        "destination": [
+          106.7005851,
+          10.7827673
+        ],
+        "mode": "walking",
+        "source": "valhalla_pedestrian",
+        "network_version": "hcmc-2026-12-16-6ad2875f886906f2",
+        "attribution": "Valhalla · © OpenStreetMap contributors",
+        "source_uri": "https://www.openstreetmap.org/copyright",
+        "osm_url": "https://www.openstreetmap.org/node/1771088765",
+        "status": "unreachable",
+        "reason_code": "NO_ROUTE",
+        "distance_m": null,
+        "duration_sec": null
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7005851,
+          10.7827673
+        ]
+      }
+    }
+  ]
+}

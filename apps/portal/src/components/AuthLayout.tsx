@@ -37,7 +37,7 @@ export function AuthLayout({ title, subtitle, children, wide }: { title: string;
           </ul>
         </div>
         <div className="relative mt-auto h-[42vh] min-h-[250px] w-full overflow-hidden">
-          <img src="/banner.jpg" alt="UrbanNexaAI — Intelligent GeoAI Platform" className="absolute inset-0 h-full w-full object-cover object-center" />
+          <img src="/banner.jpg" alt="UrbanNexaAI: Intelligent GeoAI Platform" className="absolute inset-0 h-full w-full object-cover object-center" />
           <div className="absolute inset-x-0 top-0 h-2/5 bg-gradient-to-b from-[#06101E] via-[#06101E]/75 to-transparent" />
           <p className="absolute bottom-4 left-12 rounded-full border border-white/15 bg-[#06101E]/80 px-3.5 py-1 text-xs text-slate-200 backdrop-blur">
             © {new Date().getFullYear()} UrbanNexaAI · Intelligent GeoAI Platform

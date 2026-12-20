@@ -43,7 +43,7 @@ export function OperatorLayout() {
       { to: '/operator/roi', label: 'ROI', icon: BarChart3, perm: 'operator:analytics' },
     ] },
     { title: 'Tài khoản', items: [
-      { to: '/operator/module-hub', label: 'M1–M5 GeoAI Hub', icon: Layers },
+      { to: '/operator/module-hub', label: 'Trung tâm Tính năng GeoAI', icon: Layers },
       { to: '/operator/settings', label: 'Cài đặt', icon: Settings, perm: 'operator:settings' },
     ] },
   ]

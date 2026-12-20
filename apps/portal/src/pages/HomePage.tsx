@@ -88,7 +88,7 @@ export function HomePage() {
 
       <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6 sm:py-12">
         <section className="relative overflow-hidden rounded-3xl border border-slate-800 bg-[#06101E] text-white shadow-card">
-          <img src="/banner.jpg" alt="UrbanNexaAI — Intelligent GeoAI Platform" className="absolute inset-y-0 right-0 hidden h-full w-[58%] object-cover object-center opacity-85 md:block" />
+          <img src="/banner.jpg" alt="UrbanNexaAI: Intelligent GeoAI Platform" className="absolute inset-y-0 right-0 hidden h-full w-[58%] object-cover object-center opacity-85 md:block" />
           <div className="absolute inset-y-0 right-0 hidden w-[58%] bg-gradient-to-r from-[#06101E] via-[#06101E]/60 to-transparent md:block" />
           <div className="relative px-6 py-10 sm:px-10 md:max-w-[54%]">
             <span className="inline-flex items-center rounded-full border border-emerald-400/30 bg-emerald-500/15 px-3 py-0.5 text-xs font-semibold text-emerald-300">

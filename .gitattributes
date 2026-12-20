@@ -1,3 +1,4 @@
 models_3d/**/*.glb filter=lfs diff=lfs merge=lfs -text
 apps/web/public/models_3d/*.glb filter=lfs diff=lfs merge=lfs -text
 models/**/ranker_model.txt -text whitespace=cr-at-eol
+*.osm.pbf binary

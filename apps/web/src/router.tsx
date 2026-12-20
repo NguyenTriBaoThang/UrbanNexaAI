@@ -22,6 +22,7 @@ import { PlaceDetailPage } from './pages/PlaceDetailPage'
 import { PlacesPage } from './pages/PlacesPage'
 import { ExperiencePage } from './pages/ExperiencePage'
 import { ModulesHubPage } from './pages/ModulesHubPage'
+import { DirectionsPage } from './pages/DirectionsPage'
 import { CustomerRoute, GuestRoute, RoleHome, RoleRoute } from './auth'
 
 export const router = createBrowserRouter([{
@@ -44,6 +45,8 @@ export const router = createBrowserRouter([{
     { element: <CustomerRoute />, children: [
       { path: '/chat', element: <ChatPage /> },
       { path: '/planner', element: <PlannerPage /> },
+      { path: '/directions', element: <DirectionsPage /> },
+      { path: '/routing', element: <DirectionsPage /> },
       { path: '/itinerary/:id', element: <ItineraryPage /> },
     ] },
     { path: '/shared/:token', element: <SharedItineraryPage /> },

@@ -20,7 +20,7 @@ from app.repositories.catalog_capacity import held_seats_by_slot, remaining_seat
 from app.services.ml_ranker_service import MLRankerUnavailable, ranker_service
 from app.services.planner_engine import HeuristicPlanner, PlannerEngine, SuggestionPlanner
 from app.services.recommendation_service import RecommendationService
-from app.services.routing_service import RoutingService
+from app.services.routing_service import RoutingService, routing_reason
 from app.services.plan_preview_token import plan_fingerprint
 from app.services.open_meteo_service import OpenMeteoUnavailable, daily_forecast
 from app.services.flood_model_service import flood_model_service
@@ -414,7 +414,7 @@ class PlannerService:
                         (experience.poi.latitude, experience.poi.longitude),
                     ),
                 })
-                reason_codes.add("MOCK_ROUTING" if next_item["leg"].provider == "mock" else "GOONG_ROUTING")
+                reason_codes.add(routing_reason(next_item["leg"].provider))
             chosen.append({**next_item, "arrival": slot_start})
             chosen_experience_ids.add(experience.id)
             chosen_poi_ids.add(experience.poi_id)
@@ -582,7 +582,7 @@ class PlannerService:
                         (request.destination_latitude, request.destination_longitude),
                     ),
                 })
-                reason_codes.add("MOCK_ROUTING" if route.provider == "mock" else "GOONG_ROUTING")
+                reason_codes.add(routing_reason(route.provider))
 
         requested_intents = {tag for tag, weight in request.intent_weights.items() if weight > 0}
         if weather_forecast is not None:
@@ -836,10 +836,7 @@ class PlannerService:
                            )})
         current_modes = {stop["data_status"] for stop in stops}
         reasons = ["SLOT_AVAILABLE"]
-        if any(route["provider"] == "mock" for route in routes):
-            reasons.append("MOCK_ROUTING")
-        if any(route["provider"] != "mock" for route in routes):
-            reasons.append("GOONG_ROUTING")
+        reasons.extend(sorted({routing_reason(route["provider"]) for route in routes}))
         if "verified" in current_modes:
             reasons.append("VERIFIED_DATA")
         if "simulated" in current_modes:

@@ -69,8 +69,24 @@ class Settings(BaseSettings):
     goong_maptiles_api_key: str | None = None
     goong_api_base_url: str = "https://rsapi.goong.io"
     goong_timeout_seconds: float = 8.0
+    # Optional local pedestrian service. Leave disabled until a graph has been built.
+    valhalla_base_url: str | None = None
+    valhalla_timeout_seconds: float = Field(default=4, gt=0, le=30)
     goong_eta_ttl_seconds: int = 300
     geocode_cache_ttl_seconds: int = 86400
+    # M2 routing reliability, caching, snapping, performance & privacy controls.
+    routing_entrance_snap_threshold_m: float = Field(default=60.0, gt=0, le=500)
+    routing_cache_ttl_seconds: int = Field(default=300, ge=30, le=86400)
+    routing_walking_cache_ttl_seconds: int = Field(default=3600, ge=60, le=86400)
+    routing_departure_bucket_minutes: int = Field(default=15, ge=5, le=60)
+    routing_circuit_failure_threshold: int = Field(default=3, ge=1, le=20)
+    routing_circuit_cooldown_seconds: int = Field(default=30, ge=5, le=600)
+    routing_retry_max_attempts: int = Field(default=2, ge=1, le=4)
+    routing_max_matrix_size: int = Field(default=25, ge=1, le=100)
+    routing_max_candidates: int = Field(default=20, ge=1, le=100)
+    routing_max_concurrency: int = Field(default=4, ge=1, le=16)
+    routing_gps_retention_days: int = Field(default=30, ge=1, le=365)
+    routing_eta_model_path: str | None = None
     # Open-Meteo's public endpoint is for non-commercial use; production can point at a paid customer endpoint.
     open_meteo_forecast_url: str = "https://api.open-meteo.com/v1/forecast"
     open_meteo_air_quality_url: str = "https://air-quality-api.open-meteo.com/v1/air-quality"

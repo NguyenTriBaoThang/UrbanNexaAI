@@ -18,6 +18,8 @@ class RouteEstimate:
     # Legacy providers may have only a rounded ETA. Never recover precise seconds from rounded minutes.
     duration_sec: int | None = None
     network_version: str | None = None
+    attribution: str | None = None
+    maneuvers: tuple[dict, ...] = ()
 
     @property
     def travel_seconds(self) -> int:
@@ -30,11 +32,17 @@ class RoutingProvider(Protocol):
 
 
 class RoutingProviderError(RuntimeError):
-    """A routing/geocoding service is unconfigured or returned unusable data."""
+    """Stable error codes for clients. Never include provider bodies or request URLs."""
+
+    def __init__(self, message: str, *, code: str = "ROUTING_PROVIDER_ERROR", retry_after_sec: int | None = None):
+        super().__init__(message)
+        self.code = code
+        self.retry_after_sec = retry_after_sec
 
 
 class RoutingConfigurationError(RoutingProviderError):
-    pass
+    def __init__(self, message: str):
+        super().__init__(message, code="ROUTING_NOT_CONFIGURED")
 
 
 class UnsupportedTravelMode(RoutingProviderError):
@@ -42,7 +50,9 @@ class UnsupportedTravelMode(RoutingProviderError):
 
 
 class NoRouteFound(RoutingProviderError):
-    pass
+    def __init__(self, message: str, *, network_version: str | None = None):
+        super().__init__(message, code="NO_ROUTE")
+        self.network_version = network_version
 
 
 class MockRoutingProvider:

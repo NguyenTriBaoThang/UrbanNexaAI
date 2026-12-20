@@ -612,6 +612,48 @@
           "default": null,
           "title": "Reason Code"
         },
+        "retry_after_sec": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Remaining quota pause in seconds.",
+          "title": "Retry After Sec"
+        },
+        "attribution": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Display credit for the routing provider.",
+          "title": "Attribution"
+        },
+        "source_uri": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Public provider documentation, without credentials.",
+          "title": "Source Uri"
+        },
         "duration_precision": {
           "anyOf": [
             {

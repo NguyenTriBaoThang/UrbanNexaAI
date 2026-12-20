@@ -296,6 +296,8 @@ def update_integration_settings(
             parsed = urlparse(normalized)
             if parsed.scheme not in {"https", "http"} or not parsed.hostname or parsed.username or parsed.password:
                 raise ValueError(f"{key} must be an absolute HTTP(S) URL without embedded credentials.")
+            if key == "goong_api_base_url" and (parsed.scheme != "https" or parsed.query or parsed.fragment):
+                raise ValueError("Goong API base URL must use HTTPS and contain no query or fragment.")
             if key in {"momo_return_url", "momo_ipn_url", "vnpay_return_url", "vnpay_ipn_url"} and parsed.scheme != "https":
                 raise ValueError(f"{key} must use HTTPS.")
             if (service, key) == ("google_oauth", "redirect_uri") and parsed.path != "/api/auth/google/callback":

@@ -1,4 +1,4 @@
-import { api } from '../../api/client'
+import { api, getRoutingCapabilities } from '../../api/client'
 import { roadCoordinates, roadSegments, routeRequest } from './roadRoutes'
 import type { RouteResult } from '../../types/routing'
 import { GOONG_MAPTILES_KEY } from '../map/goongConfig'
@@ -25,11 +25,22 @@ export default function TripMap(props: Props) {
   const [ready, setReady] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [roadStatus, setRoadStatus] = useState('')
+  const [roadCredit, setRoadCredit] = useState('')
+  const [walkingVersion, setWalkingVersion] = useState<string | null>()
+  const [walkingShown, setWalkingShown] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    void getRoutingCapabilities().then(caps => {
+      if (active) setWalkingVersion(caps.supported_modes.includes('walking') ? caps.walking_network_version ?? null : null)
+    }).catch(() => { if (active) setWalkingVersion(null) })
+    return () => { active = false }
+  }, [])
   const [mapPoint, setMapPoint] = useState<{ lat: number; lon: number } | null>(null)
   const [inspectSearchPin, setInspectSearchPin] = useState<Place | null>(null)
   const [tour, setTour] = useState<number | null>(null)
   const run = useRef(0)
-  const roadCache = useRef<Map<string, { at: number; coordinates: number[][] }>>(new Map())
+  const roadCache = useRef<Map<string, { at: number; coordinates: number[][]; credit: string }>>(new Map())
   const { padding, onSelect, travelMode } = props
   const stop = () => { run.current++; setTour(null) }
   const latest = useRef({ center: props.center, onSelect })
@@ -48,7 +59,7 @@ export default function TripMap(props: Props) {
     if (!key) { setError(t('tripChat.goongApiKeyMissing')); return }
     let disposed = false
     goongjs.accessToken = key
-    const m = new goongjs.Map({ container: container.current!, style: 'https://tiles.goong.io/assets/goong_map_web.json', center: latest.current.center, zoom: 12.5, pitch: 45 })
+    const m = new goongjs.Map({ container: container.current!, style: 'https://tiles.goong.io/assets/goong_map_web.json', center: latest.current.center, zoom: 12.5, pitch: 45, attributionControl: true })
     map.current = m
     const removeMissingImageFallback = installMissingStyleImageFallback(m)
     // Goong must track layout changes as well as browser window resizes.
@@ -106,7 +117,7 @@ export default function TripMap(props: Props) {
   }, [ready, props.itinerary, props.places, props.searchPins, props.center, t, locale])
 
   useEffect(() => {
-    if (!ready || !map.current) return
+    if (!ready || !map.current || walkingVersion === undefined) return
     const m = map.current
     const controller = new AbortController()
     const features: any[] = []
@@ -122,9 +133,13 @@ export default function TripMap(props: Props) {
     }
     // Clear the previous itinerary even if no new leg is routable or every request fails.
     if (m.getSource('trip-routes')) update()
-    const segments = roadSegments(props.itinerary, props.places, travelMode)
+    const segments = roadSegments(props.itinerary, props.places, travelMode, walkingVersion)
     const previewTime = new Date().toISOString()
+    setRoadCredit('')
+    setWalkingShown(false)
     setRoadStatus(segments.length ? t('tripChat.loadingRoute') : '')
+    let blocked = ''
+    let timedOut = false
     let completed = 0; let failed = 0
     let nextIndex = 0
     const worker = async () => {
@@ -132,33 +147,57 @@ export default function TripMap(props: Props) {
         if (controller.signal.aborted) return
         const index = nextIndex++
         const { origin, destination, day, mode, departureAt } = segments[index]
-        const key = `${departureAt ?? 'preview'}:${mode}:${origin.lat.toFixed(5)},${origin.lon.toFixed(5)}->${destination.lat.toFixed(5)},${destination.lon.toFixed(5)}`
+        const key = `${segments[index].networkVersion ?? ''}:${departureAt ?? 'preview'}:${mode}:${origin.lat.toFixed(5)},${origin.lon.toFixed(5)}->${destination.lat.toFixed(5)},${destination.lon.toFixed(5)}`
         try {
-          const cached = roadCache.current.get(key)
-          let coordinates = cached && Date.now() - cached.at < 24 * 3600 * 1000 ? cached.coordinates : null
-          if (!coordinates) {
+          let cached = roadCache.current.get(key)
+          if (!cached || Date.now() - cached.at >= 24 * 3600 * 1000) {
+            // Stop queuing new requests on quota or credential errors. Cached legs still apply.
+            if (blocked && mode !== 'walking') throw new Error(blocked)
             const request = routeRequest(segments[index], previewTime)
             const { data } = await api.post<RouteResult>('/routing/route', request, { signal: controller.signal })
-            coordinates = roadCoordinates(data)
+            if (controller.signal.aborted) return
+            if (data.reason_code === 'ROUTING_QUOTA_EXCEEDED') {
+              blocked = locale === 'en' ? 'Route request limit reached. Try again later.' : 'Đã chạm hạn mức tra cứu tuyến. Vui lòng thử lại sau.'
+            } else if (data.reason_code === 'ROUTING_ACCESS_DENIED' || data.reason_code === 'ROUTING_NOT_CONFIGURED') {
+              blocked = locale === 'en' ? 'Routing service is unavailable.' : 'Dịch vụ chỉ đường chưa khả dụng.'
+            } else if (data.reason_code === 'ROUTING_TIMEOUT') timedOut = true
+            if (mode === 'walking' && (data.source !== 'valhalla_pedestrian' || data.network_version !== walkingVersion)) {
+              throw new Error('Walking graph unavailable')
+            }
+            const coordinates = roadCoordinates(data)
+            const credit = data.source === 'goong_directions_v2' ? data.attribution || 'Goong Directions' : ''
+            cached = { at: Date.now(), coordinates, credit }
             if (roadCache.current.size > 256) roadCache.current.clear()
-            roadCache.current.set(key, { at: Date.now(), coordinates })
+            roadCache.current.set(key, cached)
           }
-          if (controller.signal.aborted) return
+          const { coordinates, credit } = cached
+          if (credit) setRoadCredit(credit)
+          if (mode === 'walking') setWalkingShown(true)
           features.push({ type: 'Feature', properties: { color: COLORS[day % COLORS.length] },
             geometry: { type: 'LineString', coordinates } })
           update()
         } catch { if (controller.signal.aborted) return; failed++ }
         completed++
-        setRoadStatus(completed < segments.length
-          ? (locale === 'en' ? `Loading route ${completed}/${segments.length}…` : `Đang tải tuyến đường ${completed}/${segments.length}…`)
-          : failed
-          ? (locale === 'en' ? `${failed}/${segments.length} legs failed to route.` : `${failed}/${segments.length} chặng chưa lấy được đường đi; không vẽ nối thẳng thay thế.`)
-          : t('tripChat.routeLoaded'))
+        if (completed < segments.length) {
+          setRoadStatus(locale === 'en'
+            ? `Loading route ${completed}/${segments.length}…`
+            : `Đang tải tuyến đường ${completed}/${segments.length}…`)
+        } else if (blocked) {
+          setRoadStatus(blocked)
+        } else if (timedOut) {
+          setRoadStatus(locale === 'en' ? 'Some route requests timed out.' : 'Một số chặng quá thời gian chờ.')
+        } else if (failed) {
+          setRoadStatus(locale === 'en'
+            ? `${failed}/${segments.length} legs failed to route.`
+            : `${failed}/${segments.length} chặng chưa lấy được đường đi.`)
+        } else {
+          setRoadStatus(t('tripChat.routeLoaded'))
+        }
       }
     }
     void Promise.all(Array.from({ length: Math.min(3, segments.length) }, worker))
     return () => controller.abort()
-  }, [ready, props.itinerary, props.places, travelMode, t, locale])
+  }, [ready, props.itinerary, props.places, travelMode, walkingVersion, t, locale])
 
   const selectedId = selectedPlace(props.itinerary, props.selected)
   const selected = selectedId == null ? undefined : props.places[selectedId]
@@ -193,10 +232,16 @@ export default function TripMap(props: Props) {
     {error && <p role="status" className="trip-map-notice">{error}</p>}
     <div className="trip-map-controls">
       <small>
+        {roadCredit && <><a href="https://help.goong.io/kb/rest-api-v2/directions-rest-api-v2/directions-v2/"
+          target="_blank" rel="noopener noreferrer" className="underline">{roadCredit}</a> · </>}
+        {walkingShown && <><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer"
+          className="underline">Valhalla · © OpenStreetMap contributors</a> · </>}
         {roadStatus || (props.itinerary
-          ? (locale === 'en' ? 'No motorized route to display.' : 'Không có tuyến xe để hiển thị.')
+          ? (locale === 'en' ? 'No route to display.' : 'Không có tuyến đường để hiển thị.')
           : (locale === 'en' ? 'Select an itinerary to view routes.' : 'Chọn lịch trình để xem đường đi.'))}
-        {' '}{locale === 'en'
+        {' '}{walkingVersion
+          ? (locale === 'en' ? 'Estimated travel times.' : 'Thời gian di chuyển là ước tính.')
+          : locale === 'en'
           ? 'Walking routes are unavailable. Travel times are estimates.'
           : 'Chưa có chỉ đường đi bộ. Thời gian di chuyển là ước tính.'}
       </small>

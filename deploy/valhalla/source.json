@@ -1,0 +1,17 @@
+{
+  "attribution": "© OpenStreetMap contributors",
+  "license": "ODbL-1.0",
+  "license_url": "https://www.openstreetmap.org/copyright",
+  "source_url": "https://download.geofabrik.de/asia/vietnam/vietnam-261216.osm.pbf",
+  "source_sha256": "305e3ffa8dee6cbc35b8926debe1d70632bac7406c6670e60e161449b74e4a35",
+  "osm_timestamp": "2026-12-16T21:21:18Z",
+  "bbox": [
+    106.665,
+    10.74,
+    106.73,
+    10.81
+  ],
+  "highway_ways": 21294,
+  "turn_restrictions": 210,
+  "extract_sha256": "ebbdb0e2f31a2a2613dc7046a22cdb04e483ee1b7b3d2d4d17a9757e98ab6a5c"
+}

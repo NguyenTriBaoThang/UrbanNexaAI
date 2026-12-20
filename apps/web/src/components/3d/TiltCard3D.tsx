@@ -1,90 +1,131 @@
-import { useState, useRef, type MouseEvent, type ReactNode } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type MouseEvent,
+  type ReactNode,
+} from 'react'
 
-interface TiltCard3DProps {
+export interface TiltCard3DProps {
   children: ReactNode
   className?: string
   maxTilt?: number
   scale?: number
   glare?: boolean
+  perspective?: number
+  elevation?: 'subtle' | 'postcard' | 'dramatic'
   onClick?: () => void
+  style?: CSSProperties
 }
 
 export function TiltCard3D({
   children,
   className = '',
-  maxTilt = 4,
-  scale = 1.008,
+  maxTilt = 6,
+  scale = 1.015,
   glare = true,
+  perspective = 1100,
+  elevation = 'postcard',
   onClick,
+  style,
 }: TiltCard3DProps) {
   const cardRef = useRef<HTMLDivElement>(null)
-  const [transform, setTransform] = useState('')
-  const [glareStyle, setGlareStyle] = useState({ opacity: 0, x: 50, y: 50 })
+  const rafRef = useRef<number | null>(null)
+  const [reducedMotion, setReducedMotion] = useState(false)
   const [isHovered, setIsHovered] = useState(false)
 
-  const handleMouseMove = (e: MouseEvent<HTMLDivElement>) => {
-    if (!cardRef.current) return
-    const rect = cardRef.current.getBoundingClientRect()
-    const x = e.clientX - rect.left
-    const y = e.clientY - rect.top
-    const centerX = rect.width / 2
-    const centerY = rect.height / 2
-
-    const tiltX = -((y - centerY) / centerY) * maxTilt
-    const tiltY = ((x - centerX) / centerX) * maxTilt
-
-    setTransform(`perspective(1000px) rotateX(${tiltX.toFixed(2)}deg) rotateY(${tiltY.toFixed(2)}deg) scale3d(${scale}, ${scale}, ${scale})`)
-    
-    if (glare) {
-      setGlareStyle({
-        opacity: 0.1,
-        x: (x / rect.width) * 100,
-        y: (y / rect.height) * 100,
-      })
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce), (hover: none)')
+    const sync = () => setReducedMotion(mq.matches)
+    sync()
+    mq.addEventListener?.('change', sync)
+    return () => {
+      mq.removeEventListener?.('change', sync)
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current)
+      }
     }
+  }, [])
+
+  const applyTilt = (tiltX: number, tiltY: number, pctX: number, pctY: number, active: boolean) => {
+    const el = cardRef.current
+    if (!el) return
+    el.style.setProperty('--rx', `${tiltX.toFixed(2)}deg`)
+    el.style.setProperty('--ry', `${tiltY.toFixed(2)}deg`)
+    el.style.setProperty('--gx', `${pctX.toFixed(1)}%`)
+    el.style.setProperty('--gy', `${pctY.toFixed(1)}%`)
+    el.style.setProperty('--tilt-scale', active ? String(scale) : '1')
+    el.style.setProperty('--glare-opacity', active && glare ? '0.18' : '0')
+  }
+
+  const handleMouseMove = (e: MouseEvent<HTMLDivElement>) => {
+    if (reducedMotion || !cardRef.current) return
+    const clientX = e.clientX
+    const clientY = e.clientY
+
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current)
+    }
+
+    rafRef.current = requestAnimationFrame(() => {
+      const el = cardRef.current
+      if (!el) return
+      const rect = el.getBoundingClientRect()
+      if (rect.width <= 0 || rect.height <= 0) return
+
+      const x = clientX - rect.left
+      const y = clientY - rect.top
+      const normX = Math.max(-1, Math.min(1, (x - rect.width / 2) / (rect.width / 2)))
+      const normY = Math.max(-1, Math.min(1, (y - rect.height / 2) / (rect.height / 2)))
+
+      const tiltX = -normY * maxTilt
+      const tiltY = normX * maxTilt
+      const pctX = Math.max(0, Math.min(100, (x / rect.width) * 100))
+      const pctY = Math.max(0, Math.min(100, (y / rect.height) * 100))
+
+      applyTilt(tiltX, tiltY, pctX, pctY, true)
+    })
   }
 
   const handleMouseEnter = () => {
+    if (reducedMotion) return
     setIsHovered(true)
   }
 
   const handleMouseLeave = () => {
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current)
+      rafRef.current = null
+    }
     setIsHovered(false)
-    setTransform('perspective(1000px) rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)')
-    setGlareStyle((prev) => ({ ...prev, opacity: 0 }))
+    applyTilt(0, 0, 50, 50, false)
   }
 
   return (
     <div
       ref={cardRef}
-      className={`tilt-card-3d ${className}`}
+      className={`tilt-card-3d tilt-elevation-${elevation} ${isHovered ? 'is-tilting' : ''} ${className}`.trim()}
       onMouseMove={handleMouseMove}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
       onClick={onClick}
-      style={{
-        transform: transform || undefined,
-        transition: isHovered ? 'transform 0.16s ease-out' : 'transform 0.22s ease-out',
-        transformStyle: 'preserve-3d',
-        position: 'relative',
-      }}
+      style={
+        {
+          '--tilt-perspective': `${perspective}px`,
+          '--rx': '0deg',
+          '--ry': '0deg',
+          '--gx': '50%',
+          '--gy': '50%',
+          '--tilt-scale': '1',
+          '--glare-opacity': '0',
+          ...style,
+        } as CSSProperties
+      }
     >
       {children}
-      {glare && (
-        <div
-          className="tilt-glare"
-          style={{
-            position: 'absolute',
-            inset: 0,
-            pointerEvents: 'none',
-            borderRadius: 'inherit',
-            background: `radial-gradient(circle at ${glareStyle.x}% ${glareStyle.y}%, rgba(255, 255, 255, 0.6) 0%, rgba(255, 255, 255, 0) 65%)`,
-            opacity: glareStyle.opacity,
-            transition: 'opacity 0.3s ease',
-            zIndex: 10,
-          }}
-        />
-      )}
+      {glare && !reducedMotion && <div className="tilt-glare" aria-hidden="true" />}
     </div>
   )
 }
