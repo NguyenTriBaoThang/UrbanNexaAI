@@ -14,7 +14,7 @@ from pathlib import Path
 from geoalchemy2.elements import WKTElement
 from sqlalchemy import select
 
-from app.models.admin_geo_entities import M1AdministrativeUnit, M1AdminH3Lookup
+from app.models.admin_geo_entities import M1AdminH3Lookup
 from app.models.entities import Evidence, POI
 from app.services.catalog.h3_service import latlng_to_h3
 from app.services.catalog.pilot_boundaries_fixture import PILOT_CURRENT_VERSION, PILOT_HISTORICAL_VERSION

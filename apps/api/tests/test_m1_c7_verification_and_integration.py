@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -13,16 +12,14 @@ from sqlalchemy import select
 
 from app.adapters.routing.provider import MockRoutingProvider
 from app.core.enums import ItineraryStatus
-from app.models.admin_geo_entities import BoundaryManifest, M1AdministrativeUnit, POIAdminSnapshot
-from app.models.entities import Booking, Evidence, Experience, ExperienceSlot, Itinerary, ItineraryStop, POI, Provider
+from app.models.admin_geo_entities import M1AdministrativeUnit
+from app.models.entities import Booking, Evidence, Experience, ExperienceSlot, Itinerary, POI, Provider
 from app.schemas.planner import PlanRequest
 from app.services.catalog.admin_boundary_service import import_administrative_units, import_boundary_dataset
-from app.services.catalog.dedup_service import evaluate_labeled_pairs, scan_duplicate_candidates
 from app.services.catalog.h3_service import latlng_to_h3
-from app.services.catalog.hybrid_query_service import query_hybrid_pois, query_pois_along_corridor
+from app.services.catalog.hybrid_query_service import query_hybrid_pois
 from app.services.catalog.index_rebuild_service import rebuild_version_index
-from app.services.catalog.pilot_boundaries_fixture import PILOT_CURRENT_VERSION, PILOT_HISTORICAL_VERSION
-from app.services.catalog.quality_kpi_service import compute_spatial_coverage, create_or_evaluate_kpi_period
+from app.services.catalog.pilot_boundaries_fixture import PILOT_CURRENT_VERSION
 from app.services.planner_service import PlannerService
 from tests.helpers import make_user, sign_in
 

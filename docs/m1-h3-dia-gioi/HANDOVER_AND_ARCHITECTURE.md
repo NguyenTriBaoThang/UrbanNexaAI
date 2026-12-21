@@ -100,7 +100,7 @@ erDiagram
 ### 4.1. Pipeline ETL & Chuyển đổi Phiên bản Địa giới (`/admin/boundaries`)
 1. **Nạp dữ liệu:** `POST /api/admin/boundaries/units/import` -> `POST /api/admin/boundaries/datasets/import` (hoặc `POST /api/admin/boundaries/pilot/load` cho dữ liệu chuẩn đối chiếu `2016.01` & `2025.07`).
 2. **Xem trước tác động (`M1-49`):** `GET /api/admin/boundaries/preview-impact?version=...` trả về tổng số POI chuyển phường, số điểm mơ hồ sát ranh, phân bổ đơn vị bị ảnh hưởng trước khi kích hoạt.
-3. **Publish & Rebuild (`M1-39`, `M1-49`, `M1-57`):** `POST /api/admin/boundaries/manifests/{version}/publish` hoặc `POST /api/admin/boundaries/rebuild` sinh `admin_h3_lookup` R8/R9, gán `poi_admin_snapshots` (giữ `is_current=True`), và gọi `notify_catalog_version_change(...)`.
+3. **Publish & Rebuild (`M1-39`, `M1-49`, `M1-57`):** `POST /api/admin/boundaries/manifests/{version}/publish` hoặc `POST /api/admin/boundaries/rebuild` sinh `m1_admin_h3_lookup` R8/R9, gán `poi_admin_snapshots` (giữ `is_current=True`), và gọi `notify_catalog_version_change(...)`.
 4. **Rollback an toàn:** `POST /api/admin/boundaries/rollback` khôi phục phiên bản trước trong vài giây mà vẫn giữ toàn vẹn `bookings` đã xác nhận.
 5. **Overlay H3 theo Zoom (`M1-50`):** `GET /api/admin/boundaries/h3/overlay?version=...&zoom=...` tự chọn R7 (`zoom <= 11`), R8 (`11 < zoom <= 13.5`), R9 (`zoom > 13.5`), tô tách `core` vs `border` và cho phép bấm từng ô (`/h3/cells/{cell}`) để kiểm tra tất cả đơn vị giao cắt + POI theo tọa độ thực.
 
@@ -119,7 +119,7 @@ erDiagram
 
 ## 5. Tóm tắt Benchmark & Thực nghiệm Ablation (`M1-61`, `M1-62`)
 
-Chi tiết số liệu đo thực tế xem tại [benchmark_report.md](file:///d:/TTrung/Project/UrbanNexaAI/docs/m1-h3-dia-gioi/benchmarks/benchmark_report.md) và JSON thô tại [benchmark_results.json](file:///d:/TTrung/Project/UrbanNexaAI/docs/m1-h3-dia-gioi/benchmarks/benchmark_results.json) (chạy bằng [benchmark_m1_hybrid.py](file:///d:/TTrung/Project/UrbanNexaAI/apps/api/scripts/benchmark_m1_hybrid.py)):
+Chi tiết số liệu đo thực tế xem tại [benchmark_report.md](./benchmarks/benchmark_report.md) và JSON thô tại [benchmark_results.json](./benchmarks/benchmark_results.json) (chạy bằng [benchmark_m1_hybrid.py](../../apps/api/scripts/benchmark_m1_hybrid.py)):
 
 - **Ở quy mô 1.000 POIs (SQLite in-memory + Shapely):**
   - `hybrid_two_tier` đạt **Recall = `1.0`, Precision = `1.0`** (`p50 = 132.917 ms`, `p95 = 176.663 ms`).
@@ -132,8 +132,8 @@ Chi tiết số liệu đo thực tế xem tại [benchmark_report.md](file:///d
 
 ## 6. Đối chiếu Hợp đồng M0–M5 & Tích hợp `origin/main` (`M1-64`)
 
-- **OpenAPI Snapshot (`docs/openapi.json`):** Đã đồng bộ lên **339 paths** (bao gồm M2 Routing + `PR #39` GeoCatalog + toàn bộ M1-33..M1-64). Bộ kiểm thử [test_api_contract.py](file:///d:/TTrung/Project/UrbanNexaAI/apps/api/tests/test_api_contract.py) và [test_cross_module_contracts.py](file:///d:/TTrung/Project/UrbanNexaAI/apps/api/tests/test_cross_module_contracts.py) đều vượt qua.
+- **OpenAPI Snapshot (`docs/openapi.json`):** Đã đồng bộ lên **339 paths** (bao gồm M2 Routing + `PR #39` GeoCatalog + toàn bộ M1-33..M1-64). Bộ kiểm thử [test_api_contract.py](../../apps/api/tests/test_api_contract.py) và [test_cross_module_contracts.py](../../apps/api/tests/test_cross_module_contracts.py) đều vượt qua.
 - **Đồng bộ Head Migration & Isolation sau merge `main`:**
   - Chuỗi migration đã nối sạch từ `0032_geo_catalog_boundaries` (`main`) → `0038_m1_quality_coverage_kpi`.
   - Ba bảng trùng tên với `geo_catalog_entities.py` (`administrative_units`, `administrative_boundaries`, `admin_h3_lookup`) và hai cột trên `pois` đã được tách namespace sang `m1_administrative_units`, `m1_administrative_boundaries`, `m1_admin_h3_lookup`, `m1_admin_unit_id`, `m1_boundary_version` để chạy song song không xung đột metadata hay khóa ngoại Postgres.
-  - [module_contracts.json](file:///d:/TTrung/Project/UrbanNexaAI/docs/contracts/module_contracts.json), [test_cross_module_contracts.py](file:///d:/TTrung/Project/UrbanNexaAI/apps/api/tests/test_cross_module_contracts.py), [test_database_foundation.py](file:///d:/TTrung/Project/UrbanNexaAI/apps/api/tests/test_database_foundation.py), [test_release_acceptance.py](file:///d:/TTrung/Project/UrbanNexaAI/apps/api/tests/test_release_acceptance.py) và [run_release_acceptance.py](file:///d:/TTrung/Project/UrbanNexaAI/scripts/run_release_acceptance.py) đã đồng bộ về head `0038_m1_quality_coverage_kpi`.
+  - [module_contracts.json](../contracts/module_contracts.json), [test_cross_module_contracts.py](../../apps/api/tests/test_cross_module_contracts.py), [test_database_foundation.py](../../apps/api/tests/test_database_foundation.py), [test_release_acceptance.py](../../apps/api/tests/test_release_acceptance.py) và [run_release_acceptance.py](../../scripts/run_release_acceptance.py) đã đồng bộ về head `0038_m1_quality_coverage_kpi`.

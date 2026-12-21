@@ -1,4 +1,4 @@
-0# M1-Bổ sung: Quản trị dữ liệu không gian lai H3 – Địa giới (`M1-33` → `M1-64`)
+# M1-Bổ sung: Quản trị dữ liệu không gian lai H3 – Địa giới (`M1-33` → `M1-64`)
 
 > **Tài liệu nguồn:** `UrbanNexaAI_M1_Bo_sung_H3_Dia_gioi.docx` (Hybrid GeoAI Data Management & Spatial Administration)  
 > **Phạm vi Pilot:** 4 phường mới (`Tân Định`, `Sài Gòn`, `Bến Thành`, `Cầu Ông Lãnh`) + fixture vùng biên  
@@ -39,7 +39,7 @@
 | `M1-44` | P0 | Ứng viên trùng xuyên biên | Cụm 4 | [dedup_service.py](../../apps/api/app/services/catalog/dedup_service.py) (`R9` + `gridDisk(k)` xuyên biên, hard-negative) | `Đạt` |
 | `M1-45` | P0 | Chấm điểm nghi trùng | Cụm 4 | `score_poi_pair` + `evaluate_labeled_pairs` (tên, alias, category, địa chỉ, mét, source) | `Đạt` |
 | `M1-46` | P0 | Hàng đợi xử lý trùng | Cụm 4 | `poi_duplicate_candidates`, `poi_redirects`, review merge/split/dismiss & booking | `Đạt` |
-| `M1-47` | P1 | Chỉ mục và chiến lược tải | Cụm 4 | `0035_m1_duplicates_and_indexes`, [index_strategy_service.py](../../apps/api/app/services/catalog/index_strategy_service.py) | `Đạt` |
+| `M1-47` | P1 | Chỉ mục và chiến lược tải | Cụm 4 | [0036_m1_duplicates_and_indexes.py](../../apps/api/migrations/versions/0036_m1_duplicates_and_indexes.py), [index_strategy_service.py](../../apps/api/app/services/catalog/index_strategy_service.py) | `Đạt` |
 | `M1-48` | P0 | API truy vấn lai | Cụm 3 | `GET /api/pois/hybrid`, `POST /api/pois/corridor`, [catalog_hybrid.py](../../apps/api/app/schemas/catalog_hybrid.py) | `Đạt` |
 | `M1-49` | P0 | Quản trị danh mục địa giới | Cụm 5 | [AdminBoundariesPage.tsx](../../apps/portal/src/pages/admin/AdminBoundariesPage.tsx), cây địa bàn, preview tác động & publish | `Đạt` |
 | `M1-50` | P0 | Overlay H3 và địa giới | Cụm 5 | Leaflet overlay H3 theo zoom + màu `core`/`border` + inspector đa địa bàn | `Đạt` |
@@ -134,16 +134,16 @@
 > *Mục này sẽ được cập nhật ngay sau khi hoàn thành và nghiệm thu từng cụm.*
 
 ### Cụm 1 (`M1-33`, `M1-34`, `M1-35`, `M1-37`)
-- **Trạng thái:** `Đạt` (trên nhánh `feature/m1-admin`)
+- **Trạng thái:** `Đạt` (trên nhánh `feature/m1-h3-admin`)
 - **File tạo/sửa:**
   - [requirements.txt](../../apps/api/requirements.txt) (`h3>=4.0,<5.0`, `shapely>=2.0,<3.0`)
   - [admin_geo_entities.py](../../apps/api/app/models/admin_geo_entities.py), [entities.py](../../apps/api/app/models/entities.py), [env.py](../../apps/api/migrations/env.py)
-  - [0033_m1_admin_h3_foundation.py](../../apps/api/migrations/versions/0033_m1_admin_h3_foundation.py)
+  - [0034_m1_admin_h3_foundation.py](../../apps/api/migrations/versions/0034_m1_admin_h3_foundation.py)
   - [h3_service.py](../../apps/api/app/services/catalog/h3_service.py), [admin_boundary_service.py](../../apps/api/app/services/catalog/admin_boundary_service.py), [pilot_boundaries_fixture.py](../../apps/api/app/services/catalog/pilot_boundaries_fixture.py)
   - [catalog_admin.py](../../apps/api/app/schemas/catalog_admin.py), [places_admin_boundaries.py](../../apps/api/app/api/routes/places_admin_boundaries.py), [router.py](../../apps/api/app/api/router.py)
   - [test_m1_c1_admin_h3_foundation.py](../../apps/api/tests/test_m1_c1_admin_h3_foundation.py)
 - **Kết quả kiểm thử:**
-  - `pytest -p no:cacheprovider -v tests/test_m1_c1_admin_h3_foundation.py tests/test_module_boundaries.py tests/test_frame_schema.py tests/test_place_import_staging.py` → **15 passed** (bao gồm upgrade/downgrade Alembic `0033`, biên dịch PostGIS `GEOMETRY(MULTIPOLYGON,4326)`, RBAC, module boundaries).
+  - `pytest -p no:cacheprovider -v tests/test_m1_c1_admin_h3_foundation.py tests/test_module_boundaries.py tests/test_frame_schema.py tests/test_place_import_staging.py` → **15 passed** (bao gồm upgrade/downgrade Alembic `0034`, biên dịch PostGIS `GEOMETRY(MULTIPOLYGON,4326)`, RBAC, module boundaries).
   - `ruff check` toàn bộ file Cụm 1 → **All checks passed**.
 - **Kiến thức tóm tắt:**
   1. **Mã hành chính dạng chuỗi & mô hình 2 cấp có lịch sử (`M1-33`):** Mã đơn vị (`"079"`, `"07901"`) bắt buộc lưu dạng text (`VARCHAR`) vì kiểu số làm mất số `0` đầu. Bản đồ hiện hành nối thẳng `ward → province` (`parent_id` trỏ tới tỉnh/thành) không ép `district`; còn dữ liệu 3 cấp cũ đánh dấu `is_historical=True` để vẫn truy ngược báo cáo cũ.
@@ -152,14 +152,14 @@
   4. **Tại sao phải phân biệt "ô tính trực tiếp" và "cha logic" trong H3 (`M1-37`):** Lưới H3 chia 1 lục giác cha thành 7 lục giác con có góc xoay (~19.1°), nên cạnh lục giác R8 không trùng khít cạnh của 7 ô R9 con. Một điểm sát mép ô R9 có thể có `latlng_to_cell(lat, lon, 8) != cell_to_parent(latlng_to_cell(lat, lon, 9), 8)`. Vì vậy để tổng thống kê ở R8 luôn bằng đúng tổng các ô R9 con (không đếm đôi, không trôi số), mọi phép roll-up từ R9 lên R8/R7 bắt buộc dùng **cha logic (`cell_to_parent(h3_r9, res)`)** và khử trùng theo `POI.id`.
 
 ### Cụm 2 (`M1-36`, `M1-38`, `M1-39`, `M1-40`)
-- **Trạng thái:** `Đạt` (trên nhánh `feature/m1-admin`)
+- **Trạng thái:** `Đạt` (trên nhánh `feature/m1-h3-admin`)
 - **File tạo/sửa:**
-  - [admin_geo_entities.py](../../apps/api/app/models/admin_geo_entities.py), [0034_m1_h3_lookup_and_rebuild.py](../../apps/api/migrations/versions/0034_m1_h3_lookup_and_rebuild.py)
+  - [admin_geo_entities.py](../../apps/api/app/models/admin_geo_entities.py), [0035_m1_h3_lookup_and_rebuild.py](../../apps/api/migrations/versions/0035_m1_h3_lookup_and_rebuild.py)
   - [h3_lookup_service.py](../../apps/api/app/services/catalog/h3_lookup_service.py), [spatial_join_service.py](../../apps/api/app/services/catalog/spatial_join_service.py), [index_rebuild_service.py](../../apps/api/app/services/catalog/index_rebuild_service.py)
   - [catalog_admin.py](../../apps/api/app/schemas/catalog_admin.py), [places_admin_boundaries.py](../../apps/api/app/api/routes/places_admin_boundaries.py), [places_admin.py](../../apps/api/app/api/routes/places_admin.py)
   - [test_m1_c2_lookup_and_spatial_join.py](../../apps/api/tests/test_m1_c2_lookup_and_spatial_join.py)
 - **Kết quả kiểm thử:**
-  - `pytest -p no:cacheprovider -v tests/test_m1_c2_lookup_and_spatial_join.py tests/test_m1_c1_admin_h3_foundation.py tests/test_module_boundaries.py tests/test_frame_schema.py tests/test_place_import_staging.py` → **20 passed** (`ST_Covers` SQL compile, trong/ngoài/đúng biên/sát biên/lỗ/chồng lấn + review duyệt, ô H3 cắt 2 phường không dùng tâm ô, phủ core/border/lỗ không sót mép biên, rebuild idempotent + rollback + hook `/api/admin/places`, migration `0034` upgrade/downgrade).
+  - `pytest -p no:cacheprovider -v tests/test_m1_c2_lookup_and_spatial_join.py tests/test_m1_c1_admin_h3_foundation.py tests/test_module_boundaries.py tests/test_frame_schema.py tests/test_place_import_staging.py` → **20 passed** (`ST_Covers` SQL compile, trong/ngoài/đúng biên/sát biên/lỗ/chồng lấn + review duyệt, ô H3 cắt 2 phường không dùng tâm ô, phủ core/border/lỗ không sót mép biên, rebuild idempotent + rollback + hook `/api/admin/places`, migration `0035` upgrade/downgrade).
   - `pytest -p no:cacheprovider -q tests/test_portal_platform.py tests/test_place_reviews.py tests/test_baseline_e2e_regression.py` → **28 passed** (không phá vỡ luồng `/api/admin/places` hiện có).
   - `ruff check` toàn bộ file Cụm 1 & Cụm 2 → **All checks passed**.
 - **Kiến thức tóm tắt:**
@@ -169,7 +169,7 @@
   4. **Rebuild Idempotent, cô lập version & Rollback (`M1-40`):** Chạy rebuild chỉ xóa/tính lại `admin_h3_lookup` của đúng `(boundary_version, res)` mục tiêu trong một savepoint giao dịch, tuyệt đối không làm lẫn dữ liệu hai phiên bản. Mỗi lần cập nhật bản đồ mới có thể tính trước ở chế độ `activate_version=False`, kiểm tra xong mới kích hoạt; và nếu phát hiện sai sót sau khi phát hành, có thể `rollback` nguyên trạng về snapshot của phiên bản trước mà không mất lịch sử.
 
 ### Cụm 3 (`M1-41`, `M1-42`, `M1-43`, `M1-48`)
-- **Trạng thái:** `Đạt` (trên nhánh `feature/m1-admin`)
+- **Trạng thái:** `Đạt` (trên nhánh `feature/m1-h3-admin`)
 - **File tạo/sửa:**
   - [catalog_hybrid.py](../../apps/api/app/schemas/catalog_hybrid.py)
   - [hybrid_query_service.py](../../apps/api/app/services/catalog/hybrid_query_service.py)
@@ -194,7 +194,7 @@
 ### Cụm 4 (`M1-44`, `M1-45`, `M1-46`, `M1-47`)
 - **Trạng thái:** `Đạt`
 - **Thành phần đã triển khai:**
-  - Migration [0035_m1_duplicates_and_indexes.py](../../apps/api/migrations/versions/0035_m1_duplicates_and_indexes.py) (`alembic heads` → `0035_m1_duplicates_and_indexes`) bổ sung composite indexes `ix_pois_h3_r9_status` và `ix_pois_boundary_unit_status` trên `pois`, cùng bảng `poi_duplicate_candidates` và `poi_redirects`.
+  - Migration [0036_m1_duplicates_and_indexes.py](../../apps/api/migrations/versions/0036_m1_duplicates_and_indexes.py) (`alembic heads` → `0036_m1_duplicates_and_indexes`) bổ sung composite indexes `ix_pois_m1_h3_r9_ver_status` và `ix_pois_m1_boundary_unit_status` trên `pois`, cùng bảng `poi_duplicate_candidates` và `poi_redirects`.
   - ORM [admin_geo_entities.py](../../apps/api/app/models/admin_geo_entities.py) (`POIDuplicateCandidate`, `POIRedirect`), [entities.py](../../apps/api/app/models/entities.py) (`POI.__table_args__`) và schema [catalog_dedup.py](../../apps/api/app/schemas/catalog_dedup.py), [common.py](../../apps/api/app/schemas/common.py) (`POIDetailRead.redirected_from_poi_id`).
   - Logic chống trùng [dedup_service.py](../../apps/api/app/services/catalog/dedup_service.py): blocking xuyên địa giới qua H3 `R9` + `gridDisk(k)`, `score_poi_pair` đa tín hiệu (tên/alias, category tương thích, địa chỉ chuẩn hóa, khoảng cách mét, source ID, tách `same_building` vs `different_branch`), `evaluate_labeled_pairs` (Precision/Recall/F1 + confusion matrix), hàng đợi kiểm duyệt & `merge_duplicate_pois_safe` giữ booking/itinerary/evidence + `resolve_poi_redirect`.
   - Chiến lược chỉ mục [index_strategy_service.py](../../apps/api/app/services/catalog/index_strategy_service.py): `inspect_index_strategy` đo `EXPLAIN QUERY PLAN` / `EXPLAIN (ANALYZE, FORMAT JSON)` cho B-tree H3, composite boundary và JOIN `admin_h3_lookup`, đối chiếu SQL PostGIS GiST (`ST_Covers`, `ST_DWithin`), đo H3 cell skew và ghi nhận chưa partition vật lý theo H3.
@@ -215,11 +215,11 @@
 ### Cụm 5 (`M1-49`, `M1-50`, `M1-51`, `M1-52`)
 - **Trạng thái:** `Đạt`
 - **Thành phần đã triển khai:**
-  - Migration [0036_m1_mapops_tasks_and_staging.py](../../apps/api/migrations/versions/0036_m1_mapops_tasks_and_staging.py) (`alembic heads` → `0036_m1_mapops_tasks_and_staging`) + ORM [admin_geo_entities.py](../../apps/api/app/models/admin_geo_entities.py) (`MapWorkPackage`, `MapWorkPackageScopeLock`, `MapWorkPackageEvent`, `MapStagingRow`) + schema [catalog_admin.py](../../apps/api/app/schemas/catalog_admin.py).
+  - Migration [0037_m1_mapops_tasks_and_staging.py](../../apps/api/migrations/versions/0037_m1_mapops_tasks_and_staging.py) (`alembic heads` → `0037_m1_mapops_tasks_and_staging`) + ORM [admin_geo_entities.py](../../apps/api/app/models/admin_geo_entities.py) (`MapWorkPackage`, `MapWorkPackageScopeLock`, `MapWorkPackageEvent`, `MapStagingRow`) + schema [catalog_admin.py](../../apps/api/app/schemas/catalog_admin.py).
   - Backend [mapops_service.py](../../apps/api/app/services/catalog/mapops_service.py) và API trên [places_admin_boundaries.py](../../apps/api/app/api/routes/places_admin_boundaries.py): `units/tree`, `preview-impact`, `manifests/{version}/publish`, `pilot/load`, `h3/overlay`, `h3/cells/{cell}`, `work-packages*` (create/reassign/dispute/complete) và `staging*` (import CSV/GeoJSON, review từng dòng).
   - Portal UI [adminMapOps.ts](../../apps/portal/src/lib/adminMapOps.ts), [AdminBoundariesPage.tsx](../../apps/portal/src/pages/admin/AdminBoundariesPage.tsx), [AdminMapTasksPage.tsx](../../apps/portal/src/pages/admin/AdminMapTasksPage.tsx), định tuyến trong [App.tsx](../../apps/portal/src/App.tsx) và menu [AdminLayout.tsx](../../apps/portal/src/pages/admin/AdminLayout.tsx).
 - **Kiểm thử chức năng đã pass:**
-  - `pytest -p no:cacheprovider -v tests/test_m1_c5_mapops_tasks_and_staging.py tests/test_m1_c4_dedup_and_indexes.py tests/test_m1_c1_admin_h3_foundation.py tests/test_m1_c2_lookup_and_spatial_join.py tests/test_m1_c3_hybrid_queries.py tests/test_module_boundaries.py tests/test_portal_platform.py tests/test_place_import_staging.py` → **40 passed** (gồm RBAC, preview/publish, overlay & thanh tra ô biên, khóa trùng phạm vi gói việc, tranh chấp/tái giao, import CSV/GeoJSON lặp không trùng, lỗi từng dòng, diff trước/sau, nghiệm thu gói và Alembic `0036`).
+  - `pytest -p no:cacheprovider -v tests/test_m1_c5_mapops_tasks_and_staging.py tests/test_m1_c4_dedup_and_indexes.py tests/test_m1_c1_admin_h3_foundation.py tests/test_m1_c2_lookup_and_spatial_join.py tests/test_m1_c3_hybrid_queries.py tests/test_module_boundaries.py tests/test_portal_platform.py tests/test_place_import_staging.py` → **40 passed** (gồm RBAC, preview/publish, overlay & thanh tra ô biên, khóa trùng phạm vi gói việc, tranh chấp/tái giao, import CSV/GeoJSON lặp không trùng, lỗi từng dòng, diff trước/sau, nghiệm thu gói và Alembic `0037`).
   - `pytest -p no:cacheprovider -v tests/test_bookings.py tests/test_sourced_catalog.py tests/test_baseline_e2e_regression.py` → **15 passed**.
   - `ruff check app/ tests/` → **All checks passed!**
   - `apps/portal`: `npm run lint` (`tsc -b --pretty`) & `npm run build` (`vite build`) → **built cleanly (0 errors)**.
@@ -232,11 +232,11 @@
 ### Cụm 6 (`M1-53`, `M1-54`, `M1-55`, `M1-56`)
 - **Trạng thái:** `Đạt`
 - **Thành phần đã triển khai:**
-  - Migration [0037_m1_quality_coverage_kpi.py](../../apps/api/migrations/versions/0037_m1_quality_coverage_kpi.py) và 6 bảng trong [admin_geo_entities.py](../../apps/api/app/models/admin_geo_entities.py): `poi_quality_snapshots`, `h3_cell_eligibility_overrides`, `kpi_periods`, `kpi_leaderboard_entries`, `kpi_reward_claims`, `kpi_adjustment_logs`.
+  - Migration [0038_m1_quality_coverage_kpi.py](../../apps/api/migrations/versions/0038_m1_quality_coverage_kpi.py) và 6 bảng trong [admin_geo_entities.py](../../apps/api/app/models/admin_geo_entities.py): `poi_quality_snapshots`, `h3_cell_eligibility_overrides`, `kpi_periods`, `kpi_leaderboard_entries`, `kpi_reward_claims`, `kpi_adjustment_logs`.
   - Nghiệp vụ tại [quality_kpi_service.py](../../apps/api/app/services/catalog/quality_kpi_service.py), schema [catalog_admin.py](../../apps/api/app/schemas/catalog_admin.py), API trong [places_admin_boundaries.py](../../apps/api/app/api/routes/places_admin_boundaries.py) (`/quality/pois`, `/coverage`, `/coverage/eligibility`, `/kpi/periods`, `/dashboard`, `/reports/export.csv`).
   - Portal UI [AdminQualityDashboardPage.tsx](../../apps/portal/src/pages/admin/AdminQualityDashboardPage.tsx) + helper [adminMapOps.ts](../../apps/portal/src/lib/adminMapOps.ts) gắn vào route `/admin/quality-kpi`.
 - **Kiểm thử chức năng đã pass:**
-  - [test_m1_c6_quality_coverage_kpi.py](../../apps/api/tests/test_m1_c6_quality_coverage_kpi.py) (**5 passed**): kiểm tra công thức `poi-q-v1`, chặn `counted_as_verified` khi thiếu trường/chứng cứ, loại trừ mẫu số độ phủ H3 và gộp không cộng đôi, sổ cái `kpi_reward_claims` chống thưởng lặp, audit adjustment, export CSV UTF-8 BOM + RBAC, và upgrade/downgrade Alembic `0037`.
+  - [test_m1_c6_quality_coverage_kpi.py](../../apps/api/tests/test_m1_c6_quality_coverage_kpi.py) (**5 passed**): kiểm tra công thức `poi-q-v1`, chặn `counted_as_verified` khi thiếu trường/chứng cứ, loại trừ mẫu số độ phủ H3 và gộp không cộng đôi, sổ cái `kpi_reward_claims` chống thưởng lặp, audit adjustment, export CSV UTF-8 BOM + RBAC, và upgrade/downgrade Alembic `0038`.
 - **Kiến thức cần nắm sau Cụm 6:**
   1. **Tách `eligible_for_verified` khỏi `counted_as_verified` (`M1-53`):** Điểm số cao không được phép biến một POI thiếu trường bắt buộc (như tọa độ/địa chỉ/chứng cứ hợp lệ) thành "đã xác thực để tính độ phủ".
   2. **Mẫu số độ phủ H3 sạch & Roll-up theo tập hợp (`M1-54`):** Những ô toàn mặt nước/ngoài vùng khảo sát cần bảng `h3_cell_eligibility_overrides` để loại khỏi mẫu số; khi tổng hợp từ Phường lên Quận/Toàn hệ thống phải hợp tập ô phân biệt (`set union`), tuyệt đối không cộng số học khiến ô `border` bị đếm hai lần.
@@ -253,8 +253,8 @@
 - **Kiểm thử chức năng & Build đã pass sau hợp nhất `origin/main`:**
   - `alembic heads` → `0038_m1_quality_coverage_kpi (head)`.
   - `ruff check app/ tests/ scripts/benchmark_m1_hybrid.py` → **All checks passed!**; `ruff format --check` trên 26 file `M0_PY_FILES` → **26 files already formatted**.
-  - Toàn bộ regression suite API (`pytest -p no:cacheprovider -q --tb=short`, gồm M1 Cụm 1–7, `test_geo_catalog`, M2–M5 Routing/Valhalla/Planner, Portal, Contracts, RBAC, Release Acceptance) → **978 passed, 4 skipped, 1 failed** (test duy nhất failed là `test_database_foundation.py::test_alembic_single_head_and_migration_on_db_copy` tại bước copy file `local_explorer.sqlite3` untracked ở máy local do file dev SQLite này chưa có bảng `alembic_version`; `test_upgrade_empty_sqlite_to_current_schema` pass).
-  - Frontend & Shared Contracts: `packages/shared` (`tsc --noEmit`, `test-client.mjs` 2/2, `test-store-mocks.mjs` 2/2, `test-module-contracts.mjs` 6/6) → **passed**; `apps/portal` (`npm run lint && npm run build`) → **built cleanly in 10.21s**; `apps/web` (`npm run lint`, `npm run test` **30/30 passed**, `npm run build`) → **built cleanly in 7.65s**.
+  - Toàn bộ regression suite API (`pytest -p no:cacheprovider -q --tb=short`, gồm M1 Cụm 1–7, `test_geo_catalog`, M2–M5 Routing/Valhalla/Planner, Portal, Contracts, RBAC, Release Acceptance) → **979 passed, 4 skipped** (0 failed).
+  - Frontend & Shared Contracts: `packages/shared` (`tsc --noEmit`, `test-client.mjs` 2/2, `test-store-mocks.mjs` 2/2, `test-module-contracts.mjs` 6/6) → **passed**; `apps/portal` (`npm run lint && npm run build`) → **built cleanly in 9.01s**; `apps/web` (`npm run lint`, `npm run test` **30/30 passed**) → **passed**.
 - **Số liệu Benchmark / Ablation nổi bật (`M1-61`, `M1-62`, chạy lại sau merge):**
   - Ở quy mô 1.000 POIs (SQLite in-memory + Shapely): `hybrid_two_tier` giữ **Recall = 1.0 / Precision = 1.0** (`p50 = 132.917 ms`, `p95 = 176.663 ms`); bỏ bước lọc tinh ô biên (`h3_r9_no_refine`) làm Precision tụt còn **0.6424** (167 điểm dương tính giả xuyên ranh); lọc nhãn SQL thuần (`admin_label_only`) tụt Recall còn **0.99** khi đổi phiên bản địa giới.
   - Quét bán kính 1,5 km: H3 `R8` chỉ duyệt **37 ô** so với **169 ô** ở `R9` (**giảm 4,57x** số ô).
