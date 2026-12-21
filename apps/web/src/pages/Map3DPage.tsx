@@ -17,6 +17,7 @@ export function Map3DPage() {
   const { user, loading: authLoading } = useAuth()
   const { t } = useTranslation()
   const [search] = useSearchParams()
+  const requestedLandmark = search.get('landmark')
   const previewJobId = search.get('meshyPreview') || undefined
   const [draft, setDraft] = useState<ModelCalibration | null>(null)
   const [draftError, setDraftError] = useState('')
@@ -78,12 +79,12 @@ export function Map3DPage() {
         }
       }
       setLandmarks(next)
-      setSelectedLandmark((current) => (next[current] ? current : 'nhathoducba'))
+      setSelectedLandmark((current) => requestedLandmark && Object.prototype.hasOwnProperty.call(next, requestedLandmark) ? requestedLandmark : next[current] ? current : 'nhathoducba')
     })
     return () => {
       active = false
     }
-  }, [setSelectedLandmark])
+  }, [setSelectedLandmark, requestedLandmark])
 
   const landmarkIds = useMemo(
     () => [

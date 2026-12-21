@@ -380,7 +380,11 @@ export function MapGL3DHero() {
         if (cancelled) break
         const cal = calibrationsRef.current[spec.id] ?? DEFAULT_CALIBRATIONS[spec.id]
         if (cal?.file_url) {
-          await loadSingleModel(spec.id, cal.file_url)
+          // Keep calibrated and newly published assets intact. Use the matching
+            // lightweight mesh only for the bundled landmark geometry.
+            const file = DEFAULT_CALIBRATIONS[spec.id]?.file_url === cal.file_url
+              ? '/cinema/models/' + spec.id + '.glb' : cal.file_url
+            await loadSingleModel(spec.id, file)
         }
       }
     })()
