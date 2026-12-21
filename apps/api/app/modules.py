@@ -58,6 +58,7 @@ def classify_app_file(rel_path: str) -> str:
         "api/routes/analytics.py",
         "api/routes/site_content.py",
         "api/routes/admin_geo_catalog.py",
+        "api/routes/admin_digital_twin.py",
     }:
         return "admin_ops"
 
@@ -119,6 +120,7 @@ def classify_app_file(rel_path: str) -> str:
     if any(
         k in p
         for k in (
+            "services/m3/",
             "chat",
             "api/routes/ai.py",
             "api/routes/ml.py",
@@ -141,6 +143,7 @@ def classify_app_file(rel_path: str) -> str:
     if any(
         k in p
         for k in (
+            "services/m5/",
             "planner",
             "trip",
             "booking",

@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
-import { Activity, BarChart3, Bot, Building2, ClipboardList, CloudRain, FileText, Hexagon, History, KeyRound, Layers, LayoutDashboard, Map, MapPinned, MessageSquare, PlugZap, Settings2, UserCog, Users } from 'lucide-react'
+import { Activity, BarChart3, Bot, Box, Building2, ClipboardList, CloudRain, FileText, Hexagon, History, KeyRound, Layers, LayoutDashboard, Map, MapPinned, MessageSquare, PlugZap, Settings2, UserCog, Users } from 'lucide-react'
 import { FileInput } from 'lucide-react'
 import { BrandLogo } from '../../components/Brand'
 import { MfaCard } from '../../components/MfaCard'
@@ -53,6 +53,7 @@ export function AdminLayout() {
             { to: '/admin/rbac', label: 'Phân quyền', icon: KeyRound, perm: 'admin:rbac' },
           ] },
           { title: 'Nội dung', items: [
+            { to: '/admin/digital-twin', label: 'Bản sao Số 3D & Hiệu chỉnh', icon: Box, perm: 'admin:models_3d' },
             { to: '/admin/meshy', label: 'Tạo mô hình 3D · Meshy', icon: Bot, perm: 'admin:models_3d' },
             { to: '/admin/places', label: 'Địa điểm & Danh thắng', icon: MapPinned, perm: 'admin:places' },
             { to: '/admin/geo-catalog', label: 'Bản đồ H3 & Địa giới', icon: Hexagon, perm: 'admin:places' },

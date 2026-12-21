@@ -35,6 +35,9 @@ import { useTranslation } from '../i18n'
 import { useJourney, useTripField } from '../journey'
 import { ItinerarySuggestions as SuggestionsPanel } from '../components/journey/ItinerarySuggestions'
 import { PlannerChatBrief } from '../components/journey/PlannerChatBrief'
+import { fetchM5Top5, selectAndHoldM5Plan, type M5PlanCandidate, type M5Top5Response, type StructuredTripRequest } from '../api/m3m5'
+import { M5Top5ComparisonPanel } from '../components/m5/M5Top5ComparisonPanel'
+import { buildIdempotencyKey } from '../components/trip/m5Helpers'
 
 const budgetPresets = [500000, 1000000, 2000000, 3500000]
 
@@ -123,6 +126,11 @@ export function PlannerPage() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [suggestions, setSuggestions] = useState<{ key: string; data: ItinerarySuggestions } | null>(null)
+  const [m5Result, setM5Result] = useState<M5Top5Response | null>(null)
+  const [m5LastRequest, setM5LastRequest] = useState<StructuredTripRequest | null>(null)
+  const [m5SelectedPlanId, setM5SelectedPlanId] = useState<string | null>(null)
+  const [m5Busy, setM5Busy] = useState(false)
+  const [m5Notice, setM5Notice] = useState('')
   const [customizing, setCustomizing] = useState(false)
   const suggestionsRef = useRef<HTMLElement>(null)
   const appliedChatRouteTrip = useRef<number | null>(null)
@@ -976,7 +984,82 @@ export function PlannerPage() {
         </aside>
       </div>
 
-      <section ref={suggestionsRef} id="planner-routes" className="planner-routes-section scroll-mt-24" aria-labelledby="planner-routes-title">
+      <section ref={suggestionsRef} id="planner-routes" className="planner-routes-section scroll-mt-24 space-y-6" aria-labelledby="planner-routes-title">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-4">
+          <div>
+            <strong className="text-sm text-[var(--text-main)]">
+              {locale === 'en' ? 'M5 Multi-Objective Top 5 Optimizer (Pareto + MMR)' : 'Bộ tối ưu đa mục tiêu Top 5 (M5 · Pareto + MMR)'}
+            </strong>
+            <p className="text-xs text-[var(--text-muted)]">
+              {locale === 'en'
+                ? 'Combines FREE_VISIT POIs & BOOKED_SLOT experiences with exact coverage fit F(P), utility U(P), and non-repetitive Top 5 diversity.'
+                : 'Kết hợp điểm tham quan tự do (FREE_VISIT) & ca đặt chỗ (BOOKED_SLOT), chấm điểm F(P)/U(P), lọc Pareto và chọn Top 5 đa dạng MMR.'}
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={m5Busy}
+            onClick={() => {
+              const originPoi = pois.find((p) => p.id === originId)
+              const destPoi = pois.find((p) => p.id === destinationId)
+              const oLat = originResolved?.latitude ?? originPoi?.latitude ?? 10.7798
+              const oLon = originResolved?.longitude ?? originPoi?.longitude ?? 106.6999
+              const dLat = destinationResolved?.latitude ?? destPoi?.latitude ?? oLat
+              const dLon = destinationResolved?.longitude ?? destPoi?.longitude ?? oLon
+              const weights: Record<string, number> = {}
+              const list = selectedIntents.length > 0 ? selectedIntents : ['culture', 'food']
+              for (const k of list) weights[k] = 1 / list.length
+              const req: StructuredTripRequest = {
+                origin: { latitude: oLat, longitude: oLon, label: originPoi?.name || originAddress || 'Quận 1' },
+                destination: { latitude: dLat, longitude: dLon, label: destPoi?.name || destinationAddress || 'Quận 1' },
+                start_at: `${date}T${startTime}:00+07:00`,
+                end_at: `${addDays(date, Math.max(0, durationDays - 1))}T${endTime}:00+07:00`,
+                group_size: groupSize,
+                budget_vnd: budget,
+                travel_mode: (transport as StructuredTripRequest['travel_mode']) || 'motorcycle',
+                intent_weights: weights,
+                must_visit_poi_ids: lockedPois,
+                buffer_min: 5,
+                max_stops: 4,
+                verify_final_routes: true,
+              }
+              setM5Busy(true)
+              setM5Notice('')
+              setM5LastRequest(req)
+              void fetchM5Top5(req)
+                .then((res) => {
+                  setM5Result(res)
+                  setM5SelectedPlanId(res.plans[0]?.plan_id ?? null)
+                })
+                .catch((err) => setM5Notice(err instanceof Error ? err.message : 'M5 optimization failed'))
+                .finally(() => setM5Busy(false))
+            }}
+            className="rounded-xl bg-emerald-700 px-4 py-2.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
+          >
+            {m5Busy
+              ? (locale === 'en' ? 'Optimizing Top 5...' : 'Đang tối ưu Top 5...')
+              : (locale === 'en' ? 'Run M5 Top 5 Optimizer' : 'Chạy tối ưu Top 5 (M5)')}
+          </button>
+        </div>
+        {m5Notice && <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">{m5Notice}</p>}
+        {m5Result && (
+          <M5Top5ComparisonPanel
+            plans={m5Result.plans}
+            fewerThanFiveReason={m5Result.fewer_than_five_reason}
+            selectedPlanId={m5SelectedPlanId}
+            busy={m5Busy}
+            locale={locale}
+            onSelectPlan={(plan: M5PlanCandidate) => setM5SelectedPlanId(plan.plan_id)}
+            onHoldPlan={(plan: M5PlanCandidate) => {
+              if (!m5LastRequest) return
+              setM5Busy(true)
+              void selectAndHoldM5Plan(plan, m5LastRequest, buildIdempotencyKey('planner-hold', plan.plan_id))
+                .then((held) => navigate(`/itinerary/${held.itinerary_id}`))
+                .catch((err) => setM5Notice(err instanceof Error ? err.message : 'Hold failed'))
+                .finally(() => setM5Busy(false))
+            }}
+          />
+        )}
         {currentSuggestions ? <SuggestionsPanel data={currentSuggestions} locale={locale} busy={loading}
           onChoose={(option) => void chooseSuggestion(option)} onCustomize={customizeSuggestion} /> : (
           <div className="planner-route-empty-state">

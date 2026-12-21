@@ -1,0 +1,791 @@
+"""M3-17..M3-24: Grounded multi-intent tool orchestrator wiring M1, M2, M4, and M5."""
+
+from __future__ import annotations
+
+import logging
+import time
+from datetime import datetime, time as dt_time, timedelta, timezone
+from zoneinfo import ZoneInfo
+
+from fastapi import HTTPException
+from pydantic import ValidationError
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.adapters.llm.provider import StructuredOutputProvider
+from app.adapters.routing.provider import RoutingProviderError, UnsupportedTravelMode
+from app.models.entities import ExperienceSlot, POI, User
+from app.schemas.m3_chat import (
+    ClarificationChip,
+    ExtractedSlots,
+    M3BookingPreviewCard,
+    M3ConciergeRequest,
+    M3ConciergeResponse,
+    M3ConfirmBookingRequest,
+    M3ConfirmEditRequest,
+    M3RetrievalSearchRequest,
+    M3RouteCard,
+    M3TimePositionCard,
+    POIEvidenceCard,
+)
+from app.schemas.m5_planner import (
+    GeoPoint,
+    M5DepartureGridRequest,
+    M5PlanCandidate,
+    M5ReplanDiff,
+    M5SelectHoldRequest,
+    M5SelectHoldResponse,
+    SlotLock,
+    StructuredTripRequest,
+)
+from app.services.m5.inventory import SharedInventoryService
+from app.schemas.routing import DetailedRouteRequest, RouteEndpoint
+from app.services.m3.clarifier import build_targeted_clarification
+from app.services.m3.grounding import verify_response_grounding
+from app.services.m3.intents import classify_multi_intent, fold_vn
+from app.services.m3.llm_adapter import HardenedM3LLMAdapter
+from app.services.m3.retrieval import search_unified_pois
+from app.services.m3.security import chat_rate_limiter, detect_prompt_injection, enforce_tool_allowlist
+from app.services.m3.session_store import (
+    get_or_create_conversation,
+    get_owned_conversation,
+    get_user_preferences,
+    update_conversation_state,
+)
+from app.services.m3.telemetry import m3_telemetry
+from app.services.m3.vn_nlu import extract_vietnamese_slots
+from app.services.m5.optimizer import optimize_top5_from_db
+from app.services.m5.service import evaluate_departure_grid, select_and_hold_plan
+from app.services.m5.simulator import as_aware
+from app.services.open_meteo_service import OpenMeteoUnavailable, daily_forecast
+from app.services.routing_service import resolve_detailed_route
+
+logger = logging.getLogger("urbannexa.m3.orchestrator")
+VN_TZ = ZoneInfo("Asia/Ho_Chi_Minh")
+DEFAULT_CENTER = (10.7769, 106.7009)
+M3_FALLBACK_VERSION = "m3-offline-1.0.0"
+
+
+def _load_poi_aliases(db: Session) -> tuple[dict[str, tuple[str, str]], set[str]]:
+    pois = db.scalars(select(POI).where(POI.catalog_status == "published")).all()
+    aliases: dict[str, tuple[str, str]] = {}
+    valid_ids: set[str] = set()
+    for p in pois:
+        valid_ids.add(p.id)
+        aliases[fold_vn(p.name)] = (p.id, p.name)
+        for al in (p.aliases or []):
+            if al:
+                aliases[fold_vn(al)] = (p.id, p.name)
+    return aliases, valid_ids
+
+
+def _resolve_poi_by_text(db: Session, text: str) -> POI | None:
+    res = search_unified_pois(db, M3RetrievalSearchRequest(query=text, mode="hybrid", limit=1))
+    if not res.items:
+        return None
+    return db.get(POI, res.items[0].poi_id)
+
+
+def _slots_to_structured_request(
+    slots: ExtractedSlots,
+    req: M3ConciergeRequest,
+    *,
+    revision: int,
+) -> StructuredTripRequest | None:
+    if slots.missing_required or slots.contradictions:
+        return None
+    assert slots.trip_date and slots.start_time and slots.end_time and slots.group_size is not None and slots.budget_vnd is not None
+    sh, sm = map(int, slots.start_time.split(":"))
+    eh, em = map(int, slots.end_time.split(":"))
+    start_dt = datetime.combine(slots.trip_date, dt_time(sh, sm), tzinfo=VN_TZ)
+    end_dt = datetime.combine(slots.trip_date, dt_time(eh, em), tzinfo=VN_TZ)
+    lat = req.origin_latitude if req.origin_latitude is not None else DEFAULT_CENTER[0]
+    lon = req.origin_longitude if req.origin_longitude is not None else DEFAULT_CENTER[1]
+    label = req.origin_label or "Trung tâm Quận 1"
+    return StructuredTripRequest(
+        origin=GeoPoint(latitude=lat, longitude=lon, label=label),
+        destination=GeoPoint(latitude=lat, longitude=lon, label=label),
+        start_at=start_dt,
+        end_at=end_dt,
+        group_size=slots.group_size,
+        budget_vnd=slots.budget_vnd,
+        travel_mode=slots.travel_mode or "motorcycle",
+        intent_weights=slots.intent_weights or {"culture": 0.5, "food": 0.5},
+        must_visit_poi_ids=slots.must_visit_poi_ids,
+        prefer_poi_ids=slots.prefer_poi_ids,
+        buffer_min=slots.buffer_min or 0,
+        require_wheelchair=bool(slots.require_wheelchair),
+        indoor_only_if_rain=bool(slots.indoor_only_if_rain),
+        dietary_tags=slots.dietary_tags,
+        max_stops=4,
+        verify_final_routes=False,
+        request_revision=revision,
+    )
+
+
+def _format_plan_comparison(plans: list[M5PlanCandidate], fewer_reason: str | None) -> str:
+    if not plans:
+        return "Không tìm thấy phương án khả thi nào thỏa toàn bộ điều kiện hiện tại."
+    lines = [f"Mình đã tối ưu được {len(plans)} phương án khả thi (đây là bản dự kiến preview, chưa giữ chỗ):"]
+    for p in plans:
+        stops_str = " → ".join(s.poi_name for s in p.stops)
+        ret_str = as_aware(p.estimated_return_at).astimezone(VN_TZ).strftime("%H:%M")
+        lines.append(
+            f"• Phương án #{p.rank} (U={p.utility.total_utility:.3f}, phù hợp {p.utility.fit_score:.2f}): "
+            f"{stops_str} | Nhóm: {p.total_cost_vnd:,} ₫ | Đi {round(p.total_travel_sec / 60)}p, chờ {round(p.total_wait_sec / 60)}p | Về lúc {ret_str}."
+        )
+        if p.strengths:
+            lines.append(f"  + Điểm mạnh: {p.strengths[0]}")
+        if p.trade_offs:
+            lines.append(f"  - Đánh đổi: {p.trade_offs[0]}")
+    if fewer_reason:
+        lines.append(f"Lưu ý: {fewer_reason}")
+    return "\n".join(lines)
+
+
+def _simulate_plan_position(plan: M5PlanCandidate, query_hhmm: str) -> M3TimePositionCard:
+    qh, qm = map(int, query_hhmm.split(":"))
+    if not plan.stops:
+        return M3TimePositionCard(query_time=query_hhmm, status="unknown", label="Lịch trình chưa có điểm dừng.", plan_id=plan.plan_id, plan_version=plan.version)
+
+    ref_date = as_aware(plan.stops[0].arrival_at).astimezone(VN_TZ).date()
+    q_dt = datetime.combine(ref_date, dt_time(qh, qm), tzinfo=VN_TZ)
+
+    first_leg_start = as_aware(plan.legs[0].departure_at).astimezone(VN_TZ) if plan.legs else as_aware(plan.stops[0].arrival_at).astimezone(VN_TZ)
+    if q_dt < first_leg_start:
+        return M3TimePositionCard(
+            query_time=query_hhmm,
+            status="before_start",
+            label=f"Chưa xuất phát (dự kiến khởi hành lúc {first_leg_start.strftime('%H:%M')}).",
+            plan_id=plan.plan_id,
+            plan_version=plan.version,
+        )
+
+    for stop in plan.stops:
+        arr = as_aware(stop.arrival_at).astimezone(VN_TZ)
+        start = as_aware(stop.service_start_at).astimezone(VN_TZ)
+        dep = as_aware(stop.departure_at).astimezone(VN_TZ)
+        if arr <= q_dt < start:
+            return M3TimePositionCard(
+                query_time=query_hhmm,
+                status="waiting",
+                label=f"Đang chờ vào ca tại {stop.poi_name} (bắt đầu {start.strftime('%H:%M')}).",
+                latitude=stop.latitude,
+                longitude=stop.longitude,
+                plan_id=plan.plan_id,
+                plan_version=plan.version,
+            )
+        if start <= q_dt <= dep:
+            return M3TimePositionCard(
+                query_time=query_hhmm,
+                status="visiting",
+                label=f"Đang tham quan/trải nghiệm tại {stop.poi_name} ({start.strftime('%H:%M')}–{dep.strftime('%H:%M')}).",
+                latitude=stop.latitude,
+                longitude=stop.longitude,
+                plan_id=plan.plan_id,
+                plan_version=plan.version,
+            )
+
+    ret = as_aware(plan.estimated_return_at).astimezone(VN_TZ)
+    if q_dt <= ret:
+        return M3TimePositionCard(
+            query_time=query_hhmm,
+            status="travelling",
+            label=f"Đang di chuyển trên lộ trình (dự kiến kết thúc lúc {ret.strftime('%H:%M')}).",
+            plan_id=plan.plan_id,
+            plan_version=plan.version,
+        )
+    return M3TimePositionCard(
+        query_time=query_hhmm,
+        status="completed",
+        label=f"Lịch trình dự kiến đã kết thúc lúc {ret.strftime('%H:%M')}.",
+        plan_id=plan.plan_id,
+        plan_version=plan.version,
+    )
+
+
+def handle_concierge_turn(
+    db: Session,
+    payload: M3ConciergeRequest,
+    *,
+    provider: StructuredOutputProvider | None = None,
+    user: User | None = None,
+    rate_limit_key: str | None = None,
+) -> M3ConciergeResponse:
+    """Main M3 stateful concierge entry point — works identically online & offline."""
+    t0 = time.perf_counter()
+    actor_id = user.id if user else None
+    chat_rate_limiter.check(rate_limit_key or actor_id or "anon")
+
+    adapter = HardenedM3LLMAdapter(provider)
+
+    # Stage 0: Prompt Injection & XSS defense
+    sec = detect_prompt_injection(payload.message)
+    conv = get_or_create_conversation(db, conversation_id=payload.conversation_id, user=user)
+    prior_slots: ExtractedSlots | None = None
+    if conv.extracted_slots:
+        try:
+            prior_slots = ExtractedSlots.model_validate(conv.extracted_slots)
+        except ValidationError:
+            logger.warning("Corrupt persisted extracted_slots on conv=%s; resetting slots", conv.id, exc_info=True)
+            prior_slots = None
+
+    if not sec.safe:
+        reply_text = (
+            "Yêu cầu chứa chỉ thị không hợp lệ nên hệ thống đã chặn theo chính sách bảo mật. "
+            "Mình chỉ hỗ trợ tìm địa điểm, chỉ đường, lập và so sánh lịch trình trong dữ liệu đã xác minh."
+        )
+        latency = round((time.perf_counter() - t0) * 1000.0, 2)
+        m3_telemetry.record(
+            latency_ms=latency,
+            assistant_mode=adapter.assistant_mode,
+            primary_intent="out_of_scope",
+            tools_invoked=0,
+            security_flagged=True,
+        )
+        return M3ConciergeResponse(
+            conversation_id=conv.id,
+            request_revision=int(conv.request_revision or 1),
+            assistant_mode=adapter.assistant_mode,  # type: ignore[arg-type]
+            fallback_version=M3_FALLBACK_VERSION if not adapter.is_configured else None,
+            intent=classify_multi_intent(""),
+            reply=reply_text,
+            extracted_slots=prior_slots or ExtractedSlots(),
+            security_flagged=True,
+            latency_ms=latency,
+        )
+
+    clean_msg = sec.sanitized_text
+    poi_aliases, valid_poi_ids = _load_poi_aliases(db)
+
+    # Apply opt-in preferences only when enabled & not opted out (M3-16)
+    if user is not None and payload.use_preferences:
+        prefs = get_user_preferences(db, user)
+        if not prefs.opt_out:
+            base = prior_slots or ExtractedSlots()
+            if not base.intent_weights and prefs.preferred_intents:
+                w = round(1.0 / len(prefs.preferred_intents), 4)
+                base.intent_weights = {k: w for k in prefs.preferred_intents}
+            if base.require_wheelchair is None and prefs.require_wheelchair:
+                base.require_wheelchair = True
+            if base.travel_mode is None and prefs.default_travel_mode:
+                base.travel_mode = prefs.default_travel_mode
+            if not base.dietary_tags and prefs.dietary_tags:
+                base.dietary_tags = list(prefs.dietary_tags)
+            prior_slots = base
+
+    active_previews: list[M5PlanCandidate] = []
+    for raw_p in (conv.active_previews or []):
+        try:
+            active_previews.append(M5PlanCandidate.model_validate(raw_p))
+        except ValidationError:
+            logger.warning("Skipping legacy/invalid persisted preview on conv=%s", conv.id, exc_info=True)
+    has_active_plan = bool(active_previews or payload.selected_plan_id or conv.selected_plan_id)
+    has_pending_clarif = bool(prior_slots and prior_slots.missing_required)
+
+    intent = classify_multi_intent(
+        clean_msg,
+        has_active_plan=has_active_plan,
+        has_pending_clarification=has_pending_clarif,
+    )
+    slots = extract_vietnamese_slots(clean_msg, prior=prior_slots, poi_aliases=poi_aliases)
+
+    tools_invoked: list[str] = []
+    tool_error = False
+    poi_cards: list[POIEvidenceCard] = []
+    route_card: M3RouteCard | None = None
+    plan_previews: list[M5PlanCandidate] = list(active_previews)
+    fewer_reason: str | None = None
+    edit_diff_preview: M5ReplanDiff | None = None
+    requires_edit_confirmation = False
+    time_pos_card: M3TimePositionCard | None = None
+    departure_suggestion: dict | None = None
+    booking_preview_cards: list[M3BookingPreviewCard] = []
+    clarif_question: str | None = None
+    clarif_chips: list[ClarificationChip] = []
+    reply_parts: list[str] = []
+    pending_edit_payload: dict | None = None
+
+    structured_req = _slots_to_structured_request(slots, payload, revision=int(conv.request_revision or 1))
+
+    # Execute ordered tool actions strictly through allowlist!
+    if intent.primary_intent == "out_of_scope":
+        reply_parts.append(
+            "Mình là trợ lý du lịch UrbanNexaAI tại TP. Hồ Chí Minh — mình có thể tìm địa điểm có nguồn xác minh, "
+            "chỉ đường M2, lập & so sánh Top 5 lịch trình M5, hoặc kiểm tra giờ đi/trễ giờ cho bạn."
+        )
+
+    # Weather forecast branch
+    if "weather_forecast" in intent.actions:
+        enforce_tool_allowlist("weather_forecast", {}, actor_user_id=actor_id)
+        tools_invoked.append("weather_forecast")
+        lat = payload.origin_latitude if payload.origin_latitude is not None else DEFAULT_CENTER[0]
+        lon = payload.origin_longitude if payload.origin_longitude is not None else DEFAULT_CENTER[1]
+        target_date = slots.trip_date or datetime.now(VN_TZ).date()
+        try:
+            fc = daily_forecast(lat, lon, target_date, payload.origin_label or "TP. Hồ Chí Minh")
+            reply_parts.append(
+                f"Dự báo Open-Meteo ngày {target_date.strftime('%d/%m/%Y')}: xác suất mưa {fc['precipitation_probability_pct']}%, "
+                f"lượng mưa {fc['precipitation_sum_mm']} mm (nguồn: {fc['source']})."
+            )
+        except OpenMeteoUnavailable:
+            tool_error = True
+            logger.warning("Open-Meteo forecast unavailable for conv=%s date=%s", conv.id, target_date, exc_info=True)
+            reply_parts.append("Hiện chưa lấy được dữ liệu thời tiết Open-Meteo, nên chưa khẳng định trời có mưa hay không.")
+
+    # M3-17 Tool: POI Search (M1 unified hybrid catalog)
+    if "search_m1_pois" in intent.actions:
+        enforce_tool_allowlist("search_m1_pois", {"group_size": slots.group_size, "budget_vnd": slots.budget_vnd}, actor_user_id=actor_id)
+        tools_invoked.append("search_m1_pois")
+        search_res = search_unified_pois(
+            db,
+            M3RetrievalSearchRequest(
+                query=clean_msg,
+                mode="hybrid",
+                category=slots.category_filter,
+                latitude=payload.origin_latitude,
+                longitude=payload.origin_longitude,
+                must_visit_poi_ids=slots.must_visit_poi_ids,
+                max_budget_vnd=slots.budget_vnd,
+                party_size=slots.group_size,
+                indoor_only=bool(slots.indoor_only_if_rain),
+                limit=5,
+            ),
+        )
+        poi_cards = search_res.items
+        if poi_cards:
+            names = ", ".join(
+                f"{c.name} ({c.branch_label})" if c.branch_label else c.name
+                for c in poi_cards[:4]
+            )
+            reply_parts.append(f"Mình tìm thấy {len(poi_cards)} địa điểm từ catalog xác minh: {names}.")
+        else:
+            reply_parts.append("Chưa tìm thấy địa điểm phù hợp trong catalog hiện có cho truy vấn này.")
+
+    # M3-18 Tool: M2 Routing (NEVER LLM-calculated!)
+    if "get_m2_route" in intent.actions:
+        enforce_tool_allowlist("get_m2_route", {}, actor_user_id=actor_id)
+        tools_invoked.append("get_m2_route")
+        orig_poi = _resolve_poi_by_text(db, slots.origin_text) if slots.origin_text else None
+        dest_poi = _resolve_poi_by_text(db, slots.destination_text) if slots.destination_text else None
+        if dest_poi is None and poi_cards:
+            dest_poi = db.get(POI, poi_cards[0].poi_id)
+        if dest_poi is not None:
+            orig_lat = orig_poi.latitude if orig_poi else (payload.origin_latitude if payload.origin_latitude is not None else DEFAULT_CENTER[0])
+            orig_lon = orig_poi.longitude if orig_poi else (payload.origin_longitude if payload.origin_longitude is not None else DEFAULT_CENTER[1])
+            dep_at = datetime.now(VN_TZ)
+            mode = slots.travel_mode or "motorcycle"
+            try:
+                rt_det = resolve_detailed_route(
+                    DetailedRouteRequest(
+                        origin=RouteEndpoint(id=orig_poi.id if orig_poi else "origin", latitude=orig_lat, longitude=orig_lon),
+                        destination=RouteEndpoint(id=dest_poi.id, latitude=dest_poi.latitude, longitude=dest_poi.longitude),
+                        mode=mode,
+                        departure_at=dep_at,
+                        require_wheelchair=bool(slots.require_wheelchair),
+                    ),
+                    db,
+                )
+                rt = rt_det.route
+                poly = None
+                if rt.geometry is not None and getattr(rt.geometry, "coordinates", None):
+                    poly = [(float(c[1]), float(c[0])) for c in rt.geometry.coordinates if len(c) >= 2]
+                route_card = M3RouteCard(
+                    origin_label=orig_poi.name if orig_poi else (payload.origin_label or "Trung tâm Quận 1 (mặc định)"),
+                    destination_label=dest_poi.name,
+                    origin_poi_id=orig_poi.id if orig_poi else None,
+                    destination_poi_id=dest_poi.id,
+                    entrance_id=rt_det.destination_entrance.entrance_id if rt_det.destination_entrance else None,
+                    travel_mode=mode,
+                    departure_at=dep_at,
+                    distance_m=rt.distance_m,
+                    duration_sec=rt.duration_sec,
+                    status=rt.status,
+                    is_estimated=(rt.status != "ok" or not rt.is_realtime),
+                    polyline=poly,
+                    network_version=rt.network_version or "v1",
+                )
+                if rt.status in {"ok", "fallback_haversine"} and rt.distance_m is not None and rt.duration_sec is not None:
+                    est_tag = " (ước tính)" if route_card.is_estimated else ""
+                    reply_parts.append(
+                        f"Chỉ đường M2 ({mode}) từ {route_card.origin_label} đến {route_card.destination_label}: "
+                        f"{rt.distance_m / 1000:.2f} km, dự kiến {round(rt.duration_sec / 60)} phút{est_tag}."
+                    )
+                else:
+                    reply_parts.append(f"Không tìm thấy tuyến đường hợp lệ đến {dest_poi.name} (trạng thái: {rt.status}).")
+            except UnsupportedTravelMode as err:
+                tool_error = True
+                logger.warning("Unsupported travel mode in M3 route tool conv=%s mode=%s: %s", conv.id, mode, err)
+                reply_parts.append(f"Phương tiện '{mode}' hiện chưa được hỗ trợ cho tuyến này. Hãy thử xe máy, ô tô hoặc đi bộ.")
+            except RoutingProviderError as err:
+                tool_error = True
+                logger.warning("M2 routing provider error in M3 conv=%s: %s", conv.id, err, exc_info=True)
+                reply_parts.append("Dịch vụ chỉ đường M2 tạm thời gặp sự cố kết nối, vui lòng thử lại sau.")
+        else:
+            reply_parts.append("Bạn muốn chỉ đường đến địa điểm nào? Hãy nêu tên điểm đi và điểm đến cụ thể.")
+
+    # M3-19 Tool: Plan Top-5 via M5 using shared StructuredTripRequest
+    if "optimize_top5_plans" in intent.actions:
+        if structured_req is None:
+            clarif_question, clarif_chips = build_targeted_clarification(slots, language=payload.language)
+            if clarif_question:
+                reply_parts.append(clarif_question)
+        else:
+            enforce_tool_allowlist(
+                "optimize_top5_plans",
+                {"group_size": structured_req.group_size, "budget_vnd": structured_req.budget_vnd},
+                actor_user_id=actor_id,
+            )
+            tools_invoked.append("optimize_top5_plans")
+            try:
+                opt = optimize_top5_from_db(db, structured_req)
+                plan_previews = opt.plans
+                fewer_reason = opt.fewer_than_five_reason
+                if plan_previews:
+                    reply_parts.append(_format_plan_comparison(plan_previews, fewer_reason))
+                else:
+                    codes = ", ".join(opt.infeasibility_reasons) or "NO_FEASIBLE_PLAN"
+                    reply_parts.append(
+                        f"Không tìm được lịch trình khả thi thỏa toàn bộ điều kiện cứng (lý do: {codes}). "
+                        "Hệ thống không tự bỏ điểm bắt buộc; bạn có thể nới khung giờ hoặc ngân sách."
+                    )
+            except (UnsupportedTravelMode, RoutingProviderError) as err:
+                tool_error = True
+                logger.warning("M5 planning failed due to routing error conv=%s: %s", conv.id, err)
+                reply_parts.append(f"Không thể tối ưu lịch trình do lỗi chỉ đường ({err}). Hãy thử phương tiện khác hoặc thử lại.")
+
+    # M3-20 Tool: Compare existing Top-5 plans
+    if "compare_top5_plans" in intent.actions:
+        enforce_tool_allowlist("compare_top5_plans", {}, actor_user_id=actor_id)
+        tools_invoked.append("compare_top5_plans")
+        if plan_previews:
+            reply_parts.append(_format_plan_comparison(plan_previews, fewer_reason))
+        else:
+            reply_parts.append("Chưa có danh sách phương án để so sánh. Hãy lập lịch trình trước nhé.")
+
+    # M3-21 Tool: Safe chat-driven edit (produces preview diff, preserves locked slots & completed stops, requires confirmation!)
+    if "edit_itinerary_preview" in intent.actions or "replan_after_delay" in intent.actions:
+        tool_name = "replan_after_delay" if "replan_after_delay" in intent.actions else "edit_itinerary_preview"
+        enforce_tool_allowlist(tool_name, {"budget_vnd": slots.budget_vnd}, actor_user_id=actor_id)
+        tools_invoked.append(tool_name)
+        base_plan = plan_previews[0] if plan_previews else None
+        base_req: StructuredTripRequest | None = None
+        if conv.structured_request:
+            try:
+                base_req = StructuredTripRequest.model_validate(conv.structured_request)
+            except ValidationError:
+                logger.warning("Invalid persisted structured_request during edit conv=%s", conv.id, exc_info=True)
+        if base_req is None:
+            base_req = structured_req
+        if base_req is not None:
+            delay_m = slots.delay_min or 0
+            new_start = as_aware(base_req.start_at) + timedelta(minutes=delay_m)
+            completed_set = set(payload.completed_stop_ids or conv.completed_stop_ids or [])
+            completed_poi_ids = [s.poi_id for s in (base_plan.stops if base_plan else []) if s.stop_id in completed_set]
+            preserved_locks = list(base_req.locked_slots)
+            existing_lock_ids = {lk.slot_id for lk in preserved_locks}
+            for s in (base_plan.stops if base_plan else []):
+                if s.stop_kind == "BOOKED_SLOT" and s.slot_id and s.slot_id not in existing_lock_ids and s.stop_id not in completed_set:
+                    preserved_locks.append(SlotLock(poi_id=s.poi_id, experience_id=s.experience_id, slot_id=s.slot_id))
+                    existing_lock_ids.add(s.slot_id)
+            if (as_aware(base_req.end_at) - new_start).total_seconds() <= base_req.buffer_min * 60:
+                reply_parts.append("Thời gian trễ vượt quá giờ kết thúc (hoặc vượt buffer) của lịch trình hiện tại.")
+            else:
+                updated_req = base_req.model_copy(
+                    update={
+                        "start_at": new_start,
+                        "budget_vnd": slots.budget_vnd if slots.budget_vnd is not None else base_req.budget_vnd,
+                        "must_visit_poi_ids": list(dict.fromkeys([*base_req.must_visit_poi_ids, *slots.must_visit_poi_ids])),
+                        "locked_slots": preserved_locks,
+                        "excluded_poi_ids": list(dict.fromkeys([*base_req.excluded_poi_ids, *completed_poi_ids])),
+                        "request_revision": int(conv.request_revision or 1) + 1,
+                    }
+                )
+                try:
+                    reopt = optimize_top5_from_db(db, updated_req)
+                except (UnsupportedTravelMode, RoutingProviderError) as err:
+                    tool_error = True
+                    logger.warning("Edit preview routing error conv=%s: %s", conv.id, err)
+                    reopt = None
+                if reopt and reopt.plans:
+                    cand = reopt.plans[0]
+                    old_pois = [s.poi_id for s in base_plan.stops] if base_plan else []
+                    new_pois = [s.poi_id for s in cand.stops]
+                    edit_diff_preview = M5ReplanDiff(
+                        preserved_completed_stop_ids=sorted(completed_set),
+                        preserved_booked_slot_ids=[lk.slot_id for lk in preserved_locks],
+                        added_poi_ids=[p for p in new_pois if p not in old_pois],
+                        removed_poi_ids=[p for p in old_pois if p not in new_pois],
+                        retimed_stop_ids=[s.stop_id for s in cand.stops],
+                        cost_delta_vnd=cand.total_cost_vnd - (base_plan.total_cost_vnd if base_plan else 0),
+                        travel_delta_sec=cand.total_travel_sec - (base_plan.total_travel_sec if base_plan else 0),
+                        reasons=[f"DELAY_{delay_m}M" if delay_m else "USER_EDIT_PREVIEW", "PENDING_USER_CONFIRMATION"],
+                    )
+                    requires_edit_confirmation = True
+                    pending_edit_payload = {
+                        "target_revision": updated_req.request_revision,
+                        "extracted_slots": slots.model_dump(mode="json"),
+                        "structured_request": updated_req.model_dump(mode="json"),
+                        "plans": [p.model_dump(mode="json") for p in reopt.plans],
+                    }
+                    reply_parts.append(
+                        f"Đã tạo bản xem trước chỉnh sửa (revision {updated_req.request_revision}): "
+                        f"chênh lệch chi phí {edit_diff_preview.cost_delta_vnd:+,} ₫, giữ nguyên các điểm bắt buộc và điểm đã đi. "
+                        "Thay đổi chỉ được áp dụng sau khi bạn bấm xác nhận."
+                    )
+                elif reopt is not None:
+                    reply_parts.append("Không tìm thấy phương án chỉnh sửa khả thi mà vẫn giữ nguyên điểm bắt buộc và ca đã đặt.")
+        else:
+            reply_parts.append("Chưa có lịch trình hiện hành để chỉnh sửa. Hãy tạo lịch trình trước nhé.")
+
+    # M3-22 Tool: Time position ("12 giờ tôi ở đâu") & Departure window ("đi lúc mấy giờ")
+    if "simulate_time_position" in intent.actions:
+        enforce_tool_allowlist("simulate_time_position", {}, actor_user_id=actor_id)
+        tools_invoked.append("simulate_time_position")
+        target_plan = next((p for p in plan_previews if p.plan_id == (payload.selected_plan_id or conv.selected_plan_id)), None) or (
+            plan_previews[0] if plan_previews else None
+        )
+        if target_plan and slots.query_time:
+            time_pos_card = _simulate_plan_position(target_plan, slots.query_time)
+            reply_parts.append(f"Lúc {slots.query_time} (bản v{target_plan.version}): {time_pos_card.label} ({time_pos_card.uncertainty_note})")
+        else:
+            reply_parts.append("Cần chọn một phương án lịch trình và nêu rõ giờ cần kiểm tra (ví dụ: '12h tôi ở đâu?').")
+
+    if "evaluate_departure_grid" in intent.actions:
+        enforce_tool_allowlist("evaluate_departure_grid", {}, actor_user_id=actor_id)
+        tools_invoked.append("evaluate_departure_grid")
+        if structured_req is None and conv.structured_request:
+            try:
+                structured_req = StructuredTripRequest.model_validate(conv.structured_request)
+            except ValidationError:
+                logger.warning("Invalid persisted structured_request on conv=%s", conv.id, exc_info=True)
+        if structured_req is not None:
+            earliest_dep = as_aware(structured_req.start_at)
+            latest_dep = max(
+                earliest_dep,
+                min(as_aware(structured_req.end_at) - timedelta(minutes=30), earliest_dep + timedelta(minutes=60)),
+            )
+            try:
+                grid = evaluate_departure_grid(
+                    db,
+                    M5DepartureGridRequest(
+                        trip_request=structured_req,
+                        earliest_departure=earliest_dep,
+                        latest_departure=latest_dep,
+                        step_min=15,
+                    ),
+                )
+                departure_suggestion = grid.model_dump(mode="json")
+                if grid.best_grid_departure:
+                    best_str = as_aware(grid.best_grid_departure).astimezone(VN_TZ).strftime("%H:%M")
+                    latest_str = as_aware(grid.latest_feasible_departure).astimezone(VN_TZ).strftime("%H:%M") if grid.latest_feasible_departure else best_str
+                    reply_parts.append(
+                        f"Theo lưới giờ M2/M5, khung giờ khởi hành tối ưu trong lưới là {best_str} (muộn nhất khả thi: {latest_str}). {grid.disclaimer}"
+                    )
+                else:
+                    reply_parts.append("Không tìm thấy giờ khởi hành khả thi trong lưới đã kiểm tra.")
+            except (UnsupportedTravelMode, RoutingProviderError) as err:
+                tool_error = True
+                logger.warning("Departure grid routing error conv=%s: %s", conv.id, err)
+                reply_parts.append("Không thể đánh giá lưới giờ khởi hành do lỗi kết nối chỉ đường M2.")
+        else:
+            reply_parts.append("Cần có ngày, khung giờ và ngân sách để đánh giá lưới giờ khởi hành.")
+
+    # M3-24 Tool: Booking inquiry (READ-ONLY preview; NEVER auto-books!)
+    if "preview_booking_hold" in intent.actions:
+        enforce_tool_allowlist("preview_booking_hold", {}, actor_user_id=actor_id)
+        tools_invoked.append("preview_booking_hold")
+        target_plan = next((p for p in plan_previews if p.plan_id == (payload.selected_plan_id or conv.selected_plan_id)), None) or (
+            plan_previews[0] if plan_previews else None
+        )
+        if target_plan:
+            slot_ids = [s.slot_id for s in target_plan.stops if s.stop_kind == "BOOKED_SLOT" and s.slot_id]
+            slot_rows = {
+                r.id: r
+                for r in db.scalars(select(ExperienceSlot).where(ExperienceSlot.id.in_(slot_ids))).all()
+            } if slot_ids else {}
+            inv_snap = SharedInventoryService(db).snapshot_for_slots(list(slot_rows.values())) if slot_rows else {}
+            for stop in target_plan.stops:
+                if stop.stop_kind == "BOOKED_SLOT" and stop.slot_id and stop.experience_id:
+                    slot_row = slot_rows.get(stop.slot_id)
+                    inv = inv_snap.get(stop.slot_id)
+                    booking_preview_cards.append(
+                        M3BookingPreviewCard(
+                            slot_id=stop.slot_id,
+                            experience_id=stop.experience_id,
+                            poi_id=stop.poi_id,
+                            poi_name=stop.poi_name,
+                            experience_name=stop.experience_name or stop.poi_name,
+                            slot_start_at=stop.service_start_at,
+                            slot_end_at=stop.departure_at,
+                            remaining_seats=inv.remaining_available if inv is not None else stop.remaining_seats,
+                            slot_version=int(slot_row.version) if slot_row else (stop.slot_version or 1),
+                            amount_vnd=stop.cost_vnd,
+                        )
+                    )
+            if booking_preview_cards:
+                reply_parts.append(
+                    f"Phương án #{target_plan.rank} có {len(booking_preview_cards)} ca cần giữ chỗ. "
+                    "AI không tự đặt chỗ hay thanh toán — vui lòng bấm nút 'Xác nhận giữ chỗ 15 phút' để kiểm tra lại tồn ca và tạo hold."
+                )
+            else:
+                reply_parts.append("Phương án đang chọn chỉ gồm điểm tham quan tự do (FREE_VISIT), không cần giữ ca đặt chỗ trước.")
+        else:
+            reply_parts.append("Hãy lập và chọn một phương án lịch trình trước khi kiểm tra giữ chỗ.")
+
+    reply_text = "\n\n".join(part for part in reply_parts if part) or "Mình đã ghi nhận thông tin của bạn."
+
+    # Stage 4: Deterministic grounding check (M3-28)
+    grounding = verify_response_grounding(
+        reply_text=reply_text,
+        poi_cards=poi_cards,
+        route_card=route_card,
+        plan_previews=plan_previews,
+        valid_poi_ids=valid_poi_ids,
+        is_booking_confirmed=False,
+    )
+    if not grounding.is_grounded:
+        logger.warning("M3 ungrounded claims detected conv=%s claims=%s", conv.id, grounding.unsupported_claims)
+
+    # Selection sync event for M4 2D/3D Map
+    sel_poi = payload.selected_poi_id or (poi_cards[0].poi_id if poi_cards else (plan_previews[0].stops[0].poi_id if plan_previews and plan_previews[0].stops else conv.selected_poi_id))
+    sel_ent = (poi_cards[0].entrance_id if poi_cards else (plan_previews[0].stops[0].entrance_id if plan_previews and plan_previews[0].stops else conv.selected_entrance_id))
+    sel_plan = payload.selected_plan_id or (plan_previews[0].plan_id if plan_previews else conv.selected_plan_id)
+    sel_ver = payload.selected_plan_version or (plan_previews[0].version if plan_previews else conv.selected_plan_version)
+    selection_event = {
+        "selectedPOIId": sel_poi,
+        "selectedEntranceId": sel_ent,
+        "selectedPlanId": sel_plan,
+        "planVersion": sel_ver,
+        "selectedLegId": plan_previews[0].legs[0].leg_id if plan_previews and plan_previews[0].legs else None,
+        "cursorTime": slots.query_time,
+    }
+
+    # Do NOT overwrite committed conversation slots/structured_request or bump revision while an edit awaits confirmation!
+    slots_to_persist = (prior_slots or slots) if requires_edit_confirmation else slots
+    req_to_persist = None if requires_edit_confirmation else (structured_req.model_dump(mode="json") if structured_req else None)
+    revision = update_conversation_state(
+        db,
+        conv,
+        slots=slots_to_persist,
+        structured_request_dict=req_to_persist,
+        user_message=clean_msg,
+        assistant_reply=reply_text,
+        selected_poi_id=sel_poi,
+        selected_entrance_id=sel_ent,
+        selected_plan_id=sel_plan,
+        selected_plan_version=sel_ver,
+        completed_stop_ids=payload.completed_stop_ids or None,
+        active_previews=[p.model_dump(mode="json") for p in plan_previews] if (plan_previews and not requires_edit_confirmation) else None,
+        pending_edit=pending_edit_payload,
+    )
+
+    latency = round((time.perf_counter() - t0) * 1000.0, 2)
+    m3_telemetry.record(
+        latency_ms=latency,
+        assistant_mode=adapter.assistant_mode,
+        primary_intent=intent.primary_intent,
+        tools_invoked=len(tools_invoked),
+        tool_error=tool_error,
+        grounding_failed=not grounding.is_grounded,
+    )
+
+    return M3ConciergeResponse(
+        conversation_id=conv.id,
+        request_revision=revision,
+        assistant_mode=adapter.assistant_mode,  # type: ignore[arg-type]
+        prompt_version=f"{adapter.registry['registry_version']}" if adapter.is_configured else None,
+        fallback_version=M3_FALLBACK_VERSION if not adapter.is_configured else None,
+        intent=intent,
+        reply=reply_text,
+        extracted_slots=slots,
+        structured_request=structured_req,
+        clarification_question=clarif_question,
+        clarification_chips=clarif_chips,
+        poi_cards=poi_cards,
+        route_card=route_card,
+        plan_previews=plan_previews,
+        fewer_than_five_reason=fewer_reason,
+        edit_diff_preview=edit_diff_preview,
+        requires_edit_confirmation=requires_edit_confirmation,
+        time_position_card=time_pos_card,
+        departure_suggestion=departure_suggestion,
+        booking_preview_cards=booking_preview_cards,
+        selection_event=selection_event,
+        tools_invoked=tools_invoked,
+        grounding=grounding,
+        security_flagged=False,
+        latency_ms=latency,
+    )
+
+
+def confirm_conversation_edit(
+    db: Session,
+    conversation_id: str,
+    payload: M3ConfirmEditRequest,
+    user: User | None,
+) -> dict:
+    """M3-21: Apply a pending chat itinerary edit ONLY after explicit user confirmation."""
+    conv = get_owned_conversation(db, conversation_id, user)
+    if not conv.pending_edit:
+        raise HTTPException(status_code=409, detail={"code": "NO_PENDING_EDIT", "message": "Không có bản chỉnh sửa nào đang chờ xác nhận."})
+    if int(conv.request_revision) != int(payload.expected_revision):
+        raise HTTPException(status_code=409, detail={"code": "REVISION_CONFLICT", "message": "Phiên hội thoại đã thay đổi revision. Hãy tạo lại bản xem trước."})
+    if not payload.confirm:
+        conv.pending_edit = None
+        db.commit()
+        return {"applied": False, "request_revision": conv.request_revision}
+    pending = conv.pending_edit
+    if not isinstance(pending, dict) or not {"structured_request", "plans", "target_revision"}.issubset(pending.keys()):
+        conv.pending_edit = None
+        db.commit()
+        raise HTTPException(status_code=409, detail={"code": "CORRUPT_PENDING_EDIT", "message": "Bản chỉnh sửa nháp không hợp lệ, vui lòng tạo lại."})
+    if "extracted_slots" in pending:
+        conv.extracted_slots = pending["extracted_slots"]
+    conv.structured_request = pending["structured_request"]
+    conv.active_previews = pending["plans"]
+    conv.request_revision = int(pending["target_revision"])
+    conv.pending_edit = None
+    if pending["plans"]:
+        conv.selected_plan_id = pending["plans"][0]["plan_id"]
+        conv.selected_plan_version = pending["plans"][0]["version"]
+    db.commit()
+    return {
+        "applied": True,
+        "request_revision": conv.request_revision,
+        "selected_plan_id": conv.selected_plan_id,
+        "returned_count": len(conv.active_previews or []),
+    }
+
+
+def confirm_conversation_booking(
+    db: Session,
+    conversation_id: str,
+    payload: M3ConfirmBookingRequest,
+    user: User,
+) -> M5SelectHoldResponse:
+    """M3-24: User-confirmed booking hold via M5-19 transactional hold + idempotency."""
+    if not payload.confirm_hold:
+        raise HTTPException(status_code=422, detail={"code": "CONFIRMATION_REQUIRED", "message": "Cần xác nhận tường minh từ người dùng để giữ chỗ."})
+    conv = get_owned_conversation(db, conversation_id, user)
+    previews = [M5PlanCandidate.model_validate(p) for p in (conv.active_previews or [])]
+    chosen = next((p for p in previews if p.plan_id == payload.plan_id), None)
+    if chosen is None or not conv.structured_request:
+        raise HTTPException(status_code=404, detail={"code": "PLAN_PREVIEW_NOT_FOUND", "message": "Không tìm thấy phương án preview trong phiên hội thoại này."})
+    trip_req = StructuredTripRequest.model_validate(conv.structured_request)
+    res = select_and_hold_plan(
+        db,
+        user,
+        M5SelectHoldRequest(
+            plan=chosen,
+            trip_request=trip_req,
+            idempotency_key=payload.idempotency_key,
+            expected_data_version=chosen.data_version,
+            expected_slot_versions=payload.expected_slot_versions,
+            confirm_hold=True,
+        ),
+    )
+    conv.selected_plan_id = res.itinerary_id
+    conv.selected_plan_version = res.itinerary_version
+    db.commit()
+    return res

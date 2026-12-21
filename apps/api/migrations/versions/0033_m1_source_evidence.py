@@ -1,7 +1,7 @@
 """M1 source intake, immutable field claims, and optimistic review versions.
 
 Revision ID: 0033_m1_source_evidence
-Revises: 0032_geo_catalog_boundaries
+Revises: 0033_digital_twin_assets, 0033_m3_chat_state
 """
 
 import sqlalchemy as sa
@@ -9,7 +9,7 @@ from alembic import op
 from sqlalchemy.dialects.postgresql import JSONB
 
 revision = "0033_m1_source_evidence"
-down_revision = "0032_geo_catalog_boundaries"
+down_revision = ("0033_digital_twin_assets", "0033_m3_chat_state")
 branch_labels = None
 depends_on = None
 

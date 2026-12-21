@@ -1,0 +1,253 @@
+"""M3-02: 10-intent taxonomy with multi-intent decomposition for Vietnamese & English queries."""
+
+from __future__ import annotations
+
+import re
+import unicodedata
+
+from app.schemas.m3_chat import IntentDecomposition, M3IntentType
+
+
+def fold_vn(text: str) -> str:
+    text = text.replace("đ", "d").replace("Đ", "D")
+    return "".join(ch for ch in unicodedata.normalize("NFKD", text) if not unicodedata.combining(ch)).lower()
+
+
+_INTENT_PATTERNS: list[tuple[M3IntentType, tuple[str, ...], str]] = [
+    (
+        "delay",
+        (
+            r"\btre\s+\d+",
+            r"\bmuon\s+\d+\s*(?:phut|p|gio|h)",
+            r"\bdelay(?:ed)?\s+\d+",
+            r"\bket xe\b",
+            r"\bden tre\b",
+            r"\bdi tre\b",
+        ),
+        "replan_after_delay",
+    ),
+    (
+        "time_prediction",
+        (
+            r"\b\d{1,2}\s*(?:h|gio|:)\d{0,2}\s*(?:nhom\s+minh|chung\s+toi|toi|minh|nhom)?\s*(?:dang\s+)?o dau\b",
+            r"\bo dau\s+luc\s+\d{1,2}",
+            r"\bwhere\s+(?:am i|will i be)\s+at\s+\d{1,2}",
+            r"\bvi tri\s+luc\s+\d{1,2}",
+        ),
+        "simulate_time_position",
+    ),
+    (
+        "departure",
+        (
+            r"\bdi luc may gio\b",
+            r"\bxuat phat luc may gio\b",
+            r"\bnen di luc may gio\b",
+            r"\bmay gio nen di\b",
+            r"\bwhat time should i leave\b",
+            r"\bdeparture time\b",
+        ),
+        "evaluate_departure_grid",
+    ),
+    (
+        "booking_inquiry",
+        (
+            r"\bdat cho\b",
+            r"\bgiu cho\b",
+            r"\bgiu ca\b",
+            r"\bcon cho khong\b",
+            r"\bcon ghe khong\b",
+            r"\bbooking\b",
+            r"\breserve\b",
+            r"\bbook\s+(?:lich|ca|slot|ve)\b",
+        ),
+        "preview_booking_hold",
+    ),
+    (
+        "compare",
+        (
+            r"\bso sanh\b",
+            r"\bkhac nhau\b",
+            r"\bchon phuong an nao\b",
+            r"\btop\s*5\b",
+            r"\bcompare\b",
+            r"\bphuong an nao tot hon\b",
+        ),
+        "compare_top5_plans",
+    ),
+    (
+        "edit",
+        (
+            r"\bdoi\s+(?:diem|quan|dia diem|ca|ngan sach|gio)\b",
+            r"\bthay\s+(?:bang|diem|quan)\b",
+            r"\bbo\s+(?:diem|quan|bot)\b",
+            r"\bthem\s+(?:diem|quan|dia diem)\b",
+            r"\btang ngan sach\b",
+            r"\bgiam ngan sach\b",
+            r"\bsua lich\b",
+            r"\bchinh lich\b",
+            r"\breplace\b",
+            r"\bremove stop\b",
+        ),
+        "edit_itinerary_preview",
+    ),
+    (
+        "route",
+        (
+            r"\bchi duong\b",
+            r"\bduong di\b",
+            r"\bdi tu\s+.+\s+(?:den|toi)\b",
+            r"\bmat bao lau\b",
+            r"\bcach\b.+\bbao xa\b",
+            r"\broute from\b",
+            r"\bdirections\b",
+            r"\beta\b",
+        ),
+        "get_m2_route",
+    ),
+    (
+        "plan",
+        (
+            r"\blap lich\b",
+            r"\blich trinh\b",
+            r"\bgoi y lich\b",
+            r"\blen ke hoach\b",
+            r"\bplan\s+(?:a\s+)?trip\b",
+            r"\bitinerary\b",
+            r"\bdi choi\b",
+            r"\bnhom\s+\d+\b",
+            r"\bngan sach\b",
+            r"\b\d+\s*nguoi\b",
+        ),
+        "optimize_top5_plans",
+    ),
+    (
+        "discovery",
+        (
+            r"\btim\s+(?:quan|diem|dia diem|cho|cafe|ca phe|workshop|xuong|tiem|bao tang|nha hang|kiem)\b",
+            r"\bgoi y\s+(?:quan|diem|dia diem|cafe|ca phe|an gi|choi gi)\b",
+            r"\bo dau\b",
+            r"\bquan nao\b",
+            r"\bgio mo cua\b",
+            r"\bgia ve\b",
+            r"\ban gi\b",
+            r"\bchoi gi\b",
+            r"\bnear\b",
+            r"\bgan\b",
+            r"\bcafe\b",
+            r"\bca phe\b",
+            r"\bbao tang\b",
+            r"\bworkshop\b",
+            r"\bxuong\s+gom\b",
+            r"\bchua\b",
+            r"\bnha tho\b",
+            r"\bdinh doc lap\b",
+            r"\bcho ben thanh\b",
+            r"\bbuu dien\b",
+        ),
+        "search_m1_pois",
+    ),
+]
+
+_WEATHER_RE = re.compile(r"\b(?:thoi tiet|troi mua|co mua|du bao mua|weather|rain|nhiet do)\b")
+_OUT_OF_SCOPE_RE = re.compile(
+    r"\b(?:chung khoan|bitcoin|crypto|code python|viet code|giai toan|phuong trinh|dich thuat|chinh tri|bong da|xo so)\b"
+)
+
+
+def classify_multi_intent(
+    message: str,
+    *,
+    has_active_plan: bool = False,
+    has_pending_clarification: bool = False,
+) -> IntentDecomposition:
+    """Classify one message into primary + secondary intents with ordered actions."""
+    folded = fold_vn(message).strip()
+    matched: list[M3IntentType] = []
+    actions: list[str] = []
+    topic: str | None = None
+
+    if _WEATHER_RE.search(folded):
+        topic = "weather"
+
+    # Strong out-of-scope check when no travel signals appear
+    for intent_name, patterns, action_name in _INTENT_PATTERNS:
+        if any(re.search(pat, folded) for pat in patterns):
+            if intent_name not in matched:
+                matched.append(intent_name)
+                actions.append(action_name)
+
+    # Short clarification follow-up answers (e.g. "2 người", "500k", "9h-15h", "ngày mai")
+    if not matched and has_pending_clarification:
+        if re.search(r"(?:\d+\s*(?:nguoi|k|tr|trieu|h|:)|hom nay|ngay mai|mai|xe may|di bo|o to)", folded):
+            matched.append("plan")
+            actions.append("optimize_top5_plans")
+
+    if not matched and topic == "weather":
+        matched.append("discovery")
+        actions.append("weather_forecast")
+
+    if not matched:
+        if _OUT_OF_SCOPE_RE.search(folded):
+            return IntentDecomposition(
+                primary_intent="out_of_scope",
+                intents=["out_of_scope"],
+                topic="out_of_scope",
+                confidence=0.95,
+                actions=[],
+            )
+        # If there's an active plan and user mentions a change cue ("rẻ hơn", "gần hơn"), treat as edit
+        if has_active_plan and re.search(r"\b(?:re hon|gan hon|it di chuyen|doi lai|bo bot)\b", folded):
+            return IntentDecomposition(
+                primary_intent="edit",
+                intents=["edit"],
+                topic="itinerary_edit",
+                confidence=0.80,
+                actions=["edit_itinerary_preview"],
+            )
+        return IntentDecomposition(
+            primary_intent="out_of_scope",
+            intents=["out_of_scope"],
+            topic="general",
+            confidence=0.60,
+            actions=[],
+        )
+
+    # Priority ordering when multiple intents appear together (e.g., discovery + plan -> plan is primary, both run)
+    priority: list[M3IntentType] = [
+        "delay",
+        "time_prediction",
+        "departure",
+        "booking_inquiry",
+        "edit",
+        "compare",
+        "plan",
+        "route",
+        "discovery",
+    ]
+    primary = next((p for p in priority if p in matched), matched[0])
+    # Preserve logical execution order (e.g., discovery before plan when both are present)
+    exec_order: list[M3IntentType] = [
+        "discovery",
+        "route",
+        "plan",
+        "compare",
+        "edit",
+        "delay",
+        "time_prediction",
+        "departure",
+        "booking_inquiry",
+    ]
+    ordered_intents = [i for i in exec_order if i in matched]
+    action_map = {intent_name: act for intent_name, _, act in _INTENT_PATTERNS}
+    ordered_actions = [action_map[i] for i in ordered_intents if i in action_map]
+    if topic == "weather" and "weather_forecast" not in ordered_actions:
+        ordered_actions.insert(0, "weather_forecast")
+
+    confidence = 0.92 if len(ordered_intents) == 1 else 0.88
+    return IntentDecomposition(
+        primary_intent=primary,
+        intents=ordered_intents,
+        topic=topic,
+        confidence=confidence,
+        actions=ordered_actions,
+    )

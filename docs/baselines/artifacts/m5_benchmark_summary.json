@@ -1,0 +1,113 @@
+{
+  "benchmark_version": "m5-pilot-50-v1",
+  "seed": 42,
+  "corpus_size": 12,
+  "hardware": {
+    "platform": "macOS-26.3.1-arm64-arm-64bit",
+    "python": "3.12.13",
+    "peak_memory_kb": 11465.7
+  },
+  "page7_fixture": {
+    "codes": [
+      "A-W-Z",
+      "B-W-X",
+      "C-W-Y",
+      "A-W-X",
+      "A-W-Y"
+    ],
+    "utilities": [
+      0.8154,
+      0.8051,
+      0.7957,
+      0.8145,
+      0.8141
+    ],
+    "exact_match": true
+  },
+  "ablation": {
+    "greedy_baseline": {
+      "total_requests": 50,
+      "feasible_requests": 40,
+      "infeasible_requests": 10,
+      "feasible_success_rate": 1.0,
+      "infeasible_detection_rate": 1.0,
+      "infeasible_reason_accuracy": 0.9,
+      "hard_violation_count": 0,
+      "hard_violation_rate": 0.0,
+      "total_plans_returned": 194,
+      "mean_oracle_gap_small": 0.000359,
+      "max_oracle_gap_small": 0.002705,
+      "mean_ndcg_at_5": 0.9954,
+      "mean_optional_jaccard": 0.6133,
+      "mean_coverage_fit": 0.8814,
+      "mean_cost_vnd": 335875,
+      "mean_travel_min": 17.09,
+      "mean_wait_min": 24.63,
+      "p50_latency_ms": 17.25,
+      "p95_latency_ms": 19.86
+    },
+    "beam_only": {
+      "total_requests": 50,
+      "feasible_requests": 40,
+      "infeasible_requests": 10,
+      "feasible_success_rate": 1.0,
+      "infeasible_detection_rate": 1.0,
+      "infeasible_reason_accuracy": 0.9,
+      "hard_violation_count": 0,
+      "hard_violation_rate": 0.0,
+      "total_plans_returned": 194,
+      "mean_oracle_gap_small": 0.0,
+      "max_oracle_gap_small": 0.0,
+      "mean_ndcg_at_5": 1.0,
+      "mean_optional_jaccard": 0.6673,
+      "mean_coverage_fit": 0.8816,
+      "mean_cost_vnd": 334875,
+      "mean_travel_min": 16.87,
+      "mean_wait_min": 25.03,
+      "p50_latency_ms": 335.37,
+      "p95_latency_ms": 547.92
+    },
+    "beam_pareto": {
+      "total_requests": 50,
+      "feasible_requests": 40,
+      "infeasible_requests": 10,
+      "feasible_success_rate": 1.0,
+      "infeasible_detection_rate": 1.0,
+      "infeasible_reason_accuracy": 0.9,
+      "hard_violation_count": 0,
+      "hard_violation_rate": 0.0,
+      "total_plans_returned": 166,
+      "mean_oracle_gap_small": 0.0,
+      "max_oracle_gap_small": 0.0,
+      "mean_ndcg_at_5": 0.8372,
+      "mean_optional_jaccard": 0.4673,
+      "mean_coverage_fit": 0.8816,
+      "mean_cost_vnd": 334875,
+      "mean_travel_min": 16.87,
+      "mean_wait_min": 25.03,
+      "p50_latency_ms": 315.93,
+      "p95_latency_ms": 558.41
+    },
+    "beam_pareto_mmr": {
+      "total_requests": 50,
+      "feasible_requests": 40,
+      "infeasible_requests": 10,
+      "feasible_success_rate": 1.0,
+      "infeasible_detection_rate": 1.0,
+      "infeasible_reason_accuracy": 0.9,
+      "hard_violation_count": 0,
+      "hard_violation_rate": 0.0,
+      "total_plans_returned": 166,
+      "mean_oracle_gap_small": 0.0,
+      "max_oracle_gap_small": 0.0,
+      "mean_ndcg_at_5": 0.829,
+      "mean_optional_jaccard": 0.341,
+      "mean_coverage_fit": 0.8816,
+      "mean_cost_vnd": 334875,
+      "mean_travel_min": 16.87,
+      "mean_wait_min": 25.03,
+      "p50_latency_ms": 325.47,
+      "p95_latency_ms": 557.97
+    }
+  }
+}

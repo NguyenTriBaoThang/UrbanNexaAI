@@ -1139,8 +1139,14 @@ class ExternalApiUsage(Base):
 
 from app.models import admin_geo_entities  # noqa: E402,F401
 from app.models import auth_entities  # noqa: E402,F401
+from app.models import digital_twin_entities  # noqa: E402,F401
 from app.models import geo_catalog_entities  # noqa: E402,F401
 from app.models import trip_entities  # noqa: E402,F401
+from app.models import m3_entities  # noqa: E402,F401
+from app.models.digital_twin_entities import (  # noqa: E402,F401
+    LandmarkAsset,
+    LandmarkTransformVersion,
+)
 from app.models.geo_catalog_entities import (  # noqa: E402,F401
     AdminH3Lookup,
     AdministrativeBoundary,

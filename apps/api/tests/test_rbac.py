@@ -49,6 +49,8 @@ PUBLIC_ROUTES = {
     ("catalog_geo", "GET", "/api/catalog/pois"), ("catalog_geo", "POST", "/api/catalog/corridor"),
     ("catalog_geo", "GET", "/api/h3/cells"), ("catalog_geo", "GET", "/api/h3/cells/{cell_id}"),
     ("catalog_geo", "GET", "/api/boundaries/units"), ("catalog_geo", "GET", "/api/boundaries/geojson"),
+    # Public 2D/3D Digital Twin viewport scene and approved landmark asset manifest.
+    ("models_3d_scene", "GET", "/api/digital-twin/scene"), ("models_3d_scene", "GET", "/api/digital-twin/assets"),
 }
 
 

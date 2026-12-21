@@ -6,7 +6,7 @@ import statistics
 import time
 from datetime import datetime, timezone
 
-from sqlalchemy import or_, select, text
+from sqlalchemy import func, or_, select, text
 from sqlalchemy.orm import Session, selectinload
 
 from app.db.spatial import geodesic_distance_meters
@@ -18,6 +18,7 @@ from app.models.entities import (
     AdministrativeUnitMapping,
     Evidence,
     Experience,
+    ExperienceSlot,
     POIAlias,
 )
 from app.schemas.geo_catalog import (
@@ -71,14 +72,19 @@ def _poi_evidence_state(poi: POI, evidence_by_poi: dict[str, list[Evidence]], no
     return "pending_review"
 
 
-def _poi_visit_mode_and_price(poi: POI) -> tuple[str, int | None]:
+def _poi_visit_mode_and_price(poi: POI, slotted_exp_ids: set[str] | None = None) -> tuple[str, int | None]:
     exps: list[Experience] = list(poi.experiences or [])
     if not exps:
         return "FREE_VISIT", 0
-    has_slots = any(bool(exp.slots) for exp in exps)
+    if slotted_exp_ids is not None:
+        has_slots = any(exp.id in slotted_exp_ids for exp in exps)
+        has_unslotted = any(exp.id not in slotted_exp_ids for exp in exps)
+    else:
+        has_slots = any(bool(exp.slots) for exp in exps)
+        has_unslotted = any(not exp.slots for exp in exps)
     prices = [int(exp.price_vnd) for exp in exps if exp.price_vnd is not None]
     min_price = min(prices) if prices else None
-    if has_slots and any(not exp.slots for exp in exps):
+    if has_slots and has_unslotted:
         return "HYBRID", min_price
     return ("BOOKED_SLOT" if has_slots else "FREE_VISIT"), min_price
 
@@ -112,6 +118,7 @@ def serialize_catalog_poi(
     poi: POI,
     *,
     evidence_by_poi: dict[str, list[Evidence]],
+    slotted_exp_ids: set[str] | None = None,
     when: datetime | None = None,
     distance_m: float | None = None,
     resolved_from_alias: str | None = None,
@@ -119,7 +126,7 @@ def serialize_catalog_poi(
 ) -> CatalogPOIItem:
     eval_now = now or datetime.now(timezone.utc)
     hours_eval = evaluate_poi_hours(poi.structured_hours, poi.opening_hours, when)
-    visit_mode, min_price = _poi_visit_mode_and_price(poi)
+    visit_mode, min_price = _poi_visit_mode_and_price(poi, slotted_exp_ids=slotted_exp_ids)
     active_entrances = [
         EntranceView(
             id=ent.id,
@@ -182,9 +189,7 @@ def _load_evidence_map(db: Session, poi_ids: list[str]) -> dict[str, list[Eviden
     if not poi_ids:
         return {}
     out: dict[str, list[Evidence]] = {}
-    rows = db.scalars(
-        select(Evidence).where(Evidence.target_type == "poi", Evidence.target_id.in_(poi_ids))
-    ).all()
+    rows = db.scalars(select(Evidence).where(Evidence.target_type == "poi", Evidence.target_id.in_(poi_ids))).all()
     for ev in rows:
         if ev.target_id:
             out.setdefault(ev.target_id, []).append(ev)
@@ -196,9 +201,7 @@ def resolve_poi_id_or_alias(db: Session, identifier: str) -> tuple[str | None, s
     direct = db.get(POI, identifier)
     if direct is not None and direct.catalog_status == "published":
         return direct.id, None
-    by_stable = db.scalars(
-        select(POI).where(POI.stable_key == identifier, POI.catalog_status == "published")
-    ).first()
+    by_stable = db.scalars(select(POI).where(POI.stable_key == identifier, POI.catalog_status == "published")).first()
     if by_stable is not None:
         return by_stable.id, (identifier if by_stable.id != identifier else None)
     alias_row = db.scalars(
@@ -414,17 +417,16 @@ def search_catalog_pois(
             evaluated_at=eval_now,
         )
 
-    stmt = (
-        select(POI)
-        .options(selectinload(POI.entrances), selectinload(POI.experiences).selectinload(Experience.slots))
-        .where(POI.catalog_status == "published")
+    exp_loader = (
+        selectinload(POI.experiences).selectinload(Experience.slots)
+        if party_size is not None
+        else selectinload(POI.experiences)
     )
+    stmt = select(POI).options(selectinload(POI.entrances), exp_loader).where(POI.catalog_status == "published")
     strategies: list[str] = []
 
     if admin_unit_id:
-        unit_poi_ids, unit_strategy = query_pois_by_admin_unit_hybrid(
-            db, admin_unit_id, boundary_version=b_ver
-        )
+        unit_poi_ids, unit_strategy = query_pois_by_admin_unit_hybrid(db, admin_unit_id, boundary_version=b_ver)
         strategies.append(unit_strategy)
         allowed_ids = unit_poi_ids | mandatory_set
         if not allowed_ids:
@@ -505,9 +507,28 @@ def search_catalog_pois(
     start_idx = max(0, (page - 1) * page_size)
     page_slice = filtered[start_idx : start_idx + page_size]
     ev_map = _load_evidence_map(db, [p.id for p, _ in page_slice])
+    page_exp_ids = [e.id for p, _ in page_slice for e in (p.experiences or [])]
+    slotted_ids = (
+        set(
+            db.scalars(
+                select(func.distinct(ExperienceSlot.experience_id)).where(
+                    ExperienceSlot.experience_id.in_(page_exp_ids)
+                )
+            ).all()
+        )
+        if (party_size is None and page_exp_ids)
+        else None
+    )
 
     items = [
-        serialize_catalog_poi(p, evidence_by_poi=ev_map, when=open_at, distance_m=d, now=eval_now)
+        serialize_catalog_poi(
+            p,
+            evidence_by_poi=ev_map,
+            slotted_exp_ids=slotted_ids,
+            when=open_at,
+            distance_m=d,
+            now=eval_now,
+        )
         for p, d in page_slice
     ]
     return CatalogSearchResponse(
@@ -602,11 +623,12 @@ def summarize_h3_cells(
     b_ver = active_boundary_version(db, boundary_version)
     cat_ver = current_catalog_version(db)
 
-    stmt = (
-        select(POI)
-        .options(selectinload(POI.entrances), selectinload(POI.experiences).selectinload(Experience.slots))
-        .where(POI.catalog_status == "published")
+    cell_loader_opts = (
+        [selectinload(POI.entrances), selectinload(POI.experiences).selectinload(Experience.slots)]
+        if party_size is not None
+        else [selectinload(POI.entrances)]
     )
+    stmt = select(POI).options(*cell_loader_opts).where(POI.catalog_status == "published")
     if bbox is not None:
         min_lat, min_lon, max_lat, max_lon = bbox
         stmt = stmt.where(POI.latitude.between(min_lat, max_lat), POI.longitude.between(min_lon, max_lon))
@@ -683,13 +705,13 @@ def summarize_h3_cells(
 
         missing_hours = sum(1 for p in cell_pois if not has_known_hours(p.structured_hours, p.opening_hours))
         missing_ent = sum(
-            1
-            for p in cell_pois
-            if not any(e.active and e.deleted_at is None for e in (p.entrances or []))
+            1 for p in cell_pois if not any(e.active and e.deleted_at is None for e in (p.entrances or []))
         )
         verified_cnt = sum(1 for p in cell_pois if p.verification_status == "verified")
         open_cnt = (
-            sum(1 for p in cell_pois if evaluate_poi_hours(p.structured_hours, p.opening_hours, open_at).state == "open")
+            sum(
+                1 for p in cell_pois if evaluate_poi_hours(p.structured_hours, p.opening_hours, open_at).state == "open"
+            )
             if open_at is not None
             else None
         )
@@ -757,7 +779,9 @@ def get_h3_cell_detail(
     matched_pois: list[POI] = []
     for p in all_pois:
         r9 = p.h3_r9 or lat_lon_to_cell(p.latitude, p.longitude, 9)
-        c_at_res = r9 if res == 9 else (cell_to_parent(r9, res) if res < 9 else lat_lon_to_cell(p.latitude, p.longitude, res))
+        c_at_res = (
+            r9 if res == 9 else (cell_to_parent(r9, res) if res < 9 else lat_lon_to_cell(p.latitude, p.longitude, res))
+        )
         if c_at_res == cell_id:
             matched_pois.append(p)
 
@@ -785,7 +809,11 @@ def get_h3_cell_detail(
             )
         refs.sort(key=lambda r: (-r.overlap_ratio, r.code))
 
-    rel_type = "unindexed" if not refs else ("border" if len(refs) > 1 or any(r.relation_type == "border" for r in refs) else "core")
+    rel_type = (
+        "unindexed"
+        if not refs
+        else ("border" if len(refs) > 1 or any(r.relation_type == "border" for r in refs) else "core")
+    )
     c_lat, c_lon = cell_to_lat_lon(cell_id)
     ev_map = _load_evidence_map(db, [p.id for p in matched_pois])
     items = [serialize_catalog_poi(p, evidence_by_poi=ev_map, when=open_at, now=eval_now) for p in matched_pois]
@@ -802,7 +830,11 @@ def get_h3_cell_detail(
         published_poi_count=len(matched_pois),
         verified_poi_count=sum(1 for p in matched_pois if p.verification_status == "verified"),
         open_at_count=(
-            sum(1 for p in matched_pois if evaluate_poi_hours(p.structured_hours, p.opening_hours, open_at).state == "open")
+            sum(
+                1
+                for p in matched_pois
+                if evaluate_poi_hours(p.structured_hours, p.opening_hours, open_at).state == "open"
+            )
             if open_at is not None
             else None
         ),
@@ -858,12 +890,8 @@ def run_hybrid_spatial_benchmark_and_ablation(
     parity_checks: list[dict] = []
 
     for ward in wards:
-        baseline_ids, _ = query_pois_by_admin_unit_hybrid(
-            db, ward.id, boundary_version=b_ver, force_full_polygon=True
-        )
-        hybrid_ids, _ = query_pois_by_admin_unit_hybrid(
-            db, ward.id, boundary_version=b_ver, force_full_polygon=False
-        )
+        baseline_ids, _ = query_pois_by_admin_unit_hybrid(db, ward.id, boundary_version=b_ver, force_full_polygon=True)
+        hybrid_ids, _ = query_pois_by_admin_unit_hybrid(db, ward.id, boundary_version=b_ver, force_full_polygon=False)
         tp = len(baseline_ids & hybrid_ids)
         recall = 1.0 if not baseline_ids else round(tp / len(baseline_ids), 6)
         precision = 1.0 if not hybrid_ids else round(tp / len(hybrid_ids), 6)
@@ -900,9 +928,7 @@ def run_hybrid_spatial_benchmark_and_ablation(
                 )
             ).first()
             mp = extract_multipolygon(b_row.geojson) if b_row else []
-            cands = db.scalars(
-                select(POI).where(POI.catalog_status == "published", POI.h3_r9.in_(list(l_cells)))
-            ).all()
+            cands = db.scalars(select(POI).where(POI.catalog_status == "published", POI.h3_r9.in_(list(l_cells)))).all()
             _ = [p.id for p in cands if multipolygon_covers_point(p.latitude, p.longitude, mp)]
             single_r9_times.append((time.perf_counter() - t1) * 1000.0)
 
@@ -923,10 +949,7 @@ def run_hybrid_spatial_benchmark_and_ablation(
         explain_lines = [str(tuple(r)) for r in rows]
     elif dialect == "postgresql":
         rows = db.execute(
-            text(
-                "EXPLAIN SELECT id FROM pois "
-                "WHERE h3_r9 = '897980000200000' AND catalog_status = 'published'"
-            )
+            text("EXPLAIN SELECT id FROM pois WHERE h3_r9 = '897980000200000' AND catalog_status = 'published'")
         ).all()
         explain_lines = [str(r[0]) for r in rows]
 

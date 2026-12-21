@@ -1,122 +1,183 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { ArrowLeft, Building2, Compass } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Map3DLandmarkViewer } from '../components/3d/Map3DLandmarkViewer'
 import { Map3DGuidePanel } from '../components/3d/Map3DGuidePanel'
 import { Walkthrough3D } from '../components/3d/Walkthrough3D'
-import {
-  Compass,
-  ArrowLeft,
-  Building2
-} from 'lucide-react'
-import { Link, useSearchParams } from 'react-router-dom'
-import { useTripField } from '../journey'
+import { DigitalTwinWorkspace } from '../components/map/DigitalTwinWorkspace'
+import { DEFAULT_CALIBRATIONS, type ModelCalibration } from '../components/3d/landmark/types'
 import { api } from '../api/client'
 import { useAuth } from '../auth'
-import { contentApi } from '../api/content'
 import { useTranslation } from '../i18n'
-import type { POI } from '../types'
-import { DEFAULT_CALIBRATIONS, type ModelCalibration } from '../components/3d/landmark/types'
+import { useTripField } from '../journey'
+import { useSharedSelection } from '../lib/sharedState'
+import type { TwinAsset } from '../lib/digitalTwinEngine'
 
 export function Map3DPage() {
   const { user, loading: authLoading } = useAuth()
   const { t } = useTranslation()
   const [search] = useSearchParams()
-  const previewJobId = search.get("meshyPreview") || undefined
+  const previewJobId = search.get('meshyPreview') || undefined
   const [draft, setDraft] = useState<ModelCalibration | null>(null)
-  const [draftError, setDraftError] = useState("")
+  const [draftError, setDraftError] = useState('')
+  const { selectPOI } = useSharedSelection()
 
   useEffect(() => {
     setDraft(null)
     setDraftError('')
     if (!previewJobId || authLoading || !user) return
     let active = true
-    api.get<ModelCalibration>(`/admin/meshy/jobs/${previewJobId}/calibration`)
-      .then(r => { if (active) setDraft(r.data) })
-      .catch(() => { if (active) setDraftError(t('map3d.draftError')) })
-    return () => { active = false }
-  }, [previewJobId, authLoading, user?.id, t])
+    api
+      .get<ModelCalibration>(`/admin/meshy/jobs/${previewJobId}/calibration`)
+      .then((r) => {
+        if (active) setDraft(r.data)
+      })
+      .catch(() => {
+        if (active) setDraftError(t('map3d.draftError'))
+      })
+    return () => {
+      active = false
+    }
+  }, [previewJobId, authLoading, user, t])
 
   const [selectedLandmark, setSelectedLandmark] = useTripField('modelId')
   const [landmarks, setLandmarks] = useState<Record<string, ModelCalibration>>(DEFAULT_CALIBRATIONS)
+  const [approvedAssets, setApprovedAssets] = useState<TwinAsset[]>([])
   const [walkOpen, setWalkOpen] = useState(false)
 
   useEffect(() => {
     let active = true
-    api.get<Record<string, ModelCalibration>>('/models-3d/calibration')
-      .then(({ data }) => {
-        if (!active || !data || typeof data !== 'object') return
-        const next = { ...DEFAULT_CALIBRATIONS, ...data }
-        setLandmarks(next)
-        setSelectedLandmark((current) => next[current] ? current : 'nhathoducba')
-      })
-      .catch(() => {
-        // Keep the built-in catalog usable if the API is temporarily offline.
-      })
-    return () => { active = false }
-  }, [])
+    Promise.allSettled([
+      api.get<Record<string, ModelCalibration>>('/models-3d/calibration'),
+      api.get<TwinAsset[]>('/digital-twin/assets'),
+    ]).then(([calRes, assetRes]) => {
+      if (!active) return
+      const next = { ...DEFAULT_CALIBRATIONS }
+      if (calRes.status === 'fulfilled' && calRes.value.data && typeof calRes.value.data === 'object') {
+        Object.assign(next, calRes.value.data)
+      }
+      if (assetRes.status === 'fulfilled' && Array.isArray(assetRes.value.data)) {
+        setApprovedAssets(assetRes.value.data)
+        for (const asset of assetRes.value.data) {
+          if (asset.review_status === 'approved' && asset.glb_valid) {
+            next[asset.glb_id] = {
+              ...(next[asset.glb_id] ?? {}),
+              model_name: asset.glb_id,
+              display_name: asset.display_name,
+              file_url: asset.versioned_uri || asset.uri,
+              latitude: asset.anchor_lat,
+              longitude: asset.anchor_lon,
+              altitude: asset.altitude_m,
+              heading: asset.heading_deg,
+              pitch: asset.pitch_deg,
+              roll: asset.roll_deg,
+              scale: asset.scale_m,
+              poi_id: asset.poi_id ?? undefined,
+            }
+          }
+        }
+      }
+      setLandmarks(next)
+      setSelectedLandmark((current) => (next[current] ? current : 'nhathoducba'))
+    })
+    return () => {
+      active = false
+    }
+  }, [setSelectedLandmark])
 
-  const landmarkIds = [
-    ...Object.keys(DEFAULT_CALIBRATIONS),
-    ...Object.keys(landmarks).filter((id) => !(id in DEFAULT_CALIBRATIONS)),
-  ]
-  // Landmarks published in the portal: each links to its place page; the ones with a 3D model also open it here.
-  const [portalLandmarks, setPortalLandmarks] = useState<POI[]>([])
-  useEffect(() => {
-    contentApi.places().then((places) => setPortalLandmarks(places.filter((place) => place.is_landmark))).catch(() => setPortalLandmarks([]))
-  }, [])
-  const normalise = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().replace(/[^a-z0-9]/g, '')
-  const modelFor = (place: POI) => landmarkIds.find((id) => {
-    const name = normalise((landmarks[id] ?? DEFAULT_CALIBRATIONS[id])?.display_name ?? '')
-    return name !== '' && normalise(place.name).includes(name)
-  })
+  const landmarkIds = useMemo(
+    () => [
+      ...Object.keys(DEFAULT_CALIBRATIONS),
+      ...Object.keys(landmarks).filter((id) => !(id in DEFAULT_CALIBRATIONS)),
+    ],
+    [landmarks],
+  )
+
+  const linkedLandmarks = useMemo(
+    () => approvedAssets.filter((a) => a.poi_id !== null && a.review_status === 'approved'),
+    [approvedAssets],
+  )
 
   const selectedCalibration = landmarks[selectedLandmark] ?? DEFAULT_CALIBRATIONS.nhathoducba
 
-  if (previewJobId) return <div className="p-3">
-    <p className="rounded-lg bg-amber-50 p-3 text-amber-900">{t('map3d.draftNotice')}</p>
-    {authLoading ? <p>{t('map3d.authChecking')}</p> : !user && <section className="rounded-xl bg-white p-6 my-4">
-      <h1 className="text-xl font-bold">{t('map3d.loginTitle')}</h1>
-      <p className="my-3">{t('map3d.loginDesc')}</p>
-      <Link className="btn-primary-3d" to="/login" state={{ from: `/map-3d?${search.toString()}` }}>{t('map3d.loginButton')}</Link>
-    </section>}
-    {draftError && <p role="alert">{draftError}</p>}
-    {!authLoading && user && !draft && !draftError && <p>{t('map3d.loadingDraft')}</p>}
-    {draft && <Map3DLandmarkViewer key={previewJobId} modelId={draft.model_name} previewJobId={previewJobId} defaultCalibration={draft} className="h-[80vh]" />}
-  </div>
+  const handleChooseLandmark = (glbId: string) => {
+    setWalkOpen(false)
+    setSelectedLandmark(glbId)
+    const matchedAsset = approvedAssets.find((a) => a.glb_id === glbId)
+    const poiId = matchedAsset?.poi_id ?? landmarks[glbId]?.poi_id ?? null
+    if (poiId) {
+      selectPOI(poiId)
+    }
+  }
+
+  if (previewJobId) {
+    return (
+      <div className="p-3">
+        <p className="rounded-lg bg-amber-50 p-3 text-amber-900">{t('map3d.draftNotice')}</p>
+        {authLoading ? (
+          <p>{t('map3d.authChecking')}</p>
+        ) : (
+          !user && (
+            <section className="my-4 rounded-xl bg-white p-6">
+              <h1 className="text-xl font-bold">{t('map3d.loginTitle')}</h1>
+              <p className="my-3">{t('map3d.loginDesc')}</p>
+              <Link
+                className="btn-primary-3d"
+                to="/login"
+                state={{ from: `/map-3d?${search.toString()}` }}
+              >
+                {t('map3d.loginButton')}
+              </Link>
+            </section>
+          )
+        )}
+        {draftError && <p role="alert">{draftError}</p>}
+        {!authLoading && user && !draft && !draftError && <p>{t('map3d.loadingDraft')}</p>}
+        {draft && (
+          <Map3DLandmarkViewer
+            key={previewJobId}
+            modelId={draft.model_name}
+            previewJobId={previewJobId}
+            defaultCalibration={draft}
+            className="h-[80vh]"
+          />
+        )}
+      </div>
+    )
+  }
 
   return (
-    <div className="map3d-page w-full flex flex-col min-h-[calc(100vh-64px)]">
+    <div className="map3d-page flex min-h-[calc(100vh-64px)] w-full flex-col">
       {/* Top Banner Navigation */}
-      <div className="flex flex-wrap items-center justify-between gap-4 px-4 sm:px-8 py-3.5 bg-slate-900/90 border-b border-slate-800 backdrop-blur-md">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 bg-slate-900/95 px-4 py-3.5 backdrop-blur-md sm:px-8">
         <div className="flex items-center gap-3">
           <Link
             to="/explore"
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white rounded-xl text-xs font-semibold transition-all"
+            className="flex items-center gap-1.5 rounded-xl bg-slate-800/80 px-3 py-1.5 text-xs font-semibold text-slate-300 transition-all hover:bg-slate-700 hover:text-white"
           >
             <ArrowLeft size={14} /> {t('map3d.backToExplore')}
           </Link>
 
-          <div className="h-4 w-px bg-slate-700 hidden sm:block" />
+          <div className="hidden h-4 w-px bg-slate-700 sm:block" />
 
           <div className="flex items-center gap-2">
-            <span className="p-1.5 bg-emerald-500/20 text-emerald-400 rounded-lg">
+            <span className="rounded-lg bg-emerald-500/20 p-1.5 text-emerald-400">
               <Compass size={18} />
             </span>
             <div>
-              <h1 className="text-sm font-bold text-white flex items-center gap-2">
+              <h1 className="flex items-center gap-2 text-sm font-bold text-white">
                 {t('map3d.title')}
-                <span className="whitespace-nowrap text-[10px] bg-gradient-to-r from-emerald-500 to-cyan-500 text-slate-950 font-black px-2 py-0.5 rounded-full uppercase tracking-wider">
-                  WebGL 3D
+                <span className="whitespace-nowrap rounded-full bg-gradient-to-r from-emerald-500 to-cyan-500 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-slate-950">
+                  2D / 3D Digital Twin
                 </span>
               </h1>
-              <p className="text-[11px] text-slate-400 hidden md:block">
-                {t('map3d.subtitle')}
-              </p>
+              <p className="hidden text-[11px] text-slate-400 md:block">{t('map3d.subtitle')}</p>
             </div>
           </div>
         </div>
 
-        {/* Landmark Selector Dropdown / Pills */}
-        <div className="flex items-center gap-1.5 overflow-x-auto py-1 max-w-full">
+        {/* Landmark Quick-Fly Selector Pills */}
+        <div className="flex max-w-full items-center gap-1.5 overflow-x-auto py-1">
           {landmarkIds.map((id) => {
             const landmark = landmarks[id] ?? DEFAULT_CALIBRATIONS[id]
             if (!landmark) return null
@@ -125,11 +186,11 @@ export function Map3DPage() {
               <button
                 key={id}
                 type="button"
-                onClick={() => { setWalkOpen(false); setSelectedLandmark(id) }}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition-all ${
+                onClick={() => handleChooseLandmark(id)}
+                className={`flex items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-medium transition-all ${
                   isSelected
-                    ? 'bg-emerald-500 text-slate-950 font-bold shadow-lg shadow-emerald-500/20'
-                    : 'bg-slate-800/60 hover:bg-slate-800 text-slate-300 border border-slate-700/50'
+                    ? 'bg-emerald-500 font-bold text-slate-950 shadow-lg shadow-emerald-500/20'
+                    : 'border border-slate-700/50 bg-slate-800/60 text-slate-300 hover:bg-slate-800'
                 }`}
               >
                 <Building2 size={13} />
@@ -140,40 +201,69 @@ export function Map3DPage() {
         </div>
       </div>
 
-      {portalLandmarks.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 px-4 sm:px-8 py-2.5 bg-slate-900/60 border-b border-slate-800">
-          <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">{t('map3d.landmarks')}</span>
-          {portalLandmarks.map((place) => {
-            const model = modelFor(place)
-            return (
-              <span key={place.id} className="inline-flex items-center overflow-hidden rounded-lg border border-slate-700/60 text-xs">
-                <Link to={`/places/${place.id}`} className="px-2.5 py-1 text-slate-200 hover:bg-slate-800">{place.name}</Link>
-                {model && (
-                  <button type="button" onClick={() => setSelectedLandmark(model)} className="border-l border-slate-700/60 px-2 py-1 text-emerald-400 hover:bg-slate-800" title="3D">3D</button>
-                )}
-              </span>
-            )
-          })}
+      {/* Deterministic ID-Linked Landmarks (no fuzzy name guessing) */}
+      {linkedLandmarks.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 bg-slate-900/70 px-4 py-2 sm:px-8">
+          <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+            {t('map3d.landmarks')}
+          </span>
+          {linkedLandmarks.map((asset) => (
+            <span
+              key={asset.glb_id}
+              className="inline-flex items-center overflow-hidden rounded-lg border border-slate-700/60 text-xs"
+            >
+              <Link
+                to={`/places/${asset.poi_id}`}
+                className="px-2.5 py-1 text-slate-200 hover:bg-slate-800"
+              >
+                {asset.display_name}
+              </Link>
+              <button
+                type="button"
+                onClick={() => handleChooseLandmark(asset.glb_id)}
+                className="border-l border-slate-700/60 px-2 py-1 text-emerald-400 hover:bg-slate-800"
+                title="Xem mô hình 3D"
+              >
+                3D · v{asset.version}
+              </button>
+            </span>
+          ))}
         </div>
       )}
 
-      {selectedLandmark.startsWith("meshy-") && <p className="bg-amber-50 px-4 py-2 text-sm text-amber-900">{t('map3d.modelCalibrating')}</p>}
+      {selectedLandmark.startsWith('meshy-') && (
+        <p className="bg-amber-50 px-4 py-2 text-sm text-amber-900">{t('map3d.modelCalibrating')}</p>
+      )}
 
-      {/* Main 3D Canvas Area */}
-      <div className="flex-1 w-full relative min-h-[680px]">
-        {selectedLandmark === 'gyeongbokgung' && !walkOpen && (
-          <button type="button" onClick={() => setWalkOpen(true)} className="absolute right-4 top-4 z-30 rounded-xl bg-emerald-500 px-4 py-2 text-sm font-bold text-slate-950 shadow-lg hover:bg-emerald-400">
-            {t('map3d.walkthroughPalace')}
-          </button>
+      <DigitalTwinWorkspace
+        onSelectLandmarkModel={handleChooseLandmark}
+        render3DCanvas={() => (
+          <div className="relative h-full min-h-[640px] w-full">
+            {selectedLandmark === 'gyeongbokgung' && !walkOpen && (
+              <button
+                type="button"
+                onClick={() => setWalkOpen(true)}
+                className="absolute right-4 top-4 z-30 rounded-xl bg-emerald-500 px-4 py-2 text-sm font-bold text-slate-950 shadow-lg hover:bg-emerald-400"
+              >
+                {t('map3d.walkthroughPalace')}
+              </button>
+            )}
+            <Map3DLandmarkViewer
+              modelId={selectedLandmark}
+              defaultCalibration={selectedCalibration}
+              className="h-full min-h-[640px] w-full"
+            />
+            <Map3DGuidePanel landmark={selectedCalibration} modelId={selectedLandmark} />
+            {walkOpen && (
+              <Walkthrough3D
+                url={selectedCalibration.file_url}
+                title={selectedCalibration.display_name}
+                onClose={() => setWalkOpen(false)}
+              />
+            )}
+          </div>
         )}
-        <Map3DLandmarkViewer
-          modelId={selectedLandmark}
-          defaultCalibration={selectedCalibration}
-          className="w-full h-full min-h-[calc(100vh-140px)]"
-        />
-        <Map3DGuidePanel landmark={selectedCalibration} modelId={selectedLandmark} />
-        {walkOpen && <Walkthrough3D url={selectedCalibration.file_url} title={selectedCalibration.display_name} onClose={() => setWalkOpen(false)} />}
-      </div>
+      />
     </div>
   )
 }
