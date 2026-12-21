@@ -1,0 +1,195 @@
+/* The atlas, account and planning surfaces share paper, rules and type. */
+html[data-theme] .app-frame-3d[data-page] {
+  --sg-ink:var(--nx-ink);
+  --sg-ink-secondary:var(--nx-muted);
+  --sg-surface:var(--nx-sheet);
+  --sg-border:var(--nx-line);
+  --sg-teal:var(--nx-accent);
+}
+html[data-theme] [data-page] :is(.page-heading-3d,.content-title,.section-title-3d,.auth-heading,.concierge-login h1,.city-greeting h3,.journal-start h3) {
+  color:var(--nx-ink);
+  font:500 clamp(34px,3.8vw,62px)/1.12 var(--nx-serif);
+  letter-spacing:-.037em;
+  text-wrap:balance;
+  overflow-wrap:anywhere;
+}
+html[data-theme] [data-page] :is(.section-title-3d,.auth-heading,.journal-start h3) {font-size:clamp(27px,2.4vw,38px)}
+html[data-theme] [data-page] :is(.page-heading-3d,.section-title-3d) em {color:var(--nx-accent);font-weight:500}
+html[data-theme] [data-page] :is(.page-subtext-3d,.auth-subtext) {color:var(--nx-muted);font:400 15px/1.7 var(--nx-sans);max-width:68ch}
+html[data-theme] [data-page] :is(.places-editorial-hero,.guides-hero-header,.travel-route-banner,.trip-history-hero,.profile-banner-card,.page-title-row-3d) {
+  background:none;
+  border:0;
+  border-bottom:1px solid var(--nx-line);
+  padding:clamp(20px,3.5vw,58px) 0 clamp(16px,2vw,32px);
+  border-radius:0;
+  box-shadow:none;
+}
+html[data-theme] [data-page] :is(.places-editorial-hero,.guides-hero-header,.travel-route-banner)::before {content:none}
+html[data-theme] [data-page] :is(.places-editorial-hero-top,.guides-hero-header) {align-items:end;gap:24px}
+html[data-theme] [data-page] :is(.places-editorial-search,.guides-search) {
+  background:var(--nx-sheet);border:1px solid var(--nx-line);border-radius:8px;min-height:52px;
+}
+html[data-theme] [data-page] :is(.places-editorial-search,.guides-search):focus-within {outline:2px solid var(--nx-accent)}
+html[data-theme] [data-page] :is(.places-editorial-card,.form-card-3d,.travel-route-panel,.quote-card,.guides-featured-card,.itinerary-metrics-grid>*,.trip-history-card,.modules-hub-grid>*) {
+  border:1px solid var(--nx-line);
+  border-radius:10px;
+  background:var(--nx-sheet);
+  box-shadow:none;
+  min-width:0;
+}
+html[data-theme] [data-page] :is(.places-editorial-title,.guides-featured-title) {font:500 clamp(24px,2vw,34px)/1.18 var(--nx-serif);letter-spacing:-.02em}
+html[data-theme] [data-page] .places-editorial-grid {gap:clamp(18px,2vw,32px)}
+html[data-theme] [data-page] :is(.places-editorial-card,.guides-featured-card):is(:hover,:focus-within) {border-color:var(--nx-accent);box-shadow:0 8px 24px #102d2411}
+html[data-theme] [data-page] :is(.btn-primary-3d,.btn-auth-submit) {
+  color:var(--nx-contrast);background:var(--nx-accent);box-shadow:none;border:1px solid transparent;border-radius:7px;
+}
+html[data-theme] [data-page] :is(.btn-primary-3d,.btn-auth-submit):hover {filter:brightness(1.12)}
+html[data-theme] [data-page] :is(.auth-glow-orb-1,.auth-glow-orb-2,.gem-glow) {display:none}
+html[data-theme] [data-page] .auth-page-container {
+  display:grid;grid-template-columns:minmax(0,1.1fr) minmax(420px,1fr);
+  padding:0;gap:0;isolation:isolate;align-items:stretch;
+  background:var(--nx-paper);min-height:calc(100svh - 80px);
+}
+html[data-theme] [data-page] .auth-page-container::before {
+  content:"";background:url(/cinema/river.webp) 47% center/cover no-repeat;
+}
+html[data-theme] [data-page] .auth-card-wrapper {
+  align-self:center;justify-self:center;padding:clamp(26px,4vw,60px) 18px;
+  width:min(100%,460px);background:none;border:0;border-radius:0;box-shadow:none;backdrop-filter:none;
+}
+html[data-theme] [data-page] .auth-brand-header {text-align:left}
+html[data-theme] [data-page] .auth-brand-logo {display:none}
+html[data-theme] [data-page] .auth-tab-strip {border:1px solid var(--nx-line);background:var(--nx-sheet);border-radius:8px}
+html[data-theme] [data-page] .auth-card-wrapper input {background:var(--nx-sheet);color:var(--nx-ink);border-radius:6px}
+/* The workspace remains dense so the map and the timetable can stay visible. */
+[data-page] .concierge-tabs {justify-content:center;gap:0;padding:0;background:var(--nx-sheet)}
+[data-page] .concierge-tabs button {min-height:46px;background:none;border:0;border-radius:0;border-bottom:2px solid transparent;color:var(--nx-muted);font-size:13px;padding-inline:clamp(10px,2.1vw,32px)}
+[data-page] .concierge-tabs [aria-pressed=true] {color:var(--nx-accent);border-color:currentColor}
+[data-page] .concierge-login {display:grid;justify-items:start;gap:26px;padding-block:12vh}
+[data-page] .city-concierge {border-radius:10px;min-height:min(680px,calc(100svh - 190px));box-shadow:0 12px 40px #04181208}
+[data-page] .city-concierge>header {padding:16px 22px}
+[data-page] .city-greeting {padding:0}
+[data-page] .city-greeting::before {
+  content:"";display:block;height:clamp(94px,18vh,190px);margin-bottom:24px;
+  border-radius:6px;background:url(/cinema/waterfront.webp) center 53%/cover;
+}
+html[data-theme] [data-page] .city-greeting h3 {font-size:clamp(30px,3vw,44px)}
+[data-page] .city-greeting p {font-size:14px;line-height:1.6;color:var(--nx-muted)}
+[data-page] :is(.city-requests,.journal-start) button {
+  border-radius:6px;color:var(--nx-ink);border:1px solid var(--nx-line);background:var(--nx-paper);
+  font:500 14px/1.55 var(--nx-sans);padding:14px 16px;text-align:left;transition:border-color .18s,background-color .18s;
+}
+[data-page] :is(.city-requests,.journal-start) button:hover {background:var(--nx-sheet);border-color:var(--nx-accent)}
+[data-page] :is(.city-concierge,.journal-chat) :is(textarea,input) {font-size:16px;line-height:1.5}
+[data-page] .trip-workspace {font-family:var(--nx-sans);background:var(--nx-paper)}
+[data-page] .journal-chat form button {background:var(--nx-accent);color:var(--nx-contrast)}
+[data-page] .journal-budget {width:100%;height:10px;display:block;margin-block:8px;accent-color:var(--nx-accent)}
+[data-page] .journal-budget::-webkit-meter-bar {background:var(--nx-line);border:none}
+[data-page] .journal-budget::-webkit-meter-optimum-value {background:var(--nx-accent)}
+@media (max-width:760px) {
+  html[data-theme] [data-page] .auth-page-container {display:block;min-height:auto}
+  html[data-theme] [data-page] .auth-page-container::before {display:block;height:clamp(95px,32vw,170px);background-position:50% 48%}
+  html[data-theme] [data-page] .auth-card-wrapper {margin:auto}
+  html[data-theme] [data-page] :is(.places-editorial-hero-top,.guides-hero-header) {align-items:start;gap:12px}
+  [data-page] .city-requests button {padding:9px 12px}
+  [data-page] .city-concierge>header {padding:12px}
+  [data-page] .city-greeting::before {height:82px;margin-bottom:14px}
+  [data-page] .concierge-tabs button {font-size:12px;flex:1}
+  [data-page] :is(.auth-card-wrapper,.places-editorial-search) input {font-size:16px}
+}
+
+html[data-theme] [data-page] .travel-pilot-pill {background:var(--nx-paper);color:var(--nx-gold);border-color:var(--nx-line)}
+html[data-theme] [data-page] .travel-pilot-pill span {color:inherit}
+html[data-theme] [data-page] .places-sort-pill.active {background:var(--nx-accent);color:var(--nx-contrast)}
+html[data-theme] [data-page] .site-footer-3d :is(.footer-live-status span,.footer-bottom,.footer-version-tag,.footer-bottom span) {color:#c4d9d1}
+html[data-theme] [data-page] .site-footer-3d .footer-version-tag {background:#21453d}
+html[data-theme] [data-page] .auth-card-wrapper .auth-input-shell input {background:transparent}
+@media(max-width:760px) {
+  html body .mapbot-launcher {width:46px;height:46px;min-width:0;justify-content:center;gap:0;font-size:0;padding:0}
+  body:has(.auth-page-container) .auth-card-wrapper {padding-bottom:82px}
+  html[data-theme] [data-page] .auth-card-wrapper .google-oauth-btn {width:calc(100% - 60px)}
+  [data-page] .city-greeting::before {background-image:url(/cinema/waterfront-sm.webp)}
+  html[data-theme] [data-page] .auth-page-container::before {background-image:url(/cinema/river-sm.webp)}
+}
+
+.nx-notice-pending {height:56px}
+@media(max-width:640px){.nx-notice-pending {height:84px}}
+html[data-theme] [data-page] .main-content-3d {min-height:calc(100svh - 70px)}
+
+html[data-theme] [data-page] .twin-explorer {background:#0e2525;color:#eef6f3}
+html[data-theme] [data-page] .twin-explorer .twin-note {
+  padding:10px 16px;background:#243f3c;color:#f9f2de;font-size:13px;line-height:1.55;
+}
+.twin-note a {text-decoration:underline;text-underline-offset:3px;font-weight:700;color:#f5cc94}
+html[data-theme] [data-page] .twin-explorer :is(.text-slate-400,.text-sky-300,.text-emerald-300,.text-amber-300) {color:#c7eade}
+html[data-theme] [data-page] :is(.saigon-place-category,.pilot-ward-pill,.badge-plan-b) {background:var(--nx-sheet);color:var(--nx-accent);border:1px solid var(--nx-line)}
+html[data-theme] [data-page] :is(.trip-history-empty>p,.page-wrap>p,.planner-route-endpoint-flow small,.planner-route-endpoint-flow strong) {color:var(--nx-muted)}
+
+[data-page] .twin-explorer button {min-width:26px;min-height:28px}
+[data-page] .twin-explorer a.mapboxgl-ctrl-logo {min-width:26px;min-height:24px}
+[data-page] .folio-list[aria-busy=true] .nx-skeleton {height:315px}
+
+.nx-no-basemap {
+  position:absolute;z-index:450;top:56px;left:50%;transform:translateX(-50%);
+  pointer-events:none;text-align:center;color:var(--nx-ink);background:var(--nx-sheet);
+  padding:6px 12px;border:1px solid var(--nx-line);border-radius:6px;font:600 12px/1.5 var(--nx-sans);
+}
+html[data-theme] [data-page] .trip-workspace {height:calc(100dvh - 120px)}
+html[data-theme] [data-page]:has(.site-notice-editorial-wrap) .trip-workspace {height:calc(100dvh - 180px)}
+html[data-theme] [data-page] .trip-workspace .journal-chat form button {color:var(--nx-contrast);background:var(--nx-accent)}
+html[data-theme] [data-page] :is(.places-editorial-count,.trip-history-summary small,.place-ticket-code,.concept-card-top>span) {
+  color:var(--nx-muted);opacity:1;background:var(--nx-paper);text-shadow:none
+}
+html[data-theme] [data-page] .places-editorial-count {display:inline-block;padding:2px 6px}
+html[data-theme] [data-page] .places-editorial-cat-pill.active .places-editorial-count {background:var(--nx-sheet);color:var(--nx-ink)}
+html[data-theme] [data-page] :is(.place-action-btn-route,.travel-mode-btn.active,.saigon-section-link[href$="/chat"]) {
+  color:var(--nx-contrast);background:var(--nx-accent);border-color:var(--nx-accent);box-shadow:none
+}
+html[data-theme] [data-page] :is(.place-action-btn-route,.travel-mode-btn.active,.saigon-section-link[href$="/chat"]) span {color:inherit}
+html[data-theme] [data-page] .twin-explorer :is(.text-sky-300,.text-emerald-300,.text-amber-300,.text-slate-300,.text-slate-400) {color:var(--nx-ink)}
+html[data-theme] [data-page] .twin-explorer .twin-note {color:#f9f2de}
+html[data-theme=light] [data-page] .twin-explorer .text-slate-400 {color:#445a56}
+@media(max-width:720px) {
+  html[data-theme] [data-page]:has(.site-notice-editorial-wrap) .trip-workspace {height:calc(100dvh - 200px)}
+  [data-page] .twin-explorer button {min-height:36px;min-width:32px}
+}
+
+html[data-theme] [data-page] .twin-explorer button.twin-layer {
+  background:var(--nx-sheet);color:var(--nx-accent);border-color:var(--nx-accent)
+}
+html[data-theme] [data-page] .twin-explorer .twin-stop :is(.text-emerald-300,.text-sky-300) {
+  color:var(--nx-ink);background-color:var(--nx-sheet);border-radius:4px
+}
+html[data-theme] [data-page] .trip-workspace button.mt-3.bg-emerald-700 {
+  background-color:var(--nx-accent);color:var(--nx-contrast)
+}
+
+
+/* Override the legacy theme utilities that force white text on the light jade fill. */
+html[data-theme] .app-frame-3d[data-page] :is(.place-action-btn-route,.saigon-section-link[href$="/chat"],.guides-cat-pill.active,.places-district-chip.active,.places-editorial-cat-pill.active) {
+  background:var(--nx-accent) !important;
+  color:var(--nx-contrast) !important;
+  -webkit-text-fill-color:currentColor;
+}
+html[data-theme] .app-frame-3d[data-page] :is(.place-action-btn-route,.saigon-section-link[href$="/chat"],.guides-cat-pill.active,.places-editorial-cat-pill.active) > span:not(.places-editorial-count) {
+  background:none !important;
+  color:var(--nx-contrast) !important;
+  -webkit-text-fill-color:currentColor;
+}
+html[data-theme] .app-frame-3d[data-page="history"] :is(article>strong,.trip-history-empty>p) {
+  color:var(--nx-ink) !important;
+  -webkit-text-fill-color:currentColor;
+  opacity:1
+}
+html[data-theme] [data-page="map-3d"] main button {min-width:28px;min-height:32px}
+html[data-theme] [data-page="map-3d"] .mapboxgl-ctrl-logo {
+  display:block;min-width:36px;min-height:28px;background-position:center
+}
+@media(max-width:600px) {
+  html[data-theme] [data-page="map-3d"] main>div>div>button {white-space:normal}
+}
+
+html[data-theme] .app-frame-3d[data-page="history"] .trip-history-empty {
+  color:var(--nx-ink);background:var(--nx-sheet);border:1px solid var(--nx-line);
+}
+html[data-theme] .app-frame-3d[data-page="history"] .trip-history-empty h2 {color:var(--nx-ink)}

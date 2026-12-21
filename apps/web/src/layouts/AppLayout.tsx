@@ -1,5 +1,5 @@
 import { EmailVerificationBanner } from '../components/account/EmailVerificationBanner'
-import { useState, useRef, useEffect } from 'react'
+import { Suspense, useState, useRef, useEffect } from 'react'
 import {
   Sparkles,
   Menu,
@@ -71,6 +71,8 @@ export function AppLayout() {
   useEffect(() => {
     setMoreOpen(false)
     setOpen(false)
+    setUserDropdown(false)
+    if (!location.hash && window.scrollY > 0) window.scrollTo({ top: 0, behavior: 'instant' })
   }, [location.pathname])
 
   // Close dropdowns on click outside or Escape
@@ -85,6 +87,7 @@ export function AppLayout() {
     }
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
+        setOpen(false)
         setMoreOpen(false)
         setUserDropdown(false)
       }
@@ -121,7 +124,7 @@ export function AppLayout() {
     .toUpperCase()
 
   return (
-    <div className="app-frame-3d" data-page={location.pathname === '/' ? 'home' : undefined}>
+    <div className="app-frame-3d" data-page={location.pathname === '/' ? 'home' : location.pathname.split('/')[1]}>
       <a href="#main-content" className="skip-to-content">
         {t('common.skipToContent')}
       </a>
@@ -132,9 +135,12 @@ export function AppLayout() {
       <div className="header-outer-sticky">
         <header className="site-header-3d">
         <div className="header-inner">
-          <NavLink to="/" className="brand-3d" onClick={() => setOpen(false)}>
+          <NavLink to="/" className="brand-3d" aria-label={locale === "vi" ? "UrbanNexaAI · Trang chủ" : "UrbanNexaAI · Home"} onClick={() => setOpen(false)}>
             <div className="brand-gem-3d">
-              <img src="/logo-icon.png" alt="UrbanNexaAI" className="brand-logo-img" />
+              <svg viewBox="0 0 44 44" width="40" height="40" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
+                <path d="M22 2 40 12.5v19L22 42 4 31.5v-19Z" />
+                <path d="M10 28V16l7 4v12l5 3V10l6 4v13l6-3v-8M28 31l6-3" />
+              </svg>
             </div>
             <div className="brand-text">
               <span className="brand-title">
@@ -144,7 +150,7 @@ export function AppLayout() {
           </NavLink>
 
           {/* Desktop Navigation: 4 primary items + "Thêm" dropdown */}
-          <nav className="desktop-nav-3d" aria-label="Main navigation">
+          <nav className="desktop-nav-3d" aria-label={locale === 'vi' ? 'Điều hướng chính' : 'Main navigation'}>
             {primaryLinks.map((link) => (
               <NavLink
                 key={link.to}
@@ -202,7 +208,7 @@ export function AppLayout() {
             )}
 
             {/* Language Switcher (VN / EN) */}
-            <LanguageSwitcher compact className="header-lang-desktop" />
+            <LanguageSwitcher className="header-lang-desktop" />
 
             {/* User Account Menu */}
             {user ? (
@@ -321,7 +327,7 @@ export function AppLayout() {
 
             {/* Mobile Burger Toggle */}
             <button
-              className="menu-toggle-3d"
+              className="menu-toggle-3d" aria-expanded={open}
               onClick={() => setOpen(!open)}
               aria-label={open ? t('nav.close') : t('nav.menu')}
             >
@@ -450,9 +456,10 @@ export function AppLayout() {
 
       {/* Main Content Area */}
       <main id="main-content" className="main-content-3d">
-        <SiteNotice />
-        <EmailVerificationBanner />
-        <Outlet />
+        {location.pathname !== '/' && <><SiteNotice /><EmailVerificationBanner /></>}
+        <Suspense fallback={<div className="nx-skeleton nx-route-load" role="status" aria-label={locale === 'vi' ? 'Đang tải' : 'Loading'} />}>
+          <Outlet />
+        </Suspense>
       </main>
 
       {/* Modern Footer */}

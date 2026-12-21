@@ -1,29 +1,35 @@
+import { lazy } from 'react'
 import { createBrowserRouter } from 'react-router-dom'
 import { AppLayout } from './layouts/AppLayout'
 import { HomePage } from './pages/HomePage'
-import { ExplorePage } from './pages/ExplorePage'
-import { PlannerPage } from './pages/PlannerPage'
-import { ItineraryPage } from './pages/ItineraryPage'
-import { ProviderPage } from './pages/ProviderPage'
-import { PortalRedirect } from './pages/PortalRedirect'
-import { AboutPage } from './pages/AboutPage'
-import { AuthPage } from './pages/AuthPage'
-import { ProfilePage } from './pages/ProfilePage'
-import { SharedItineraryPage } from './pages/SharedItineraryPage'
-import { QuotePage, QuoteResultPage } from './pages/QuotePage'
-import { CollaborativeItineraryPage } from './pages/CollaborativeItineraryPage'
-import { ComparePage } from './pages/ComparePage'
-import { TripHistoryPage } from './pages/TripHistoryPage'
-import ChatPage from './pages/TripChatPage'
-import { Map3DPage } from './pages/Map3DPage'
-import { ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage } from './pages/RecoveryPages'
-import { GuidePage, GuidesPage } from './pages/GuidesPage'
-import { PlaceDetailPage } from './pages/PlaceDetailPage'
-import { PlacesPage } from './pages/PlacesPage'
-import { ExperiencePage } from './pages/ExperiencePage'
-import { ModulesHubPage } from './pages/ModulesHubPage'
-import { DirectionsPage } from './pages/DirectionsPage'
 import { CustomerRoute, GuestRoute, RoleHome, RoleRoute } from './auth'
+
+const ExplorePage = lazy(() => import('./pages/ExplorePage').then(m => ({ default: m.ExplorePage })))
+const PlannerPage = lazy(() => import('./pages/PlannerPage').then(m => ({ default: m.PlannerPage })))
+const ItineraryPage = lazy(() => import('./pages/ItineraryPage').then(m => ({ default: m.ItineraryPage })))
+const ProviderPage = lazy(() => import('./pages/ProviderPage').then(m => ({ default: m.ProviderPage })))
+const PortalRedirect = lazy(() => import('./pages/PortalRedirect').then(m => ({ default: m.PortalRedirect })))
+const AboutPage = lazy(() => import('./pages/AboutPage').then(m => ({ default: m.AboutPage })))
+const AuthPage = lazy(() => import('./pages/AuthPage').then(m => ({ default: m.AuthPage })))
+const ProfilePage = lazy(() => import('./pages/ProfilePage').then(m => ({ default: m.ProfilePage })))
+const SharedItineraryPage = lazy(() => import('./pages/SharedItineraryPage').then(m => ({ default: m.SharedItineraryPage })))
+const QuotePage = lazy(() => import('./pages/QuotePage').then(m => ({ default: m.QuotePage })))
+const QuoteResultPage = lazy(() => import('./pages/QuotePage').then(m => ({ default: m.QuoteResultPage })))
+const CollaborativeItineraryPage = lazy(() => import('./pages/CollaborativeItineraryPage').then(m => ({ default: m.CollaborativeItineraryPage })))
+const ComparePage = lazy(() => import('./pages/ComparePage').then(m => ({ default: m.ComparePage })))
+const TripHistoryPage = lazy(() => import('./pages/TripHistoryPage').then(m => ({ default: m.TripHistoryPage })))
+const ChatPage = lazy(() => import('./pages/TripChatPage'))
+const Map3DPage = lazy(() => import('./pages/Map3DPage').then(m => ({ default: m.Map3DPage })))
+const ForgotPasswordPage = lazy(() => import('./pages/RecoveryPages').then(m => ({ default: m.ForgotPasswordPage })))
+const ResetPasswordPage = lazy(() => import('./pages/RecoveryPages').then(m => ({ default: m.ResetPasswordPage })))
+const VerifyEmailPage = lazy(() => import('./pages/RecoveryPages').then(m => ({ default: m.VerifyEmailPage })))
+const GuidePage = lazy(() => import('./pages/GuidesPage').then(m => ({ default: m.GuidePage })))
+const GuidesPage = lazy(() => import('./pages/GuidesPage').then(m => ({ default: m.GuidesPage })))
+const PlaceDetailPage = lazy(() => import('./pages/PlaceDetailPage').then(m => ({ default: m.PlaceDetailPage })))
+const PlacesPage = lazy(() => import('./pages/PlacesPage').then(m => ({ default: m.PlacesPage })))
+const ExperiencePage = lazy(() => import('./pages/ExperiencePage').then(m => ({ default: m.ExperiencePage })))
+const ModulesHubPage = lazy(() => import('./pages/ModulesHubPage').then(m => ({ default: m.ModulesHubPage })))
+const DirectionsPage = lazy(() => import('./pages/DirectionsPage').then(m => ({ default: m.DirectionsPage })))
 
 export const router = createBrowserRouter([{
   element: <AppLayout />,

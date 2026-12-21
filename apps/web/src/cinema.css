@@ -1,0 +1,128 @@
+@import "./cinema/cover.css";
+@import "./cinema/folio.css";
+@import "./cinema/traveler.css";
+
+html:root[data-theme] {
+  --font-sans: var(--nx-sans);
+  --font-display: var(--nx-serif);
+  --bg-deep: var(--nx-paper);
+  --bg-surface: var(--nx-sheet);
+  --bg-card: var(--nx-sheet);
+  --bg-surface-elevated: color-mix(in srgb,var(--nx-accent) 6%,var(--nx-sheet));
+  --bg-card-hover: var(--bg-surface-elevated);
+  --text-main: var(--nx-ink);
+  --text-secondary: var(--nx-muted);
+  --text-muted: var(--nx-muted);
+  --text-dim: var(--nx-muted);
+  --border-subtle: var(--nx-line);
+  --border: var(--nx-line);
+  --border-highlight: color-mix(in srgb,var(--nx-ink) 25%,var(--nx-sheet));
+  --border-focus: var(--nx-accent);
+  --emerald: var(--nx-accent);
+  --emerald-glow: var(--nx-accent);
+  --cyan: var(--nx-accent);
+  --cyan-glow: var(--nx-accent);
+  --brand-primary: var(--nx-accent);
+  --brand-contrast: var(--nx-contrast);
+  --radius-lg: 12px;
+  --radius-xl: 14px;
+  --radius-md: 9px;
+  --radius-sm: 6px;
+  --nx-gutter: clamp(22px, 6.25vw, 132px);
+}
+html body .app-frame-3d { background: var(--nx-paper); font-family:var(--nx-sans); color:var(--nx-ink) }
+.app-frame-3d[data-page] .header-outer-sticky { position:sticky;top:0;z-index:1100;padding:0;background:var(--nx-paper);transition:background var(--nx-panel) }
+.app-frame-3d[data-page] .site-header-3d {
+  max-width:none;width:100%;height:auto;min-height:0;margin:0;padding:0;
+  background:transparent;backdrop-filter:none;box-shadow:none;border:none;
+  border-bottom:1px solid var(--nx-line);border-radius:0;color:var(--nx-ink)
+}
+.app-frame-3d[data-page] .header-inner {
+  margin:auto;max-width:1960px; padding:0 clamp(22px,4.5vw,100px);width:100%;
+  display:flex;align-items:center;justify-content:space-between;height:74px;gap:16px;
+}
+.app-frame-3d[data-page] :is(.brand-3d,.brand-title,.brand-text,.brand-ai-chip,.brand-gem-3d) {
+  background:none; color:inherit; -webkit-text-fill-color:currentColor; font-family:var(--nx-sans);
+  box-shadow:none;border:0;transform:none;padding:0;margin:0;line-height:1.25;
+}
+.app-frame-3d[data-page] .brand-3d { display:inline-flex; align-items:center;gap:9px;flex-shrink:0 }
+.app-frame-3d[data-page] .brand-gem-3d { display:grid;place-items:center; width:36px;height:38px; color:var(--nx-accent) }
+.app-frame-3d[data-page] .brand-gem-3d svg { width:100%;height:100% }
+.app-frame-3d[data-page] :is(.brand-gem-3d,.site-header-3d,.brand-3d)::before,
+.app-frame-3d[data-page] :is(.brand-gem-3d,.site-header-3d,.brand-3d)::after {display:none}
+.app-frame-3d[data-page] :is(.brand-title,.brand-ai-chip) {font-size:21px;font-weight:800;letter-spacing:-.055em;gap:0}
+.app-frame-3d[data-page] .brand-ai-chip {color:var(--nx-accent);display:inline}
+.app-frame-3d[data-page] .desktop-nav-3d {gap:clamp(4px,1.15vw,25px);background:none;border:0;box-shadow:none;padding:0}
+.app-frame-3d[data-page] .header-actions-area {gap:14px}
+.app-frame-3d[data-page] :is(.nav-link-3d,.btn-login-ghost,.theme-toggle-3d,.menu-toggle-3d) {
+  color:inherit; font:600 14px/1.35 var(--nx-sans);letter-spacing:0;box-shadow:none;background:none;
+  border:none;padding:10px 5px;white-space:nowrap;transition:color var(--nx-micro);
+}
+.app-frame-3d[data-page] :is(.nav-link-3d,.btn-login-ghost):hover { color:var(--nx-gold) }
+.app-frame-3d[data-page] .nav-link-active-3d { color:var(--nx-accent);text-decoration:underline;text-underline-offset:8px }
+.app-frame-3d[data-page] .btn-login-ghost {border:1px solid var(--nx-line);border-radius:99px;padding:11px 20px}
+.app-frame-3d[data-page] .locale-switcher-3d {background:transparent;border:0;padding:0}
+.app-frame-3d[data-page] .locale-btn-pill {background:none;box-shadow:none;color:inherit;opacity:.78;padding:5px;font-size:12px}
+.app-frame-3d[data-page] .locale-btn-pill.active {opacity:1;text-decoration:underline;text-underline-offset:5px}
+.app-frame-3d[data-page] .header-cta-3d {background:var(--nx-accent);color:var(--nx-contrast);box-shadow:none;border:0;border-radius:99px}
+.app-frame-3d[data-page] :is(.nav-more-menu,.user-dropdown-panel) {background:var(--nx-sheet);color:var(--nx-ink);border:1px solid var(--nx-line);box-shadow:var(--nx-shadow);border-radius:12px}
+.app-frame-3d[data-page] .site-footer-3d {margin:0;background:#0c211e;color:#faf6ed;border:0;padding:60px var(--nx-gutter) 32px;--text-main:#fcf8ef;--text-muted:#b8cbc5;--text-secondary:#cad9d3;--emerald:#a9d7ca}
+.site-footer-3d :is(.footer-col-title,.footer-brand-title,.footer-brand-title span) {color:#f5efdf;-webkit-text-fill-color:currentColor}
+.app-frame-3d[data-page] .site-footer-3d :is(a,p, .footer-coords,.footer-policy-item, .footer-credits) {color:#c5d3cf}
+body .mapbot-launcher {background:#113d34;box-shadow:0 4px 12px #0002;border:1px solid #ffffff4d;font:600 13px var(--nx-sans);padding:10px 15px;min-height:44px}
+body .mapbot-panel {max-height:calc(100dvh - 102px)}
+body .mapbot-header {background:#123e35}
+body:has(.app-frame-3d:is([data-page="chat"],[data-page="directions"],[data-page="map-3d"])) .mapbot-launcher,
+html[data-cover] body .mapbot-launcher {width:46px;height:46px;min-width:0;justify-content:center;gap:0;font-size:0;padding:0}
+html[data-cover] body .mapbot-launcher {background:#182825db;bottom:23px;right:16px}
+html[data-cover] body .mapbot-launcher-icon {color:var(--nx-sand)}
+.nx-skeleton {min-height:94px;background:linear-gradient(95deg,transparent 12%,#9992,transparent 85%) 0 0/200% 100%;animation:nx-sheen 2s ease infinite}
+.nx-route-load {height:60vh;margin:48px auto;max-width:85vw}
+@keyframes nx-sheen {to {background-position:200% 0}}
+@media(max-width:1250px) {
+  .app-frame-3d[data-page] .header-inner {padding-inline:2.5vw;gap:9px}
+  .app-frame-3d[data-page] .header-actions-area {gap:7px}
+  .app-frame-3d[data-page] .desktop-nav-3d {gap:5px}
+  .app-frame-3d[data-page] .user-meta-brief {display:none}
+}
+@media(max-width:1100px) {
+  .app-frame-3d[data-page] .desktop-nav-3d {display:none}
+  .app-frame-3d[data-page] .menu-toggle-3d {display:inline-flex;align-items:center;justify-content:center;min-width:38px}
+  .app-frame-3d[data-page] .header-inner {padding-inline:4vw;height:66px}
+  .app-frame-3d[data-page] .header-actions-area {margin-left:auto}
+}
+@media(max-width:700px) {
+  .app-frame-3d[data-page] .header-inner {height:62px;gap:6px}
+  .app-frame-3d[data-page] .brand-3d {gap:6px}
+  .app-frame-3d[data-page] .brand-gem-3d {width:29px;height:32px}
+  .app-frame-3d[data-page] :is(.brand-title,.brand-ai-chip) {font-size:18px}
+  .app-frame-3d[data-page] :is(.header-cta-3d,.header-lang-desktop) {display:none}
+  .app-frame-3d[data-page] .btn-login-ghost {font-size:12px;padding:9px 12px}
+  .app-frame-3d[data-page] .header-actions-area {gap:4px}
+  .app-frame-3d[data-page] .theme-toggle-3d {width:33px}
+  .app-frame-3d[data-page] .menu-toggle-3d {min-width:32px;width:32px}
+  .app-frame-3d[data-page] .btn-login-ghost svg {display:none}
+  body .mapbot-launcher {right:12px;bottom:12px}
+}
+
+.app-frame-3d[data-page] .header-outer-sticky .locale-btn-pill.active {background:transparent!important;color:inherit!important;box-shadow:none!important}
+.app-frame-3d[data-page] .header-outer-sticky .locale-globe-icon {color:inherit!important}
+.app-frame-3d[data-page] .mobile-nav-drawer {max-height:calc(100dvh - 70px);overflow:auto}
+@media (min-width:1101px) {
+  .app-frame-3d[data-page] .header-inner .desktop-nav-3d {display:flex}
+  .app-frame-3d[data-page] .header-inner .menu-toggle-3d {display:none}
+}
+@media (max-width:1100px) {
+  .app-frame-3d[data-page] .mobile-nav-drawer {display:block;position:absolute;top:100%;width:100%;left:0;background:var(--nx-sheet)}
+}
+@media (max-width:700px) {
+  .app-frame-3d[data-page] .header-inner .header-lang-desktop {display:none!important}
+  .app-frame-3d[data-page] .header-inner .header-cta-3d {font-size:12px;padding:8px 12px;min-height:36px}
+}
+
+/* Keep the separate MapBot launcher away from the two submit buttons. */
+body:has(.app-frame-3d[data-page="chat"]) .mapbot-launcher {bottom:96px;right:12px}
+body:has(.app-frame-3d[data-page="chat"] :is(.journal-chat,.city-concierge) input:focus) .mapbot-launcher {visibility:hidden}
+@media(max-width:760px) {
+  html[data-cover] body .mapbot-launcher {bottom:88px;right:var(--nx-gutter)}
+}
