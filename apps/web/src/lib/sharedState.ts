@@ -6,6 +6,8 @@ export interface SharedSelectionState {
   selectedPlanId: string | null
   planVersion: number | null
   selectedLegId: string | null
+  cursorTime: string | null
+  mapMode: '2d' | '3d'
 }
 
 const INITIAL_STATE: SharedSelectionState = {
@@ -14,6 +16,8 @@ const INITIAL_STATE: SharedSelectionState = {
   selectedPlanId: null,
   planVersion: null,
   selectedLegId: null,
+  cursorTime: null,
+  mapMode: '3d',
 }
 
 let state: SharedSelectionState = { ...INITIAL_STATE }
@@ -31,7 +35,9 @@ function commit(next: SharedSelectionState) {
     next.selectedEntranceId === state.selectedEntranceId &&
     next.selectedPlanId === state.selectedPlanId &&
     next.planVersion === state.planVersion &&
-    next.selectedLegId === state.selectedLegId
+    next.selectedLegId === state.selectedLegId &&
+    next.cursorTime === state.cursorTime &&
+    next.mapMode === state.mapMode
   ) {
     return
   }
@@ -79,6 +85,12 @@ export const sharedSelectionStore = {
   selectLeg(legId: string | null) {
     commit({ ...state, selectedLegId: legId })
   },
+  setCursorTime(cursorTime: string | null) {
+    commit({ ...state, cursorTime })
+  },
+  setMapMode(mapMode: '2d' | '3d') {
+    commit({ ...state, mapMode })
+  },
   reset() {
     commit({ ...INITIAL_STATE })
   },
@@ -93,6 +105,8 @@ export function useSharedSelection() {
     selectPlan: sharedSelectionStore.selectPlan,
     setPlanVersion: sharedSelectionStore.setPlanVersion,
     selectLeg: sharedSelectionStore.selectLeg,
+    setCursorTime: sharedSelectionStore.setCursorTime,
+    setMapMode: sharedSelectionStore.setMapMode,
     resetSelection: sharedSelectionStore.reset,
   }
 }

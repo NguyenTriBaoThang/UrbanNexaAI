@@ -227,6 +227,8 @@ def test_alembic_single_head_and_migration_on_db_copy(tmp_path: Path):
         "administrative_boundaries",
         "admin_h3_lookup",
         "mapops_tasks",
+        "landmark_assets",
+        "landmark_transform_versions",
         "operator_orgs",
         "quotes",
         "users",

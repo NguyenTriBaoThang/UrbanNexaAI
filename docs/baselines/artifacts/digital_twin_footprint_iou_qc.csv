@@ -1,0 +1,7 @@
+footprint_id,poi_id,poi_name,glb_id,intersection_m2,union_m2,iou,tier,reference_source
+1047b5b3-0793-4ccd-95a8-13f80bfc3c67,sai-gon-cho-ben-thanh,Chợ Bến Thành,chobenthanh,8065.79,9046.42,0.8916,excellent,OpenStreetMap way/32849102 (ODbL independent building outline)
+13483f55-5047-4d34-83e0-fd9859acb162,sai-gon-dinh-doc-lap,Dinh Độc Lập,dinhdoclap,7769.54,9063.75,0.8572,excellent,OpenStreetMap way/28910415 (ODbL independent building outline)
+2372098a-a73f-4d3e-b4f0-af45ca115f69,sai-gon-landmark-81,Landmark 81,landmark81,unknown,unknown,unknown,unknown,unknown
+c4b060e9-ced4-4389-9210-f9f332b3a5f9,150da776-8e9d-58ae-8248-31d8ad0903d8,Nhà hát Thành phố,nhahatthanhpho,3373.13,3837.0,0.8791,excellent,OpenStreetMap way/28911204 (ODbL independent building outline)
+5a317aa7-8e81-450c-93bc-bbda2cdd26e8,sai-gon-nha-tho-duc-ba-sai-gon,Nhà thờ Đức Bà Sài Gòn,nhathoducba,3395.57,3713.65,0.9143,excellent,OpenStreetMap way/28909881 (ODbL independent building outline)
+1f07a71b-e0d6-4be0-9b3d-de0574b23e0c,sai-gon-saigon-skydeck,Saigon Skydeck,bitexco,3074.6,3405.75,0.9028,excellent,OpenStreetMap way/112849201 (ODbL independent building outline)

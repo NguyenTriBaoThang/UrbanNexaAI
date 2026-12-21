@@ -10643,6 +10643,520 @@
         }
       }
     },
+    "/api/digital-twin/scene": {
+      "get": {
+        "tags": [
+          "digital-twin"
+        ],
+        "summary": "Api Get Digital Twin Scene",
+        "operationId": "api_get_digital_twin_scene_api_digital_twin_scene_get",
+        "parameters": [
+          {
+            "name": "bbox",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Viewport min_lat,min_lon,max_lat,max_lon",
+              "default": "10.7680,106.6880,10.7860,106.7100",
+              "title": "Bbox"
+            },
+            "description": "Viewport min_lat,min_lon,max_lat,max_lon"
+          },
+          {
+            "name": "zoom",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 22.0,
+              "minimum": 1.0,
+              "default": 15.5,
+              "title": "Zoom"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 60,
+              "title": "Page Size"
+            }
+          },
+          {
+            "name": "include_h3",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include H3"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DigitalTwinSceneResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/digital-twin/assets": {
+      "get": {
+        "tags": [
+          "digital-twin"
+        ],
+        "summary": "Api List Public Digital Twin Assets",
+        "operationId": "api_list_public_digital_twin_assets_api_digital_twin_assets_get",
+        "parameters": [
+          {
+            "name": "zoom",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 22.0,
+              "minimum": 1.0,
+              "default": 16.0,
+              "title": "Zoom"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LandmarkAssetView"
+                  },
+                  "title": "Response Api List Public Digital Twin Assets Api Digital Twin Assets Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/digital-twin/assets": {
+      "get": {
+        "tags": [
+          "admin-digital-twin"
+        ],
+        "summary": "Api Admin List Digital Twin Assets",
+        "operationId": "api_admin_list_digital_twin_assets_api_admin_digital_twin_assets_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LandmarkAssetView"
+                  },
+                  "type": "array",
+                  "title": "Response Api Admin List Digital Twin Assets Api Admin Digital Twin Assets Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "admin-digital-twin"
+        ],
+        "summary": "Api Admin Upsert Digital Twin Asset",
+        "operationId": "api_admin_upsert_digital_twin_asset_api_admin_digital_twin_assets_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetRegisterOrUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LandmarkAssetView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/digital-twin/assets/{glb_id}/versions": {
+      "get": {
+        "tags": [
+          "admin-digital-twin"
+        ],
+        "summary": "Api Admin List Transform Versions",
+        "operationId": "api_admin_list_transform_versions_api_admin_digital_twin_assets__glb_id__versions_get",
+        "parameters": [
+          {
+            "name": "glb_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Glb Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/digital-twin/assets/{glb_id}/transform": {
+      "post": {
+        "tags": [
+          "admin-digital-twin"
+        ],
+        "summary": "Api Admin Update Transform",
+        "operationId": "api_admin_update_transform_api_admin_digital_twin_assets__glb_id__transform_post",
+        "parameters": [
+          {
+            "name": "glb_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Glb Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransformUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/digital-twin/assets/{glb_id}/rollback": {
+      "post": {
+        "tags": [
+          "admin-digital-twin"
+        ],
+        "summary": "Api Admin Rollback Transform",
+        "operationId": "api_admin_rollback_transform_api_admin_digital_twin_assets__glb_id__rollback_post",
+        "parameters": [
+          {
+            "name": "glb_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Glb Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransformRollbackRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/digital-twin/qc/footprints": {
+      "get": {
+        "tags": [
+          "admin-digital-twin"
+        ],
+        "summary": "Api Admin Footprints Qc",
+        "operationId": "api_admin_footprints_qc_api_admin_digital_twin_qc_footprints_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/digital-twin/qc/footprints.csv": {
+      "get": {
+        "tags": [
+          "admin-digital-twin"
+        ],
+        "summary": "Api Admin Footprints Qc Csv",
+        "operationId": "api_admin_footprints_qc_csv_api_admin_digital_twin_qc_footprints_csv_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/digital-twin/qc/entrances": {
+      "get": {
+        "tags": [
+          "admin-digital-twin"
+        ],
+        "summary": "Api Admin Entrances Qc",
+        "description": "Evaluate entrance geodesic offset & road-network reachability separately from footprint IoU.",
+        "operationId": "api_admin_entrances_qc_api_admin_digital_twin_qc_entrances_get",
+        "parameters": [
+          {
+            "name": "mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(walking|motorbike|car)$",
+              "default": "walking",
+              "title": "Mode"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/digital-twin/pois/{poi_id}/before-after": {
+      "get": {
+        "tags": [
+          "admin-digital-twin"
+        ],
+        "summary": "Api Admin Before After Overlay",
+        "description": "Render-only before/after visual overlay of old/new gate, footprint, route polyline, ETA diff & H3 cells.",
+        "operationId": "api_admin_before_after_overlay_api_admin_digital_twin_pois__poi_id__before_after_get",
+        "parameters": [
+          {
+            "name": "poi_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Poi Id"
+            }
+          },
+          {
+            "name": "proposed_lat",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 90.0,
+                  "minimum": -90.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Proposed Lat"
+            }
+          },
+          {
+            "name": "proposed_lon",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 180.0,
+                  "minimum": -180.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Proposed Lon"
+            }
+          },
+          {
+            "name": "mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(walking|motorbike|car)$",
+              "default": "walking",
+              "title": "Mode"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/itineraries/suggestions": {
       "post": {
         "tags": [
@@ -15047,6 +15561,139 @@
         ],
         "title": "ArticlePayload"
       },
+      "AssetRegisterOrUpdateRequest": {
+        "properties": {
+          "glb_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9_-]{2,64}$",
+            "title": "Glb Id"
+          },
+          "display_name": {
+            "type": "string",
+            "maxLength": 180,
+            "minLength": 2,
+            "title": "Display Name"
+          },
+          "poi_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poi Id"
+          },
+          "footprint_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Footprint Id"
+          },
+          "uri": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 5,
+            "title": "Uri"
+          },
+          "anchor_lat": {
+            "type": "number",
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Anchor Lat"
+          },
+          "anchor_lon": {
+            "type": "number",
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Anchor Lon"
+          },
+          "altitude_m": {
+            "type": "number",
+            "maximum": 300.0,
+            "minimum": -50.0,
+            "title": "Altitude M",
+            "default": 0.0
+          },
+          "heading_deg": {
+            "type": "number",
+            "exclusiveMaximum": 360.0,
+            "minimum": 0.0,
+            "title": "Heading Deg",
+            "default": 0.0
+          },
+          "scale_m": {
+            "type": "number",
+            "maximum": 1500.0,
+            "exclusiveMinimum": 0.5,
+            "title": "Scale M",
+            "default": 28.0
+          },
+          "lod_min_zoom": {
+            "type": "number",
+            "maximum": 20.0,
+            "minimum": 10.0,
+            "title": "Lod Min Zoom",
+            "default": 14.8
+          },
+          "license": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 2,
+            "title": "License",
+            "default": "CC-BY-4.0 / Project Asset"
+          },
+          "source_name": {
+            "type": "string",
+            "maxLength": 160,
+            "minLength": 2,
+            "title": "Source Name",
+            "default": "urbannexa_3d_studio"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "review_status": {
+            "type": "string",
+            "enum": [
+              "approved",
+              "draft",
+              "archived"
+            ],
+            "title": "Review Status",
+            "default": "draft"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "glb_id",
+          "display_name",
+          "uri",
+          "anchor_lat",
+          "anchor_lon"
+        ],
+        "title": "AssetRegisterOrUpdateRequest"
+      },
       "BannerPayload": {
         "properties": {
           "title": {
@@ -17128,6 +17775,93 @@
           "route"
         ],
         "title": "DetailedRouteResult"
+      },
+      "DigitalTwinSceneResponse": {
+        "properties": {
+          "catalog_version": {
+            "type": "string",
+            "title": "Catalog Version"
+          },
+          "boundary_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Boundary Version"
+          },
+          "zoom": {
+            "type": "number",
+            "title": "Zoom"
+          },
+          "bbox": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Bbox"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "page_size": {
+            "type": "integer",
+            "title": "Page Size"
+          },
+          "total_pois_in_bbox": {
+            "type": "integer",
+            "title": "Total Pois In Bbox"
+          },
+          "assets": {
+            "items": {
+              "$ref": "#/components/schemas/LandmarkAssetView"
+            },
+            "type": "array",
+            "title": "Assets"
+          },
+          "footprints": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Footprints"
+          },
+          "pois": {
+            "items": {
+              "$ref": "#/components/schemas/CatalogPOIItem"
+            },
+            "type": "array",
+            "title": "Pois"
+          },
+          "h3_cells": {
+            "items": {
+              "$ref": "#/components/schemas/H3CellSummary"
+            },
+            "type": "array",
+            "title": "H3 Cells"
+          },
+          "evaluated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Evaluated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "catalog_version",
+          "zoom",
+          "bbox",
+          "page",
+          "page_size",
+          "total_pois_in_bbox",
+          "assets",
+          "footprints",
+          "pois",
+          "evaluated_at"
+        ],
+        "title": "DigitalTwinSceneResponse"
       },
       "DisruptionIn": {
         "properties": {
@@ -20946,6 +21680,186 @@
           "returned_count"
         ],
         "title": "ItinerarySuggestionsResponse"
+      },
+      "LandmarkAssetView": {
+        "properties": {
+          "glb_id": {
+            "type": "string",
+            "title": "Glb Id"
+          },
+          "display_name": {
+            "type": "string",
+            "title": "Display Name"
+          },
+          "poi_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poi Id"
+          },
+          "footprint_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Footprint Id"
+          },
+          "uri": {
+            "type": "string",
+            "title": "Uri"
+          },
+          "versioned_uri": {
+            "type": "string",
+            "title": "Versioned Uri"
+          },
+          "anchor_lat": {
+            "type": "number",
+            "title": "Anchor Lat"
+          },
+          "anchor_lon": {
+            "type": "number",
+            "title": "Anchor Lon"
+          },
+          "altitude_m": {
+            "type": "number",
+            "title": "Altitude M"
+          },
+          "heading_deg": {
+            "type": "number",
+            "title": "Heading Deg"
+          },
+          "pitch_deg": {
+            "type": "number",
+            "title": "Pitch Deg"
+          },
+          "roll_deg": {
+            "type": "number",
+            "title": "Roll Deg"
+          },
+          "scale_m": {
+            "type": "number",
+            "title": "Scale M"
+          },
+          "lod_min_zoom": {
+            "type": "number",
+            "title": "Lod Min Zoom"
+          },
+          "lod_mode": {
+            "type": "string",
+            "enum": [
+              "glb",
+              "extrusion"
+            ],
+            "title": "Lod Mode",
+            "default": "glb"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "file_size_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Size Bytes"
+          },
+          "glb_valid": {
+            "type": "boolean",
+            "title": "Glb Valid"
+          },
+          "validation_summary": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Validation Summary"
+          },
+          "license": {
+            "type": "string",
+            "title": "License"
+          },
+          "source_name": {
+            "type": "string",
+            "title": "Source Name"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "review_status": {
+            "type": "string",
+            "enum": [
+              "approved",
+              "draft",
+              "missing",
+              "invalid",
+              "archived"
+            ],
+            "title": "Review Status"
+          },
+          "fallback_to_extrusion": {
+            "type": "boolean",
+            "title": "Fallback To Extrusion",
+            "default": false
+          },
+          "description": {
+            "type": "string",
+            "title": "Description",
+            "default": ""
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "glb_id",
+          "display_name",
+          "uri",
+          "versioned_uri",
+          "anchor_lat",
+          "anchor_lon",
+          "altitude_m",
+          "heading_deg",
+          "pitch_deg",
+          "roll_deg",
+          "scale_m",
+          "lod_min_zoom",
+          "version",
+          "glb_valid",
+          "license",
+          "source_name",
+          "review_status"
+        ],
+        "title": "LandmarkAssetView"
       },
       "LandmarkStoryPayload": {
         "properties": {
@@ -30649,6 +31563,91 @@
           "year_start"
         ],
         "title": "TimelineEvent"
+      },
+      "TransformRollbackRequest": {
+        "properties": {
+          "target_version_number": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Target Version Number"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "target_version_number",
+          "reason"
+        ],
+        "title": "TransformRollbackRequest"
+      },
+      "TransformUpdateRequest": {
+        "properties": {
+          "anchor_lat": {
+            "type": "number",
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Anchor Lat"
+          },
+          "anchor_lon": {
+            "type": "number",
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Anchor Lon"
+          },
+          "altitude_m": {
+            "type": "number",
+            "maximum": 300.0,
+            "minimum": -50.0,
+            "title": "Altitude M",
+            "default": 0.0
+          },
+          "heading_deg": {
+            "type": "number",
+            "exclusiveMaximum": 360.0,
+            "minimum": 0.0,
+            "title": "Heading Deg",
+            "default": 0.0
+          },
+          "pitch_deg": {
+            "type": "number",
+            "maximum": 45.0,
+            "minimum": -45.0,
+            "title": "Pitch Deg",
+            "default": 0.0
+          },
+          "roll_deg": {
+            "type": "number",
+            "maximum": 45.0,
+            "minimum": -45.0,
+            "title": "Roll Deg",
+            "default": 0.0
+          },
+          "scale_m": {
+            "type": "number",
+            "maximum": 1500.0,
+            "exclusiveMinimum": 0.5,
+            "title": "Scale M"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 2,
+            "title": "Reason",
+            "default": "Hiệu chỉnh vị trí và tỷ lệ mô hình 3D"
+          }
+        },
+        "type": "object",
+        "required": [
+          "anchor_lat",
+          "anchor_lon",
+          "scale_m"
+        ],
+        "title": "TransformUpdateRequest"
       },
       "TripAnswers": {
         "properties": {
