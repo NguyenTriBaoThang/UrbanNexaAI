@@ -1,0 +1,2248 @@
+[
+  {
+    "file": "admin-admin-1440-light.webp",
+    "server": "preview",
+    "path": "/admin",
+    "expected": "/admin",
+    "role": "admin",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": {},
+    "lab": {
+      "lcp": 2880,
+      "cls": 0.2134053915895062,
+      "events": []
+    },
+    "bytes": 529611
+  },
+  {
+    "file": "admin-admin-390-dark.webp",
+    "server": "preview",
+    "path": "/admin",
+    "expected": "/admin",
+    "role": "admin",
+    "theme": "dark",
+    "width": 390,
+    "documentWidth": 390,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": {},
+    "lab": {
+      "lcp": 808,
+      "cls": 0.5103978877153335,
+      "events": []
+    },
+    "bytes": 529611
+  },
+  {
+    "file": "admin-admin-account-1440-light.webp",
+    "server": "preview",
+    "path": "/admin/account",
+    "expected": "/admin/account",
+    "role": "admin",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": null,
+    "lab": {
+      "lcp": 6416,
+      "cls": 0.0007906614368998629,
+      "events": []
+    },
+    "bytes": 518261
+  },
+  {
+    "file": "admin-admin-ai-tools-1440-light.webp",
+    "server": "preview",
+    "path": "/admin/ai-tools",
+    "expected": "/admin/ai-tools",
+    "role": "admin",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": null,
+    "lab": {
+      "lcp": 5444,
+      "cls": 0.1614561160408093,
+      "events": []
+    },
+    "bytes": 539653
+  },
+  {
+    "file": "admin-admin-audit-1440-light.webp",
+    "server": "preview",
+    "path": "/admin/audit",
+    "expected": "/admin/audit",
+    "role": "admin",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": {},
+    "lab": {
+      "lcp": 1000,
+      "cls": 3.0465534979423866e-05,
+      "events": []
+    },
+    "bytes": 1635118
+  },
+  {
+    "file": "admin-admin-audit-390-dark.webp",
+    "server": "preview",
+    "path": "/admin/audit",
+    "expected": "/admin/audit",
+    "role": "admin",
+    "theme": "dark",
+    "width": 390,
+    "documentWidth": 390,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": {},
+    "lab": {
+      "lcp": 3008,
+      "cls": 0.00012900135286200286,
+      "events": []
+    },
+    "bytes": 1635145
+  },
+  {
+    "file": "admin-admin-content-1440-light.webp",
+    "server": "preview",
+    "path": "/admin/content",
+    "expected": "/admin/content",
+    "role": "admin",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": {},
+    "lab": {
+      "lcp": 1172,
+      "cls": 3.379308127572016e-05,
+      "events": []
+    },
+    "bytes": 525769
+  },
+  {
+    "file": "admin-admin-content-390-dark.webp",
+    "server": "preview",
+    "path": "/admin/content",
+    "expected": "/admin/content",
+    "role": "admin",
+    "theme": "dark",
+    "width": 390,
+    "documentWidth": 390,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": {},
+    "lab": {
+      "lcp": 840,
+      "cls": 0.00012900135286200286,
+      "events": []
+    },
+    "bytes": 525769
+  },
+  {
+    "file": "admin-admin-digital-twin-1440-light.webp",
+    "server": "preview",
+    "path": "/admin/digital-twin",
+    "expected": "/admin/digital-twin",
+    "role": "admin",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": {},
+    "lab": {
+      "lcp": 3328,
+      "cls": 0,
+      "events": []
+    },
+    "bytes": 793791
+  },
+  {
+    "file": "admin-admin-digital-twin-390-dark.webp",
+    "server": "preview",
+    "path": "/admin/digital-twin",
+    "expected": "/admin/digital-twin",
+    "role": "admin",
+    "theme": "dark",
+    "width": 390,
+    "documentWidth": 390,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": {},
+    "lab": {
+      "lcp": 3404,
+      "cls": 0.0002658209695338241,
+      "events": []
+    },
+    "bytes": 793804
+  },
+  {
+    "file": "admin-admin-flood-risk-1440-light.webp",
+    "server": "preview",
+    "path": "/admin/flood-risk",
+    "expected": "/admin/flood-risk",
+    "role": "admin",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": null,
+    "lab": {
+      "lcp": 4540,
+      "cls": 5.316679526748971e-05,
+      "events": []
+    },
+    "bytes": 778652
+  },
+  {
+    "file": "admin-admin-geo-catalog-1440-light.webp",
+    "server": "preview",
+    "path": "/admin/geo-catalog",
+    "expected": "/admin/geo-catalog",
+    "role": "admin",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": null,
+    "lab": {
+      "lcp": 7072,
+      "cls": 0,
+      "events": []
+    },
+    "bytes": 1348659
+  },
+  {
+    "file": "admin-admin-imports-1440-light.webp",
+    "server": "preview",
+    "path": "/admin/imports",
+    "expected": "/admin/imports",
+    "role": "admin",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": null,
+    "lab": {
+      "lcp": 1796,
+      "cls": 3.9856610082304526e-05,
+      "events": []
+    },
+    "bytes": 2188562
+  },
+  {
+    "file": "admin-admin-integrations-1440-light.webp",
+    "server": "preview",
+    "path": "/admin/integrations",
+    "expected": "/admin/integrations",
+    "role": "admin",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": null,
+    "lab": {
+      "lcp": 1172,
+      "cls": 4.6068029835390946e-05,
+      "events": []
+    },
+    "bytes": 533871
+  },
+  {
+    "file": "admin-admin-landmark-stories-1440-light.webp",
+    "server": "preview",
+    "path": "/admin/landmark-stories",
+    "expected": "/admin/landmark-stories",
+    "role": "admin",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": null,
+    "lab": {
+      "lcp": 1108,
+      "cls": 7.217078189300413e-05,
+      "events": []
+    },
+    "bytes": 520753
+  },
+  {
+    "file": "admin-admin-meshy-1440-light.webp",
+    "server": "preview",
+    "path": "/admin/meshy",
+    "expected": "/admin/meshy",
+    "role": "admin",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": null,
+    "lab": {
+      "lcp": 1088,
+      "cls": 0.03163488026057742,
+      "events": []
+    },
+    "bytes": 580532
+  },
+  {
+    "file": "admin-admin-module-hub-1440-light.webp",
+    "server": "preview",
+    "path": "/admin/module-hub",
+    "expected": "/admin/module-hub",
+    "role": "admin",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": null,
+    "lab": {
+      "lcp": 5172,
+      "cls": 3.7151170267489714e-05,
+      "events": []
+    },
+    "bytes": 656686
+  },
+  {
+    "file": "admin-admin-operations-1440-light.webp",
+    "server": "preview",
+    "path": "/admin/operations",
+    "expected": "/admin/operations",
+    "role": "admin",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": null,
+    "lab": {
+      "lcp": 3372,
+      "cls": 0.001125539922518004,
+      "events": []
+    },
+    "bytes": 522269
+  },
+  {
+    "file": "admin-admin-partners-1440-light.webp",
+    "server": "preview",
+    "path": "/admin/partners",
+    "expected": "/admin/partners",
+    "role": "admin",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": {},
+    "lab": {
+      "lcp": 1712,
+      "cls": 0.0009699427726337449,
+      "events": []
+    },
+    "bytes": 523360
+  },
+  {
+    "file": "admin-admin-partners-390-dark.webp",
+    "server": "preview",
+    "path": "/admin/partners",
+    "expected": "/admin/partners",
+    "role": "admin",
+    "theme": "dark",
+    "width": 390,
+    "documentWidth": 390,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": {},
+    "lab": {
+      "lcp": 2928,
+      "cls": 0.0032361267932332714,
+      "events": []
+    },
+    "bytes": 523360
+  },
+  {
+    "file": "admin-admin-places-1440-light.webp",
+    "server": "preview",
+    "path": "/admin/places",
+    "expected": "/admin/places",
+    "role": "admin",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": {},
+    "lab": {
+      "lcp": 748,
+      "cls": 0.00034055828832304526,
+      "events": []
+    },
+    "bytes": 1135869
+  },
+  {
+    "file": "admin-admin-places-390-dark.webp",
+    "server": "preview",
+    "path": "/admin/places",
+    "expected": "/admin/places",
+    "role": "admin",
+    "theme": "dark",
+    "width": 390,
+    "documentWidth": 390,
+    "pageErrors": 0,
+    "httpStatuses": [
+      500
+    ],
+    "loadingAtCapture": false,
+    "axe": {},
+    "lab": {
+      "lcp": 1424,
+      "cls": 0.0013882493654679814,
+      "events": []
+    },
+    "bytes": 543418
+  },
+  {
+    "file": "admin-admin-places-sai-gon-buu-dien-trung-tam-sai-gon-1440-light.webp",
+    "server": "preview",
+    "path": "/admin/places/sai-gon-buu-dien-trung-tam-sai-gon",
+    "expected": "/admin/places/sai-gon-buu-dien-trung-tam-sai-gon",
+    "role": "admin",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": {},
+    "lab": {
+      "lcp": 2980,
+      "cls": 0,
+      "events": []
+    },
+    "bytes": 908492
+  },
+  {
+    "file": "admin-admin-places-sai-gon-buu-dien-trung-tam-sai-gon-390-dark.webp",
+    "server": "preview",
+    "path": "/admin/places/sai-gon-buu-dien-trung-tam-sai-gon",
+    "expected": "/admin/places/sai-gon-buu-dien-trung-tam-sai-gon",
+    "role": "admin",
+    "theme": "dark",
+    "width": 390,
+    "documentWidth": 390,
+    "pageErrors": 0,
+    "httpStatuses": [
+      500
+    ],
+    "loadingAtCapture": false,
+    "axe": {},
+    "lab": {
+      "lcp": 1704,
+      "cls": 0.00018718478574501573,
+      "events": []
+    },
+    "bytes": 528472
+  },
+  {
+    "file": "admin-admin-rbac-1440-light.webp",
+    "server": "preview",
+    "path": "/admin/rbac",
+    "expected": "/admin/rbac",
+    "role": "admin",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": null,
+    "lab": {
+      "lcp": 1480,
+      "cls": 4.555041152263375e-05,
+      "events": []
+    },
+    "bytes": 530744
+  },
+  {
+    "file": "admin-admin-reviews-1440-light.webp",
+    "server": "preview",
+    "path": "/admin/reviews",
+    "expected": "/admin/reviews",
+    "role": "admin",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": null,
+    "lab": {
+      "lcp": 2812,
+      "cls": 4.887795781893004e-05,
+      "events": []
+    },
+    "bytes": 520704
+  },
+  {
+    "file": "admin-admin-site-settings-1440-light.webp",
+    "server": "preview",
+    "path": "/admin/site-settings",
+    "expected": "/admin/site-settings",
+    "role": "admin",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": null,
+    "lab": {
+      "lcp": 2096,
+      "cls": 0,
+      "events": []
+    },
+    "bytes": 517041
+  },
+  {
+    "file": "admin-admin-users-1440-light.webp",
+    "server": "preview",
+    "path": "/admin/users",
+    "expected": "/admin/users",
+    "role": "admin",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": {},
+    "lab": {
+      "lcp": 2704,
+      "cls": 2.8025334362139918e-05,
+      "events": []
+    },
+    "bytes": 529384
+  },
+  {
+    "file": "admin-admin-users-390-dark.webp",
+    "server": "preview",
+    "path": "/admin/users",
+    "expected": "/admin/users",
+    "role": "admin",
+    "theme": "dark",
+    "width": 390,
+    "documentWidth": 390,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": {},
+    "lab": {
+      "lcp": 2824,
+      "cls": 0.00012900135286200286,
+      "events": []
+    },
+    "bytes": 529384
+  },
+  {
+    "file": "guest-about-1440-light.webp",
+    "server": "preview",
+    "path": "/about",
+    "expected": "/about",
+    "role": "guest",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": null,
+    "lab": {
+      "lcp": 788,
+      "cls": 0.02863601680384088,
+      "events": []
+    },
+    "bytes": 709780
+  },
+  {
+    "file": "guest-collaborate-qa-invalid-1440-light.webp",
+    "server": "preview",
+    "path": "/collaborate/qa-invalid",
+    "expected": "/collaborate/qa-invalid",
+    "role": "guest",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [
+      404
+    ],
+    "loadingAtCapture": false,
+    "axe": null,
+    "lab": {
+      "lcp": 636,
+      "cls": 0,
+      "events": []
+    },
+    "bytes": 624153
+  },
+  {
+    "file": "guest-experiences-exp-sai-gon-dinh-doc-lap-1440-light.webp",
+    "server": "preview",
+    "path": "/experiences/exp-sai-gon-dinh-doc-lap",
+    "expected": "/experiences/exp-sai-gon-dinh-doc-lap",
+    "role": "guest",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": {},
+    "lab": {
+      "lcp": 2360,
+      "cls": 0.0882427115483539,
+      "events": []
+    },
+    "bytes": 1007281
+  },
+  {
+    "file": "guest-experiences-exp-sai-gon-dinh-doc-lap-390-dark.webp",
+    "server": "preview",
+    "path": "/experiences/exp-sai-gon-dinh-doc-lap",
+    "expected": "/experiences/exp-sai-gon-dinh-doc-lap",
+    "role": "guest",
+    "theme": "dark",
+    "width": 390,
+    "documentWidth": 390,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": {},
+    "lab": {
+      "lcp": 5388,
+      "cls": 0.13320617456608275,
+      "events": []
+    },
+    "bytes": 1007281
+  },
+  {
+    "file": "guest-explore-1440-light.webp",
+    "server": "preview",
+    "path": "/explore",
+    "expected": "/explore",
+    "role": "guest",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": {},
+    "lab": {
+      "lcp": 3604,
+      "cls": 0.16525937129100496,
+      "events": []
+    },
+    "bytes": 1146904
+  },
+  {
+    "file": "guest-explore-390-dark.webp",
+    "server": "preview",
+    "path": "/explore",
+    "expected": "/explore",
+    "role": "guest",
+    "theme": "dark",
+    "width": 390,
+    "documentWidth": 390,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": {},
+    "lab": {
+      "lcp": 1340,
+      "cls": 0.014889141014698338,
+      "events": []
+    },
+    "bytes": 1148172
+  },
+  {
+    "file": "guest-forgot-password-1440-light.webp",
+    "server": "preview",
+    "path": "/forgot-password",
+    "expected": "/forgot-password",
+    "role": "guest",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": null,
+    "lab": {
+      "lcp": 1052,
+      "cls": 0,
+      "events": []
+    },
+    "bytes": 878419
+  },
+  {
+    "file": "guest-guides-1440-light.webp",
+    "server": "preview",
+    "path": "/guides",
+    "expected": "/guides",
+    "role": "guest",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": {},
+    "lab": {
+      "lcp": 1388,
+      "cls": 0.03620956011485661,
+      "events": []
+    },
+    "bytes": 3059138
+  },
+  {
+    "file": "guest-guides-390-dark.webp",
+    "server": "preview",
+    "path": "/guides",
+    "expected": "/guides",
+    "role": "guest",
+    "theme": "dark",
+    "width": 390,
+    "documentWidth": 390,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": {},
+    "lab": {
+      "lcp": 776,
+      "cls": 0.0009630286830933718,
+      "events": []
+    },
+    "bytes": 1480243
+  },
+  {
+    "file": "guest-guides-mot-ngay-dao-buoc-kien-truc-sai-gon-1440-light.webp",
+    "server": "preview",
+    "path": "/guides/mot-ngay-dao-buoc-kien-truc-sai-gon",
+    "expected": "/guides/mot-ngay-dao-buoc-kien-truc-sai-gon",
+    "role": "guest",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": null,
+    "lab": {
+      "lcp": 1148,
+      "cls": 0.05660416666666667,
+      "events": []
+    },
+    "bytes": 1019122
+  },
+  {
+    "file": "guest-home-1440-light.webp",
+    "server": "preview",
+    "path": "/",
+    "expected": "/",
+    "role": "guest",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": {},
+    "lab": {
+      "lcp": 1704,
+      "cls": 0.0023885266883546595,
+      "events": []
+    },
+    "bytes": 1393482
+  },
+  {
+    "file": "guest-home-390-dark.webp",
+    "server": "preview",
+    "path": "/",
+    "expected": "/",
+    "role": "guest",
+    "theme": "dark",
+    "width": 390,
+    "documentWidth": 390,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": {},
+    "lab": {
+      "lcp": 1028,
+      "cls": 0.004075907134576077,
+      "events": []
+    },
+    "bytes": 1065069
+  },
+  {
+    "file": "guest-login-1440-light.webp",
+    "server": "preview",
+    "path": "/login",
+    "expected": "/login",
+    "role": "guest",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": {},
+    "lab": {
+      "lcp": 844,
+      "cls": 0,
+      "events": []
+    },
+    "bytes": 880993
+  },
+  {
+    "file": "guest-login-390-dark.webp",
+    "server": "preview",
+    "path": "/login",
+    "expected": "/login",
+    "role": "guest",
+    "theme": "dark",
+    "width": 390,
+    "documentWidth": 390,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": {},
+    "lab": {
+      "lcp": 1100,
+      "cls": 0.00021619011253116508,
+      "events": []
+    },
+    "bytes": 685347
+  },
+  {
+    "file": "guest-m1-m5-1440-light.webp",
+    "server": "preview",
+    "path": "/m1-m5",
+    "expected": "/m1-m5",
+    "role": "guest",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": null,
+    "lab": {
+      "lcp": 928,
+      "cls": 0.0036072530864197532,
+      "events": []
+    },
+    "bytes": 636256
+  },
+  {
+    "file": "guest-map-3d-1440-light.webp",
+    "server": "dev",
+    "path": "/map-3d",
+    "expected": "/map-3d",
+    "role": "guest",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": true,
+    "axe": {},
+    "lab": {
+      "lcp": 2900,
+      "cls": 0.0369162267446845,
+      "events": []
+    },
+    "bytes": 8994856
+  },
+  {
+    "file": "guest-map-3d-390-dark.webp",
+    "server": "dev",
+    "path": "/map-3d",
+    "expected": "/map-3d",
+    "role": "guest",
+    "theme": "dark",
+    "width": 390,
+    "documentWidth": 390,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": {},
+    "lab": {
+      "lcp": 4132,
+      "cls": 0.1684287242958379,
+      "events": []
+    },
+    "bytes": 199828094
+  },
+  {
+    "file": "guest-modules-1440-light.webp",
+    "server": "preview",
+    "path": "/modules",
+    "expected": "/modules",
+    "role": "guest",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": null,
+    "lab": {
+      "lcp": 1020,
+      "cls": 0,
+      "events": []
+    },
+    "bytes": 636256
+  },
+  {
+    "file": "guest-places-1440-light.webp",
+    "server": "preview",
+    "path": "/places",
+    "expected": "/places",
+    "role": "guest",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": {},
+    "lab": {
+      "lcp": 3096,
+      "cls": 0.0014684562274948562,
+      "events": []
+    },
+    "bytes": 5548507
+  },
+  {
+    "file": "guest-places-390-dark.webp",
+    "server": "preview",
+    "path": "/places",
+    "expected": "/places",
+    "role": "guest",
+    "theme": "dark",
+    "width": 390,
+    "documentWidth": 390,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": {},
+    "lab": {
+      "lcp": 752,
+      "cls": 0.010388454594892989,
+      "events": []
+    },
+    "bytes": 3487003
+  },
+  {
+    "file": "guest-places-sai-gon-buu-dien-trung-tam-sai-gon-1440-light.webp",
+    "server": "preview",
+    "path": "/places/sai-gon-buu-dien-trung-tam-sai-gon",
+    "expected": "/places/sai-gon-buu-dien-trung-tam-sai-gon",
+    "role": "guest",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": {},
+    "lab": {
+      "lcp": 3388,
+      "cls": 0,
+      "events": []
+    },
+    "bytes": 1097955
+  },
+  {
+    "file": "guest-places-sai-gon-buu-dien-trung-tam-sai-gon-390-dark.webp",
+    "server": "preview",
+    "path": "/places/sai-gon-buu-dien-trung-tam-sai-gon",
+    "expected": "/places/sai-gon-buu-dien-trung-tam-sai-gon",
+    "role": "guest",
+    "theme": "dark",
+    "width": 390,
+    "documentWidth": 390,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": {},
+    "lab": {
+      "lcp": 1844,
+      "cls": 0.008293838862559242,
+      "events": []
+    },
+    "bytes": 1098161
+  },
+  {
+    "file": "guest-provider-1440-light.webp",
+    "server": "preview",
+    "path": "/provider",
+    "expected": "/provider",
+    "role": "guest",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": null,
+    "lab": {
+      "lcp": 932,
+      "cls": 0,
+      "events": []
+    },
+    "bytes": 622949
+  },
+  {
+    "file": "guest-q-qa-invalid-1440-light.webp",
+    "server": "preview",
+    "path": "/q/qa-invalid",
+    "expected": "/q/qa-invalid",
+    "role": "guest",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [
+      404
+    ],
+    "loadingAtCapture": false,
+    "axe": null,
+    "lab": {
+      "lcp": 940,
+      "cls": 0,
+      "events": []
+    },
+    "bytes": 618879
+  },
+  {
+    "file": "guest-q-result-1440-light.webp",
+    "server": "preview",
+    "path": "/q/result",
+    "expected": "/q/result",
+    "role": "guest",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": null,
+    "lab": {
+      "lcp": 596,
+      "cls": 0,
+      "events": []
+    },
+    "bytes": 618371
+  },
+  {
+    "file": "guest-register-1440-light.webp",
+    "server": "preview",
+    "path": "/register",
+    "expected": "/register",
+    "role": "guest",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": null,
+    "lab": {
+      "lcp": 960,
+      "cls": 0,
+      "events": []
+    },
+    "bytes": 880993
+  },
+  {
+    "file": "guest-reset-password-1440-light.webp",
+    "server": "preview",
+    "path": "/reset-password",
+    "expected": "/reset-password",
+    "role": "guest",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": null,
+    "lab": {
+      "lcp": 1072,
+      "cls": 0,
+      "events": []
+    },
+    "bytes": 878419
+  },
+  {
+    "file": "guest-shared-qa-invalid-1440-light.webp",
+    "server": "preview",
+    "path": "/shared/qa-invalid",
+    "expected": "/shared/qa-invalid",
+    "role": "guest",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [
+      404
+    ],
+    "loadingAtCapture": false,
+    "axe": null,
+    "lab": {
+      "lcp": 1000,
+      "cls": 0.07476466049382716,
+      "events": []
+    },
+    "bytes": 1046850
+  },
+  {
+    "file": "guest-verify-email-1440-light.webp",
+    "server": "preview",
+    "path": "/verify-email",
+    "expected": "/verify-email",
+    "role": "guest",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": null,
+    "lab": {
+      "lcp": 676,
+      "cls": 0,
+      "events": []
+    },
+    "bytes": 866187
+  },
+  {
+    "file": "operator-operator-1440-light.webp",
+    "server": "preview",
+    "path": "/operator",
+    "expected": "/operator",
+    "role": "operator",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": {},
+    "lab": {
+      "lcp": 3212,
+      "cls": 2.3652906378600825e-05,
+      "events": []
+    },
+    "bytes": 504308
+  },
+  {
+    "file": "operator-operator-390-dark.webp",
+    "server": "preview",
+    "path": "/operator",
+    "expected": "/operator",
+    "role": "operator",
+    "theme": "dark",
+    "width": 390,
+    "documentWidth": 390,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": {},
+    "lab": {
+      "lcp": 2680,
+      "cls": 9.372197735554354e-05,
+      "events": []
+    },
+    "bytes": 492076
+  },
+  {
+    "file": "operator-operator-account-1440-light.webp",
+    "server": "preview",
+    "path": "/operator/account",
+    "expected": "/operator/account",
+    "role": "operator",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": null,
+    "lab": {
+      "lcp": 1260,
+      "cls": 0.0007906614368998629,
+      "events": []
+    },
+    "bytes": 511985
+  },
+  {
+    "file": "operator-operator-margin-1440-light.webp",
+    "server": "preview",
+    "path": "/operator/margin",
+    "expected": "/operator/margin",
+    "role": "operator",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": null,
+    "lab": {
+      "lcp": 3124,
+      "cls": 2.477173353909465e-05,
+      "events": []
+    },
+    "bytes": 509751
+  },
+  {
+    "file": "operator-operator-module-hub-1440-light.webp",
+    "server": "preview",
+    "path": "/operator/module-hub",
+    "expected": "/operator/module-hub",
+    "role": "operator",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": null,
+    "lab": {
+      "lcp": 2544,
+      "cls": 3.715599279835391e-05,
+      "events": []
+    },
+    "bytes": 646196
+  },
+  {
+    "file": "operator-operator-quotes-1440-light.webp",
+    "server": "preview",
+    "path": "/operator/quotes",
+    "expected": "/operator/quotes",
+    "role": "operator",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": {},
+    "lab": {
+      "lcp": 1336,
+      "cls": 3.534593621399177e-05,
+      "events": []
+    },
+    "bytes": 507434
+  },
+  {
+    "file": "operator-operator-quotes-390-dark.webp",
+    "server": "preview",
+    "path": "/operator/quotes",
+    "expected": "/operator/quotes",
+    "role": "operator",
+    "theme": "dark",
+    "width": 390,
+    "documentWidth": 390,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": {},
+    "lab": {
+      "lcp": 948,
+      "cls": 0.00012900135286200286,
+      "events": []
+    },
+    "bytes": 495202
+  },
+  {
+    "file": "operator-operator-quotes-new-1440-light.webp",
+    "server": "preview",
+    "path": "/operator/quotes/new",
+    "expected": "/operator/quotes/new",
+    "role": "operator",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": {},
+    "lab": {
+      "lcp": 5576,
+      "cls": 3.534593621399177e-05,
+      "events": []
+    },
+    "bytes": 506299
+  },
+  {
+    "file": "operator-operator-quotes-new-390-dark.webp",
+    "server": "preview",
+    "path": "/operator/quotes/new",
+    "expected": "/operator/quotes/new",
+    "role": "operator",
+    "theme": "dark",
+    "width": 390,
+    "documentWidth": 390,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": {},
+    "lab": {
+      "lcp": 664,
+      "cls": 0.00012900135286200286,
+      "events": []
+    },
+    "bytes": 506299
+  },
+  {
+    "file": "operator-operator-quotes-qa-invalid-1440-light.webp",
+    "server": "preview",
+    "path": "/operator/quotes/qa-invalid",
+    "expected": "/operator/quotes/qa-invalid",
+    "role": "operator",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [
+      404
+    ],
+    "loadingAtCapture": false,
+    "axe": null,
+    "lab": {
+      "lcp": 4140,
+      "cls": 0,
+      "events": []
+    },
+    "bytes": 516763
+  },
+  {
+    "file": "operator-operator-rate-cards-1440-light.webp",
+    "server": "preview",
+    "path": "/operator/rate-cards",
+    "expected": "/operator/rate-cards",
+    "role": "operator",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": null,
+    "lab": {
+      "lcp": 2164,
+      "cls": 4.288837448559671e-05,
+      "events": []
+    },
+    "bytes": 510022
+  },
+  {
+    "file": "operator-operator-reconcile-1440-light.webp",
+    "server": "preview",
+    "path": "/operator/reconcile",
+    "expected": "/operator/reconcile",
+    "role": "operator",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": null,
+    "lab": {
+      "lcp": 1112,
+      "cls": 4.821244855967078e-05,
+      "events": []
+    },
+    "bytes": 507042
+  },
+  {
+    "file": "operator-operator-roi-1440-light.webp",
+    "server": "preview",
+    "path": "/operator/roi",
+    "expected": "/operator/roi",
+    "role": "operator",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": null,
+    "lab": {
+      "lcp": 2072,
+      "cls": 3.2230581275720165e-05,
+      "events": []
+    },
+    "bytes": 510893
+  },
+  {
+    "file": "operator-operator-settings-1440-light.webp",
+    "server": "preview",
+    "path": "/operator/settings",
+    "expected": "/operator/settings",
+    "role": "operator",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": null,
+    "lab": {
+      "lcp": 1472,
+      "cls": 1.8708204732510287e-05,
+      "events": []
+    },
+    "bytes": 504355
+  },
+  {
+    "file": "provider-partner-1440-light.webp",
+    "server": "preview",
+    "path": "/partner",
+    "expected": "/partner",
+    "role": "provider",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": {},
+    "lab": {
+      "lcp": 8976,
+      "cls": 0,
+      "events": []
+    },
+    "bytes": 6043295
+  },
+  {
+    "file": "provider-partner-390-dark.webp",
+    "server": "preview",
+    "path": "/partner",
+    "expected": "/partner",
+    "role": "provider",
+    "theme": "dark",
+    "width": 390,
+    "documentWidth": 390,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": {},
+    "lab": {
+      "lcp": 13732,
+      "cls": 0.0002658209695338241,
+      "events": []
+    },
+    "bytes": 6043295
+  },
+  {
+    "file": "provider-partner-account-1440-light.webp",
+    "server": "preview",
+    "path": "/partner/account",
+    "expected": "/partner/account",
+    "role": "provider",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": null,
+    "lab": {
+      "lcp": 800,
+      "cls": 0.0007906614368998629,
+      "events": []
+    },
+    "bytes": 515673
+  },
+  {
+    "file": "provider-partner-activity-1440-light.webp",
+    "server": "preview",
+    "path": "/partner/activity",
+    "expected": "/partner/activity",
+    "role": "provider",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": {},
+    "lab": {
+      "lcp": 3108,
+      "cls": 2.5659079218106995e-05,
+      "events": []
+    },
+    "bytes": 514685
+  },
+  {
+    "file": "provider-partner-activity-390-dark.webp",
+    "server": "preview",
+    "path": "/partner/activity",
+    "expected": "/partner/activity",
+    "role": "provider",
+    "theme": "dark",
+    "width": 390,
+    "documentWidth": 390,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": {},
+    "lab": {
+      "lcp": 712,
+      "cls": 0.00012365599293678178,
+      "events": []
+    },
+    "bytes": 514804
+  },
+  {
+    "file": "provider-partner-analytics-1440-light.webp",
+    "server": "preview",
+    "path": "/partner/analytics",
+    "expected": "/partner/analytics",
+    "role": "provider",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": null,
+    "lab": {
+      "lcp": 2744,
+      "cls": 2.543724279835391e-05,
+      "events": []
+    },
+    "bytes": 515606
+  },
+  {
+    "file": "provider-partner-bookings-1440-light.webp",
+    "server": "preview",
+    "path": "/partner/bookings",
+    "expected": "/partner/bookings",
+    "role": "provider",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": {},
+    "lab": {
+      "lcp": 4024,
+      "cls": 0,
+      "events": []
+    },
+    "bytes": 511428
+  },
+  {
+    "file": "provider-partner-bookings-390-dark.webp",
+    "server": "preview",
+    "path": "/partner/bookings",
+    "expected": "/partner/bookings",
+    "role": "provider",
+    "theme": "dark",
+    "width": 390,
+    "documentWidth": 390,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": {},
+    "lab": {
+      "lcp": 2948,
+      "cls": 0.00012900135286200286,
+      "events": []
+    },
+    "bytes": 511428
+  },
+  {
+    "file": "provider-partner-calendar-1440-light.webp",
+    "server": "preview",
+    "path": "/partner/calendar",
+    "expected": "/partner/calendar",
+    "role": "provider",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": null,
+    "lab": {
+      "lcp": 980,
+      "cls": 0.008597617669753085,
+      "events": []
+    },
+    "bytes": 6040253
+  },
+  {
+    "file": "provider-partner-evidence-1440-light.webp",
+    "server": "preview",
+    "path": "/partner/evidence",
+    "expected": "/partner/evidence",
+    "role": "provider",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": null,
+    "lab": {
+      "lcp": 2876,
+      "cls": 4.6289866255144036e-05,
+      "events": []
+    },
+    "bytes": 6135352
+  },
+  {
+    "file": "provider-partner-experiences-1440-light.webp",
+    "server": "preview",
+    "path": "/partner/experiences",
+    "expected": "/partner/experiences",
+    "role": "provider",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": {},
+    "lab": {
+      "lcp": 9792,
+      "cls": 0,
+      "events": [
+        232,
+        232,
+        232,
+        168,
+        168,
+        168,
+        64,
+        64,
+        64,
+        88,
+        88,
+        88,
+        144,
+        40
+      ]
+    },
+    "bytes": 6147066
+  },
+  {
+    "file": "provider-partner-experiences-390-dark.webp",
+    "server": "preview",
+    "path": "/partner/experiences",
+    "expected": "/partner/experiences",
+    "role": "provider",
+    "theme": "dark",
+    "width": 390,
+    "documentWidth": 390,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": {},
+    "lab": {
+      "lcp": 5144,
+      "cls": 0.00012932531406959204,
+      "events": []
+    },
+    "bytes": 6147166
+  },
+  {
+    "file": "provider-partner-module-hub-1440-light.webp",
+    "server": "preview",
+    "path": "/partner/module-hub",
+    "expected": "/partner/module-hub",
+    "role": "provider",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": null,
+    "lab": {
+      "lcp": 1480,
+      "cls": 3.715599279835391e-05,
+      "events": []
+    },
+    "bytes": 647308
+  },
+  {
+    "file": "provider-partner-places-1440-light.webp",
+    "server": "preview",
+    "path": "/partner/places",
+    "expected": "/partner/places",
+    "role": "provider",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": {},
+    "lab": {
+      "lcp": 1760,
+      "cls": 4.510673868312757e-05,
+      "events": []
+    },
+    "bytes": 609013
+  },
+  {
+    "file": "provider-partner-places-390-dark.webp",
+    "server": "preview",
+    "path": "/partner/places",
+    "expected": "/partner/places",
+    "role": "provider",
+    "theme": "dark",
+    "width": 390,
+    "documentWidth": 390,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": {},
+    "lab": {
+      "lcp": 3252,
+      "cls": 0.00012900135286200286,
+      "events": []
+    },
+    "bytes": 609013
+  },
+  {
+    "file": "provider-partner-profile-1440-light.webp",
+    "server": "preview",
+    "path": "/partner/profile",
+    "expected": "/partner/profile",
+    "role": "provider",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": null,
+    "lab": {
+      "lcp": 4728,
+      "cls": 2.3884387860082305e-05,
+      "events": []
+    },
+    "bytes": 513652
+  },
+  {
+    "file": "provider-partner-reviews-1440-light.webp",
+    "server": "preview",
+    "path": "/partner/reviews",
+    "expected": "/partner/reviews",
+    "role": "provider",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": null,
+    "lab": {
+      "lcp": 768,
+      "cls": 2.4328060699588478e-05,
+      "events": []
+    },
+    "bytes": 508220
+  },
+  {
+    "file": "provider-partner-slot-assistant-1440-light.webp",
+    "server": "preview",
+    "path": "/partner/slot-assistant",
+    "expected": "/partner/slot-assistant",
+    "role": "provider",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": null,
+    "lab": {
+      "lcp": 752,
+      "cls": 6.204025205761317e-05,
+      "events": []
+    },
+    "bytes": 6043009
+  },
+  {
+    "file": "public-forgot-password-1440-light.webp",
+    "server": "preview",
+    "path": "/forgot-password",
+    "expected": "/forgot-password",
+    "role": "public",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [
+      401
+    ],
+    "loadingAtCapture": false,
+    "axe": null,
+    "lab": {
+      "lcp": 572,
+      "cls": 0.006509375,
+      "events": []
+    },
+    "bytes": 629734
+  },
+  {
+    "file": "public-login-1440-light.webp",
+    "server": "preview",
+    "path": "/login",
+    "expected": "/login",
+    "role": "public",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [
+      401
+    ],
+    "loadingAtCapture": false,
+    "axe": null,
+    "lab": {
+      "lcp": 864,
+      "cls": 0.0010856867283950617,
+      "events": []
+    },
+    "bytes": 631132
+  },
+  {
+    "file": "public-register-1440-light.webp",
+    "server": "preview",
+    "path": "/register",
+    "expected": "/register",
+    "role": "public",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [
+      401
+    ],
+    "loadingAtCapture": false,
+    "axe": null,
+    "lab": {
+      "lcp": 668,
+      "cls": 0.0012281057098765431,
+      "events": []
+    },
+    "bytes": 634919
+  },
+  {
+    "file": "public-reset-password-1440-light.webp",
+    "server": "preview",
+    "path": "/reset-password",
+    "expected": "/reset-password",
+    "role": "public",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [
+      401
+    ],
+    "loadingAtCapture": false,
+    "axe": null,
+    "lab": {
+      "lcp": 500,
+      "cls": 0.0010856867283950617,
+      "events": []
+    },
+    "bytes": 629734
+  },
+  {
+    "file": "public-verify-email-1440-light.webp",
+    "server": "preview",
+    "path": "/verify-email",
+    "expected": "/verify-email",
+    "role": "public",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [
+      401,
+      422
+    ],
+    "loadingAtCapture": false,
+    "axe": null,
+    "lab": {
+      "lcp": 512,
+      "cls": 0.006509375,
+      "events": []
+    },
+    "bytes": 630251
+  },
+  {
+    "file": "traveler-chat-1440-light.webp",
+    "server": "preview",
+    "path": "/chat",
+    "expected": "/chat",
+    "role": "traveler",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": {},
+    "lab": {
+      "lcp": 2360,
+      "cls": 0.003977752057613169,
+      "events": []
+    },
+    "bytes": 1179386
+  },
+  {
+    "file": "traveler-chat-390-dark.webp",
+    "server": "dev",
+    "path": "/chat",
+    "expected": "/chat",
+    "role": "traveler",
+    "theme": "dark",
+    "width": 390,
+    "documentWidth": 390,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": {},
+    "lab": {
+      "lcp": 5152,
+      "cls": 0.008473931597534784,
+      "events": []
+    },
+    "bytes": 8547391
+  },
+  {
+    "file": "traveler-chat-mode-workspace-1440-light.webp",
+    "server": "preview",
+    "path": "/chat",
+    "expected": "/chat?mode=workspace",
+    "role": "traveler",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": {
+      "target-size": 1
+    },
+    "lab": {
+      "lcp": 4120,
+      "cls": 0.00824311610510974,
+      "events": []
+    },
+    "bytes": 1047563
+  },
+  {
+    "file": "traveler-chat-mode-workspace-390-dark.webp",
+    "server": "dev",
+    "path": "/chat",
+    "expected": "/chat?mode=workspace",
+    "role": "traveler",
+    "theme": "dark",
+    "width": 390,
+    "documentWidth": 390,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": {},
+    "lab": {
+      "lcp": 2624,
+      "cls": 0.008061205019066197,
+      "events": []
+    },
+    "bytes": 8476587
+  },
+  {
+    "file": "traveler-compare-1440-light.webp",
+    "server": "preview",
+    "path": "/compare",
+    "expected": "/compare",
+    "role": "traveler",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": null,
+    "lab": {
+      "lcp": 664,
+      "cls": 0.0017101691100823045,
+      "events": []
+    },
+    "bytes": 710717
+  },
+  {
+    "file": "traveler-directions-1440-light.webp",
+    "server": "preview",
+    "path": "/directions",
+    "expected": "/directions",
+    "role": "traveler",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": null,
+    "lab": {
+      "lcp": 1484,
+      "cls": 0.022022685185185187,
+      "events": [
+        224,
+        224,
+        224
+      ]
+    },
+    "bytes": 2697949
+  },
+  {
+    "file": "traveler-directions-390-dark.webp",
+    "server": "preview",
+    "path": "/directions",
+    "expected": "/directions",
+    "role": "traveler",
+    "theme": "dark",
+    "width": 390,
+    "documentWidth": 390,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": {},
+    "lab": {
+      "lcp": 3044,
+      "cls": 0.012776870746389345,
+      "events": []
+    },
+    "bytes": 2692594
+  },
+  {
+    "file": "traveler-history-1440-light.webp",
+    "server": "preview",
+    "path": "/history",
+    "expected": "/history",
+    "role": "traveler",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": {},
+    "lab": {
+      "lcp": 3304,
+      "cls": 0.00362434627914952,
+      "events": []
+    },
+    "bytes": 713008
+  },
+  {
+    "file": "traveler-history-390-dark.webp",
+    "server": "preview",
+    "path": "/history",
+    "expected": "/history",
+    "role": "traveler",
+    "theme": "dark",
+    "width": 390,
+    "documentWidth": 390,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": {},
+    "lab": {
+      "lcp": 2736,
+      "cls": 0.003998408414582804,
+      "events": []
+    },
+    "bytes": 712756
+  },
+  {
+    "file": "traveler-itinerary-qa-invalid-1440-light.webp",
+    "server": "preview",
+    "path": "/itinerary/qa-invalid",
+    "expected": "/itinerary/qa-invalid",
+    "role": "traveler",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [
+      404
+    ],
+    "loadingAtCapture": false,
+    "axe": null,
+    "lab": {
+      "lcp": 1056,
+      "cls": 0.0037075135030864197,
+      "events": []
+    },
+    "bytes": 1085158
+  },
+  {
+    "file": "traveler-planner-1440-light.webp",
+    "server": "preview",
+    "path": "/planner",
+    "expected": "/planner",
+    "role": "traveler",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": {},
+    "lab": {
+      "lcp": 1400,
+      "cls": 0.0033641692654749655,
+      "events": []
+    },
+    "bytes": 1351978
+  },
+  {
+    "file": "traveler-planner-390-dark.webp",
+    "server": "preview",
+    "path": "/planner",
+    "expected": "/planner",
+    "role": "traveler",
+    "theme": "dark",
+    "width": 390,
+    "documentWidth": 390,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": {},
+    "lab": {
+      "lcp": 1308,
+      "cls": 0.011451985493449073,
+      "events": []
+    },
+    "bytes": 1351978
+  },
+  {
+    "file": "traveler-profile-1440-light.webp",
+    "server": "preview",
+    "path": "/profile",
+    "expected": "/profile",
+    "role": "traveler",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": {},
+    "lab": {
+      "lcp": 820,
+      "cls": 0,
+      "events": []
+    },
+    "bytes": 646158
+  },
+  {
+    "file": "traveler-profile-390-dark.webp",
+    "server": "preview",
+    "path": "/profile",
+    "expected": "/profile",
+    "role": "traveler",
+    "theme": "dark",
+    "width": 390,
+    "documentWidth": 390,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": {},
+    "lab": {
+      "lcp": 1124,
+      "cls": 0.010969240099313549,
+      "events": []
+    },
+    "bytes": 646158
+  },
+  {
+    "file": "traveler-routing-1440-light.webp",
+    "server": "preview",
+    "path": "/routing",
+    "expected": "/routing",
+    "role": "traveler",
+    "theme": "light",
+    "width": 1440,
+    "documentWidth": 1440,
+    "pageErrors": 0,
+    "httpStatuses": [],
+    "loadingAtCapture": false,
+    "axe": null,
+    "lab": {
+      "lcp": 1108,
+      "cls": 0.0038038628472222224,
+      "events": []
+    },
+    "bytes": 2691800
+  }
+]
