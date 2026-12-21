@@ -22,7 +22,9 @@ def attach_postgres_timezone_listener(target_engine: Engine, timezone_name: str 
             dbapi_connection.commit()
 
 
-connect_args = {"check_same_thread": False} if settings.database_url.startswith("sqlite") else {}
+# A local file can briefly be busy while concurrent map and analytics requests
+# finish. Let SQLite wait for its writer without replaying a streamed trip.
+connect_args = {"check_same_thread": False, "timeout": 25.0} if settings.database_url.startswith("sqlite") else {}
 engine = create_engine(settings.database_url, pool_pre_ping=True, connect_args=connect_args)
 attach_postgres_timezone_listener(engine)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
