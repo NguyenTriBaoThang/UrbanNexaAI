@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
-import { CircleMarker, MapContainer, Popup, TileLayer, useMap } from 'react-leaflet'
+import { CircleMarker, MapContainer, Popup, useMap } from 'react-leaflet'
+import { GoongTileLayer } from '../../components/GoongTileLayer'
 import 'leaflet/dist/leaflet.css'
 import { AlertTriangle, Download, MapPinned, RefreshCw, Upload } from 'lucide-react'
 import { Alert, Badge, Button, Card, CardHeader, EmptyState, PageHeader } from '../../components/ui'
@@ -213,7 +214,7 @@ export function AdminFloodRiskPage() {
             <>
             <div className="h-[420px] w-full overflow-hidden border-b border-slate-200">
               <MapContainer center={center} zoom={12} scrollWheelZoom style={{ height: '100%', width: '100%' }}>
-                <TileLayer attribution="&copy; OpenStreetMap contributors" url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+                <GoongTileLayer styleKey="streets" />
                 <FitRiskBounds positions={positions} />
                 {mapped.map((row, index) => {
                   const color = riskColor(row.prediction.risk_state)

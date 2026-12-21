@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { CircleMarker, MapContainer, Polygon, Popup, TileLayer, useMapEvents } from 'react-leaflet'
+import { CircleMarker, MapContainer, Polygon, Popup, useMapEvents } from 'react-leaflet'
+import { GoongTileLayer } from '../../components/GoongTileLayer'
 import 'leaflet/dist/leaflet.css'
 import {
   Activity,
@@ -754,10 +755,7 @@ export function AdminGeoCatalogPage() {
 
           <div className="relative h-[560px] w-full">
             <MapContainer center={SAIGON_CENTER} zoom={14} className="h-full w-full z-0">
-              <TileLayer
-                attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-                url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-              />
+              <GoongTileLayer styleKey="streets" />
               <MapZoomObserver onZoomChange={setMapZoom} />
 
               {showBoundaries &&

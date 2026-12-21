@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Marker, MapContainer, Polyline, Popup, TileLayer, useMap } from 'react-leaflet'
+import { Marker, MapContainer, Polyline, Popup, useMap } from 'react-leaflet'
+import { GOONG_STYLES, GoongTileLayer } from './GoongTileLayer'
 import type { LatLngExpression } from 'leaflet'
 import { divIcon } from 'leaflet'
 import { MapPin, Layers, Sparkles, Box, Maximize2, Minimize2, RotateCcw } from 'lucide-react'
@@ -109,22 +110,18 @@ function InitialBoundsFitter({ points, routes }: { points: MapPoint[]; routes: M
   return null
 }
 
-const TILE_PRESETS: Record<string, { name: string; url: string; attribution: string; subdomains?: string }> = {
+const TILE_PRESETS: Record<string, { name: string; styleUrl: string }> = {
   goong_streets: {
-    name: 'Đường phố Sài Gòn (HD)',
-    url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
-    attribution: 'Tiles &copy; Esri',
+    name: 'Goong Đường phố',
+    styleUrl: GOONG_STYLES.streets,
   },
-  google: {
-    name: 'Google Maps VN',
-    url: 'https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}',
-    attribution: '&copy; Google Maps',
+  goong_satellite: {
+    name: 'Goong Vệ tinh',
+    styleUrl: GOONG_STYLES.satellite,
   },
-  dark: {
-    name: 'Đêm Huyền Ảo (Carto Dark)',
-    url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
-    attribution: '&copy; CARTO &copy; OpenStreetMap contributors',
-    subdomains: 'abcd',
+  goong_dark: {
+    name: 'Goong Ban đêm',
+    styleUrl: GOONG_STYLES.dark,
   },
 }
 
@@ -283,11 +280,8 @@ export function MapAdapter({
           className="map-canvas-3d"
           style={{ height: '100%', width: '100%' }}
         >
-          <TileLayer
-            attribution={TILE_PRESETS[styleMode]?.attribution || TILE_PRESETS.goong_streets.attribution}
-            url={TILE_PRESETS[styleMode]?.url || TILE_PRESETS.goong_streets.url}
-            subdomains={TILE_PRESETS[styleMode]?.subdomains || 'abc'}
-            maxZoom={19}
+          <GoongTileLayer
+            styleUrl={TILE_PRESETS[styleMode]?.styleUrl || GOONG_STYLES.streets}
           />
           <InitialBoundsFitter points={points} routes={routes} />
           <MapViewController

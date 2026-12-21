@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { CircleMarker, MapContainer, Polygon, Polyline, Popup, TileLayer } from 'react-leaflet'
+import { CircleMarker, MapContainer, Polygon, Polyline, Popup } from 'react-leaflet'
+import { GoongTileLayer } from '../../components/GoongTileLayer'
 import 'leaflet/dist/leaflet.css'
 import {
   Box,
@@ -553,10 +554,7 @@ export function AdminDigitalTwinPage() {
                   zoom={16}
                   className="h-full w-full z-0"
                 >
-                  <TileLayer
-                    attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-                    url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                  />
+                  <GoongTileLayer styleKey="streets" />
 
                   {overlayData.affected_cells.map((cell) => (
                     <Polygon

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { CircleMarker, MapContainer, Polygon, Polyline, Popup, TileLayer } from 'react-leaflet'
+import { CircleMarker, MapContainer, Polygon, Popup } from 'react-leaflet'
+import { GoongTileLayer } from './GoongTileLayer'
 import 'leaflet/dist/leaflet.css'
 import {
   AlertTriangle,
@@ -31,7 +32,6 @@ import {
   MODE_ROUTE_STYLE,
   resolvePoiTargetEntrance,
   sanitizeMapText,
-  shouldRenderLegLine,
   shouldStreamGlbAsset,
   type SynchronizedJourneyPlan,
   type TwinAsset,
@@ -520,7 +520,7 @@ export function DigitalTwinWorkspace({
   const [footprints, setFootprints] = useState<FootprintFeature[]>([])
   const [pois, setPois] = useState<TwinPOI[]>([])
   const [h3Cells, setH3Cells] = useState<PublicH3Cell[]>([])
-  const [showFootprints, setShowFootprints] = useState(true)
+  const [showFootprints, setShowFootprints] = useState(false)
   const [showH3Overlay, setShowH3Overlay] = useState(false)
   const [h3Opacity, setH3Opacity] = useState(0.26)
   const [showContextLayer, setShowContextLayer] = useState(true)
@@ -917,10 +917,7 @@ export function DigitalTwinWorkspace({
           ) : (
             <div className="relative h-full min-h-[640px] w-full">
               <MapContainer center={[10.7765, 106.6995]} zoom={15} className="h-full min-h-[640px] w-full z-0">
-                <TileLayer
-                  attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-                  url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                />
+                <GoongTileLayer styleKey="streets" />
 
                 {/* Public H3 Overlay (never shows private/draft counts) */}
                 {showH3Overlay &&
@@ -995,56 +992,6 @@ export function DigitalTwinWorkspace({
                     )
                   })}
 
-                {/* Real Backend Route Polylines Colored by Travel Mode */}
-                {activePlan.legs.filter(shouldRenderLegLine).map((leg) => {
-                  const style = MODE_ROUTE_STYLE[leg.mode] || MODE_ROUTE_STYLE.walking
-                  const isDone = cursorSnap.completedLegIds.includes(leg.id)
-                  const isActiveLeg = selection.selectedLegId === leg.id || cursorSnap.activeLegId === leg.id
-                  const estimated = isLegEstimated(leg)
-                  return (
-                    <Polyline
-                      key={leg.id}
-                      positions={leg.coordinates}
-                      pathOptions={{
-                        color: isDone ? '#64748b' : style.color,
-                        weight: isActiveLeg ? 6 : 4,
-                        opacity: isDone ? 0.55 : 0.92,
-                        dashArray: estimated ? '8 6' : undefined,
-                      }}
-                      eventHandlers={{
-                        click: () => selectLeg(leg.id),
-                      }}
-                    >
-                      <Popup>
-                        <div className="text-xs text-slate-800">
-                          <p className="font-bold">
-                            Chặng {style.labelVi} {estimated ? '· Tuyến ước tính' : '· Lộ trình mạng đường'}
-                          </p>
-                          <p>
-                            Quãng đường: {leg.distance_m ?? '—'} m · Thời gian:{' '}
-                            {leg.duration_sec ? Math.round(leg.duration_sec / 60) : '—'} phút
-                          </p>
-                        </div>
-                      </Popup>
-                    </Polyline>
-                  )
-                })}
-
-                {/* Proposed Replan Route Overlay (dashed violet until user confirms!) */}
-                {proposedPlan &&
-                  proposedPlan.legs.filter(shouldRenderLegLine).map((leg) => (
-                    <Polyline
-                      key={`prop-${leg.id}`}
-                      positions={leg.coordinates}
-                      pathOptions={{
-                        color: '#a855f7',
-                        weight: 4,
-                        dashArray: '5 8',
-                        opacity: 0.85,
-                      }}
-                    />
-                  ))}
-
                 {/* POIs & Priority Entrance Markers */}
                 {filteredPois.slice(0, 60).map((poi) => {
                   const target = resolvePoiTargetEntrance(poi, selection.selectedPOIId === poi.id ? selection.selectedEntranceId : null)
@@ -1081,25 +1028,6 @@ export function DigitalTwinWorkspace({
                     </CircleMarker>
                   )
                 })}
-
-                {/* Live Time-of-Day Traveler Marker */}
-                <CircleMarker
-                  center={[cursorSnap.latitude, cursorSnap.longitude]}
-                  radius={10}
-                  pathOptions={{
-                    color: '#0f172a',
-                    weight: 2.5,
-                    fillColor: '#f59e0b',
-                    fillOpacity: 1,
-                  }}
-                >
-                  <Popup>
-                    <div className="text-xs text-slate-800">
-                      <p className="font-bold">Vị trí lúc {formatClock(cursorIso)}</p>
-                      <p>{sanitizeMapText(cursorSnap.statusLabelVi)}</p>
-                    </div>
-                  </Popup>
-                </CircleMarker>
 
                 {userGps && (
                   <CircleMarker
