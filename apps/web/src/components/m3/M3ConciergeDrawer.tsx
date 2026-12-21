@@ -161,16 +161,16 @@ export function M3ConciergeDrawer({ locale = 'vi', onOpenItinerary }: { locale?:
   }
 
   return (
-    <div className="flex h-full min-h-[540px] flex-col rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)]">
+    <div className="city-concierge flex h-full min-h-[540px] flex-col rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)]">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-3">
         <div className="flex items-center gap-2">
           <Compass className="h-5 w-5 text-emerald-700" aria-hidden="true" />
           <div>
             <h2 className="text-sm font-bold text-[var(--text-main)]">
-              {en ? 'UrbanNexaAI Context-Aware Concierge (M3 + M5)' : 'Trợ lý AI Ngữ cảnh UrbanNexaAI (M3 + M5)'}
+              {en ? 'Your city concierge' : 'Trợ lý du lịch Sài Gòn'}
             </h2>
             <p className="text-[11px] text-[var(--text-muted)]">
-              {conversationId ? `Session: ${conversationId}` : (en ? 'Grounded M1 Catalog · M2 Routing · M5 Top 5' : 'Dữ liệu M1 xác minh · Chỉ đường M2 · Tối ưu Top 5 M5')}
+              {conversationId ? `Session: ${conversationId}` : (en ? 'Verified places · Directions · Itineraries' : 'Địa điểm đã xác minh · Chỉ đường · Lịch trình')}
             </p>
           </div>
         </div>
@@ -197,13 +197,14 @@ export function M3ConciergeDrawer({ locale = 'vi', onOpenItinerary }: { locale?:
 
       <div className="flex-1 space-y-4 overflow-y-auto p-4" aria-live="polite">
         {turns.length === 0 && (
-          <div className="space-y-3 py-4">
+          <div className="city-greeting space-y-3 py-4">
+            <h3>{en ? "Where shall we start?" : "Mình bắt đầu từ đâu?"}</h3>
             <p className="text-sm text-[var(--text-muted)]">
               {en
-                ? 'Ask in Vietnamese or English to discover verified places, check M2 routes, compare Top 5 feasible plans, or adjust timing safely.'
-                : 'Nhập yêu cầu tiếng Việt tự nhiên để tìm điểm xác minh, chỉ đường M2, lập & so sánh Top 5 lịch trình hoặc chỉnh sửa khi trễ giờ.'}
+                ? 'Tell me how much time you have, what you enjoy and your budget. I can look up places, check routes and compare up to five plans.'
+                : 'Bạn có bao nhiêu thời gian, thích đi đâu và muốn chi bao nhiêu? Mình có thể tìm địa điểm, kiểm tra đường đi và so sánh tối đa 5 lịch trình.'}
             </p>
-            <div className="grid gap-2 sm:grid-cols-3">
+            <div className="city-requests grid gap-2 sm:grid-cols-3">
               {quickPrompts.map((prompt) => (
                 <button
                   key={prompt}
@@ -283,7 +284,7 @@ export function M3ConciergeDrawer({ locale = 'vi', onOpenItinerary }: { locale?:
                         </div>
                         <p className="mt-1 text-[11px] text-[var(--text-muted)]">{poi.address || poi.district}</p>
                         <div className="mt-1.5 flex flex-wrap gap-2 text-[11px]">
-                          <span>{poi.price_unknown ? 'Giá: chưa rõ' : `${(poi.price_vnd ?? 0).toLocaleString('vi-VN')} ₫`}</span>
+                          <span>{poi.price_unknown || poi.price_vnd == null ? (en ? 'Price unavailable' : 'Chưa rõ giá') : `${poi.price_vnd.toLocaleString('vi-VN')} ₫`}</span>
                           <span>• {poi.opening_hours || 'Giờ mở cửa chưa rõ'}</span>
                         </div>
                         {poi.unknown_flags.length > 0 && (

@@ -134,6 +134,11 @@ export default function Timeline({ itinerary, places, budget, busy = false, chan
         <div className="text-sm text-[var(--text-muted)]">{t('chat.estTotalCost')}</div>
         <div className="text-2xl font-semibold">{formatCurrency(itinerary.total_cost)}</div>
         {budget != null && <div className="text-xs text-[var(--text-muted)]">{t('tripChat.budget', { amount: formatCurrency(budget) })} · {locale === 'en' ? 'excludes city transit' : 'chưa gồm vé đến/rời thành phố'}</div>}
+        {budget != null && budget > 0 && (
+          <meter className="journal-budget" min={0} max={budget} value={Math.min(budget, itinerary.total_cost)}
+            aria-label={locale === 'en' ? 'Estimated group cost' : 'Chi phí dự kiến của nhóm'}
+            aria-valuetext={formatCurrency(itinerary.total_cost)} data-within={itinerary.total_cost < budget} />
+        )}
         {remaining != null && (remaining > 0 ? (
           <p className="mt-1 text-sm font-medium text-emerald-700">
             {t('tripChat.budgetLeft', { amount: formatCurrency(remaining) })}
