@@ -193,3 +193,9 @@ html[data-theme] .app-frame-3d[data-page="history"] .trip-history-empty {
   color:var(--nx-ink);background:var(--nx-sheet);border:1px solid var(--nx-line);
 }
 html[data-theme] .app-frame-3d[data-page="history"] .trip-history-empty h2 {color:var(--nx-ink)}
+/* Leave the Goong attribution reachable below the story and time panels. */
+.twin-explorer .heritage-panel {bottom:44px}
+.twin-explorer .twin-cursor {bottom:138px;right:16px;pointer-events:none}
+@media (min-width:1280px) {
+  .twin-explorer .twin-cursor {left:404px;bottom:44px;max-width:420px}
+}

@@ -898,7 +898,7 @@ export function DigitalTwinWorkspace({
               {render3DCanvas()}
 
               {/* Floating Live Cursor Status Overlay on 3D Canvas */}
-              <div className="pointer-events-auto absolute bottom-11 left-4 z-20 max-w-md rounded-2xl border border-slate-700/80 bg-slate-900/90 p-3.5 text-xs shadow-xl backdrop-blur">
+              <div className="twin-cursor pointer-events-auto absolute left-4 z-20 max-w-md rounded-2xl border border-slate-700/80 bg-slate-900/90 p-3.5 text-xs shadow-xl backdrop-blur">
                 <div className="flex items-center justify-between gap-3">
                   <span className="inline-flex items-center gap-1.5 font-bold text-emerald-400">
                     <Compass className="h-4 w-4" /> Mốc thời gian {formatClock(cursorIso)}
