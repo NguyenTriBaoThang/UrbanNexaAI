@@ -1,0 +1,60 @@
+{
+  "light": {
+    "paper": "#f8f6ef",
+    "ink": "#122c26",
+    "muted": "#50635d",
+    "line": "#d5dcd5",
+    "sheet": "#fffefa",
+    "accent": "#155d4e",
+    "contrast": "#ffffff",
+    "gold": "#865620"
+  },
+  "dark": {
+    "paper": "#0c1919",
+    "ink": "#f7f3e8",
+    "muted": "#b4c6c0",
+    "line": "#334844",
+    "sheet": "#132625",
+    "accent": "#89d7b9",
+    "contrast": "#0e2821",
+    "gold": "#efc386"
+  },
+  "shared": {
+    "sand": "#efc687",
+    "forest": "#102722",
+    "serif": "'Newsreader', Georgia, serif",
+    "sans": "'Manrope', system-ui, sans-serif",
+    "ease": "cubic-bezier(.2,.72,.22,1)",
+    "micro": "160ms",
+    "panel": "320ms",
+    "cinema": "950ms",
+    "radius": "12px",
+    "control": "8px",
+    "shadow": "0 14px 42px rgba(10,32,26,.09)"
+  },
+  "layout": {
+    "spacing": [
+      4,
+      8,
+      12,
+      16,
+      24,
+      32,
+      48,
+      64,
+      96
+    ],
+    "breakpoints": [
+      480,
+      768,
+      1024,
+      1280,
+      1600
+    ],
+    "columns": [
+      4,
+      8,
+      12
+    ]
+  }
+}
