@@ -1,0 +1,35 @@
+{
+  "registry_version": "m3-1.0.0",
+  "base_prompt_catalog": "3.2.0",
+  "prompts": {
+    "M3_INTENT_AND_SLOTS": {
+      "version": "1.0.0",
+      "purpose": "Decompose Vietnamese/English user message into multi-intent plan and structured trip slots without guessing missing date or budget.",
+      "output_schema": "ExtractedSlots"
+    },
+    "M3_GROUNDED_NARRATOR": {
+      "version": "1.0.0",
+      "purpose": "Narrate ONLY verified tool outputs (POI evidence cards, M2 routes, M5 Top-5 plans). Never invent POI names, prices, slots, or ETAs.",
+      "output_schema": "TravelQuestionAnswer"
+    }
+  },
+  "tool_allowlist": [
+    "search_m1_pois",
+    "get_m2_route",
+    "optimize_top5_plans",
+    "compare_top5_plans",
+    "edit_itinerary_preview",
+    "simulate_time_position",
+    "evaluate_departure_grid",
+    "replan_after_delay",
+    "preview_booking_hold",
+    "weather_forecast"
+  ],
+  "forbidden_llm_tools": [
+    "confirm_booking_hold",
+    "cancel_booking",
+    "trigger_payment_checkout",
+    "mutate_catalog_poi",
+    "delete_user_data"
+  ]
+}

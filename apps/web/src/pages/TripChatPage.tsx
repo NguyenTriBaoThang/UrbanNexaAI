@@ -23,6 +23,7 @@ import { type Selected } from '../components/trip/place'
 import { buildTripPrintModel, type TripPrintModel } from '../components/trip/tripPrint'
 import { useJourney } from '../journey'
 import { useTranslation } from '../i18n'
+import { M3ConciergeDrawer } from '../components/m3/M3ConciergeDrawer'
 
 // Saved planner itineraries and numbered Chat trips use separate APIs and identifiers.
 const SavedItineraryChat = lazy(() => import('./ChatPage').then(({ ChatPage }) => ({ default: ChatPage })))
@@ -411,12 +412,43 @@ function TripWorkspace() {
 export default function TripChatPage() {
   const { user, loading } = useAuth()
   const location = useLocation()
-  const { t } = useTranslation()
+  const navigate = useNavigate()
+  const { t, locale } = useTranslation()
+  const [searchParams] = useSearchParams()
+  const [chatMode, setChatMode] = useState<'concierge' | 'workspace'>(() =>
+    searchParams.get('mode') === 'workspace' ? 'workspace' : 'concierge',
+  )
   if (loading) return <p className="page-wrap">{t('common.authChecking')}</p>
   if (!user) return <section className="page-wrap"><h1>{t('tripChat.loginRequired')}</h1><Link className="btn-primary-3d" to="/login?next=/chat" state={{ from: location.pathname + location.search }}>{t('auth.loginTitle')}</Link></section>
   if (user.role !== 'traveler') return <section className="page-wrap">{t('tripChat.travelerOnly')}</section>
   if (location.state?.editItinerary) {
     return <Suspense fallback={<p className="page-wrap">{t('common.authChecking')}</p>}><SavedItineraryChat /></Suspense>
   }
-  return <TripWorkspace key={user.id} />
+  return (
+    <div className="flex flex-col">
+      <div className="flex items-center justify-end gap-2 border-b border-[var(--border)] bg-[var(--bg-surface)] px-4 py-2 text-xs">
+        <button
+          type="button"
+          onClick={() => setChatMode('concierge')}
+          className={`rounded-full px-3 py-1 font-semibold ${chatMode === 'concierge' ? 'bg-emerald-700 text-white' : 'border border-[var(--border)] text-[var(--text-main)]'}`}
+        >
+          {locale === 'en' ? 'M3 Concierge (M1/M2/M5)' : 'Trợ lý M3 (M1/M2/M5)'}
+        </button>
+        <button
+          type="button"
+          onClick={() => setChatMode('workspace')}
+          className={`rounded-full px-3 py-1 font-semibold ${chatMode === 'workspace' ? 'bg-emerald-700 text-white' : 'border border-[var(--border)] text-[var(--text-main)]'}`}
+        >
+          {locale === 'en' ? 'Multi-day Trip Map' : 'Bản đồ Trip nhiều ngày'}
+        </button>
+      </div>
+      {chatMode === 'concierge' ? (
+        <div className="mx-auto w-full max-w-5xl p-4">
+          <M3ConciergeDrawer locale={locale} onOpenItinerary={(id) => navigate(`/itinerary/${id}`)} />
+        </div>
+      ) : (
+        <TripWorkspace key={user.id} />
+      )}
+    </div>
+  )
 }

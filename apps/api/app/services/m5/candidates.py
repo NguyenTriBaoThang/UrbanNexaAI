@@ -1,0 +1,468 @@
+"""M5-04: M1 Geo Catalog + H3/PostGIS candidate generation supporting FREE_VISIT & BOOKED_SLOT."""
+
+from __future__ import annotations
+
+import logging
+from datetime import datetime, time as dt_time, timedelta, timezone
+from zoneinfo import ZoneInfo
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session, selectinload
+
+from app.core.enums import PriceBasis, normalize_intent_tag
+from app.db.spatial import geodesic_distance_meters
+from app.models.entities import Evidence, Experience, ExperienceSlot, POI
+from app.schemas.m5_planner import CandidateDiagnostic, StructuredTripRequest
+from app.services.catalog_h3_geometry import cells_covering_radius, lat_lon_to_cell
+from app.services.catalog_hours import evaluate_poi_hours, has_known_hours, parse_opening_hours_text
+from app.services.evidence_service import is_current_and_unexpired
+from app.services.m5.cost import StopPricing, compute_stop_cost
+from app.services.m5.inventory import SharedInventoryService
+from app.services.m5.simulator import CandidateNode, TimeInterval, as_aware
+from app.services.routing_entrances import select_entrance_for_poi
+
+
+logger = logging.getLogger("urbannexa.m5.candidates")
+LOCAL_TZ = ZoneInfo("Asia/Ho_Chi_Minh")
+_DEFAULT_FREE_DURATION_MIN = {
+    "food": 45,
+    "coffee": 40,
+    "heritage": 50,
+    "culture": 55,
+    "handicraft": 60,
+    "nature": 45,
+    "relaxation": 50,
+    "shopping": 45,
+    "sightseeing": 40,
+}
+
+
+def _canonical_group(tag: str) -> str:
+    low = (tag or "").strip().lower()
+    mapping = {
+        "thủ_công": "handicraft",
+        "thu_cong": "handicraft",
+        "craft": "handicraft",
+        "ẩm_thực": "food",
+        "am_thuc": "food",
+        "dining": "food",
+        "văn_hóa": "culture",
+        "van_hoa": "culture",
+        "heritage": "culture",
+        "thư_giãn": "relaxation",
+        "thu_gian": "relaxation",
+        "wellness": "relaxation",
+        "cafe": "coffee",
+        "ca_phe": "coffee",
+    }
+    return mapping.get(low, normalize_intent_tag(low) if low else "general")
+
+
+def _build_group_fits(
+    *,
+    category: str,
+    tags: list[str],
+    intent_weights: dict[str, float],
+    quality_score: float,
+) -> dict[str, float]:
+    normalized_tags = {_canonical_group(t) for t in tags if t}
+    cat_norm = _canonical_group(category)
+    normalized_tags.add(cat_norm)
+    raw_tags = {t.strip().lower() for t in tags if t}
+    raw_tags.add((category or "").strip().lower())
+
+    fits: dict[str, float] = {}
+    for req_key in intent_weights:
+        req_norm = _canonical_group(req_key)
+        req_low = req_key.strip().lower()
+        if req_key == "general":
+            fits[req_key] = round(max(0.55, min(1.0, quality_score)), 4)
+        elif req_low in raw_tags or req_norm in normalized_tags:
+            # Strong primary match when category matches directly, slightly lower for secondary tag
+            base = 0.92 if (req_norm == cat_norm or req_low == (category or "").strip().lower()) else 0.80
+            fits[req_key] = round(min(1.0, base * 0.85 + quality_score * 0.15), 4)
+        else:
+            fits[req_key] = 0.0
+    return fits
+
+
+def _extract_opening_intervals_for_date(poi: POI, target_date: datetime) -> tuple[tuple[TimeInterval, ...], bool]:
+    """Convert canonical M1 structured_hours (`days`, `temporarily_closed`, `holiday_overrides`) into TimeIntervals."""
+    local_dt = as_aware(target_date).astimezone(LOCAL_TZ)
+    day_key = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"][local_dt.weekday()]
+    structured = poi.structured_hours if isinstance(poi.structured_hours, dict) else {}
+    if not structured and poi.opening_hours:
+        parsed = parse_opening_hours_text(poi.opening_hours)
+        structured = parsed if isinstance(parsed, dict) else {}
+
+    if structured.get("temporarily_closed"):
+        return (), True
+
+    if not has_known_hours(structured, poi.opening_hours):
+        return (), False
+
+    # Prefer canonical M1 catalog_hours schema (`days`, `holiday_overrides`), fallback to `weekly`/`periods`
+    day_slots = None
+    iso_date = local_dt.date().isoformat()
+    holidays = structured.get("holiday_overrides") if isinstance(structured.get("holiday_overrides"), dict) else {}
+    if iso_date in holidays:
+        h_override = holidays[iso_date]
+        if isinstance(h_override, dict) and h_override.get("closed"):
+            return (), True
+        if isinstance(h_override, list):
+            day_slots = h_override
+        elif isinstance(h_override, dict) and isinstance(h_override.get("windows"), list):
+            day_slots = h_override["windows"]
+
+    if day_slots is None:
+        days_map = structured.get("days") if isinstance(structured.get("days"), dict) else {}
+        if day_key in days_map:
+            day_slots = days_map[day_key]
+        else:
+            weekly = structured.get("weekly") if isinstance(structured.get("weekly"), dict) else {}
+            day_slots = weekly.get(day_key)
+    if day_slots is None and isinstance(structured.get("periods"), list):
+        day_slots = structured.get("periods")
+
+    if day_slots is None:
+        ev = evaluate_poi_hours(structured, poi.opening_hours, local_dt)
+        if ev.state == "closed":
+            return (), True
+        return (), False
+
+    if isinstance(day_slots, list) and len(day_slots) == 0:
+        return (), True
+
+    intervals: list[TimeInterval] = []
+    parse_errors = 0
+    for slot in day_slots:
+        if not isinstance(slot, dict):
+            parse_errors += 1
+            continue
+        open_str = slot.get("open") or slot.get("start")
+        close_str = slot.get("close") or slot.get("end")
+        if not open_str or not close_str:
+            parse_errors += 1
+            continue
+        try:
+            oh, om = map(int, str(open_str).split(":")[:2])
+            ch, cm = map(int, str(close_str).split(":")[:2])
+            if ch == 24 and cm == 0:
+                start_dt = datetime.combine(local_dt.date(), dt_time(oh, om), tzinfo=LOCAL_TZ)
+                end_dt = start_dt + timedelta(days=1) - timedelta(hours=oh, minutes=om)
+            else:
+                start_dt = datetime.combine(local_dt.date(), dt_time(oh, om), tzinfo=LOCAL_TZ)
+                end_dt = datetime.combine(local_dt.date(), dt_time(ch, cm), tzinfo=LOCAL_TZ)
+                if end_dt <= start_dt:
+                    end_dt += timedelta(days=1)
+            intervals.append(TimeInterval(start_at=start_dt, end_at=end_dt))
+        except (ValueError, TypeError):
+            parse_errors += 1
+            logger.warning("Malformed opening-hours slot on poi=%s slot=%r", poi.id, slot)
+            continue
+
+    if not intervals and parse_errors > 0:
+        return (), False
+    return tuple(intervals), True
+
+
+def generate_m5_candidates(
+    db: Session,
+    request: StructuredTripRequest,
+    *,
+    max_candidates: int = 40,
+    now: datetime | None = None,
+) -> tuple[list[CandidateNode], list[CandidateDiagnostic], str]:
+    """Generate FREE_VISIT & BOOKED_SLOT candidates from M1 published catalog + H3/PostGIS.
+
+    Always includes `must_visit` POIs/experiences and `locked_slots` even if outside radius/H3 cells.
+    """
+    check_now = as_aware(now) if now else datetime.now(timezone.utc)
+    must_poi_set = set(request.must_visit_poi_ids) | {lock.poi_id for lock in request.locked_slots if lock.poi_id}
+    must_exp_set = set(request.must_visit_experience_ids) | {
+        lock.experience_id for lock in request.locked_slots if lock.experience_id
+    }
+    locked_slot_set = {lock.slot_id for lock in request.locked_slots}
+    excl_poi_set = set(request.excluded_poi_ids)
+    excl_exp_set = set(request.excluded_experience_ids)
+    intent_w = request.normalized_intent_weights()
+
+    # Load published POIs with experiences, slots, entrances
+    pois = db.scalars(
+        select(POI)
+        .where(POI.catalog_status == "published")
+        .options(
+            selectinload(POI.experiences).selectinload(Experience.slots),
+            selectinload(POI.entrances),
+        )
+    ).unique().all()
+
+    if not pois:
+        return [], [], "v1"
+
+    # Load evidence freshness once
+    poi_ids_all = [p.id for p in pois]
+    ev_rows = db.scalars(
+        select(Evidence).where(Evidence.target_type == "poi", Evidence.target_id.in_(poi_ids_all))
+    ).all()
+    evidence_by_poi: dict[str, list[Evidence]] = {}
+    for ev in ev_rows:
+        evidence_by_poi.setdefault(ev.target_id, []).append(ev)
+
+    # Compute H3 coverage around origin/destination midpoint + radius
+    mid_lat = (request.origin.latitude + request.destination.latitude) / 2.0
+    mid_lon = (request.origin.longitude + request.destination.longitude) / 2.0
+    span_m = geodesic_distance_meters(
+        request.origin.latitude, request.origin.longitude,
+        request.destination.latitude, request.destination.longitude,
+    )
+    effective_radius_m = max(request.radius_m, int(span_m / 2.0) + 1500)
+    h3_cells = set(cells_covering_radius(mid_lat, mid_lon, effective_radius_m, 9))
+
+    # Collect all candidate slots for shared inventory snapshot
+    all_slots: list[ExperienceSlot] = [
+        slot
+        for poi in pois
+        for exp in (poi.experiences or [])
+        for slot in (exp.slots or [])
+    ]
+    inventory = SharedInventoryService(db)
+    slot_snapshot = inventory.snapshot_for_slots(all_slots, now=check_now)
+
+    candidates: list[CandidateNode] = []
+    diagnostics: list[CandidateDiagnostic] = []
+    latest_data_version = "v1"
+
+    for poi in pois:
+        if poi.data_version and poi.data_version != "v1":
+            latest_data_version = poi.data_version
+        is_must_poi = poi.id in must_poi_set
+        has_must_exp = any(e.id in must_exp_set for e in (poi.experiences or []))
+        has_locked_slot = any(
+            s.id in locked_slot_set
+            for e in (poi.experiences or [])
+            for s in (e.slots or [])
+        )
+        is_mandatory = is_must_poi or has_must_exp or has_locked_slot
+
+        if poi.id in excl_poi_set and not is_mandatory:
+            diagnostics.append(CandidateDiagnostic(poi_id=poi.id, reason_code="EXCLUDED_BY_USER", detail=poi.name))
+            continue
+
+        if request.require_verified and poi.verification_status != "verified":
+            diagnostics.append(CandidateDiagnostic(poi_id=poi.id, reason_code="UNVERIFIED_POI", detail=poi.name))
+            if not is_mandatory:
+                continue
+
+        # Spatial filter (H3 + geodesic check); NEVER drop mandatory must-visit outside radius!
+        poi_h3 = poi.h3_r9 or lat_lon_to_cell(poi.latitude, poi.longitude, 9)
+        dist_m = geodesic_distance_meters(mid_lat, mid_lon, poi.latitude, poi.longitude)
+        if not is_mandatory and poi_h3 not in h3_cells and dist_m > effective_radius_m:
+            diagnostics.append(
+                CandidateDiagnostic(poi_id=poi.id, reason_code="OUTSIDE_RADIUS", detail=f"{poi.name} ({int(dist_m)}m)")
+            )
+            continue
+
+        # Entrance selection via M2
+        ent_sel = select_entrance_for_poi(
+            db,
+            poi.id,
+            request.travel_mode,
+            at_time=request.start_at,
+            require_wheelchair=request.require_wheelchair,
+        )
+        matched_ent = next((e for e in (poi.entrances or []) if e.id == ent_sel.entrance_id), None) if ent_sel.entrance_id else None
+        if request.require_wheelchair and ent_sel.status == "unavailable":
+            diagnostics.append(
+                CandidateDiagnostic(poi_id=poi.id, reason_code="ACCESSIBILITY_UNMET", detail=poi.name)
+            )
+            if not is_mandatory:
+                continue
+
+        entrance_id = ent_sel.entrance_id
+        entrance_label = ent_sel.label
+        entrance_lat = ent_sel.latitude if ent_sel.latitude is not None else poi.latitude
+        entrance_lon = ent_sel.longitude if ent_sel.longitude is not None else poi.longitude
+        wheelchair_ok = (
+            bool(matched_ent.wheelchair_accessible)
+            if matched_ent is not None
+            else (ent_sel.status != "unavailable" if request.require_wheelchair else True)
+        )
+        allowed_modes = tuple(matched_ent.allowed_modes or ()) if matched_ent is not None else ()
+
+        ev_list = evidence_by_poi.get(poi.id) or []
+        valid_ev = next((e for e in ev_list if e.verification_status == "verified" and is_current_and_unexpired(e, check_now)), None)
+        verified_at = valid_ev.verified_at if valid_ev else None
+        source_url = (valid_ev.source_uri if valid_ev else None) or poi.source_url
+        quality = float(poi.quality_score) if poi.quality_score is not None else (0.85 if poi.verification_status == "verified" else 0.65)
+
+        exps = [e for e in (poi.experiences or []) if e.id not in excl_exp_set or e.id in must_exp_set]
+        booked_added_for_poi = False
+
+        for exp in exps:
+            if request.require_verified and exp.verification_status != "verified":
+                diagnostics.append(
+                    CandidateDiagnostic(poi_id=poi.id, experience_id=exp.id, reason_code="UNVERIFIED_EXPERIENCE", detail=exp.name)
+                )
+                continue
+            if request.indoor_only_if_rain and not exp.is_indoor and exp.id not in must_exp_set:
+                diagnostics.append(
+                    CandidateDiagnostic(poi_id=poi.id, experience_id=exp.id, reason_code="OUTDOOR_RAIN_FILTERED", detail=exp.name)
+                )
+                continue
+
+            pricing = StopPricing(
+                price_per_person_vnd=int(exp.price_vnd) if exp.price_basis != PriceBasis.PER_GROUP.value else 0,
+                price_per_group_vnd=int(exp.price_vnd) if exp.price_basis == PriceBasis.PER_GROUP.value else 0,
+                is_free_verified=(exp.price_vnd == 0),
+            )
+            cost_ev = compute_stop_cost(pricing, request.group_size, strict_budget=True)
+            if cost_ev.cost_vnd > request.budget_vnd and exp.id not in must_exp_set:
+                diagnostics.append(
+                    CandidateDiagnostic(
+                        poi_id=poi.id,
+                        experience_id=exp.id,
+                        reason_code="OVER_BUDGET",
+                        detail=f"{exp.name}: {cost_ev.cost_vnd} > {request.budget_vnd}",
+                    )
+                )
+                continue
+
+            slots = list(exp.slots or [])
+            if slots:
+                for slot in slots:
+                    s_start = as_aware(slot.start_at)
+                    s_end = as_aware(slot.end_at)
+                    if s_end <= as_aware(request.start_at) or s_start >= as_aware(request.end_at):
+                        if slot.id not in locked_slot_set:
+                            continue
+                    inv = slot_snapshot.get(slot.id)
+                    if inv is not None:
+                        ok_inv, inv_reason = inv.can_accommodate(request.group_size)
+                        if not ok_inv and slot.id not in locked_slot_set:
+                            diagnostics.append(
+                                CandidateDiagnostic(
+                                    poi_id=poi.id,
+                                    experience_id=exp.id,
+                                    slot_id=slot.id,
+                                    reason_code=inv_reason or "SLOT_UNAVAILABLE",
+                                    detail=exp.name,
+                                )
+                            )
+                            continue
+                    fits = _build_group_fits(
+                        category=poi.category,
+                        tags=[*(poi.tags or []), *(exp.intent_tags or [])],
+                        intent_weights=intent_w,
+                        quality_score=quality,
+                    )
+                    candidates.append(
+                        CandidateNode(
+                            node_id=f"slot:{slot.id}",
+                            stop_kind="BOOKED_SLOT",
+                            poi_id=poi.id,
+                            poi_name=poi.name,
+                            category=poi.category,
+                            latitude=entrance_lat,
+                            longitude=entrance_lon,
+                            service_duration_sec=int(round((s_end - s_start).total_seconds())),
+                            pricing=pricing,
+                            group_fits=fits,
+                            entrance_id=entrance_id,
+                            entrance_label=entrance_label,
+                            wheelchair_accessible=wheelchair_ok,
+                            allowed_modes=allowed_modes,
+                            experience_id=exp.id,
+                            experience_name=exp.title or exp.name,
+                            slot_id=slot.id,
+                            slot_start_at=s_start,
+                            slot_end_at=s_end,
+                            slot_inventory=inv,
+                            is_indoor=bool(exp.is_indoor),
+                            quality_score=quality,
+                            verification_status=exp.verification_status,
+                            data_version=poi.data_version or "v1",
+                            source_url=source_url,
+                            verified_at=verified_at,
+                            reasons=("SLOT_VERIFIED",),
+                        )
+                    )
+                    booked_added_for_poi = True
+
+        # Add FREE_VISIT node if POI has no booked slots (or is explicitly a public free-visit POI)
+        if not booked_added_for_poi:
+            is_free_indoor = poi.category not in {"nature", "park"}
+            if request.indoor_only_if_rain and not is_free_indoor and not is_must_poi:
+                diagnostics.append(
+                    CandidateDiagnostic(poi_id=poi.id, reason_code="OUTDOOR_RAIN_FILTERED", detail=poi.name)
+                )
+                continue
+            intervals, hours_known = _extract_opening_intervals_for_date(poi, request.start_at)
+            if hours_known and not intervals and not is_must_poi:
+                diagnostics.append(
+                    CandidateDiagnostic(poi_id=poi.id, reason_code="CLOSED_AT_WINDOW", detail=poi.name)
+                )
+                continue
+            free_pricing = StopPricing(price_per_person_vnd=0, is_free_verified=True)
+            if poi.ticket_info and any(ch.isdigit() for ch in poi.ticket_info) and "miễn phí" not in poi.ticket_info.lower() and "free" not in poi.ticket_info.lower():
+                # Ticket info mentions a price we didn't parse structurally -> mark unknown instead of assuming 0!
+                free_pricing = StopPricing(price_per_person_vnd=None, is_free_verified=False)
+                diagnostics.append(
+                    CandidateDiagnostic(poi_id=poi.id, reason_code="PRICE_UNKNOWN", detail=f"{poi.name}: {poi.ticket_info}")
+                )
+                if not is_must_poi:
+                    continue
+
+            dur_min = _DEFAULT_FREE_DURATION_MIN.get(_canonical_group(poi.category), 45)
+            fits = _build_group_fits(
+                category=poi.category,
+                tags=list(poi.tags or []),
+                intent_weights=intent_w,
+                quality_score=quality,
+            )
+            candidates.append(
+                CandidateNode(
+                    node_id=f"poi:{poi.id}",
+                    stop_kind="FREE_VISIT",
+                    poi_id=poi.id,
+                    poi_name=poi.name,
+                    category=poi.category,
+                    latitude=entrance_lat,
+                    longitude=entrance_lon,
+                    service_duration_sec=dur_min * 60,
+                    pricing=free_pricing,
+                    group_fits=fits,
+                    entrance_id=entrance_id,
+                    entrance_label=entrance_label,
+                    wheelchair_accessible=wheelchair_ok,
+                    allowed_modes=allowed_modes,
+                    opening_intervals=intervals,
+                    hours_known=hours_known,
+                    is_indoor=(poi.category not in {"nature", "park"}),
+                    quality_score=quality,
+                    verification_status=poi.verification_status,
+                    data_version=poi.data_version or "v1",
+                    source_url=source_url,
+                    verified_at=verified_at,
+                    reasons=("FREE_VISIT_CATALOG",) if hours_known else ("FREE_VISIT_CATALOG", "HOURS_UNKNOWN"),
+                )
+            )
+
+    # Cap non-mandatory candidates deterministically while preserving ALL mandatory & diverse category coverage
+    mandatory = [
+        c for c in candidates
+        if c.poi_id in must_poi_set
+        or (c.experience_id is not None and c.experience_id in must_exp_set)
+        or (c.slot_id is not None and c.slot_id in locked_slot_set)
+    ]
+    optional = [c for c in candidates if c not in mandatory]
+    optional.sort(
+        key=lambda c: (
+            -max(c.group_fits.values(), default=0.0),
+            -c.quality_score,
+            c.node_id,
+        )
+    )
+    budget_opt = max(0, max_candidates - len(mandatory))
+    final_candidates = mandatory + optional[:budget_opt]
+    return final_candidates, diagnostics, latest_data_version

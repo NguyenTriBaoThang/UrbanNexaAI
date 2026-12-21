@@ -167,7 +167,7 @@ def test_alembic_single_head_and_migration_on_db_copy(tmp_path: Path):
     cfg.set_main_option("script_location", str(API_ROOT / "migrations"))
     script = ScriptDirectory.from_config(cfg)
     heads = script.get_heads()
-    assert heads == ["0033_digital_twin_assets"]
+    assert heads == ["0033_m3_chat_state"]
 
     sqlite_seed = API_ROOT / "local_explorer.sqlite3"
     if not sqlite_seed.exists():
@@ -200,7 +200,7 @@ def test_alembic_single_head_and_migration_on_db_copy(tmp_path: Path):
         check=False,
     )
     assert current.returncode == 0, current.stderr
-    assert "0033_digital_twin_assets" in current.stdout
+    assert "0033_m3_chat_state" in current.stdout
 
     # Verify backup & restore round-trip on the migrated database copy
     backup_file = tmp_path / "urbannexa-copy.sqlite3.bak"
@@ -237,7 +237,7 @@ def test_alembic_single_head_and_migration_on_db_copy(tmp_path: Path):
     assert "operator_org_id" in user_cols
     assert {"stable_key", "h3_r9", "data_version", "admin_unit_id", "ward_code"}.issubset(poi_cols)
     assert {"stop_type", "entrance_id"}.issubset(stop_cols)
-    assert alembic_ver == ("0033_digital_twin_assets",)
+    assert alembic_ver == ("0033_m3_chat_state",)
 
 
 def test_postgres_backup_and_restore_scripts_contract():

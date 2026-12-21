@@ -13,8 +13,33 @@ from app.db.session import get_db
 from app.core.enums import ItineraryStatus
 from app.models.entities import Event, Experience, ExperienceSlot, Feedback, Itinerary, ItineraryStop, ItineraryVersion, User
 from app.schemas.ai import FeedbackLabelRequest
+from app.schemas.m5_planner import (
+    M5DepartureGridRequest,
+    M5DepartureGridResponse,
+    M5EtaUncertaintyRequest,
+    M5EtaUncertaintyResponse,
+    M5EvPlanRequest,
+    M5EvPlanResponse,
+    M5ReplanRequest,
+    M5ReplanResponse,
+    M5RoadTripRequest,
+    M5RoadTripResponse,
+    M5SelectHoldRequest,
+    M5SelectHoldResponse,
+    M5Top5Response,
+    StructuredTripRequest,
+)
 from app.schemas.planner import ItinerarySuggestionsResponse, PlanConfirmationRequest, PlanPreviewResponse, PlanRequest, PlanResponse
 from app.services.itinerary_suggestions import rank_suggestions_with_gemini, suggest_itineraries
+from app.services.m5.optimizer import optimize_top5_from_db
+from app.services.m5.service import (
+    evaluate_departure_grid,
+    evaluate_eta_uncertainty,
+    evaluate_ev_plan,
+    replan_remaining_itinerary,
+    select_and_hold_plan,
+    solve_road_trip_scdp,
+)
 from app.services.plan_preview_token import InvalidPlanPreviewToken, issue_plan_preview_token, request_fingerprint, verify_plan_preview_token
 from app.services.planner_service import NoFeasiblePlan, PlanPreviewChanged, PlannerService
 from app.api.guards import public, require_user
@@ -329,3 +354,97 @@ def my_notifications(user: User = Depends(require_user(P.NOTIFICATION_READ)), db
     return [{"event_id": event.id, "itinerary_id": itinerary.id, "stop_id": stop.id,
              "slot_id": slot.id, "message": "Một ca trong lịch trình đã bị hủy.", "created_at": event.created_at}
             for event, itinerary, stop, slot in rows]
+
+
+# ---------------------------------------------------------------------------
+# M5 Multi-Objective Slot-Aware Top-5 Optimization Endpoints (M5-17 .. M5-24)
+# ---------------------------------------------------------------------------
+
+@router.post("/itineraries/top5", response_model=M5Top5Response)
+def optimize_top5_itineraries(
+    payload: StructuredTripRequest,
+    db: Session = Depends(get_db),
+    user: User | None = Depends(require_user(P.ITINERARY_PLAN, optional=True)),
+):
+    """M5-17: Canonical Top-5 multi-objective slot-aware optimizer shared by Planner Form & M3 Chat."""
+    _check_traveler(user)
+    try:
+        return optimize_top5_from_db(db, payload)
+    except UnsupportedTravelMode as error:
+        raise HTTPException(status_code=422, detail={"code": "UNSUPPORTED_TRAVEL_MODE", "message": str(error)}) from error
+    except RoutingProviderError as error:
+        raise routing_http_error(error) from error
+
+
+@router.post("/itineraries/top5/select-and-hold", response_model=M5SelectHoldResponse, status_code=201)
+def select_and_hold_top5_plan(
+    payload: M5SelectHoldRequest,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_user(P.BOOKING_CREATE)),
+):
+    """M5-19: Re-verify versions/availability and create transactional idempotent 15-min seat holds."""
+    _check_traveler(user)
+    return select_and_hold_plan(db, user, payload)
+
+
+@router.post("/itineraries/{itinerary_id}/replan-remaining", response_model=M5ReplanResponse)
+def replan_remaining_stops(
+    itinerary_id: str,
+    payload: M5ReplanRequest,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_user(P.REPLAN_ADVISE)),
+):
+    """M5-20: Replan remaining stops preserving completed stops, confirmed bookings, and locked slots."""
+    _check_traveler(user)
+    try:
+        return replan_remaining_itinerary(db, user, itinerary_id, payload)
+    except UnsupportedTravelMode as error:
+        raise HTTPException(status_code=422, detail={"code": "UNSUPPORTED_TRAVEL_MODE", "message": str(error)}) from error
+    except RoutingProviderError as error:
+        raise routing_http_error(error) from error
+
+
+@router.post("/itineraries/departure-grid", response_model=M5DepartureGridResponse)
+def evaluate_itinerary_departure_grid(
+    payload: M5DepartureGridRequest,
+    db: Session = Depends(get_db),
+    user: User | None = Depends(require_user(P.ITINERARY_PLAN, optional=True)),
+):
+    """M5-21: Evaluate discrete departure-time grid via M2 against wait and deadline constraints."""
+    _check_traveler(user)
+    try:
+        return evaluate_departure_grid(db, payload)
+    except UnsupportedTravelMode as error:
+        raise HTTPException(status_code=422, detail={"code": "UNSUPPORTED_TRAVEL_MODE", "message": str(error)}) from error
+    except RoutingProviderError as error:
+        raise routing_http_error(error) from error
+
+
+@router.post("/itineraries/eta-uncertainty", response_model=M5EtaUncertaintyResponse)
+def itinerary_eta_uncertainty(
+    payload: M5EtaUncertaintyRequest,
+    user: User | None = Depends(require_user(P.ITINERARY_PLAN, optional=True)),
+):
+    """M5-22 (P1): Correlated travel-time uncertainty check gated on local calibration."""
+    _check_traveler(user)
+    return evaluate_eta_uncertainty(payload)
+
+
+@router.post("/itineraries/extensions/road-trip", response_model=M5RoadTripResponse)
+def road_trip_scdp(
+    payload: M5RoadTripRequest,
+    user: User | None = Depends(require_user(P.ITINERARY_PLAN, optional=True)),
+):
+    """M5-23 (P2): Sequential Corridor Dynamic Programming (S-CDP) scaffold for multi-day road trips."""
+    _check_traveler(user)
+    return solve_road_trip_scdp(payload)
+
+
+@router.post("/itineraries/extensions/ev-plan", response_model=M5EvPlanResponse)
+def ev_trip_plan(
+    payload: M5EvPlanRequest,
+    user: User | None = Depends(require_user(P.ITINERARY_PLAN, optional=True)),
+):
+    """M5-24 (P2): EV SOC, plug compatibility, and charge duration scaffold."""
+    _check_traveler(user)
+    return evaluate_ev_plan(payload)

@@ -119,6 +119,7 @@ def classify_app_file(rel_path: str) -> str:
     if any(
         k in p
         for k in (
+            "services/m3/",
             "chat",
             "api/routes/ai.py",
             "api/routes/ml.py",
@@ -141,6 +142,7 @@ def classify_app_file(rel_path: str) -> str:
     if any(
         k in p
         for k in (
+            "services/m5/",
             "planner",
             "trip",
             "booking",

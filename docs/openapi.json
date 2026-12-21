@@ -8691,6 +8691,359 @@
         }
       }
     },
+    "/api/chat/concierge": {
+      "post": {
+        "tags": [
+          "chat"
+        ],
+        "summary": "M3 Concierge Turn",
+        "description": "M3 stateful multi-intent concierge with M1/M2/M5 tool orchestration & offline parity.",
+        "operationId": "m3_concierge_turn_api_chat_concierge_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/M3ConciergeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/M3ConciergeResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chat/conversations/{conversation_id}": {
+      "get": {
+        "tags": [
+          "chat"
+        ],
+        "summary": "Get M3 Conversation",
+        "operationId": "get_m3_conversation_api_chat_conversations__conversation_id__get",
+        "parameters": [
+          {
+            "name": "conversation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Conversation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/M3ConversationStateResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "chat"
+        ],
+        "summary": "Delete M3 Conversation",
+        "operationId": "delete_m3_conversation_api_chat_conversations__conversation_id__delete",
+        "parameters": [
+          {
+            "name": "conversation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Conversation Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chat/conversations/{conversation_id}/confirm-edit": {
+      "post": {
+        "tags": [
+          "chat"
+        ],
+        "summary": "Confirm M3 Edit",
+        "operationId": "confirm_m3_edit_api_chat_conversations__conversation_id__confirm_edit_post",
+        "parameters": [
+          {
+            "name": "conversation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Conversation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/M3ConfirmEditRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chat/conversations/{conversation_id}/confirm-booking": {
+      "post": {
+        "tags": [
+          "chat"
+        ],
+        "summary": "Confirm M3 Booking",
+        "operationId": "confirm_m3_booking_api_chat_conversations__conversation_id__confirm_booking_post",
+        "parameters": [
+          {
+            "name": "conversation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Conversation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/M3ConfirmBookingRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/M5SelectHoldResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chat/preferences": {
+      "get": {
+        "tags": [
+          "chat"
+        ],
+        "summary": "Read M3 Preferences",
+        "operationId": "read_m3_preferences_api_chat_preferences_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/M3UserPreferences"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "chat"
+        ],
+        "summary": "Update M3 Preferences",
+        "operationId": "update_m3_preferences_api_chat_preferences_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/M3UserPreferences"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/M3UserPreferences"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "chat"
+        ],
+        "summary": "Clear M3 Preferences",
+        "operationId": "clear_m3_preferences_api_chat_preferences_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        }
+      }
+    },
+    "/api/chat/retrieval/search": {
+      "post": {
+        "tags": [
+          "chat"
+        ],
+        "summary": "M3 Retrieval Search",
+        "description": "M3-09..M3-15: Unified M1 catalog lexical / semantic / hybrid RRF retrieval with evidence cards.",
+        "operationId": "m3_retrieval_search_api_chat_retrieval_search_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/M3RetrievalSearchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/M3RetrievalSearchResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chat/telemetry": {
+      "get": {
+        "tags": [
+          "chat"
+        ],
+        "summary": "Read M3 Telemetry",
+        "description": "M3-30: PII-safe latency, fallback rate, tool error rate, and token/cost telemetry.",
+        "operationId": "read_m3_telemetry_api_chat_telemetry_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/ai/prompts": {
       "get": {
         "tags": [
@@ -11393,6 +11746,311 @@
             "content": {
               "application/json": {
                 "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/itineraries/top5": {
+      "post": {
+        "tags": [
+          "planner"
+        ],
+        "summary": "Optimize Top5 Itineraries",
+        "description": "M5-17: Canonical Top-5 multi-objective slot-aware optimizer shared by Planner Form & M3 Chat.",
+        "operationId": "optimize_top5_itineraries_api_itineraries_top5_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StructuredTripRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/M5Top5Response"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/itineraries/top5/select-and-hold": {
+      "post": {
+        "tags": [
+          "planner"
+        ],
+        "summary": "Select And Hold Top5 Plan",
+        "description": "M5-19: Re-verify versions/availability and create transactional idempotent 15-min seat holds.",
+        "operationId": "select_and_hold_top5_plan_api_itineraries_top5_select_and_hold_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/M5SelectHoldRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/M5SelectHoldResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/itineraries/{itinerary_id}/replan-remaining": {
+      "post": {
+        "tags": [
+          "planner"
+        ],
+        "summary": "Replan Remaining Stops",
+        "description": "M5-20: Replan remaining stops preserving completed stops, confirmed bookings, and locked slots.",
+        "operationId": "replan_remaining_stops_api_itineraries__itinerary_id__replan_remaining_post",
+        "parameters": [
+          {
+            "name": "itinerary_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Itinerary Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/M5ReplanRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/M5ReplanResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/itineraries/departure-grid": {
+      "post": {
+        "tags": [
+          "planner"
+        ],
+        "summary": "Evaluate Itinerary Departure Grid",
+        "description": "M5-21: Evaluate discrete departure-time grid via M2 against wait and deadline constraints.",
+        "operationId": "evaluate_itinerary_departure_grid_api_itineraries_departure_grid_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/M5DepartureGridRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/M5DepartureGridResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/itineraries/eta-uncertainty": {
+      "post": {
+        "tags": [
+          "planner"
+        ],
+        "summary": "Itinerary Eta Uncertainty",
+        "description": "M5-22 (P1): Correlated travel-time uncertainty check gated on local calibration.",
+        "operationId": "itinerary_eta_uncertainty_api_itineraries_eta_uncertainty_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/M5EtaUncertaintyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/M5EtaUncertaintyResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/itineraries/extensions/road-trip": {
+      "post": {
+        "tags": [
+          "planner"
+        ],
+        "summary": "Road Trip Scdp",
+        "description": "M5-23 (P2): Sequential Corridor Dynamic Programming (S-CDP) scaffold for multi-day road trips.",
+        "operationId": "road_trip_scdp_api_itineraries_extensions_road_trip_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/M5RoadTripRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/M5RoadTripResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/itineraries/extensions/ev-plan": {
+      "post": {
+        "tags": [
+          "planner"
+        ],
+        "summary": "Ev Trip Plan",
+        "description": "M5-24 (P2): EV SOC, plug compatibility, and charge duration scaffold.",
+        "operationId": "ev_trip_plan_api_itineraries_extensions_ev_plan_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/M5EvPlanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/M5EvPlanResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
               }
             }
           }
@@ -15567,6 +16225,51 @@
         ],
         "title": "CalibrationPayload"
       },
+      "CandidateDiagnostic": {
+        "properties": {
+          "poi_id": {
+            "type": "string",
+            "title": "Poi Id"
+          },
+          "experience_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Experience Id"
+          },
+          "slot_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slot Id"
+          },
+          "reason_code": {
+            "type": "string",
+            "title": "Reason Code"
+          },
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "poi_id",
+          "reason_code",
+          "detail"
+        ],
+        "title": "CandidateDiagnostic"
+      },
       "CatalogPOIItem": {
         "properties": {
           "id": {
@@ -16264,6 +16967,41 @@
         ],
         "title": "ClaimTicketRequest",
         "description": "``claim_token`` is the single-use secret from the chat-bot link, never the public share token."
+      },
+      "ClarificationChip": {
+        "properties": {
+          "field": {
+            "type": "string",
+            "title": "Field"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "value": {
+            "title": "Value"
+          },
+          "input_type": {
+            "type": "string",
+            "enum": [
+              "chip",
+              "date",
+              "time_range",
+              "number",
+              "money",
+              "mode"
+            ],
+            "title": "Input Type",
+            "default": "chip"
+          }
+        },
+        "type": "object",
+        "required": [
+          "field",
+          "label",
+          "value"
+        ],
+        "title": "ClarificationChip"
       },
       "CollectionPayload": {
         "properties": {
@@ -18500,6 +19238,266 @@
         ],
         "title": "ExtractedLine"
       },
+      "ExtractedSlots": {
+        "properties": {
+          "trip_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trip Date"
+          },
+          "start_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Time"
+          },
+          "end_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Time"
+          },
+          "group_size": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 50.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Size"
+          },
+          "budget_vnd": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget Vnd"
+          },
+          "budget_per_person_ambiguous": {
+            "type": "boolean",
+            "title": "Budget Per Person Ambiguous",
+            "default": false
+          },
+          "budget_per_person_value": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget Per Person Value"
+          },
+          "travel_mode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "motorcycle",
+                  "car",
+                  "driving",
+                  "walking",
+                  "bicycling",
+                  "transit"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Travel Mode"
+          },
+          "travel_mode_confirmed": {
+            "type": "boolean",
+            "title": "Travel Mode Confirmed",
+            "default": false
+          },
+          "intent_weights": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Intent Weights"
+          },
+          "must_visit_names": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Must Visit Names"
+          },
+          "prefer_names": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Prefer Names"
+          },
+          "must_visit_poi_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Must Visit Poi Ids"
+          },
+          "prefer_poi_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Prefer Poi Ids"
+          },
+          "slot_lock_hints": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Slot Lock Hints"
+          },
+          "buffer_min": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 240.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buffer Min"
+          },
+          "require_wheelchair": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Require Wheelchair"
+          },
+          "dietary_tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Dietary Tags"
+          },
+          "indoor_only_if_rain": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Indoor Only If Rain"
+          },
+          "delay_min": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 360.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delay Min"
+          },
+          "query_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Query Time"
+          },
+          "origin_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origin Text"
+          },
+          "destination_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination Text"
+          },
+          "category_filter": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Filter"
+          },
+          "contradictions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Contradictions"
+          },
+          "missing_required": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missing Required"
+          }
+        },
+        "type": "object",
+        "title": "ExtractedSlots"
+      },
       "FeedbackLabelRequest": {
         "properties": {
           "review_text": {
@@ -19068,6 +20066,64 @@
         ],
         "title": "Generate"
       },
+      "GeoPoint": {
+        "properties": {
+          "latitude": {
+            "type": "number",
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Longitude"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "poi_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poi Id"
+          },
+          "entrance_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entrance Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "latitude",
+          "longitude"
+        ],
+        "title": "GeoPoint"
+      },
       "GeocodeCandidateRead": {
         "properties": {
           "formatted_address": {
@@ -19461,6 +20517,36 @@
           "provider"
         ],
         "title": "GpsTripUploadRequest"
+      },
+      "GroundingReport": {
+        "properties": {
+          "is_grounded": {
+            "type": "boolean",
+            "title": "Is Grounded",
+            "default": true
+          },
+          "grounded_claim_ratio": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Grounded Claim Ratio",
+            "default": 1.0
+          },
+          "checked_claims": {
+            "type": "integer",
+            "title": "Checked Claims",
+            "default": 0
+          },
+          "unsupported_claims": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unsupported Claims"
+          }
+        },
+        "type": "object",
+        "title": "GroundingReport"
       },
       "GroupReviewIn": {
         "properties": {
@@ -20068,6 +21154,77 @@
         "additionalProperties": false,
         "type": "object",
         "title": "IntegrationSettingsUpdate"
+      },
+      "IntentDecomposition": {
+        "properties": {
+          "primary_intent": {
+            "type": "string",
+            "enum": [
+              "discovery",
+              "route",
+              "plan",
+              "compare",
+              "edit",
+              "time_prediction",
+              "departure",
+              "delay",
+              "booking_inquiry",
+              "out_of_scope"
+            ],
+            "title": "Primary Intent"
+          },
+          "intents": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "discovery",
+                "route",
+                "plan",
+                "compare",
+                "edit",
+                "time_prediction",
+                "departure",
+                "delay",
+                "booking_inquiry",
+                "out_of_scope"
+              ]
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Intents"
+          },
+          "topic": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topic"
+          },
+          "confidence": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence"
+          },
+          "actions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Actions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "primary_intent",
+          "intents",
+          "confidence"
+        ],
+        "title": "IntentDecomposition"
       },
       "IntentSimilarityRequest": {
         "properties": {
@@ -20828,6 +21985,2672 @@
           "password"
         ],
         "title": "LoginRequest"
+      },
+      "M3BookingPreviewCard": {
+        "properties": {
+          "slot_id": {
+            "type": "string",
+            "title": "Slot Id"
+          },
+          "experience_id": {
+            "type": "string",
+            "title": "Experience Id"
+          },
+          "poi_id": {
+            "type": "string",
+            "title": "Poi Id"
+          },
+          "poi_name": {
+            "type": "string",
+            "title": "Poi Name"
+          },
+          "experience_name": {
+            "type": "string",
+            "title": "Experience Name"
+          },
+          "slot_start_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Slot Start At"
+          },
+          "slot_end_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Slot End At"
+          },
+          "remaining_seats": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remaining Seats"
+          },
+          "slot_version": {
+            "type": "integer",
+            "title": "Slot Version",
+            "default": 1
+          },
+          "amount_vnd": {
+            "type": "integer",
+            "title": "Amount Vnd",
+            "default": 0
+          },
+          "requires_user_confirmation": {
+            "type": "boolean",
+            "title": "Requires User Confirmation",
+            "default": true
+          },
+          "disclaimer": {
+            "type": "string",
+            "title": "Disclaimer",
+            "default": "AI không tự đặt chỗ, hủy chỗ hoặc thanh toán. Hãy bấm xác nhận để giữ chỗ 15 phút."
+          }
+        },
+        "type": "object",
+        "required": [
+          "slot_id",
+          "experience_id",
+          "poi_id",
+          "poi_name",
+          "experience_name",
+          "slot_start_at",
+          "slot_end_at"
+        ],
+        "title": "M3BookingPreviewCard"
+      },
+      "M3ConciergeRequest": {
+        "properties": {
+          "message": {
+            "type": "string",
+            "maxLength": 1500,
+            "minLength": 1,
+            "title": "Message"
+          },
+          "conversation_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conversation Id"
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "vi",
+              "en"
+            ],
+            "title": "Language",
+            "default": "vi"
+          },
+          "origin_latitude": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 90.0,
+                "minimum": -90.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origin Latitude"
+          },
+          "origin_longitude": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 180.0,
+                "minimum": -180.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origin Longitude"
+          },
+          "origin_label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origin Label"
+          },
+          "selected_poi_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selected Poi Id"
+          },
+          "selected_plan_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selected Plan Id"
+          },
+          "selected_plan_version": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selected Plan Version"
+          },
+          "completed_stop_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Completed Stop Ids"
+          },
+          "use_preferences": {
+            "type": "boolean",
+            "title": "Use Preferences",
+            "default": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "message"
+        ],
+        "title": "M3ConciergeRequest"
+      },
+      "M3ConciergeResponse": {
+        "properties": {
+          "conversation_id": {
+            "type": "string",
+            "title": "Conversation Id"
+          },
+          "request_revision": {
+            "type": "integer",
+            "title": "Request Revision"
+          },
+          "assistant_mode": {
+            "type": "string",
+            "enum": [
+              "openai_compatible",
+              "gemini_compatible",
+              "local_fallback",
+              "mock_offline"
+            ],
+            "title": "Assistant Mode"
+          },
+          "prompt_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt Version"
+          },
+          "fallback_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fallback Version"
+          },
+          "intent": {
+            "$ref": "#/components/schemas/IntentDecomposition"
+          },
+          "reply": {
+            "type": "string",
+            "title": "Reply"
+          },
+          "extracted_slots": {
+            "$ref": "#/components/schemas/ExtractedSlots"
+          },
+          "structured_request": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StructuredTripRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "clarification_question": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clarification Question"
+          },
+          "clarification_chips": {
+            "items": {
+              "$ref": "#/components/schemas/ClarificationChip"
+            },
+            "type": "array",
+            "title": "Clarification Chips"
+          },
+          "poi_cards": {
+            "items": {
+              "$ref": "#/components/schemas/POIEvidenceCard"
+            },
+            "type": "array",
+            "title": "Poi Cards"
+          },
+          "route_card": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/M3RouteCard"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "plan_previews": {
+            "items": {
+              "$ref": "#/components/schemas/M5PlanCandidate"
+            },
+            "type": "array",
+            "title": "Plan Previews"
+          },
+          "fewer_than_five_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fewer Than Five Reason"
+          },
+          "edit_diff_preview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/M5ReplanDiff"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "requires_edit_confirmation": {
+            "type": "boolean",
+            "title": "Requires Edit Confirmation",
+            "default": false
+          },
+          "time_position_card": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/M3TimePositionCard"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "departure_suggestion": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Departure Suggestion"
+          },
+          "booking_preview_cards": {
+            "items": {
+              "$ref": "#/components/schemas/M3BookingPreviewCard"
+            },
+            "type": "array",
+            "title": "Booking Preview Cards"
+          },
+          "selection_event": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selection Event"
+          },
+          "tools_invoked": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tools Invoked"
+          },
+          "grounding": {
+            "$ref": "#/components/schemas/GroundingReport"
+          },
+          "security_flagged": {
+            "type": "boolean",
+            "title": "Security Flagged",
+            "default": false
+          },
+          "latency_ms": {
+            "type": "number",
+            "title": "Latency Ms",
+            "default": 0.0
+          }
+        },
+        "type": "object",
+        "required": [
+          "conversation_id",
+          "request_revision",
+          "assistant_mode",
+          "intent",
+          "reply",
+          "extracted_slots"
+        ],
+        "title": "M3ConciergeResponse"
+      },
+      "M3ConfirmBookingRequest": {
+        "properties": {
+          "plan_id": {
+            "type": "string",
+            "title": "Plan Id"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 8,
+            "title": "Idempotency Key"
+          },
+          "confirm_hold": {
+            "type": "boolean",
+            "title": "Confirm Hold",
+            "default": true
+          },
+          "expected_slot_versions": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Expected Slot Versions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "plan_id",
+          "idempotency_key"
+        ],
+        "title": "M3ConfirmBookingRequest"
+      },
+      "M3ConfirmEditRequest": {
+        "properties": {
+          "expected_revision": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Expected Revision"
+          },
+          "confirm": {
+            "type": "boolean",
+            "title": "Confirm",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "expected_revision"
+        ],
+        "title": "M3ConfirmEditRequest"
+      },
+      "M3ConversationStateResponse": {
+        "properties": {
+          "conversation_id": {
+            "type": "string",
+            "title": "Conversation Id"
+          },
+          "request_revision": {
+            "type": "integer",
+            "title": "Request Revision"
+          },
+          "structured_request": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Structured Request"
+          },
+          "extracted_slots": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Extracted Slots"
+          },
+          "selected_poi_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selected Poi Id"
+          },
+          "selected_entrance_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selected Entrance Id"
+          },
+          "selected_plan_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selected Plan Id"
+          },
+          "selected_plan_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selected Plan Version"
+          },
+          "completed_stop_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Completed Stop Ids"
+          },
+          "turn_count": {
+            "type": "integer",
+            "title": "Turn Count",
+            "default": 0
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "conversation_id",
+          "request_revision",
+          "expires_at"
+        ],
+        "title": "M3ConversationStateResponse"
+      },
+      "M3RetrievalSearchRequest": {
+        "properties": {
+          "query": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Query"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "lexical",
+              "semantic",
+              "hybrid"
+            ],
+            "title": "Mode",
+            "default": "hybrid"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "latitude": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 90.0,
+                "minimum": -90.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latitude"
+          },
+          "longitude": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 180.0,
+                "minimum": -180.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Longitude"
+          },
+          "radius_m": {
+            "type": "integer",
+            "maximum": 30000.0,
+            "minimum": 200.0,
+            "title": "Radius M",
+            "default": 5000
+          },
+          "must_visit_poi_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Must Visit Poi Ids"
+          },
+          "max_budget_vnd": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Budget Vnd"
+          },
+          "party_size": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 50.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Party Size"
+          },
+          "open_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open At"
+          },
+          "indoor_only": {
+            "type": "boolean",
+            "title": "Indoor Only",
+            "default": false
+          },
+          "limit": {
+            "type": "integer",
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "default": 5
+          }
+        },
+        "type": "object",
+        "required": [
+          "query"
+        ],
+        "title": "M3RetrievalSearchRequest"
+      },
+      "M3RetrievalSearchResponse": {
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "lexical",
+              "semantic",
+              "hybrid"
+            ],
+            "title": "Mode"
+          },
+          "semantic_backend": {
+            "type": "string",
+            "title": "Semantic Backend"
+          },
+          "total_candidates": {
+            "type": "integer",
+            "title": "Total Candidates"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/POIEvidenceCard"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mode",
+          "semantic_backend",
+          "total_candidates",
+          "items"
+        ],
+        "title": "M3RetrievalSearchResponse"
+      },
+      "M3RouteCard": {
+        "properties": {
+          "origin_label": {
+            "type": "string",
+            "title": "Origin Label"
+          },
+          "destination_label": {
+            "type": "string",
+            "title": "Destination Label"
+          },
+          "origin_poi_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origin Poi Id"
+          },
+          "destination_poi_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination Poi Id"
+          },
+          "entrance_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entrance Id"
+          },
+          "travel_mode": {
+            "type": "string",
+            "enum": [
+              "motorcycle",
+              "car",
+              "driving",
+              "walking",
+              "bicycling",
+              "transit"
+            ],
+            "title": "Travel Mode"
+          },
+          "departure_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Departure At"
+          },
+          "distance_m": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance M"
+          },
+          "duration_sec": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Sec"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "default": "ok"
+          },
+          "is_estimated": {
+            "type": "boolean",
+            "title": "Is Estimated",
+            "default": false
+          },
+          "polyline": {
+            "anyOf": [
+              {
+                "items": {
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "type": "array",
+                  "maxItems": 2,
+                  "minItems": 2
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Polyline"
+          },
+          "network_version": {
+            "type": "string",
+            "title": "Network Version",
+            "default": "v1"
+          }
+        },
+        "type": "object",
+        "required": [
+          "origin_label",
+          "destination_label",
+          "travel_mode",
+          "departure_at"
+        ],
+        "title": "M3RouteCard"
+      },
+      "M3TimePositionCard": {
+        "properties": {
+          "query_time": {
+            "type": "string",
+            "title": "Query Time"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "latitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latitude"
+          },
+          "longitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Longitude"
+          },
+          "plan_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Id"
+          },
+          "plan_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Version"
+          },
+          "uncertainty_note": {
+            "type": "string",
+            "title": "Uncertainty Note",
+            "default": "Vị trí và thời điểm là ước tính theo lịch trình và ETA, không phải GPS thời gian thực."
+          }
+        },
+        "type": "object",
+        "required": [
+          "query_time",
+          "status",
+          "label"
+        ],
+        "title": "M3TimePositionCard"
+      },
+      "M3UserPreferences": {
+        "properties": {
+          "opt_out": {
+            "type": "boolean",
+            "title": "Opt Out",
+            "default": false
+          },
+          "preferred_intents": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Preferred Intents"
+          },
+          "must_tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Must Tags"
+          },
+          "prefer_tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 15,
+            "title": "Prefer Tags"
+          },
+          "dietary_tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Dietary Tags"
+          },
+          "require_wheelchair": {
+            "type": "boolean",
+            "title": "Require Wheelchair",
+            "default": false
+          },
+          "default_travel_mode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "motorcycle",
+                  "car",
+                  "driving",
+                  "walking",
+                  "bicycling",
+                  "transit"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Travel Mode"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "M3UserPreferences"
+      },
+      "M5DepartureGridEntry": {
+        "properties": {
+          "departure_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Departure At"
+          },
+          "feasible": {
+            "type": "boolean",
+            "title": "Feasible"
+          },
+          "total_utility": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Utility"
+          },
+          "total_wait_sec": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Wait Sec"
+          },
+          "total_travel_sec": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Travel Sec"
+          },
+          "estimated_return_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Return At"
+          },
+          "infeasibility_reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Infeasibility Reasons"
+          }
+        },
+        "type": "object",
+        "required": [
+          "departure_at",
+          "feasible"
+        ],
+        "title": "M5DepartureGridEntry"
+      },
+      "M5DepartureGridRequest": {
+        "properties": {
+          "trip_request": {
+            "$ref": "#/components/schemas/StructuredTripRequest"
+          },
+          "earliest_departure": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Earliest Departure"
+          },
+          "latest_departure": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Latest Departure"
+          },
+          "step_min": {
+            "type": "integer",
+            "maximum": 60.0,
+            "minimum": 5.0,
+            "title": "Step Min",
+            "default": 15
+          }
+        },
+        "type": "object",
+        "required": [
+          "trip_request",
+          "earliest_departure",
+          "latest_departure"
+        ],
+        "title": "M5DepartureGridRequest"
+      },
+      "M5DepartureGridResponse": {
+        "properties": {
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/M5DepartureGridEntry"
+            },
+            "type": "array",
+            "title": "Entries"
+          },
+          "best_grid_departure": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Grid Departure"
+          },
+          "latest_feasible_departure": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Feasible Departure"
+          },
+          "is_grid_search_only": {
+            "type": "boolean",
+            "title": "Is Grid Search Only",
+            "default": true
+          },
+          "disclaimer": {
+            "type": "string",
+            "title": "Disclaimer",
+            "default": "Kết quả chỉ đánh giá trên lưới giờ rời rạc đã cấu hình, không khẳng định cực trị chính xác toàn cục."
+          }
+        },
+        "type": "object",
+        "required": [
+          "entries"
+        ],
+        "title": "M5DepartureGridResponse"
+      },
+      "M5EtaUncertaintyRequest": {
+        "properties": {
+          "plan": {
+            "$ref": "#/components/schemas/M5PlanCandidate"
+          },
+          "trip_request": {
+            "$ref": "#/components/schemas/StructuredTripRequest"
+          },
+          "scenario_multipliers": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Scenario Multipliers"
+          },
+          "calibration_passed": {
+            "type": "boolean",
+            "title": "Calibration Passed",
+            "default": false
+          },
+          "calibration_sample_count": {
+            "type": "integer",
+            "title": "Calibration Sample Count",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "plan",
+          "trip_request"
+        ],
+        "title": "M5EtaUncertaintyRequest"
+      },
+      "M5EtaUncertaintyResponse": {
+        "properties": {
+          "probability_on_time": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Probability On Time"
+          },
+          "display_probability": {
+            "type": "boolean",
+            "title": "Display Probability",
+            "default": false
+          },
+          "recommended_buffer_min": {
+            "type": "integer",
+            "title": "Recommended Buffer Min"
+          },
+          "feasible_scenarios": {
+            "type": "integer",
+            "title": "Feasible Scenarios"
+          },
+          "total_scenarios": {
+            "type": "integer",
+            "title": "Total Scenarios"
+          },
+          "calibration_status": {
+            "type": "string",
+            "enum": [
+              "calibrated",
+              "uncalibrated_buffer_fallback"
+            ],
+            "title": "Calibration Status"
+          },
+          "disclaimer": {
+            "type": "string",
+            "title": "Disclaimer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "recommended_buffer_min",
+          "feasible_scenarios",
+          "total_scenarios",
+          "calibration_status",
+          "disclaimer"
+        ],
+        "title": "M5EtaUncertaintyResponse"
+      },
+      "M5EvLegResult": {
+        "properties": {
+          "from_label": {
+            "type": "string",
+            "title": "From Label"
+          },
+          "to_label": {
+            "type": "string",
+            "title": "To Label"
+          },
+          "arrival_soc_pct": {
+            "type": "number",
+            "title": "Arrival Soc Pct"
+          },
+          "charged_kwh": {
+            "type": "number",
+            "title": "Charged Kwh",
+            "default": 0.0
+          },
+          "charge_duration_min": {
+            "type": "integer",
+            "title": "Charge Duration Min",
+            "default": 0
+          },
+          "departure_soc_pct": {
+            "type": "number",
+            "title": "Departure Soc Pct"
+          },
+          "feasible": {
+            "type": "boolean",
+            "title": "Feasible"
+          },
+          "meal_during_charge_verified": {
+            "type": "boolean",
+            "title": "Meal During Charge Verified",
+            "default": false
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "from_label",
+          "to_label",
+          "arrival_soc_pct",
+          "departure_soc_pct",
+          "feasible"
+        ],
+        "title": "M5EvLegResult"
+      },
+      "M5EvLegSpec": {
+        "properties": {
+          "from_label": {
+            "type": "string",
+            "title": "From Label"
+          },
+          "to_label": {
+            "type": "string",
+            "title": "To Label"
+          },
+          "distance_km": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Distance Km"
+          },
+          "charger_available_kwh": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Charger Available Kwh"
+          },
+          "charger_power_kw": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Charger Power Kw"
+          },
+          "charger_plug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Charger Plug"
+          },
+          "charger_verified": {
+            "type": "boolean",
+            "title": "Charger Verified",
+            "default": false
+          },
+          "meal_available_during_charge": {
+            "type": "boolean",
+            "title": "Meal Available During Charge",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "from_label",
+          "to_label",
+          "distance_km"
+        ],
+        "title": "M5EvLegSpec"
+      },
+      "M5EvPlanRequest": {
+        "properties": {
+          "battery_capacity_kwh": {
+            "type": "number",
+            "exclusiveMinimum": 10.0,
+            "title": "Battery Capacity Kwh",
+            "default": 60.0
+          },
+          "initial_soc_pct": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 5.0,
+            "title": "Initial Soc Pct",
+            "default": 80.0
+          },
+          "min_soc_pct": {
+            "type": "number",
+            "maximum": 50.0,
+            "minimum": 5.0,
+            "title": "Min Soc Pct",
+            "default": 15.0
+          },
+          "consumption_kwh_per_km": {
+            "type": "number",
+            "maximum": 1.0,
+            "exclusiveMinimum": 0.05,
+            "title": "Consumption Kwh Per Km",
+            "default": 0.18
+          },
+          "vehicle_plug": {
+            "type": "string",
+            "title": "Vehicle Plug",
+            "default": "CCS2"
+          },
+          "legs": {
+            "items": {
+              "$ref": "#/components/schemas/M5EvLegSpec"
+            },
+            "type": "array",
+            "title": "Legs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "legs"
+        ],
+        "title": "M5EvPlanRequest"
+      },
+      "M5EvPlanResponse": {
+        "properties": {
+          "feasible": {
+            "type": "boolean",
+            "title": "Feasible"
+          },
+          "live_charger_status_supported": {
+            "type": "boolean",
+            "title": "Live Charger Status Supported",
+            "default": false
+          },
+          "legs": {
+            "items": {
+              "$ref": "#/components/schemas/M5EvLegResult"
+            },
+            "type": "array",
+            "title": "Legs"
+          },
+          "final_soc_pct": {
+            "type": "number",
+            "title": "Final Soc Pct"
+          },
+          "disclaimer": {
+            "type": "string",
+            "title": "Disclaimer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "feasible",
+          "legs",
+          "final_soc_pct",
+          "disclaimer"
+        ],
+        "title": "M5EvPlanResponse"
+      },
+      "M5HoldResultItem": {
+        "properties": {
+          "booking_id": {
+            "type": "string",
+            "title": "Booking Id"
+          },
+          "slot_id": {
+            "type": "string",
+            "title": "Slot Id"
+          },
+          "experience_id": {
+            "type": "string",
+            "title": "Experience Id"
+          },
+          "quantity": {
+            "type": "integer",
+            "title": "Quantity"
+          },
+          "amount_vnd": {
+            "type": "integer",
+            "title": "Amount Vnd"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "hold_expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hold Expires At"
+          },
+          "slot_version": {
+            "type": "integer",
+            "title": "Slot Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "booking_id",
+          "slot_id",
+          "experience_id",
+          "quantity",
+          "amount_vnd",
+          "status",
+          "slot_version"
+        ],
+        "title": "M5HoldResultItem"
+      },
+      "M5Leg": {
+        "properties": {
+          "leg_id": {
+            "type": "string",
+            "title": "Leg Id"
+          },
+          "leg_order": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Leg Order"
+          },
+          "from_id": {
+            "type": "string",
+            "title": "From Id"
+          },
+          "to_id": {
+            "type": "string",
+            "title": "To Id"
+          },
+          "from_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Label"
+          },
+          "to_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Label"
+          },
+          "from_entrance_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Entrance Id"
+          },
+          "to_entrance_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Entrance Id"
+          },
+          "travel_mode": {
+            "type": "string",
+            "enum": [
+              "motorcycle",
+              "car",
+              "driving",
+              "walking",
+              "bicycling",
+              "transit"
+            ],
+            "title": "Travel Mode"
+          },
+          "departure_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Departure At"
+          },
+          "distance_m": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance M"
+          },
+          "duration_sec": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Duration Sec"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "default": "ok"
+          },
+          "is_estimated": {
+            "type": "boolean",
+            "title": "Is Estimated",
+            "default": false
+          },
+          "polyline": {
+            "anyOf": [
+              {
+                "items": {
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "type": "array",
+                  "maxItems": 2,
+                  "minItems": 2
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Polyline"
+          },
+          "network_version": {
+            "type": "string",
+            "title": "Network Version",
+            "default": "v1"
+          }
+        },
+        "type": "object",
+        "required": [
+          "leg_id",
+          "leg_order",
+          "from_id",
+          "to_id",
+          "travel_mode",
+          "departure_at",
+          "duration_sec"
+        ],
+        "title": "M5Leg"
+      },
+      "M5PlanCandidate": {
+        "properties": {
+          "plan_id": {
+            "type": "string",
+            "title": "Plan Id"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version",
+            "default": 1
+          },
+          "rank": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Rank"
+          },
+          "canonical_signature": {
+            "type": "string",
+            "title": "Canonical Signature"
+          },
+          "stops": {
+            "items": {
+              "$ref": "#/components/schemas/M5Stop"
+            },
+            "type": "array",
+            "title": "Stops"
+          },
+          "legs": {
+            "items": {
+              "$ref": "#/components/schemas/M5Leg"
+            },
+            "type": "array",
+            "title": "Legs"
+          },
+          "total_cost_vnd": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total Cost Vnd"
+          },
+          "total_travel_sec": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total Travel Sec"
+          },
+          "total_wait_sec": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total Wait Sec"
+          },
+          "total_service_sec": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total Service Sec"
+          },
+          "estimated_return_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Estimated Return At"
+          },
+          "buffer_min": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Buffer Min",
+            "default": 0
+          },
+          "utility": {
+            "$ref": "#/components/schemas/UtilityBreakdown"
+          },
+          "mmr_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mmr Score"
+          },
+          "max_jaccard_to_prior": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Max Jaccard To Prior",
+            "default": 0.0
+          },
+          "pareto_nondominated": {
+            "type": "boolean",
+            "title": "Pareto Nondominated",
+            "default": true
+          },
+          "strengths": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Strengths"
+          },
+          "trade_offs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Trade Offs"
+          },
+          "confidence_level": {
+            "type": "string",
+            "enum": [
+              "high",
+              "medium",
+              "low"
+            ],
+            "title": "Confidence Level",
+            "default": "medium"
+          },
+          "preview_disclaimer": {
+            "type": "string",
+            "title": "Preview Disclaimer",
+            "default": "Đây là phương án dự kiến (preview), chưa giữ chỗ và không cam kết còn chỗ cho đến khi xác nhận giữ ca."
+          },
+          "is_booking_confirmed": {
+            "type": "boolean",
+            "title": "Is Booking Confirmed",
+            "default": false
+          },
+          "route_verified": {
+            "type": "boolean",
+            "title": "Route Verified",
+            "default": false
+          },
+          "data_version": {
+            "type": "string",
+            "title": "Data Version",
+            "default": "v1"
+          },
+          "network_version": {
+            "type": "string",
+            "title": "Network Version",
+            "default": "v1"
+          },
+          "confirmation_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmation Token"
+          }
+        },
+        "type": "object",
+        "required": [
+          "plan_id",
+          "rank",
+          "canonical_signature",
+          "stops",
+          "legs",
+          "total_cost_vnd",
+          "total_travel_sec",
+          "total_wait_sec",
+          "total_service_sec",
+          "estimated_return_at",
+          "utility"
+        ],
+        "title": "M5PlanCandidate"
+      },
+      "M5ReplanDiff": {
+        "properties": {
+          "preserved_completed_stop_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Preserved Completed Stop Ids"
+          },
+          "preserved_booked_slot_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Preserved Booked Slot Ids"
+          },
+          "added_poi_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Added Poi Ids"
+          },
+          "removed_poi_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Removed Poi Ids"
+          },
+          "retimed_stop_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Retimed Stop Ids"
+          },
+          "cost_delta_vnd": {
+            "type": "integer",
+            "title": "Cost Delta Vnd",
+            "default": 0
+          },
+          "travel_delta_sec": {
+            "type": "integer",
+            "title": "Travel Delta Sec",
+            "default": 0
+          },
+          "return_time_delta_min": {
+            "type": "integer",
+            "title": "Return Time Delta Min",
+            "default": 0
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Reasons"
+          }
+        },
+        "type": "object",
+        "title": "M5ReplanDiff"
+      },
+      "M5ReplanRequest": {
+        "properties": {
+          "current_latitude": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 90.0,
+                "minimum": -90.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Latitude"
+          },
+          "current_longitude": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 180.0,
+                "minimum": -180.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Longitude"
+          },
+          "current_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Time"
+          },
+          "delay_min": {
+            "type": "integer",
+            "maximum": 360.0,
+            "minimum": 0.0,
+            "title": "Delay Min",
+            "default": 0
+          },
+          "completed_stop_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Completed Stop Ids"
+          },
+          "locked_slot_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Locked Slot Ids"
+          },
+          "add_must_poi_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Add Must Poi Ids"
+          },
+          "remove_poi_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Remove Poi Ids"
+          },
+          "new_budget_vnd": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Budget Vnd"
+          },
+          "new_end_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New End At"
+          },
+          "apply_changes": {
+            "type": "boolean",
+            "title": "Apply Changes",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "M5ReplanRequest"
+      },
+      "M5ReplanResponse": {
+        "properties": {
+          "itinerary_id": {
+            "type": "string",
+            "title": "Itinerary Id"
+          },
+          "base_version": {
+            "type": "integer",
+            "title": "Base Version"
+          },
+          "new_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Version"
+          },
+          "applied": {
+            "type": "boolean",
+            "title": "Applied",
+            "default": false
+          },
+          "feasible": {
+            "type": "boolean",
+            "title": "Feasible",
+            "default": true
+          },
+          "preview_plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/M5PlanCandidate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "diff": {
+            "$ref": "#/components/schemas/M5ReplanDiff"
+          },
+          "infeasibility_reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Infeasibility Reasons"
+          }
+        },
+        "type": "object",
+        "required": [
+          "itinerary_id",
+          "base_version",
+          "diff"
+        ],
+        "title": "M5ReplanResponse"
+      },
+      "M5RoadTripRequest": {
+        "properties": {
+          "corridor_id": {
+            "type": "string",
+            "title": "Corridor Id",
+            "default": "hcmc-dalat-ql20"
+          },
+          "total_days": {
+            "type": "integer",
+            "maximum": 7.0,
+            "minimum": 1.0,
+            "title": "Total Days",
+            "default": 2
+          },
+          "shared_budget_vnd": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Shared Budget Vnd"
+          },
+          "daily_time_budget_min": {
+            "type": "integer",
+            "maximum": 960.0,
+            "minimum": 60.0,
+            "title": "Daily Time Budget Min",
+            "default": 480
+          },
+          "avg_speed_kmh": {
+            "type": "number",
+            "maximum": 120.0,
+            "exclusiveMinimum": 5.0,
+            "title": "Avg Speed Kmh",
+            "default": 50.0
+          },
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/M5RoadTripStopSpec"
+            },
+            "type": "array",
+            "title": "Candidates"
+          }
+        },
+        "type": "object",
+        "required": [
+          "shared_budget_vnd"
+        ],
+        "title": "M5RoadTripRequest"
+      },
+      "M5RoadTripResponse": {
+        "properties": {
+          "corridor_id": {
+            "type": "string",
+            "title": "Corridor Id"
+          },
+          "algorithm": {
+            "type": "string",
+            "const": "S-CDP",
+            "title": "Algorithm",
+            "default": "S-CDP"
+          },
+          "enabled_for_production": {
+            "type": "boolean",
+            "title": "Enabled For Production",
+            "default": false
+          },
+          "pilot_accepted": {
+            "type": "boolean",
+            "title": "Pilot Accepted",
+            "default": false
+          },
+          "selected_stops": {
+            "items": {
+              "$ref": "#/components/schemas/M5RoadTripStopSpec"
+            },
+            "type": "array",
+            "title": "Selected Stops"
+          },
+          "total_cost_vnd": {
+            "type": "integer",
+            "title": "Total Cost Vnd"
+          },
+          "total_utility": {
+            "type": "number",
+            "title": "Total Utility"
+          },
+          "lodging_nights_covered": {
+            "type": "integer",
+            "title": "Lodging Nights Covered"
+          },
+          "disclaimer": {
+            "type": "string",
+            "title": "Disclaimer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "corridor_id",
+          "selected_stops",
+          "total_cost_vnd",
+          "total_utility",
+          "lodging_nights_covered",
+          "disclaimer"
+        ],
+        "title": "M5RoadTripResponse"
+      },
+      "M5RoadTripStopSpec": {
+        "properties": {
+          "poi_id": {
+            "type": "string",
+            "title": "Poi Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "chainage_km": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Chainage Km"
+          },
+          "day_index": {
+            "type": "integer",
+            "maximum": 14.0,
+            "minimum": 1.0,
+            "title": "Day Index"
+          },
+          "duration_min": {
+            "type": "integer",
+            "maximum": 600.0,
+            "minimum": 10.0,
+            "title": "Duration Min"
+          },
+          "cost_vnd": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Cost Vnd"
+          },
+          "utility_score": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Utility Score"
+          },
+          "is_lodging": {
+            "type": "boolean",
+            "title": "Is Lodging",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "poi_id",
+          "name",
+          "chainage_km",
+          "day_index",
+          "duration_min",
+          "cost_vnd",
+          "utility_score"
+        ],
+        "title": "M5RoadTripStopSpec"
+      },
+      "M5SelectHoldRequest": {
+        "properties": {
+          "plan": {
+            "$ref": "#/components/schemas/M5PlanCandidate"
+          },
+          "trip_request": {
+            "$ref": "#/components/schemas/StructuredTripRequest"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 8,
+            "title": "Idempotency Key"
+          },
+          "expected_data_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Data Version"
+          },
+          "expected_slot_versions": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Expected Slot Versions"
+          },
+          "confirm_hold": {
+            "type": "boolean",
+            "title": "Confirm Hold",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "plan",
+          "trip_request",
+          "idempotency_key"
+        ],
+        "title": "M5SelectHoldRequest"
+      },
+      "M5SelectHoldResponse": {
+        "properties": {
+          "itinerary_id": {
+            "type": "string",
+            "title": "Itinerary Id"
+          },
+          "plan_id": {
+            "type": "string",
+            "title": "Plan Id"
+          },
+          "itinerary_version": {
+            "type": "integer",
+            "title": "Itinerary Version"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "title": "Idempotency Key"
+          },
+          "reused_existing": {
+            "type": "boolean",
+            "title": "Reused Existing",
+            "default": false
+          },
+          "holds": {
+            "items": {
+              "$ref": "#/components/schemas/M5HoldResultItem"
+            },
+            "type": "array",
+            "title": "Holds"
+          },
+          "data_version": {
+            "type": "string",
+            "title": "Data Version"
+          },
+          "network_version": {
+            "type": "string",
+            "title": "Network Version"
+          },
+          "selection_event": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Selection Event"
+          }
+        },
+        "type": "object",
+        "required": [
+          "itinerary_id",
+          "plan_id",
+          "itinerary_version",
+          "idempotency_key",
+          "data_version",
+          "network_version",
+          "selection_event"
+        ],
+        "title": "M5SelectHoldResponse"
+      },
+      "M5Stop": {
+        "properties": {
+          "stop_id": {
+            "type": "string",
+            "title": "Stop Id"
+          },
+          "order": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Order"
+          },
+          "stop_kind": {
+            "type": "string",
+            "enum": [
+              "FREE_VISIT",
+              "BOOKED_SLOT"
+            ],
+            "title": "Stop Kind"
+          },
+          "poi_id": {
+            "type": "string",
+            "title": "Poi Id"
+          },
+          "poi_name": {
+            "type": "string",
+            "title": "Poi Name"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category",
+            "default": "sightseeing"
+          },
+          "latitude": {
+            "type": "number",
+            "title": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "title": "Longitude"
+          },
+          "entrance_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entrance Id"
+          },
+          "entrance_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entrance Label"
+          },
+          "experience_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Experience Id"
+          },
+          "experience_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Experience Name"
+          },
+          "slot_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slot Id"
+          },
+          "slot_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slot Version"
+          },
+          "arrival_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Arrival At"
+          },
+          "service_start_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Service Start At"
+          },
+          "departure_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Departure At"
+          },
+          "travel_sec_from_prev": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Travel Sec From Prev"
+          },
+          "wait_sec": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Wait Sec"
+          },
+          "service_duration_sec": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Service Duration Sec"
+          },
+          "cost_vnd": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Cost Vnd"
+          },
+          "cost_unknown": {
+            "type": "boolean",
+            "title": "Cost Unknown",
+            "default": false
+          },
+          "is_must": {
+            "type": "boolean",
+            "title": "Is Must",
+            "default": false
+          },
+          "is_locked_slot": {
+            "type": "boolean",
+            "title": "Is Locked Slot",
+            "default": false
+          },
+          "is_indoor": {
+            "type": "boolean",
+            "title": "Is Indoor",
+            "default": true
+          },
+          "availability_status": {
+            "type": "string",
+            "title": "Availability Status",
+            "default": "open"
+          },
+          "remaining_seats": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remaining Seats"
+          },
+          "data_version": {
+            "type": "string",
+            "title": "Data Version",
+            "default": "v1"
+          },
+          "verification_status": {
+            "type": "string",
+            "title": "Verification Status",
+            "default": "verified"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Reasons"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "verified_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "stop_id",
+          "order",
+          "stop_kind",
+          "poi_id",
+          "poi_name",
+          "latitude",
+          "longitude",
+          "arrival_at",
+          "service_start_at",
+          "departure_at",
+          "travel_sec_from_prev",
+          "wait_sec",
+          "service_duration_sec",
+          "cost_vnd"
+        ],
+        "title": "M5Stop"
+      },
+      "M5Top5Response": {
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "title": "Request Id"
+          },
+          "request_revision": {
+            "type": "integer",
+            "title": "Request Revision",
+            "default": 1
+          },
+          "solver_mode": {
+            "type": "string",
+            "enum": [
+              "beam",
+              "greedy",
+              "exhaustive",
+              "baseline"
+            ],
+            "title": "Solver Mode"
+          },
+          "search_status": {
+            "type": "string",
+            "enum": [
+              "optimal_or_exhaustive",
+              "beam_complete",
+              "beam_expanded",
+              "complete_proven_infeasible",
+              "search_limit_reached"
+            ],
+            "title": "Search Status"
+          },
+          "requested_count": {
+            "type": "integer",
+            "title": "Requested Count",
+            "default": 5
+          },
+          "returned_count": {
+            "type": "integer",
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "Returned Count"
+          },
+          "fewer_than_five_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fewer Than Five Reason"
+          },
+          "plans": {
+            "items": {
+              "$ref": "#/components/schemas/M5PlanCandidate"
+            },
+            "type": "array",
+            "title": "Plans"
+          },
+          "infeasibility_reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Infeasibility Reasons"
+          },
+          "candidate_diagnostics": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateDiagnostic"
+            },
+            "type": "array",
+            "title": "Candidate Diagnostics"
+          },
+          "evaluated_candidates_count": {
+            "type": "integer",
+            "title": "Evaluated Candidates Count",
+            "default": 0
+          },
+          "feasible_pool_count": {
+            "type": "integer",
+            "title": "Feasible Pool Count",
+            "default": 0
+          },
+          "pareto_front_count": {
+            "type": "integer",
+            "title": "Pareto Front Count",
+            "default": 0
+          },
+          "dominated_filtered_count": {
+            "type": "integer",
+            "title": "Dominated Filtered Count",
+            "default": 0
+          },
+          "elapsed_ms": {
+            "type": "number",
+            "title": "Elapsed Ms",
+            "default": 0.0
+          },
+          "data_version": {
+            "type": "string",
+            "title": "Data Version",
+            "default": "v1"
+          },
+          "network_version": {
+            "type": "string",
+            "title": "Network Version",
+            "default": "v1"
+          },
+          "selection_event": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selection Event"
+          }
+        },
+        "type": "object",
+        "required": [
+          "request_id",
+          "solver_mode",
+          "search_status",
+          "returned_count"
+        ],
+        "title": "M5Top5Response"
       },
       "MapOpsTaskCreateRequest": {
         "properties": {
@@ -22033,6 +25856,237 @@
           "address"
         ],
         "title": "POIDraftRequest"
+      },
+      "POIEvidenceCard": {
+        "properties": {
+          "poi_id": {
+            "type": "string",
+            "title": "Poi Id"
+          },
+          "legacy_trip_place_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Legacy Trip Place Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "branch_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Branch Label"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "district": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "District"
+          },
+          "ward": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ward"
+          },
+          "address": {
+            "type": "string",
+            "title": "Address",
+            "default": ""
+          },
+          "latitude": {
+            "type": "number",
+            "title": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "title": "Longitude"
+          },
+          "entrance_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entrance Id"
+          },
+          "entrance_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entrance Label"
+          },
+          "price_vnd": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Vnd"
+          },
+          "price_unknown": {
+            "type": "boolean",
+            "title": "Price Unknown",
+            "default": false
+          },
+          "opening_hours": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opening Hours"
+          },
+          "open_state": {
+            "type": "string",
+            "title": "Open State",
+            "default": "unknown"
+          },
+          "verified_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified At"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "confidence": {
+            "type": "string",
+            "enum": [
+              "high",
+              "medium",
+              "low"
+            ],
+            "title": "Confidence",
+            "default": "medium"
+          },
+          "verification_status": {
+            "type": "string",
+            "title": "Verification Status",
+            "default": "verified"
+          },
+          "unknown_flags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unknown Flags"
+          },
+          "rank_score": {
+            "type": "number",
+            "title": "Rank Score",
+            "default": 0.0
+          },
+          "rank_reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Rank Reasons"
+          },
+          "distance_m": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance M"
+          },
+          "eta_sec": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eta Sec"
+          },
+          "rating_avg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rating Avg"
+          },
+          "rating_count": {
+            "type": "integer",
+            "title": "Rating Count",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "poi_id",
+          "name",
+          "category",
+          "latitude",
+          "longitude"
+        ],
+        "title": "POIEvidenceCard"
       },
       "POIMergeRequest": {
         "properties": {
@@ -26173,6 +30227,45 @@
         ],
         "title": "SlotCreateRequest"
       },
+      "SlotLock": {
+        "properties": {
+          "poi_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poi Id"
+          },
+          "experience_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Experience Id"
+          },
+          "slot_id": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Slot Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "slot_id"
+        ],
+        "title": "SlotLock"
+      },
       "SlotRead": {
         "properties": {
           "id": {
@@ -26913,6 +31006,230 @@
         ],
         "title": "StructuredConstraints"
       },
+      "StructuredTripRequest": {
+        "properties": {
+          "origin": {
+            "$ref": "#/components/schemas/GeoPoint"
+          },
+          "destination": {
+            "$ref": "#/components/schemas/GeoPoint"
+          },
+          "start_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start At"
+          },
+          "end_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "End At"
+          },
+          "group_size": {
+            "type": "integer",
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Group Size"
+          },
+          "budget_vnd": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Budget Vnd"
+          },
+          "travel_mode": {
+            "type": "string",
+            "enum": [
+              "motorcycle",
+              "car",
+              "driving",
+              "walking",
+              "bicycling",
+              "transit"
+            ],
+            "title": "Travel Mode",
+            "default": "motorcycle"
+          },
+          "intent_weights": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Intent Weights"
+          },
+          "must_visit_poi_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 12,
+            "title": "Must Visit Poi Ids"
+          },
+          "must_visit_experience_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 12,
+            "title": "Must Visit Experience Ids"
+          },
+          "prefer_poi_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Prefer Poi Ids"
+          },
+          "prefer_experience_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Prefer Experience Ids"
+          },
+          "locked_slots": {
+            "items": {
+              "$ref": "#/components/schemas/SlotLock"
+            },
+            "type": "array",
+            "maxItems": 12,
+            "title": "Locked Slots"
+          },
+          "excluded_poi_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Excluded Poi Ids"
+          },
+          "excluded_experience_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Excluded Experience Ids"
+          },
+          "buffer_min": {
+            "type": "integer",
+            "maximum": 240.0,
+            "minimum": 0.0,
+            "title": "Buffer Min",
+            "default": 0
+          },
+          "require_wheelchair": {
+            "type": "boolean",
+            "title": "Require Wheelchair",
+            "default": false
+          },
+          "require_verified": {
+            "type": "boolean",
+            "title": "Require Verified",
+            "default": false
+          },
+          "indoor_only_if_rain": {
+            "type": "boolean",
+            "title": "Indoor Only If Rain",
+            "default": false
+          },
+          "dietary_tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 12,
+            "title": "Dietary Tags"
+          },
+          "max_stops": {
+            "type": "integer",
+            "maximum": 8.0,
+            "minimum": 1.0,
+            "title": "Max Stops",
+            "default": 5
+          },
+          "min_stops": {
+            "type": "integer",
+            "maximum": 8.0,
+            "minimum": 1.0,
+            "title": "Min Stops",
+            "default": 1
+          },
+          "radius_m": {
+            "type": "integer",
+            "maximum": 50000.0,
+            "minimum": 500.0,
+            "title": "Radius M",
+            "default": 6000
+          },
+          "solver_mode": {
+            "type": "string",
+            "enum": [
+              "beam",
+              "greedy",
+              "exhaustive",
+              "baseline"
+            ],
+            "title": "Solver Mode",
+            "default": "beam"
+          },
+          "beam_width": {
+            "type": "integer",
+            "maximum": 512.0,
+            "minimum": 4.0,
+            "title": "Beam Width",
+            "default": 64
+          },
+          "quality_delta": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Quality Delta",
+            "default": 0.08
+          },
+          "mmr_lambda": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Mmr Lambda",
+            "default": 0.8
+          },
+          "time_budget_ms": {
+            "type": "integer",
+            "maximum": 30000.0,
+            "minimum": 50.0,
+            "title": "Time Budget Ms",
+            "default": 2500
+          },
+          "seed": {
+            "type": "integer",
+            "title": "Seed",
+            "default": 42
+          },
+          "verify_final_routes": {
+            "type": "boolean",
+            "title": "Verify Final Routes",
+            "default": true
+          },
+          "request_revision": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Request Revision",
+            "default": 1
+          }
+        },
+        "type": "object",
+        "required": [
+          "origin",
+          "destination",
+          "start_at",
+          "end_at",
+          "group_size",
+          "budget_vnd"
+        ],
+        "title": "StructuredTripRequest",
+        "description": "Canonical trip request shared by M3 AI Chat, Planner Form, and M5 Top-5 Optimizer."
+      },
       "SubscriptionKeys": {
         "properties": {
           "p256dh": {
@@ -27512,6 +31829,80 @@
           "created_at"
         ],
         "title": "UserRead"
+      },
+      "UtilityBreakdown": {
+        "properties": {
+          "formula_version": {
+            "type": "string",
+            "title": "Formula Version",
+            "default": "m5-utility-v1"
+          },
+          "fit_score": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Fit Score"
+          },
+          "travel_efficiency": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Travel Efficiency"
+          },
+          "budget_efficiency": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget Efficiency"
+          },
+          "wait_efficiency": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Wait Efficiency"
+          },
+          "weights_used": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Weights Used"
+          },
+          "coverage_by_group": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Coverage By Group"
+          },
+          "total_utility": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Total Utility"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note",
+            "default": "Configurable multi-objective scalarization; weights are transparent parameters, not global optima."
+          }
+        },
+        "type": "object",
+        "required": [
+          "fit_score",
+          "travel_efficiency",
+          "wait_efficiency",
+          "weights_used",
+          "total_utility"
+        ],
+        "title": "UtilityBreakdown"
       },
       "ValidationError": {
         "properties": {
