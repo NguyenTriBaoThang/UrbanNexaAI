@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-20T08:33:49.904275+00:00",
+  "generated_at": "2026-12-21T01:44:12.257344+00:00",
   "environment": {
     "dialect": "sqlite_in_memory + shapely + h3",
     "boundary_version": "2025.07",
@@ -12,180 +12,180 @@
   "scaling_benchmarks": [
     {
       "scale_pois": 100,
-      "rebuild_ms": 177.73,
+      "rebuild_ms": 140.26,
       "truth_count": 31,
       "strategies": {
         "spatial_reference": {
-          "p50_ms": 5.568,
-          "p95_ms": 7.297,
-          "throughput_qps": 168.13,
-          "peak_kb": 385.74,
+          "p50_ms": 6.22,
+          "p95_ms": 7.836,
+          "throughput_qps": 152.72,
+          "peak_kb": 499.36,
           "recall": 1.0,
           "precision": 1.0
         },
         "admin_label_only": {
-          "p50_ms": 0.549,
-          "p95_ms": 1.121,
-          "throughput_qps": 1549.59,
-          "peak_kb": 39.66,
+          "p50_ms": 0.453,
+          "p95_ms": 0.651,
+          "throughput_qps": 1855.91,
+          "peak_kb": 40.25,
           "recall": 1.0,
           "precision": 1.0
         },
         "h3_r9_no_refine": {
-          "p50_ms": 0.779,
-          "p95_ms": 1.674,
-          "throughput_qps": 1069.66,
-          "peak_kb": 75.25,
+          "p50_ms": 0.683,
+          "p95_ms": 0.746,
+          "throughput_qps": 1364.67,
+          "peak_kb": 76.04,
           "recall": 1.0,
           "precision": 0.6458
         },
         "hybrid_two_tier": {
-          "p50_ms": 22.565,
-          "p95_ms": 25.404,
-          "throughput_qps": 43.31,
-          "peak_kb": 1152.42,
+          "p50_ms": 17.922,
+          "p95_ms": 19.118,
+          "throughput_qps": 52.76,
+          "peak_kb": 1219.65,
           "recall": 1.0,
           "precision": 1.0
         }
       },
       "radius_500m": {
-        "p50_ms": 11.039,
-        "p95_ms": 17.257,
-        "throughput_qps": 86.62,
-        "peak_kb": 574.83
+        "p50_ms": 9.471,
+        "p95_ms": 13.701,
+        "throughput_qps": 101.38,
+        "peak_kb": 547.15
       },
       "corridor_200m": {
-        "p50_ms": 19.821,
-        "p95_ms": 29.245,
-        "throughput_qps": 47.68,
-        "peak_kb": 546.61
+        "p50_ms": 17.126,
+        "p95_ms": 18.039,
+        "throughput_qps": 58.24,
+        "peak_kb": 614.74
       },
       "coverage_rollup": {
-        "p50_ms": 48.982,
-        "p95_ms": 77.485,
-        "throughput_qps": 18.96,
-        "peak_kb": 1585.93
+        "p50_ms": 39.822,
+        "p95_ms": 53.944,
+        "throughput_qps": 23.52,
+        "peak_kb": 1711.15
       }
     },
     {
       "scale_pois": 400,
-      "rebuild_ms": 559.74,
+      "rebuild_ms": 458.13,
       "truth_count": 137,
       "strategies": {
         "spatial_reference": {
-          "p50_ms": 24.565,
-          "p95_ms": 26.831,
-          "throughput_qps": 41.11,
-          "peak_kb": 1381.99,
+          "p50_ms": 21.502,
+          "p95_ms": 22.249,
+          "throughput_qps": 46.61,
+          "peak_kb": 1812.53,
           "recall": 1.0,
           "precision": 1.0
         },
         "admin_label_only": {
-          "p50_ms": 0.873,
-          "p95_ms": 0.953,
-          "throughput_qps": 1097.63,
-          "peak_kb": 64.81,
+          "p50_ms": 0.638,
+          "p95_ms": 0.767,
+          "throughput_qps": 1365.46,
+          "peak_kb": 63.86,
           "recall": 1.0,
           "precision": 1.0
         },
         "h3_r9_no_refine": {
-          "p50_ms": 1.206,
-          "p95_ms": 1.568,
-          "throughput_qps": 791.01,
-          "peak_kb": 110.17,
+          "p50_ms": 1.085,
+          "p95_ms": 1.395,
+          "throughput_qps": 892.62,
+          "peak_kb": 108.35,
           "recall": 1.0,
           "precision": 0.6782
         },
         "hybrid_two_tier": {
-          "p50_ms": 63.892,
-          "p95_ms": 84.523,
-          "throughput_qps": 14.36,
-          "peak_kb": 3137.34,
+          "p50_ms": 53.511,
+          "p95_ms": 60.425,
+          "throughput_qps": 17.54,
+          "peak_kb": 3590.25,
           "recall": 1.0,
           "precision": 1.0
         }
       },
       "radius_500m": {
-        "p50_ms": 30.999,
-        "p95_ms": 38.478,
-        "throughput_qps": 31.98,
-        "peak_kb": 1410.46
+        "p50_ms": 23.186,
+        "p95_ms": 27.293,
+        "throughput_qps": 41.92,
+        "peak_kb": 1452.84
       },
       "corridor_200m": {
-        "p50_ms": 43.688,
-        "p95_ms": 50.491,
-        "throughput_qps": 22.58,
-        "peak_kb": 1650.48
+        "p50_ms": 37.196,
+        "p95_ms": 38.516,
+        "throughput_qps": 26.92,
+        "peak_kb": 2046.17
       },
       "coverage_rollup": {
-        "p50_ms": 186.626,
-        "p95_ms": 202.699,
-        "throughput_qps": 5.43,
-        "peak_kb": 4308.65
+        "p50_ms": 135.857,
+        "p95_ms": 153.066,
+        "throughput_qps": 7.21,
+        "peak_kb": 4749.31
       }
     },
     {
       "scale_pois": 1000,
-      "rebuild_ms": 1568.57,
+      "rebuild_ms": 1159.88,
       "truth_count": 300,
       "strategies": {
         "spatial_reference": {
-          "p50_ms": 58.987,
-          "p95_ms": 76.66,
-          "throughput_qps": 15.64,
-          "peak_kb": 3481.65,
+          "p50_ms": 55.75,
+          "p95_ms": 56.78,
+          "throughput_qps": 17.9,
+          "peak_kb": 4458.89,
           "recall": 1.0,
           "precision": 1.0
         },
         "admin_label_only": {
-          "p50_ms": 1.458,
-          "p95_ms": 1.861,
-          "throughput_qps": 652.33,
-          "peak_kb": 101.93,
+          "p50_ms": 1.128,
+          "p95_ms": 1.302,
+          "throughput_qps": 865.03,
+          "peak_kb": 98.24,
           "recall": 0.99,
           "precision": 1.0
         },
         "h3_r9_no_refine": {
-          "p50_ms": 2.019,
-          "p95_ms": 3.116,
-          "throughput_qps": 450.15,
-          "peak_kb": 190.89,
+          "p50_ms": 1.545,
+          "p95_ms": 1.85,
+          "throughput_qps": 614.76,
+          "peak_kb": 187.66,
           "recall": 1.0,
           "precision": 0.6424
         },
         "hybrid_two_tier": {
-          "p50_ms": 166.939,
-          "p95_ms": 202.041,
-          "throughput_qps": 5.82,
-          "peak_kb": 7992.66,
+          "p50_ms": 132.917,
+          "p95_ms": 176.663,
+          "throughput_qps": 7.17,
+          "peak_kb": 8724.17,
           "recall": 1.0,
           "precision": 1.0
         }
       },
       "radius_500m": {
-        "p50_ms": 67.319,
-        "p95_ms": 122.137,
-        "throughput_qps": 13.8,
-        "peak_kb": 3410.18
+        "p50_ms": 58.006,
+        "p95_ms": 61.249,
+        "throughput_qps": 17.19,
+        "peak_kb": 3577.09
       },
       "corridor_200m": {
-        "p50_ms": 100.482,
-        "p95_ms": 120.847,
-        "throughput_qps": 9.95,
-        "peak_kb": 4097.22
+        "p50_ms": 87.786,
+        "p95_ms": 128.109,
+        "throughput_qps": 10.9,
+        "peak_kb": 5247.04
       },
       "coverage_rollup": {
-        "p50_ms": 444.385,
-        "p95_ms": 524.636,
-        "throughput_qps": 2.13,
-        "peak_kb": 10460.06
+        "p50_ms": 353.25,
+        "p95_ms": 385.968,
+        "throughput_qps": 2.79,
+        "peak_kb": 11394.83
       }
     }
   ],
   "ablations": {
     "lookup_vs_spatial_fallback": {
-      "two_tier_h3_p50_ms": 166.939,
-      "spatial_fallback_p50_ms": 147.132,
+      "two_tier_h3_p50_ms": 132.917,
+      "spatial_fallback_p50_ms": 148.579,
       "two_tier_precision": 1.0,
       "no_refine_h3_precision": 0.6424,
       "no_refine_false_positives": 167
@@ -199,7 +199,7 @@
       "n_pois": 1006,
       "naive_all_pairs": 505515,
       "h3_blocked_pairs": 31029,
-      "scan_elapsed_ms": 12378.93,
+      "scan_elapsed_ms": 9046.43,
       "calibration_split": {
         "precision": 1.0,
         "recall": 1.0,
@@ -216,29 +216,35 @@
   "explain_plans": {
     "indexes": {
       "pois": [
-        "ix_pois_boundary_version",
-        "ix_pois_geom",
-        "ix_pois_submitted_by_provider_id",
-        "ix_pois_admin_unit_id",
-        "ix_pois_district",
-        "ix_pois_boundary_unit_status",
         "ix_pois_category",
-        "ix_pois_h3_r9",
+        "ix_pois_boundary_version",
+        "ix_pois_ward_code",
+        "ix_pois_m1_boundary_unit_status",
+        "ix_pois_geom",
+        "ix_pois_catalog_status",
+        "ix_pois_m1_boundary_version",
+        "ix_pois_h3_r8",
+        "ix_pois_admin_unit_id",
         "ix_pois_name",
+        "ix_pois_m1_h3_r9_ver_status",
+        "ix_pois_submitted_by_provider_id",
+        "ix_pois_m1_admin_unit_id",
+        "ix_pois_h3_r9",
+        "ix_pois_district",
         "ix_pois_h3_r9_status",
         "sqlite_autoindex_pois_2",
         "sqlite_autoindex_pois_1"
       ],
       "admin_h3_lookup": [
-        "ix_admin_h3_lookup_unit_id",
-        "ix_admin_h3_lookup_ver_res_cell",
-        "ix_admin_h3_lookup_intersection_type",
-        "ix_admin_h3_lookup_res",
-        "ix_admin_h3_lookup_ver_unit_res",
-        "ix_admin_h3_lookup_boundary_version",
-        "ix_admin_h3_lookup_cell",
-        "sqlite_autoindex_admin_h3_lookup_2",
-        "sqlite_autoindex_admin_h3_lookup_1"
+        "ix_m1_admin_h3_lookup_unit_id",
+        "ix_m1_admin_h3_lookup_ver_res_cell",
+        "ix_m1_admin_h3_lookup_intersection_type",
+        "ix_m1_admin_h3_lookup_res",
+        "ix_m1_admin_h3_lookup_ver_unit_res",
+        "ix_m1_admin_h3_lookup_boundary_version",
+        "ix_m1_admin_h3_lookup_cell",
+        "sqlite_autoindex_m1_admin_h3_lookup_2",
+        "sqlite_autoindex_m1_admin_h3_lookup_1"
       ]
     },
     "h3_cell_skew": {
@@ -251,7 +257,7 @@
     },
     "partitioning_decision": {
       "physical_h3_partitioning_enabled": false,
-      "rationale": "Composite B-tree indexes (ix_pois_h3_r9_status, ix_pois_boundary_unit_status) paired with PostGIS GiST (ix_pois_geom) handle current urban scale without partition overhead. H3 cell density is skewed toward central business cells, so physical H3 partitioning is not enabled unless large-scale benchmarks prove measurable gain."
+      "rationale": "Composite B-tree indexes (ix_pois_m1_h3_r9_ver_status, ix_pois_m1_boundary_unit_status) paired with PostGIS GiST (ix_pois_geom) handle current urban scale without partition overhead. H3 cell density is skewed toward central business cells, so physical H3 partitioning is not enabled unless large-scale benchmarks prove measurable gain."
     }
   }
 }

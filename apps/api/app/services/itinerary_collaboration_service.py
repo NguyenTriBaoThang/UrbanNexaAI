@@ -265,7 +265,7 @@ def _build_candidates(
     mode = {"motorcycle": "motorcycle", "car": "driving"}.get(itinerary.travel_mode, itinerary.travel_mode)
     candidates: list[_CandidateStop] = []
     total_cost = 0
-    total_travel_min = 0
+    travel_seconds = 0
     unknown_capacity = False
     cursor = start_at
     previous_poi: tuple[float, float] | None = None
@@ -293,21 +293,23 @@ def _build_candidates(
             if experience.verification_status == "verified" and not repository.is_fresh_slot(slot):
                 raise _ProposalExpired("A proposed time slot's verified availability evidence has expired.")
 
-        travel_before = 0
+        leg = None
         if previous_poi is not None:
             try:
-                travel_before = routing.get_route(previous_poi, (experience.poi.latitude, experience.poi.longitude), mode).duration_min
+                leg = routing.get_route(previous_poi, (experience.poi.latitude, experience.poi.longitude), mode)
             except NoRouteFound as error:
                 raise _ProposalExpired("The route between proposed stops is no longer feasible.") from error
         elif origin is not None:
             try:
-                travel_before = routing.get_route(origin, (experience.poi.latitude, experience.poi.longitude), mode).duration_min
+                leg = routing.get_route(origin, (experience.poi.latitude, experience.poi.longitude), mode)
             except NoRouteFound as error:
                 raise _ProposalExpired("The route from the trip origin is no longer feasible.") from error
 
+        travel_before = leg.duration_min if leg else 0
         if slot_start < cursor + timedelta(minutes=travel_before):
             raise _ProposalExpired("The proposed stop order does not fit the available travel time.")
-        total_travel_min += travel_before
+        if leg:
+            travel_seconds += leg.travel_seconds
         cost = experience.price_vnd * itinerary.group_size if experience.price_basis == PriceBasis.PER_PERSON.value else experience.price_vnd
         total_cost += cost
         if total_cost > itinerary.budget_vnd:
@@ -328,11 +330,11 @@ def _build_candidates(
             raise _ProposalExpired("The route back to the trip destination is no longer feasible.") from error
         if cursor + timedelta(minutes=final_leg.duration_min) > deadline:
             raise _ProposalExpired("The last stop no longer leaves enough time to return by the trip deadline.")
-        total_travel_min += final_leg.duration_min
+        travel_seconds += final_leg.travel_seconds
     elif cursor > deadline:
         raise _ProposalExpired("The proposed stops exceed the trip deadline.")
 
-    return candidates, total_travel_min * 60, unknown_capacity
+    return candidates, travel_seconds, unknown_capacity
 
 
 def _mark_stale(db: Session, proposal: ItineraryEditProposal, owner: User, message: str, itinerary: Itinerary) -> dict:

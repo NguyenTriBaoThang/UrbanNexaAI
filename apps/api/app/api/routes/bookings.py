@@ -31,6 +31,7 @@ from app.models.entities import (
 )
 from app.schemas.booking import BookingCancelRequest, BookingCancellationDecisionRequest, BookingDecisionRequest, BookingHoldRequest
 from app.services.evidence_service import entity_is_operationally_verified, slot_is_operationally_verified
+from app.repositories.catalog_capacity import HOLD_STATUSES, LIVE_STATUSES, held_seats_by_slot
 from app.services.notifications import queue_booking_status
 from app.services.quote import quote_service
 from app.services.integration_config import IntegrationSecretConfigurationError, resolve_integration_value
@@ -40,8 +41,6 @@ from app.api.guards import public, require_user
 from app.api.permissions import P
 
 router = APIRouter(tags=["bookings and payments"])
-_LIVE_STATUSES = ("pending_provider", "awaiting_payment", "confirmed", "cancellation_requested")
-_HOLD_STATUSES = ("pending_provider", "awaiting_payment")
 _HOLD_MINUTES = 15
 
 
@@ -64,7 +63,7 @@ def _event(db: Session, booking: Booking, actor: User | None, event_type: str, o
         event_type=event_type, from_status=old_status, to_status=booking.status,
         details=event_details, created_at=_now(),
     ))
-    queue_booking_status(db, booking, event_type)
+    queue_booking_status(db, booking, event_type, payment_id=event_details.get("payment_transaction_id"))
     if actor:
         db.add(AuditLog(
             id=str(uuid4()), actor_id=actor.id, action=f"booking.{event_type}",
@@ -75,7 +74,7 @@ def _event(db: Session, booking: Booking, actor: User | None, event_type: str, o
 def _expire_slot_holds(db: Session, slot_id: str, now: datetime) -> None:
     rows = db.scalars(select(Booking).where(
         Booking.slot_id == slot_id,
-        Booking.status.in_(_HOLD_STATUSES),
+        Booking.status.in_(HOLD_STATUSES),
         Booking.hold_expires_at.is_not(None),
         Booking.hold_expires_at <= now,
     )).all()
@@ -87,11 +86,7 @@ def _expire_slot_holds(db: Session, slot_id: str, now: datetime) -> None:
 
 
 def _held_seats(db: Session, slot_id: str, now: datetime) -> int:
-    rows = db.scalars(select(Booking).where(Booking.slot_id == slot_id, Booking.status.in_(_LIVE_STATUSES))).all()
-    return sum(
-        row.quantity for row in rows
-        if row.status not in _HOLD_STATUSES or (_aware(row.hold_expires_at) is not None and _aware(row.hold_expires_at) > now)
-    )
+    return held_seats_by_slot(db, [slot_id], now).get(slot_id, 0)
 
 
 def _payload(db: Session, booking: Booking) -> dict:
@@ -523,7 +518,7 @@ def request_booking(payload: BookingHoldRequest, user: User = Depends(require_us
         raise HTTPException(status_code=422, detail={"code": "QUANTITY_EXCEEDS_CAPACITY", "message": "Số khách vượt sức chứa toàn ca."})
     if db.scalar(select(Booking.id).where(
         Booking.user_id == user.id, Booking.itinerary_stop_id == stop.id,
-        Booking.status.in_(_LIVE_STATUSES),
+        Booking.status.in_(LIVE_STATUSES),
     ).limit(1)):
         raise HTTPException(status_code=409, detail={"code": "BOOKING_ALREADY_EXISTS", "message": "Bạn đã có yêu cầu giữ chỗ đang xử lý cho điểm dừng này."})
     remaining = slot.available_reported - _held_seats(db, slot.id, now)
@@ -555,7 +550,7 @@ def request_booking(payload: BookingHoldRequest, user: User = Depends(require_us
 def my_bookings(itinerary_id: str | None = Query(default=None, max_length=36), user: User = Depends(require_user(P.BOOKING_READ)), db: Session = Depends(get_db)):
     now = _now()
     for booking in db.scalars(select(Booking).where(
-        Booking.user_id == user.id, Booking.status.in_(_HOLD_STATUSES),
+        Booking.user_id == user.id, Booking.status.in_(HOLD_STATUSES),
         Booking.hold_expires_at.is_not(None), Booking.hold_expires_at <= now,
     )).all():
         old = booking.status
@@ -734,7 +729,7 @@ def provider_bookings(user: User = Depends(require_user(P.PROVIDER_BOOKING_READ)
         raise HTTPException(status_code=403, detail={"code": "PROVIDER_PROFILE_REQUIRED", "message": "Tài khoản chưa có hồ sơ cơ sở hoạt động."})
     now = _now()
     for booking in db.scalars(select(Booking).where(
-        Booking.provider_id == provider.id, Booking.status.in_(_HOLD_STATUSES),
+        Booking.provider_id == provider.id, Booking.status.in_(HOLD_STATUSES),
         Booking.hold_expires_at.is_not(None), Booking.hold_expires_at <= now,
     )).all():
         old = booking.status

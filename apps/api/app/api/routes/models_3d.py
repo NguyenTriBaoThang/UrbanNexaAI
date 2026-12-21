@@ -1,5 +1,6 @@
 """3D landmark models: serve calibration (vị trí / góc xoay / tỉ lệ) and let admins persist it."""
 import json
+import os
 import re
 import unicodedata
 from datetime import datetime, timezone
@@ -21,7 +22,7 @@ router = APIRouter(prefix="/models-3d", tags=["3D Models & Landmarks"])
 # Repo root: .../apps/api/app/api/routes -> 5 levels up to repo root
 _THIS_PATH = Path(__file__).resolve()
 REPO_ROOT = _THIS_PATH.parents[5] if len(_THIS_PATH.parents) > 5 else _THIS_PATH.parents[4]
-CALIBRATION_FILE = REPO_ROOT / "models_3d" / "calibration.json"
+CALIBRATION_FILE = Path(os.environ.get("MODEL_CALIBRATION_PATH") or REPO_ROOT / "models_3d" / "calibration.json")
 MODEL_PACKS_DIR = REPO_ROOT / "models_3d"
 MODEL_ID_PATTERN = re.compile(r"^[a-z0-9_-]{1,64}$")
 
@@ -157,9 +158,28 @@ DEFAULT_MODELS["vungtauchrist"] = {
 }
 
 
+DEFAULT_MODELS["gyeongbokgung"] = {
+    "model_name": "gyeongbokgung",
+    "display_name": "Cung Gyeongbokgung · Seoul",
+    "file_url": "/models_3d/gyeongbokgung_palace.glb",
+    "latitude": 37.5796,
+    "longitude": 126.9770,
+    "altitude": 0.0,
+    "heading": 0.0,
+    "pitch": 0.0,
+    "roll": 0.0,
+    "scale": 80.0,
+    "poi_id": None,
+    "description": "Mô hình tham quan Cung Gyeongbokgung tại Seoul, Hàn Quốc.",
+    "updated_at": None,
+}
+
+
 def _resolve_read_path() -> Path:
     if CALIBRATION_FILE.exists():
         return CALIBRATION_FILE
+    if os.environ.get("MODEL_CALIBRATION_PATH") and (MODEL_PACKS_DIR / "calibration.json").exists():
+        return MODEL_PACKS_DIR / "calibration.json"
     fallback = REPO_ROOT / "apps" / "models_3d" / "calibration.json"
     if fallback.exists():
         return fallback

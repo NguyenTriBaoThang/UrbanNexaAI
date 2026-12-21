@@ -1,5 +1,6 @@
 """Admin management of places and landmarks (POIs) shown on the map, in itineraries and on the explore page."""
 
+import json
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
@@ -50,11 +51,15 @@ def _apply(poi: POI, payload: PlaceDraft) -> None:
 
 
 def _sync_active_boundary(db: Session, poi: POI) -> None:
-    active_version = poi.boundary_version or db.scalar(
-        select(BoundaryManifest.version)
-        .where(BoundaryManifest.status == "published")
-        .order_by(BoundaryManifest.published_at.desc())
-        .limit(1)
+    active_version = (
+        poi.m1_boundary_version
+        or poi.boundary_version
+        or db.scalar(
+            select(BoundaryManifest.version)
+            .where(BoundaryManifest.status == "published")
+            .order_by(BoundaryManifest.published_at.desc())
+            .limit(1)
+        )
     )
     sync_poi_spatial_fields(db, poi, boundary_version=active_version, activate=True, preserve_manual_review=False)
 
@@ -81,16 +86,19 @@ def list_places(response: Response, actor: User = Depends(require_user(P.ADMIN_P
     if q and q.strip():
         term = f"%{q.strip()}%"
         query = query.where(or_(POI.name.ilike(term), POI.address.ilike(term)))
-    if status:
-        query = query.where(POI.verification_status == status)
     if category:
         query = query.where(POI.category == category)
     if district:
         query = query.where(POI.district == district)
     if landmark is not None:
         query = query.where(POI.is_landmark.is_(landmark))
-    response.headers["X-Total-Count"] = str(db.scalar(select(func.count()).select_from(query.subquery())) or 0)
-    rows = db.scalars(query.order_by(POI.updated_at.desc()).limit(limit).offset(offset)).all()
+    counts = dict(db.execute(query.with_only_columns(POI.verification_status, func.count())
+                              .group_by(POI.verification_status)).all())
+    response.headers["X-Place-Counts"] = json.dumps(counts)
+    response.headers["X-Total-Count"] = str(counts.get(status, 0) if status else sum(counts.values()))
+    if status:
+        query = query.where(POI.verification_status == status)
+    rows = db.scalars(query.order_by(POI.updated_at.desc(), POI.id).limit(limit).offset(offset)).all()
     ids = [row.id for row in rows]
     experiences = dict(db.execute(select(Experience.poi_id, func.count(Experience.id)).where(Experience.poi_id.in_(ids)).group_by(Experience.poi_id)).all()) if ids else {}
     since = _now() - timedelta(days=30)
@@ -127,10 +135,21 @@ def create_place(payload: PlaceDraft, publish: bool = False, actor: User = Depen
 
 
 @router.patch("/{place_id}")
-def update_place(place_id: str, payload: PlaceDraft, actor: User = Depends(require_user(P.ADMIN_PLACES)), db: Session = Depends(get_db)):
+def update_place(
+    place_id: str, payload: PlaceDraft, actor: User = Depends(require_user(P.ADMIN_PLACES)),
+    db: Session = Depends(get_db), expected_updated_at: datetime | None = None,
+):
     poi = db.scalar(select(POI).where(POI.id == place_id).with_for_update())
     if poi is None:
         raise HTTPException(status_code=404, detail={"code": "PLACE_NOT_FOUND", "message": "Place not found."})
+    if expected_updated_at is not None:
+        # SQLite returns naive UTC timestamps, whereas Postgres includes an offset.
+        expected = expected_updated_at.replace(tzinfo=expected_updated_at.tzinfo or timezone.utc)
+        actual = poi.updated_at.replace(tzinfo=poi.updated_at.tzinfo or timezone.utc)
+        if expected != actual:
+            raise HTTPException(status_code=409, detail={
+                "code": "PLACE_CHANGED", "message": "This place was changed by another editor. Reload it before saving.",
+            })
     was_published = poi.verification_status == "verified"
     coords_before = (poi.latitude, poi.longitude)
     required_before = {field: getattr(poi, field) for field in REQUIRED_FIELDS["poi"]}
@@ -149,7 +168,7 @@ def update_place(place_id: str, payload: PlaceDraft, actor: User = Depends(requi
         notify_catalog_version_change(
             db,
             reason="poi_updated",
-            boundary_version=poi.boundary_version,
+            boundary_version=poi.m1_boundary_version or poi.boundary_version,
             changed_poi_ids=[poi.id],
             actor_id=actor.id,
         )

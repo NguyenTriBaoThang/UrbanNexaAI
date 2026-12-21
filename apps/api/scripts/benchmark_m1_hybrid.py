@@ -26,7 +26,7 @@ if str(API_ROOT) not in sys.path:
 
 import app.models  # noqa: E402, F401
 from app.db.base import Base  # noqa: E402
-from app.models.admin_geo_entities import AdministrativeUnit, AdminH3Lookup  # noqa: E402
+from app.models.admin_geo_entities import M1AdministrativeUnit, M1AdminH3Lookup  # noqa: E402
 from app.models.entities import POI  # noqa: E402
 from app.services.catalog.admin_boundary_service import (  # noqa: E402
     import_administrative_units,
@@ -86,7 +86,7 @@ def _measure(fn, iterations: int = 15) -> dict[str, float]:
     }
 
 
-def _seed_scale_db(scale: int) -> tuple[Session, dict[str, AdministrativeUnit]]:
+def _seed_scale_db(scale: int) -> tuple[Session, dict[str, M1AdministrativeUnit], float]:
     engine = create_engine("sqlite://")
     Base.metadata.create_all(engine)
     db = sessionmaker(bind=engine)()
@@ -136,7 +136,7 @@ def _seed_scale_db(scale: int) -> tuple[Session, dict[str, AdministrativeUnit]]:
     units = {
         u.code: u
         for u in db.scalars(
-            select(AdministrativeUnit).where(AdministrativeUnit.version == PILOT_CURRENT_VERSION)
+            select(M1AdministrativeUnit).where(M1AdministrativeUnit.version == PILOT_CURRENT_VERSION)
         ).all()
     }
     return db, units, rebuild_ms
@@ -169,8 +169,8 @@ def run_benchmark(scales: tuple[int, ...] = (100, 400, 1000)) -> dict[str, objec
             return set(
                 db.scalars(
                     select(POI.id).where(
-                        POI.admin_unit_id == sg_unit.id,
-                        POI.boundary_version == PILOT_CURRENT_VERSION,
+                        POI.m1_admin_unit_id == sg_unit.id,
+                        POI.m1_boundary_version == PILOT_CURRENT_VERSION,
                         POI.verification_status == "verified",
                     )
                 ).all()
@@ -182,10 +182,10 @@ def run_benchmark(scales: tuple[int, ...] = (100, 400, 1000)) -> dict[str, objec
         # 3. H3 Lookup R9 Only (ABLATION: no border refine step -> yields false positives on shared border hexes!)
         lookup_cells_sg = set(
             db.scalars(
-                select(AdminH3Lookup.cell).where(
-                    AdminH3Lookup.boundary_version == PILOT_CURRENT_VERSION,
-                    AdminH3Lookup.unit_id == sg_unit.id,
-                    AdminH3Lookup.res == 9,
+                select(M1AdminH3Lookup.cell).where(
+                    M1AdminH3Lookup.boundary_version == PILOT_CURRENT_VERSION,
+                    M1AdminH3Lookup.unit_id == sg_unit.id,
+                    M1AdminH3Lookup.res == 9,
                 )
             ).all()
         )

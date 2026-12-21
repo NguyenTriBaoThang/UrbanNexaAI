@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.core.config import settings
 from app.core.pilot_area import PILOT_DISTRICT
-from app.models.entities import POI, Evidence, Experience, ExperienceReview, ExperienceSlot, Provider
+from app.models.entities import POI, Evidence, Experience, ExperienceReview, ExperienceSlot, POIAlias, Provider
 from app.services.evidence_service import (
     current_verified_evidence,
     entity_is_operationally_verified,
@@ -50,7 +50,11 @@ class ExperienceRepository:
             .options(joinedload(Experience.poi), slot_loader)
         )
         allowed_statuses = ["verified"] if settings.real_data_only else ["verified", "simulated"]
-        query = query.where(Experience.verification_status.in_(allowed_statuses), POI.verification_status.in_(allowed_statuses))
+        query = query.where(
+            Experience.verification_status.in_(allowed_statuses),
+            POI.verification_status.in_(allowed_statuses),
+            POI.catalog_status == "published",
+        )
         if max_price is not None:
             query = query.where(Experience.price_vnd <= max_price)
         if district:
@@ -79,7 +83,13 @@ class ExperienceRepository:
             select(Experience)
             .join(POI)
             .join(Provider, Experience.provider_id == Provider.id)
-            .where(Provider.is_active.is_(True), Experience.id == experience_id, Experience.verification_status.in_(allowed_statuses), POI.verification_status.in_(allowed_statuses))
+            .where(
+                Provider.is_active.is_(True),
+                Experience.id == experience_id,
+                Experience.verification_status.in_(allowed_statuses),
+                POI.verification_status.in_(allowed_statuses),
+                POI.catalog_status == "published",
+            )
             .options(joinedload(Experience.poi), selectinload(Experience.slots))
         )
         if item is None:
@@ -89,7 +99,7 @@ class ExperienceRepository:
 
     def list_pois(self, district: str | None = None) -> list[POI]:
         allowed_statuses = ["verified"] if settings.real_data_only else ["verified", "simulated"]
-        query = select(POI).where(POI.verification_status.in_(allowed_statuses))
+        query = select(POI).where(POI.verification_status.in_(allowed_statuses), POI.catalog_status == "published")
         if district:
             query = query.where(pilot_district_sql_filter() if district == PILOT_DISTRICT else self._district_filter(district))
         items = list(self.db.scalars(query.order_by(POI.name)))
@@ -107,7 +117,25 @@ class ExperienceRepository:
 
     def get_poi(self, poi_id: str) -> POI | None:
         allowed_statuses = ["verified"] if settings.real_data_only else ["verified", "simulated"]
-        item = self.db.scalar(select(POI).where(POI.id == poi_id, POI.verification_status.in_(allowed_statuses)))
+        item = self.db.scalar(
+            select(POI).where(
+                POI.id == poi_id,
+                POI.catalog_status == "published",
+                POI.verification_status.in_(allowed_statuses),
+            )
+        )
+        if item is None:
+            alias_row = self.db.scalar(
+                select(POIAlias).where(POIAlias.alias_value == poi_id, POIAlias.is_active.is_(True))
+            )
+            if alias_row is not None:
+                item = self.db.scalar(
+                    select(POI).where(
+                        POI.id == alias_row.poi_id,
+                        POI.catalog_status == "published",
+                        POI.verification_status.in_(allowed_statuses),
+                    )
+                )
         if item is not None:
             self._prime_evidence_cache(pois=[item])
         if item is None or (settings.real_data_only or item.verification_status != "simulated") and not self._is_verified("poi", item):

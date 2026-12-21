@@ -100,12 +100,14 @@ export function AuthPage({ register = false }: { register?: boolean }) {
         <div className="auth-tab-strip">
           <Link
             to="/login"
+            state={{ from: destination }}
             className={`auth-tab-btn ${!register ? 'auth-tab-active' : ''}`}
           >
             {t('auth.tabLogin')}
           </Link>
           <Link
             to="/register"
+            state={{ from: destination }}
             className={`auth-tab-btn ${register ? 'auth-tab-active' : ''}`}
           >
             {t('auth.tabRegister')}

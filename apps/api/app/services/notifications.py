@@ -72,7 +72,7 @@ def enqueue_webpush(
     return True
 
 
-def queue_booking_status(db: Session, booking: Booking, event_type: str) -> bool:
+def queue_booking_status(db: Session, booking: Booking, event_type: str, *, payment_id: str | None = None) -> bool:
     """Notify the opposite party about an important booking state transition."""
     from app.models.entities import Provider
 
@@ -92,22 +92,26 @@ def queue_booking_status(db: Session, booking: Booking, event_type: str) -> bool
             "cancelled_before_payment": "yêu cầu giữ chỗ đã được hủy",
             "slot_cancelled_before_payment": "ca hoạt động đã bị hủy; yêu cầu giữ chỗ đã kết thúc",
             "provider_cancelled_paid_booking_refund_review_required": "ca hoạt động bị hủy; yêu cầu cần được hỗ trợ hoàn tiền",
-            "payment_confirmed": "VNPay đã xác minh thanh toán và booking đã được xác nhận",
-            "payment_failed": "lần thanh toán VNPay gần nhất chưa thành công; giữ chỗ vẫn còn hạn nếu booking chưa hết hạn",
+            "payment_confirmed": "Cổng thanh toán đã xác minh thanh toán và booking đã được xác nhận",
+            "payment_failed": "lần thanh toán gần nhất chưa thành công; giữ chỗ vẫn còn hạn nếu booking chưa hết hạn",
             "payment_captured_reconciliation_required": "đã ghi nhận tiền nhưng booking cần đối soát thủ công",
-            "payment_suspicious_reconciliation_required": "giao dịch VNPay cần được kiểm tra thủ công trước khi xác nhận booking",
+            "payment_suspicious_reconciliation_required": "giao dịch cần được kiểm tra thủ công trước khi xác nhận booking",
             "extra_payment_captured_reconciliation_required": "phát hiện thêm một khoản thu cho booking đã xác nhận; cần đối soát thủ công",
         }.get(event_type)
         if not verb:
             return False
+    # A new checkout for the same booking is a distinct payment event.
+    key = f"payment:{payment_id}:{event_type}" if payment_id else f"booking:{booking.id}:{event_type}"
     email_queued = enqueue_email(
-        db, idempotency_key=f"booking:{booking.id}:{event_type}", recipient=destination,
+        db, idempotency_key=key, recipient=destination,
         recipient_email=email, subject=f"UrbanNexaAI: {verb}",
         body=f"Xin chào,\n\nThông báo: {verb}.\nMã yêu cầu: {booking.id}\nTrạng thái hiện tại: {booking.status}.\n\nVui lòng đăng nhập UrbanNexaAI để xem chi tiết.",
         booking_id=booking.id,
     )
+    if destination is None:
+        return email_queued
     push_queued = enqueue_webpush(
-        db, idempotency_key=f"booking:{booking.id}:{event_type}:webpush", recipient=destination,
+        db, idempotency_key=f"{key}:webpush", recipient=destination,
         booking_id=booking.id, title="Cập nhật đặt chỗ",
         body="Bạn có cập nhật về yêu cầu đặt chỗ. Đăng nhập để xem chi tiết.",
         url=("/provider-portal" if destination.role == "provider"

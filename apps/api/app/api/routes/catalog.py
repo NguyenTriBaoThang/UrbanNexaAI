@@ -1,6 +1,7 @@
-from datetime import datetime
+from datetime import timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import AwareDatetime
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -18,6 +19,7 @@ from app.services.e5_search_service import (
     E5ProviderError,
     E5SearchService,
 )
+from app.repositories.catalog_capacity import held_seats_by_slot, remaining_seats
 from app.services.experience_service import ExperienceService
 from app.services.review_common import ranking_score
 from app.services.pilot_area import is_pilot_location
@@ -173,8 +175,8 @@ def list_experiences(
     total_budget_vnd: int | None = Query(default=None, ge=0),
     scope: str = Query(default="pilot", pattern="^(pilot|citywide)$"),
     intent: str | None = None,
-    start_at: datetime | None = None,
-    end_at: datetime | None = None,
+    start_at: AwareDatetime | None = None,
+    end_at: AwareDatetime | None = None,
     group_size: int | None = Query(default=None, ge=1),
     max_price: int | None = Query(default=None, ge=0),
     topic: str | None = None,
@@ -270,8 +272,8 @@ def search_experiences(
     intent: str | None = None,
     topic: str | None = None,
     is_indoor: bool | None = None,
-    start_at: datetime | None = None,
-    end_at: datetime | None = None,
+    start_at: AwareDatetime | None = None,
+    end_at: AwareDatetime | None = None,
     group_size: int | None = Query(default=None, ge=1),
     max_price: int | None = Query(default=None, ge=0),
     max_distance_km: float | None = Query(default=None, gt=0, le=100),
@@ -311,7 +313,7 @@ def search_experiences(
 
 
 @router.get("/experiences/{experience_id}/slots", response_model=list[SlotRead], dependencies=[Depends(public('public catalogue'))])
-def get_slots(experience_id: str, start_at: datetime | None = None, end_at: datetime | None = None, db: Session = Depends(get_db)):
+def get_slots(experience_id: str, start_at: AwareDatetime | None = None, end_at: AwareDatetime | None = None, db: Session = Depends(get_db)):
     repository = ExperienceRepository(db)
     experience = repository.get_experience(experience_id)
     is_candidate = experience is not None and (experience.poi.details or {}).get("catalog_mode") == "hcmc_catalog_candidate"
@@ -319,10 +321,17 @@ def get_slots(experience_id: str, start_at: datetime | None = None, end_at: date
         raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Experience not found"})
     is_real = experience.verification_status == "verified"
     result = []
-    for slot in repository.list_slots(experience_id, start_at, end_at):
+    slots = repository.list_slots(
+        experience_id,
+        start_at.astimezone(timezone.utc) if start_at else None,
+        end_at.astimezone(timezone.utc) if end_at else None,
+    )
+    held = held_seats_by_slot(db, (slot.id for slot in slots))
+    for slot in slots:
         base = SlotRead.model_validate(slot)
         result.append(SlotRead.model_validate({
             **base.model_dump(),
+            "available_remaining": remaining_seats(slot, held),
             "data_mode": "real" if is_real else "simulated",
             "source_evidence": repository.source_evidence("slot", slot.id, slot.version) if is_real else [],
         }))

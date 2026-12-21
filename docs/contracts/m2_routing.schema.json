@@ -1,0 +1,744 @@
+{
+  "$defs": {
+    "MatrixCell": {
+      "additionalProperties": false,
+      "else": {
+        "properties": {
+          "distance_m": {
+            "type": "null"
+          },
+          "duration_sec": {
+            "type": "null"
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "status": {
+            "enum": [
+              "ok",
+              "fallback_haversine"
+            ]
+          }
+        }
+      },
+      "properties": {
+        "status": {
+          "enum": [
+            "ok",
+            "fallback_haversine",
+            "unreachable",
+            "unavailable"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "distance_m": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Distance in metres, null for a failed leg.",
+          "title": "Distance M"
+        },
+        "duration_sec": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Estimated travel time in seconds, null for a failed leg.",
+          "title": "Duration Sec"
+        },
+        "origin_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Origin Id",
+          "type": "string"
+        },
+        "destination_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Destination Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status",
+        "distance_m",
+        "duration_sec",
+        "origin_id",
+        "destination_id"
+      ],
+      "then": {
+        "properties": {
+          "distance_m": {
+            "type": "integer"
+          },
+          "duration_sec": {
+            "type": "integer"
+          }
+        }
+      },
+      "title": "MatrixCell",
+      "type": "object"
+    },
+    "MatrixEndpoint": {
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "properties": {
+            "entrance_id": {
+              "type": "string"
+            },
+            "latitude": {
+              "type": "null"
+            },
+            "longitude": {
+              "type": "null"
+            }
+          },
+          "required": [
+            "entrance_id"
+          ]
+        },
+        {
+          "properties": {
+            "latitude": {
+              "type": "number"
+            },
+            "longitude": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "latitude",
+            "longitude"
+          ]
+        }
+      ],
+      "properties": {
+        "id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "entrance_id": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Entrance Id"
+        },
+        "latitude": {
+          "anyOf": [
+            {
+              "maximum": 90,
+              "minimum": -90,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Latitude"
+        },
+        "longitude": {
+          "anyOf": [
+            {
+              "maximum": 180,
+              "minimum": -180,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Longitude"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "MatrixEndpoint",
+      "type": "object"
+    },
+    "MatrixRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "enum": [
+            "motorcycle",
+            "car",
+            "driving",
+            "walking",
+            "bicycling",
+            "transit"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "departure_at": {
+          "format": "date-time",
+          "title": "Departure At",
+          "type": "string"
+        },
+        "network_version": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Requested network revision, if known.",
+          "title": "Network Version"
+        },
+        "origins": {
+          "items": {
+            "$ref": "#/$defs/MatrixEndpoint"
+          },
+          "minItems": 1,
+          "title": "Origins",
+          "type": "array"
+        },
+        "destinations": {
+          "items": {
+            "$ref": "#/$defs/MatrixEndpoint"
+          },
+          "minItems": 1,
+          "title": "Destinations",
+          "type": "array"
+        }
+      },
+      "required": [
+        "mode",
+        "departure_at",
+        "origins",
+        "destinations"
+      ],
+      "title": "MatrixRequest",
+      "type": "object"
+    },
+    "MatrixResult": {
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "enum": [
+            "motorcycle",
+            "car",
+            "driving",
+            "walking",
+            "bicycling",
+            "transit"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "departure_at": {
+          "format": "date-time",
+          "title": "Departure At",
+          "type": "string"
+        },
+        "network_version": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Actual graph revision, null if unknown.",
+          "title": "Network Version"
+        },
+        "cells": {
+          "items": {
+            "$ref": "#/$defs/MatrixCell"
+          },
+          "minItems": 1,
+          "title": "Cells",
+          "type": "array"
+        }
+      },
+      "required": [
+        "mode",
+        "departure_at",
+        "network_version",
+        "cells"
+      ],
+      "title": "MatrixResult",
+      "type": "object"
+    },
+    "RouteEndpoint": {
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "properties": {
+            "entrance_id": {
+              "type": "string"
+            },
+            "latitude": {
+              "type": "null"
+            },
+            "longitude": {
+              "type": "null"
+            }
+          },
+          "required": [
+            "entrance_id"
+          ]
+        },
+        {
+          "properties": {
+            "latitude": {
+              "type": "number"
+            },
+            "longitude": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "latitude",
+            "longitude"
+          ]
+        }
+      ],
+      "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Id"
+        },
+        "entrance_id": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Entrance Id"
+        },
+        "latitude": {
+          "anyOf": [
+            {
+              "maximum": 90,
+              "minimum": -90,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Latitude"
+        },
+        "longitude": {
+          "anyOf": [
+            {
+              "maximum": 180,
+              "minimum": -180,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Longitude"
+        }
+      },
+      "title": "RouteEndpoint",
+      "type": "object"
+    },
+    "RouteGeometry": {
+      "additionalProperties": false,
+      "description": "GeoJSON positions are [longitude, latitude], in travel order.",
+      "properties": {
+        "type": {
+          "const": "LineString",
+          "title": "Type",
+          "type": "string"
+        },
+        "coordinates": {
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "maximum": 180,
+                "minimum": -180,
+                "type": "number"
+              },
+              {
+                "maximum": 90,
+                "minimum": -90,
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "minItems": 2,
+          "title": "Coordinates",
+          "type": "array"
+        }
+      },
+      "required": [
+        "type",
+        "coordinates"
+      ],
+      "title": "RouteGeometry",
+      "type": "object"
+    },
+    "RouteRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "enum": [
+            "motorcycle",
+            "car",
+            "driving",
+            "walking",
+            "bicycling",
+            "transit"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "departure_at": {
+          "format": "date-time",
+          "title": "Departure At",
+          "type": "string"
+        },
+        "network_version": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Requested network revision, if known.",
+          "title": "Network Version"
+        },
+        "origin": {
+          "$ref": "#/$defs/RouteEndpoint"
+        },
+        "destination": {
+          "$ref": "#/$defs/RouteEndpoint"
+        }
+      },
+      "required": [
+        "mode",
+        "departure_at",
+        "origin",
+        "destination"
+      ],
+      "title": "RouteRequest",
+      "type": "object"
+    },
+    "RouteResult": {
+      "additionalProperties": false,
+      "else": {
+        "properties": {
+          "distance_m": {
+            "type": "null"
+          },
+          "duration_sec": {
+            "type": "null"
+          },
+          "duration_precision": {
+            "type": "null"
+          },
+          "geometry": {
+            "type": "null"
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "status": {
+            "enum": [
+              "ok",
+              "fallback_haversine"
+            ]
+          }
+        }
+      },
+      "properties": {
+        "mode": {
+          "enum": [
+            "motorcycle",
+            "car",
+            "driving",
+            "walking",
+            "bicycling",
+            "transit"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "departure_at": {
+          "format": "date-time",
+          "title": "Departure At",
+          "type": "string"
+        },
+        "network_version": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Actual graph revision, null if unknown.",
+          "title": "Network Version"
+        },
+        "origin": {
+          "$ref": "#/$defs/RouteEndpoint"
+        },
+        "destination": {
+          "$ref": "#/$defs/RouteEndpoint"
+        },
+        "status": {
+          "enum": [
+            "ok",
+            "fallback_haversine",
+            "unreachable",
+            "unavailable"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "distance_m": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Distance in metres, null for a failed leg.",
+          "title": "Distance M"
+        },
+        "duration_sec": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Estimated travel time in seconds, null for a failed leg.",
+          "title": "Duration Sec"
+        },
+        "source": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        },
+        "geometry": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RouteGeometry"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reason_code": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reason Code"
+        },
+        "retry_after_sec": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Remaining quota pause in seconds.",
+          "title": "Retry After Sec"
+        },
+        "attribution": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Display credit for the routing provider.",
+          "title": "Attribution"
+        },
+        "source_uri": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Public provider documentation, without credentials.",
+          "title": "Source Uri"
+        },
+        "duration_precision": {
+          "anyOf": [
+            {
+              "enum": [
+                "second",
+                "minute"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Duration Precision"
+        },
+        "is_realtime": {
+          "title": "Is Realtime",
+          "type": "boolean"
+        },
+        "departure_applied": {
+          "description": "True only if the provider used the requested departure time.",
+          "title": "Departure Applied",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "mode",
+        "departure_at",
+        "network_version",
+        "origin",
+        "destination",
+        "status",
+        "distance_m",
+        "duration_sec",
+        "source",
+        "geometry",
+        "duration_precision",
+        "is_realtime",
+        "departure_applied"
+      ],
+      "then": {
+        "if": {
+          "properties": {
+            "status": {
+              "const": "fallback_haversine"
+            }
+          }
+        },
+        "properties": {
+          "distance_m": {
+            "type": "integer"
+          },
+          "duration_sec": {
+            "type": "integer"
+          },
+          "duration_precision": {
+            "type": "string"
+          }
+        },
+        "then": {
+          "properties": {
+            "geometry": {
+              "type": "null"
+            }
+          }
+        }
+      },
+      "title": "RouteResult",
+      "type": "object"
+    }
+  },
+  "title": "UrbanNexaAI M2",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/RouteRequest"
+    },
+    {
+      "$ref": "#/$defs/RouteResult"
+    },
+    {
+      "$ref": "#/$defs/MatrixRequest"
+    },
+    {
+      "$ref": "#/$defs/MatrixResult"
+    }
+  ]
+}

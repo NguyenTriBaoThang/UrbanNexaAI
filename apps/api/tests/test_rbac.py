@@ -43,6 +43,12 @@ PUBLIC_ROUTES = {
     # The high-entropy invite is the credential for read-only access; proposing still needs a traveler session.
     ("collaboration", "GET", "/api/collaborations/{token}"),
     ("routing", "GET", "/api/geocoding/forward"), ("routing", "GET", "/api/routing/capabilities"),
+    ("routing", "GET", "/api/routing/context"), ("routing", "GET", "/api/routing/extensions/road-trip"),
+    ("routing", "POST", "/api/routing/extensions/ev-estimate"),
+    # Public GeoAI catalog: hybrid POI search, H3 cells and administrative boundaries (published data only).
+    ("catalog_geo", "GET", "/api/catalog/pois"), ("catalog_geo", "POST", "/api/catalog/corridor"),
+    ("catalog_geo", "GET", "/api/h3/cells"), ("catalog_geo", "GET", "/api/h3/cells/{cell_id}"),
+    ("catalog_geo", "GET", "/api/boundaries/units"), ("catalog_geo", "GET", "/api/boundaries/geojson"),
 }
 
 

@@ -188,6 +188,7 @@ export interface Slot {
   end_at: string
   capacity_total: number | null
   available_reported: number | null
+  available_remaining?: number | null
   status: string
   version: number
   confirmed_at?: string | null
@@ -234,6 +235,13 @@ export interface PartnerSummary {
 }
 
 export interface RouteLeg {
+  duration_sec?: number | null
+  duration_precision?: 'second' | 'minute' | null
+  mode?: import('./routing').TravelMode | null
+  status?: import('./routing').RouteResult['status'] | null
+  departure_at?: string | null
+  departure_applied?: boolean | null
+  network_version?: string | null
   from_experience_id: string | null
   to_experience_id: string | null
   from_label?: string | null
@@ -271,6 +279,7 @@ export interface RoutingCapabilities {
   provider: string
   configured: boolean
   supported_modes: string[]
+  walking_network_version?: string | null
   eta_is_realtime: boolean
   geocoding_provider?: string
   geocoding_configured?: boolean
@@ -544,6 +553,7 @@ export interface PlaceCommunityReview {
 }
 
 export interface PlaceGoogleRating {
+  stale?: boolean
   source: 'google'
   rating: number
   rating_count: number

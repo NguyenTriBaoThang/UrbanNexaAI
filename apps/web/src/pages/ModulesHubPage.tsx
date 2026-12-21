@@ -7,7 +7,9 @@ import { useTranslation } from '../i18n'
 import { PAGE7_PILOT_MOCK, useSharedSelection } from '../lib/sharedState'
 
 type ModuleCardSpec = {
-  code: 'M1' | 'M2' | 'M3' | 'M4' | 'M5'
+  id: string
+  badgeVi: string
+  badgeEn: string
   titleVi: string
   titleEn: string
   summaryVi: string
@@ -22,11 +24,13 @@ type ModuleCardSpec = {
 
 const MODULES: ModuleCardSpec[] = [
   {
-    code: 'M1',
-    titleVi: 'Dữ liệu POI, Entrance & H3 Res 9',
-    titleEn: 'POI Data Layer, Entrances & H3 R9 QA',
-    summaryVi: 'Chuẩn hóa POI đa nguồn, cổng vào poi_entrances, chỉ mục lục giác H3 phân giải 9 và quy trình duyệt QA.',
-    summaryEn: 'Multi-source verified POIs, poi_entrances gates, H3 Resolution 9 indexing, and admin QA approval.',
+    id: 'poi-data',
+    badgeVi: 'Dữ liệu Địa điểm',
+    badgeEn: 'Place Atlas',
+    titleVi: 'Danh mục Địa điểm, Cổng vào & Chỉ mục Không gian',
+    titleEn: 'Verified Places, Entrances & Spatial Indexing',
+    summaryVi: 'Chuẩn hóa địa điểm đa nguồn, cổng vào thực tế, chỉ mục lục giác không gian và quy trình kiểm duyệt chất lượng.',
+    summaryEn: 'Multi-source verified POIs, real entrance gates, spatial indexing, and editorial quality review.',
     contract: 'POI · POIEntrance · POIFootprint · ExperienceSlot · Source Evidence',
     endpoints: ['GET /api/pois', 'GET /api/pois/{poi_id}', 'GET /api/experiences/{id}/slots'],
     ctaTo: '/places',
@@ -35,50 +39,58 @@ const MODULES: ModuleCardSpec[] = [
     icon: Database,
   },
   {
-    code: 'M2',
-    titleVi: 'Định tuyến thông minh & Ma trận ETA',
-    titleEn: 'Smart Routing, Weather & Matrix Engine',
-    summaryVi: 'Tính khoảng cách mét (distance_m) & giây (duration_s) phụ thuộc thời điểm xuất phát cùng ngữ cảnh thời tiết/ngập.',
-    summaryEn: 'Time-dependent matrix distances in meters & seconds paired with weather/AQI & flood risk guards.',
-    contract: 'RouteRequest · MatrixResult (distance_m, duration_s, status, network_version)',
-    endpoints: ['POST /api/routing/road', 'GET /api/routing/capabilities', 'GET /api/ml/location-context'],
-    ctaTo: '/planner',
-    ctaLabelVi: 'Mở Bộ lập lịch tuyến',
-    ctaLabelEn: 'Open Route Planner',
+    id: 'smart-routing',
+    badgeVi: 'Tìm đường & Lộ trình',
+    badgeEn: 'Smart Routing',
+    titleVi: 'Định tuyến giao thông thật & Gợi ý ghé ngang',
+    titleEn: 'Street-Network Routing, Weather & Detour Engine',
+    summaryVi: 'Tra cứu tuyến đường thực tế, thời gian di chuyển theo phương tiện và tìm điểm ghé thuận tiện dọc hành trình.',
+    summaryEn: 'Real street route geometry, travel time by mode, and low-detour stop discovery along your path.',
+    contract: 'RouteRequest · RouteResult · MatrixRequest (distance_m, duration_sec, status, network_version)',
+    endpoints: ['POST /api/routing/detailed', 'GET /api/routing/capabilities', 'POST /api/routing/corridor'],
+    ctaTo: '/directions',
+    ctaLabelVi: 'Mở trang Chỉ đường',
+    ctaLabelEn: 'Open Directions',
     icon: Navigation,
   },
   {
-    code: 'M3',
-    titleVi: 'Trợ lý AI Concierge & Xếp hạng',
-    titleEn: 'AI Concierge & Context Ranking',
-    summaryVi: 'Trích xuất ý định du lịch tự nhiên (StructuredTripRequest), gọi tool tìm điểm & giữ session_revision đồng bộ.',
-    summaryEn: 'Conversational intent parsing, tool-calling search, and versioned multi-turn session revision.',
-    contract: 'StructuredTripRequest · session_revision · Rule Baseline / ML Gate',
+    id: 'ai-concierge',
+    badgeVi: 'Trợ lý AI Du lịch',
+    badgeEn: 'AI Concierge',
+    titleVi: 'Trợ lý AI Concierge & Xếp hạng theo ngữ cảnh',
+    titleEn: 'AI Travel Concierge & Context Ranking',
+    summaryVi: 'Trò chuyện tự nhiên bằng tiếng Việt hoặc tiếng Anh để trích xuất nhu cầu, ngân sách và gợi ý hành trình phù hợp.',
+    summaryEn: 'Conversational trip intent understanding, smart destination search, and multi-turn itinerary refinement.',
+    contract: 'StructuredTripRequest · session_revision · Context Ranking',
     endpoints: ['GET /api/chat/status', 'POST /api/chat/message', 'POST /api/trips/stream'],
     ctaTo: '/chat',
-    ctaLabelVi: 'Trò chuyện AI Concierge',
-    ctaLabelEn: 'Open AI Concierge',
+    ctaLabelVi: 'Trò chuyện AI Chat',
+    ctaLabelEn: 'Open AI Chat',
     icon: Bot,
   },
   {
-    code: 'M4',
-    titleVi: 'Bản đồ 3D Digital Twin & GeoViz',
-    titleEn: '3D Digital Twin & GeoViz Explorer',
-    summaryVi: 'Hiển thị mô hình GLB địa danh, đa giác footprint SRID 4326 và đồng bộ trạng thái selectedPOI / entrance.',
-    summaryEn: 'Interactive GLB landmarks, SRID 4326 building footprints, and shared selectedPOI / plan store.',
+    id: 'city-3d',
+    badgeVi: 'Không gian 3D',
+    badgeEn: '3D City View',
+    titleVi: 'Bản đồ 3D Sài Gòn & Mô hình Công trình Biểu tượng',
+    titleEn: '3D Saigon Landmarks & Interactive GeoViz',
+    summaryVi: 'Quan sát trực quan mô hình 3D Dinh Độc Lập, Bitexco, Nhà thờ Đức Bà, Chợ Bến Thành và câu chuyện di sản.',
+    summaryEn: 'Interactive 3D GLB landmarks, building footprints, and curated architectural heritage stories.',
     contract: 'Shared Selection Store · GeoJSON / GLB Registry · Calibration API',
     endpoints: ['GET /api/models-3d/calibration', 'GET /api/landmark-stories/{model_id}', 'GET /api/journey/pilot'],
     ctaTo: '/map-3d',
     ctaLabelVi: 'Mở Bản đồ 3D',
-    ctaLabelEn: 'Launch 3D City',
+    ctaLabelEn: 'Launch 3D Map',
     icon: Box,
   },
   {
-    code: 'M5',
-    titleVi: 'Lập lịch Slot-Aware & Booking/B2B',
-    titleEn: 'Slot-Aware Planner, Booking & B2B',
-    summaryVi: 'Kiểm tra tính khả thi theo khung giờ mở cửa, giữ chỗ 15 phút, replan động và báo giá điều hành tour.',
-    summaryEn: 'Slot feasibility verification, 15-min hold & checkout lifecycle, dynamic replan, and B2B quotes.',
+    id: 'trip-planner',
+    badgeVi: 'Lịch trình & Đặt chỗ',
+    badgeEn: 'Trip Planner',
+    titleVi: 'Lập lịch trình theo giờ mở cửa & Đặt trải nghiệm',
+    titleEn: 'Slot-Aware Trip Planner & Experience Booking',
+    summaryVi: 'Kiểm tra tính khả thi theo khung giờ mở cửa thực tế, giữ chỗ trực tuyến và điều chỉnh lịch trình linh hoạt.',
+    summaryEn: 'Opening-hour feasibility verification, online reservation holds, and flexible itinerary adjustments.',
     contract: 'PlanPreview · ItineraryVersion · ItineraryLeg · Booking & Quote Lock',
     endpoints: ['POST /api/itineraries/preview', 'POST /api/itineraries/plan', 'POST /api/bookings'],
     ctaTo: '/explore',
@@ -124,7 +136,7 @@ export function ModulesHubPage() {
                 Layer: {layer === '3d' ? '3D Digital Twin (SRID 4326)' : layer === 'h3' ? 'H3 Resolution 9 Spatial Index' : '2D OSM / Goong Base'}
               </span>
               <span style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
-                {isVi ? 'Trạng thái: Placeholder chuẩn hợp đồng M0-23' : 'Status: M0-23 Contract Placeholder Ready'}
+                {isVi ? 'Đồng bộ trạng thái địa điểm & hành trình trực tiếp' : 'Live synchronized place & itinerary state'}
               </span>
             </div>
             <div className="modules-hub-grid">
@@ -184,9 +196,9 @@ export function ModulesHubPage() {
         {MODULES.map((mod) => {
           const Icon = mod.icon
           return (
-            <Card key={mod.code}>
+            <Card key={mod.id}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-                <span className="pilot-ward-pill">{mod.code}</span>
+                <span className="pilot-ward-pill">{isVi ? mod.badgeVi : mod.badgeEn}</span>
                 <Icon size={18} className="text-emerald" aria-hidden="true" />
               </div>
               <h2 style={{ fontSize: '1.1rem', fontWeight: 700, margin: '0 0 8px' }}>
@@ -214,7 +226,7 @@ export function ModulesHubPage() {
       <Modal
         open={activeModal !== null}
         onClose={() => setActiveModal(null)}
-        title={activeModal ? `${activeModal.code} — ${isVi ? activeModal.titleVi : activeModal.titleEn}` : ''}
+        title={activeModal ? (isVi ? activeModal.titleVi : activeModal.titleEn) : ''}
         description={activeModal?.contract}
         footer={
           activeModal ? (

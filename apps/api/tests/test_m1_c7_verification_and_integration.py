@@ -13,7 +13,7 @@ from sqlalchemy import select
 
 from app.adapters.routing.provider import MockRoutingProvider
 from app.core.enums import ItineraryStatus
-from app.models.admin_geo_entities import AdministrativeUnit, BoundaryManifest, POIAdminSnapshot
+from app.models.admin_geo_entities import BoundaryManifest, M1AdministrativeUnit, POIAdminSnapshot
 from app.models.entities import Booking, Evidence, Experience, ExperienceSlot, Itinerary, ItineraryStop, POI, Provider
 from app.schemas.planner import PlanRequest
 from app.services.catalog.admin_boundary_service import import_administrative_units, import_boundary_dataset
@@ -179,8 +179,8 @@ def test_m1_57_boundary_update_shift_and_rollback_drill_preserves_bookings(clien
         == 200
     )
     db_session.expire_all()
-    assert db_session.get(POI, poi.id).boundary_version == PILOT_CURRENT_VERSION
-    sg_before = db_session.get(POI, poi.id).admin_unit_id
+    assert db_session.get(POI, poi.id).m1_boundary_version == PILOT_CURRENT_VERSION
+    sg_before = db_session.get(POI, poi.id).m1_admin_unit_id
 
     # Publish shifted boundary 2025.08-shift moving ward seam to lon=106.6995 (moves poi to 07903 Ben Thanh!)
     v_shift = "2025.08-shift"
@@ -235,8 +235,8 @@ def test_m1_57_boundary_update_shift_and_rollback_drill_preserves_bookings(clien
     assert pub.status_code == 200
     db_session.expire_all()
     shifted_poi = db_session.get(POI, poi.id)
-    assert shifted_poi.boundary_version == v_shift
-    assert shifted_poi.admin_unit_id != sg_before  # shifted to 07903
+    assert shifted_poi.m1_boundary_version == v_shift
+    assert shifted_poi.m1_admin_unit_id != sg_before  # shifted to 07903
 
     # Rollback cleanly back to 2025.07 without losing POI.id, Evidence, or Booking
     rb = client.post("/api/admin/boundaries/rollback", json={"target_version": PILOT_CURRENT_VERSION})
@@ -244,8 +244,8 @@ def test_m1_57_boundary_update_shift_and_rollback_drill_preserves_bookings(clien
     db_session.expire_all()
     restored = db_session.get(POI, poi.id)
     assert restored.id == poi.id
-    assert restored.boundary_version == PILOT_CURRENT_VERSION
-    assert restored.admin_unit_id == sg_before
+    assert restored.m1_boundary_version == PILOT_CURRENT_VERSION
+    assert restored.m1_admin_unit_id == sg_before
     assert db_session.get(Booking, booking.id).status == "confirmed"
     assert db_session.scalars(select(Evidence).where(Evidence.target_id == poi.id)).first() is not None
 
@@ -330,7 +330,7 @@ def test_m1_58_hole_border_corridor_100pct_recall_precision_vs_geometry(db_sessi
     rebuild_version_index(db_session, boundary_version=ver, resolutions=[8, 9], activate_version=True)
     db_session.commit()
 
-    unit = db_session.scalar(select(AdministrativeUnit).where(AdministrativeUnit.code == "07990", AdministrativeUnit.version == ver))
+    unit = db_session.scalar(select(M1AdministrativeUnit).where(M1AdministrativeUnit.code == "07990", M1AdministrativeUnit.version == ver))
     hybrid = query_hybrid_pois(db_session, admin_unit_id=unit.id, boundary_version=ver, res=9, limit=100)
     hybrid_ids = {item["id"] for item in hybrid["items"]}
     truth_ids = {pid for pid, lat, lon in pts if poly.covers(Point(lon, lat))}

@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | **Contract Version** | `1.0.0-m0` (API OpenAPI `0.1.0`) |
-| **OpenAPI Snapshot** | [docs/openapi.json](./openapi.json) (230 paths · 269 operations · 146 schemas) |
+| **OpenAPI Snapshot** | [docs/openapi.json](./openapi.json) (231 paths · 271 operations · 150 schemas) |
 | **Interactive Swagger** | `GET /docs` · `GET /openapi.json` |
 | **Base URLs** | Local: `http://localhost:8000` · Target Prod: `https://api.urbannexa.ai` |
 | **Contract Fixtures, Governance & Mock** | [docs/contracts/module_contracts.json](./contracts/module_contracts.json) · [GOVERNANCE.md](./contracts/GOVERNANCE.md) · [m0_contracts.json](./contracts/fixtures/m0_contracts.json) · `scripts/mock_api_server.py` |
@@ -17,7 +17,7 @@
 3. **Monetary Amounts:** Integer VND (`amount_vnd`, `budget_vnd`, `price_vnd`, `estimated_cost_vnd`), never floating-point currency.
 4. **Geospatial & Routing Units:**
    - Coordinates: WGS84 (`SRID 4326`), `latitude` (`-90..90`), `longitude` (`-180..180`); GeoJSON coordinates `[longitude, latitude]`.
-   - Distance & Duration (`M2` contract): **`distance_m` (meters, integer/number)** and **`duration_s` (seconds, integer/number)**.
+   - M2-02 uses nonnegative integers for **`distance_m`** (metres) and **`duration_sec`** (seconds). Both are null for failed legs. Frozen M0 fixtures retain `duration_s`. See the [routing contract](./baselines/M2-02-routing-contract.md) and [JSON Schema](./contracts/m2_routing.schema.json).
    - Spatial cell index (`M1` target): H3 Resolution 9 hex string (`h3_r9`, e.g., `8965b566a3fffff`).
 5. **Identifiers:** String UUIDs or deterministic slug IDs (`poi_id`, `entrance_id`, `slot_id`, `itinerary_id`).
 
@@ -74,6 +74,12 @@ All `4xx` and `5xx` application errors follow `error_response()` in `apps/api/ap
 | `429` | `RATE_LIMITED` | Client exceeded per-minute rate bucket (`auth`, `chat`, `costly`, `general`) |
 | `502` | `LLM_PROVIDER_ERROR` / `PAYMENT_PROVIDER_ERROR` | Upstream external provider error |
 | `503` | `LLM_NOT_CONFIGURED` / `ROUTING_NOT_CONFIGURED` / `PAYMENT_GATEWAY_NOT_CONFIGURED` | Optional external integration unconfigured |
+| `503` | `ROUTING_QUOTA_EXCEEDED` / `GEOCODING_QUOTA_EXCEEDED` | Upstream quota pause. Check `Retry-After`. |
+| `504` | `ROUTING_TIMEOUT` / `GEOCODING_TIMEOUT` | The upstream service timed out. |
+
+The single-leg endpoint `POST /api/routing/route` returns HTTP 200 with `status`, `reason_code` and optional `retry_after_sec` for provider failures. Successful Goong routes include `attribution` and a public `source_uri`. The legacy `/routing/road` endpoint retains HTTP 503 on routing failure. See the [Goong adapter and error mapping](./baselines/M2-03-goong-adapter.md).
+
+When the [Valhalla walking pilot](./baselines/M2-04-valhalla-walking.md) is ready, `GET /api/routing/capabilities` includes `walking` in `supported_modes` and returns a non-null `walking_network_version`. Send that value as `network_version` with `mode=walking` to `POST /api/routing/route`. Successful walks use `source=valhalla_pedestrian`. A disconnected entrance yields `unreachable / NO_ROUTE`. Endpoints outside the extract yield `unavailable / OUTSIDE_PILOT`. Both failures have null metrics and geometry.
 
 ---
 
@@ -90,6 +96,13 @@ All `4xx` and `5xx` application errors follow `error_response()` in `apps/api/ap
      "next_cursor": null
    }
    ```
+
+### 4.1. Catalog availability and editing places
+
+- `GET /api/experiences` and slot lists expose `available_reported` from the provider and `available_remaining` after active holds and confirmed reservations. A null count means capacity is unknown. A booking still requires server-side verification. Date filters accept UTC or an explicit offset.
+- `GET /api/admin/places` accepts `limit` up to 500 and `offset`. The array has an `X-Total-Count` header for the current filters. `X-Place-Counts` is a JSON object of counts by status before applying the status filter.
+- Send the last received `updated_at` as the `expected_updated_at` query parameter on `PATCH /api/admin/places/{place_id}`. A stale edit returns `409 PLACE_CHANGED`. Reload and compare changes before submitting again. Use the separate status endpoint to hide a place.
+- `GET /api/ops/status` reports `future_open_slots` for verified experiences at active providers. This count includes slots that may still fail capacity or evidence checks. `providers_without_active_account` counts active providers with verified experiences and no active provider login.
 
 ---
 
@@ -117,7 +130,7 @@ All `4xx` and `5xx` application errors follow `error_response()` in `apps/api/ap
 | Module | Contract / Schema | Compatibility Endpoints Preserved |
 |---|---|---|
 | **M1 (POI & QA)** | `POI`, `Entrance` (`entrance_id`, access point `[lon, lat]`), `ExperienceSlot` (`slot_id` nullable by `stop_type`), `h3_r9`, `data_version`, `AuditLog` | `GET /api/pois`, `GET /api/pois/{poi_id}`, `GET /api/experiences`, `GET /api/experiences/{id}/slots`, `GET /api/admin/place-imports*`, `GET /api/admin/places*` |
-| **M2 (Routing & Matrix)** | `RouteRequest` (`origins`, `destinations`, `travel_mode`, `departure_at`) & `MatrixResult` (`distance_m`, `duration_s`, `status: "ok" \| "unavailable"`, `network_version`) | `POST /api/routing/road`, `GET /api/routing/capabilities`, `GET /api/geocoding/forward` |
+| **M2 (Routing & Matrix)** | `RouteRequest` → `RouteResult` for a directed leg. `MatrixRequest` → `MatrixResult` for directed cells. Both use `mode`, `departure_at`, `network_version` and report `distance_m`, `duration_sec` and `status`. | `POST /api/routing/route`, `POST /api/routing/road` (legacy), `GET /api/routing/capabilities`, `GET /api/geocoding/forward`. `POST /api/routing/matrix` is mock-only. |
 | **M3 (AI Concierge)** | `StructuredTripRequest`, `tool_response` envelope, `session_revision` (optimistic revision on trip turns) | `GET /api/chat/status`, `POST /api/chat/message`, `GET/POST /api/trips`, `POST /api/trips/{id}/plan`, `POST /api/trips/{id}/replan`, `GET /api/ai/prompts` |
 | **M4 (3D GeoViz)** | Shared `selectedPOI` / `selectedEntrance` store, GeoJSON/GLB registry, plan timeline & decoded route geometry | `GET /api/models-3d/calibration`, `GET /api/models-3d/calibration/{model_id}`, `GET /api/landmark-stories/{model_id}`, `GET /api/journey/pilot` |
 | **M5 (Planner & B2B)** | `PlanPreview`, `feasibility_status`, `feasibility_reasons[]`, `itinerary_id` + `version`, 15m hold/replan contract | `POST /api/itineraries/preview`, `POST /api/itineraries/plan`, `POST /api/itineraries/confirm`, `POST /api/bookings`, `GET /api/payments/status`, `/api/operator/*`, `/api/public/quotes/*` |

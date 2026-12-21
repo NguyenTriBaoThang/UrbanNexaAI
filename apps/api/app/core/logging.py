@@ -126,8 +126,15 @@ class JsonLogFormatter(logging.Formatter):
         return json.dumps(payload, separators=(",", ":"), ensure_ascii=False)
 
 
+def _skip_httpx_key_urls(record: logging.LogRecord) -> bool:
+    # HTTPX INFO records include the entire URL. Drop these before other loggers
+    # can capture query credentials, even when verbose application logs are enabled.
+    return "api_key=" not in record.getMessage().lower()
+
+
 def configure_logging(level: int | str = logging.INFO, *, debug_sensitive_logs: bool = False) -> logging.Logger:
     """Idempotently attach structured JSON formatting, trace filter, and default PII redaction."""
+    logging.getLogger("httpx").addFilter(_skip_httpx_key_urls)
     logger = logging.getLogger("urbannexa")
     logger.setLevel(level)
     if not any(getattr(handler, "_urbannexa_configured", False) for handler in logger.handlers):

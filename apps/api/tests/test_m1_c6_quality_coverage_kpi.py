@@ -14,7 +14,7 @@ from pathlib import Path
 from geoalchemy2.elements import WKTElement
 from sqlalchemy import select
 
-from app.models.admin_geo_entities import AdminH3Lookup, AdministrativeUnit
+from app.models.admin_geo_entities import M1AdministrativeUnit, M1AdminH3Lookup
 from app.models.entities import Evidence, POI
 from app.services.catalog.h3_service import latlng_to_h3
 from app.services.catalog.pilot_boundaries_fixture import PILOT_CURRENT_VERSION, PILOT_HISTORICAL_VERSION
@@ -170,9 +170,9 @@ def test_m1_54_spatial_coverage_denominator_exclusions_and_no_border_double_coun
         {
             c
             for c in db_session.scalars(
-                select(AdminH3Lookup.cell).where(
-                    AdminH3Lookup.boundary_version == PILOT_CURRENT_VERSION,
-                    AdminH3Lookup.res == 9,
+                select(M1AdminH3Lookup.cell).where(
+                    M1AdminH3Lookup.boundary_version == PILOT_CURRENT_VERSION,
+                    M1AdminH3Lookup.res == 9,
                 )
             ).all()
         }
@@ -388,11 +388,11 @@ def test_alembic_0037_upgrade_and_downgrade_on_sqlite(tmp_path: Path):
         "DATABASE_URL": f"sqlite:///{db_path.as_posix()}",
     }
     assert subprocess.run(
-        [sys.executable, "-m", "alembic", "-c", str(API_ROOT / "alembic.ini"), "stamp", "0032_m1_source_evidence"],
+        [sys.executable, "-m", "alembic", "-c", str(API_ROOT / "alembic.ini"), "stamp", "0033_m1_source_evidence"],
         cwd=API_ROOT, env=env, capture_output=True, text=True, check=False,
     ).returncode == 0
     up = subprocess.run(
-        [sys.executable, "-m", "alembic", "-c", str(API_ROOT / "alembic.ini"), "upgrade", "0037_m1_quality_coverage_kpi"],
+        [sys.executable, "-m", "alembic", "-c", str(API_ROOT / "alembic.ini"), "upgrade", "0038_m1_quality_coverage_kpi"],
         cwd=API_ROOT, env=env, capture_output=True, text=True, check=False,
     )
     assert up.returncode == 0, up.stderr
@@ -409,10 +409,10 @@ def test_alembic_0037_upgrade_and_downgrade_on_sqlite(tmp_path: Path):
         "kpi_reward_claims",
         "kpi_adjustment_logs",
     }.issubset(tables)
-    assert head_ver == ("0037_m1_quality_coverage_kpi",)
+    assert head_ver == ("0038_m1_quality_coverage_kpi",)
 
     down = subprocess.run(
-        [sys.executable, "-m", "alembic", "-c", str(API_ROOT / "alembic.ini"), "downgrade", "0036_m1_mapops_tasks_and_staging"],
+        [sys.executable, "-m", "alembic", "-c", str(API_ROOT / "alembic.ini"), "downgrade", "0037_m1_mapops_tasks_and_staging"],
         cwd=API_ROOT, env=env, capture_output=True, text=True, check=False,
     )
     assert down.returncode == 0, down.stderr
@@ -423,4 +423,4 @@ def test_alembic_0037_upgrade_and_downgrade_on_sqlite(tmp_path: Path):
 
     assert "kpi_periods" not in tables_down
     assert "poi_quality_snapshots" not in tables_down
-    assert ver_down == ("0036_m1_mapops_tasks_and_staging",)
+    assert ver_down == ("0037_m1_mapops_tasks_and_staging",)

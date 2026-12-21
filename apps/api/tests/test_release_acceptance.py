@@ -29,7 +29,7 @@ def test_m032_release_acceptance_50_feasible_10_infeasible_and_drills(tmp_path):
     artifact_out = tmp_path / "m032_artifact.json"
     report = runner.run_release_acceptance(artifact_path=artifact_out)
 
-    assert report["alembic_head"] == "0031_m0_frame_schema"
+    assert report["alembic_head"] == "0038_m1_quality_coverage_kpi"
     assert report["e2e_workload"] == {
         "feasible_total": 50,
         "feasible_passed": 50,

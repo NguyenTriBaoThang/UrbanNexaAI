@@ -59,6 +59,37 @@ try {
     assert.equal(matrix.cells[2].status, 'unavailable')
   })
 
+  await test('M2-02: typed single-leg and matrix payloads use separate endpoints', async () => {
+    const route = {
+      origin: { id: 'poi-buu-dien-trung-tam', entrance_id: 'ent-buu-dien-main-gate' },
+      destination: { id: 'poi-dinh-doc-lap', latitude: 10.777, longitude: 106.6953 },
+      mode: 'walking',
+      departure_at: '2026-12-15T09:00:00+07:00',
+    }
+    const result = await client.computeRoute(route)
+    assert.deepEqual(result.origin, route.origin)
+    assert.equal(result.status, 'unavailable')
+    assert.equal(result.geometry, null)
+    assert.equal(result.duration_sec, null)
+    const matrix = await client.computeRouteMatrix({
+      origins: [route.origin], destinations: [route.destination],
+      mode: route.mode, departure_at: route.departure_at,
+    })
+    assert.equal(matrix.mode, route.mode)
+    assert.equal(matrix.cells.length, 1)
+    assert.equal(matrix.cells[0].duration_sec, 480)
+    assert.equal(matrix.cells[0].distance_m, 620)
+    assert.equal(matrix.cells[0].duration_s, undefined)
+    const reverse = await client.computeRouteMatrix({
+      origins: [route.destination], destinations: [route.origin], mode: 'car', departure_at: route.departure_at,
+    })
+    assert.equal(reverse.mode, 'car')
+    assert.deepEqual(reverse.cells, [{
+      origin_id: route.destination.id, destination_id: route.origin.id,
+      status: 'unavailable', distance_m: null, duration_sec: null,
+    }])
+  })
+
   await test('M3 contract test (AI Concierge session_revision & structured reply)', async () => {
     const reply = await client.request(
       'POST',

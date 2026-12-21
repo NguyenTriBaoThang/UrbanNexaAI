@@ -17,13 +17,13 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.admin_geo_entities import (
-    AdministrativeUnit,
-    AdminH3Lookup,
     H3CellEligibilityOverride,
     KPIAdjustmentLog,
     KPILeaderboardEntry,
     KPIPeriod,
     KPIRewardClaim,
+    M1AdministrativeUnit,
+    M1AdminH3Lookup,
     MapStagingRow,
     MapWorkPackage,
     POIAdminSnapshot,
@@ -335,7 +335,7 @@ def set_h3_cell_eligibility(
 
     unit_scope = payload.unit_id or "*"
     if payload.unit_id:
-        unit = db.get(AdministrativeUnit, payload.unit_id)
+        unit = db.get(M1AdministrativeUnit, payload.unit_id)
         if unit is None or unit.version != payload.boundary_version:
             _fail(
                 "ADMIN_UNIT_NOT_FOUND",
@@ -402,9 +402,9 @@ def compute_spatial_coverage(
     """Compute distinct R9 cell spatial coverage over eligible cells without border double counting (M1-54)."""
     now = _now()
     units = db.scalars(
-        select(AdministrativeUnit)
-        .where(AdministrativeUnit.version == boundary_version)
-        .order_by(AdministrativeUnit.code)
+        select(M1AdministrativeUnit)
+        .where(M1AdministrativeUnit.version == boundary_version)
+        .order_by(M1AdministrativeUnit.code)
     ).all()
     if not units:
         _fail("BOUNDARY_VERSION_NOT_FOUND", f"No administrative units for version {boundary_version!r}.", 404)
@@ -415,9 +415,9 @@ def compute_spatial_coverage(
         children_map[u.parent_id].append(u.id)
 
     lookup_rows = db.scalars(
-        select(AdminH3Lookup).where(
-            AdminH3Lookup.boundary_version == boundary_version,
-            AdminH3Lookup.res == PRIMARY_RES,
+        select(M1AdminH3Lookup).where(
+            M1AdminH3Lookup.boundary_version == boundary_version,
+            M1AdminH3Lookup.res == PRIMARY_RES,
         )
     ).all()
 
@@ -470,7 +470,7 @@ def compute_spatial_coverage(
         if not is_valid:
             continue
         snap = snaps.get(poi.id)
-        assigned_uid = snap.admin_unit_id if snap else (poi.admin_unit_id if poi.boundary_version == boundary_version else None)
+        assigned_uid = snap.admin_unit_id if snap else (poi.m1_admin_unit_id if poi.m1_boundary_version == boundary_version else None)
         assign_status = snap.assignment_status if snap else poi.admin_assignment_status
         if not assigned_uid or assign_status != "assigned":
             continue
@@ -708,7 +708,7 @@ def create_or_evaluate_kpi_period(
         snap = snaps.get(poi.id)
         assigned_in_ver = (
             (snap is not None and snap.assignment_status == "assigned")
-            or (snap is None and poi.boundary_version == payload.boundary_version and poi.admin_assignment_status == "assigned")
+            or (snap is None and poi.m1_boundary_version == payload.boundary_version and poi.admin_assignment_status == "assigned")
         )
         ref_ev = db.scalars(
             select(Evidence)
@@ -1035,11 +1035,11 @@ def get_mapops_dashboard(
 
     avg_q = round(sum(float(q["total_score"]) for q in quality_rows) / len(quality_rows), 2) if quality_rows else 0.0
 
-    # Per-cell heatmap over AdminH3Lookup(R9) for this boundary_version
+    # Per-cell heatmap over M1AdminH3Lookup(R9) for this boundary_version
     lookup_r9 = db.execute(
-        select(AdminH3Lookup, AdministrativeUnit.code)
-        .join(AdministrativeUnit, AdministrativeUnit.id == AdminH3Lookup.unit_id)
-        .where(AdminH3Lookup.boundary_version == boundary_version, AdminH3Lookup.res == PRIMARY_RES)
+        select(M1AdminH3Lookup, M1AdministrativeUnit.code)
+        .join(M1AdministrativeUnit, M1AdministrativeUnit.id == M1AdminH3Lookup.unit_id)
+        .where(M1AdminH3Lookup.boundary_version == boundary_version, M1AdminH3Lookup.res == PRIMARY_RES)
     ).all()
     overrides = {
         (ov.cell, ov.unit_scope): ov
@@ -1061,7 +1061,7 @@ def get_mapops_dashboard(
     pois_in_cell: dict[str, list[POI]] = defaultdict(list)
     for p in pois:
         if unit_id:
-            uid = snaps[p.id].admin_unit_id if p.id in snaps else p.admin_unit_id
+            uid = snaps[p.id].admin_unit_id if p.id in snaps else p.m1_admin_unit_id
             if uid != unit_id:
                 continue
         c = p.h3_r9 or latlng_to_h3(p.latitude, p.longitude, PRIMARY_RES)
@@ -1201,7 +1201,7 @@ def export_mapops_report_csv(
         if not p:
             continue
         snap = snaps.get(pid)
-        uid = snap.admin_unit_id if snap else (p.admin_unit_id if p.boundary_version == boundary_version else None)
+        uid = snap.admin_unit_id if snap else (p.m1_admin_unit_id if p.m1_boundary_version == boundary_version else None)
         if not uid:
             continue
         scores_by_unit[uid].append(float(q["total_score"]))

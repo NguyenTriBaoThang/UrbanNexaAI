@@ -32,10 +32,24 @@ export function ExperienceCard({
     ? sourceDescription
     : experience.description
 
+  const metaLabel = (slug: string, fallback: string) => {
+    const key = `places.meta.${slug}`
+    const val = t(key)
+    return val === key ? fallback : val
+  }
+
   const categoryMeta: Record<string, { label: string; color: string; icon: string }> = {
     handicraft: { label: t('explore.intentCraft'), color: 'bg-amber-500/10 text-amber-700 border-amber-200', icon: '🎨' },
     culture: { label: t('explore.intentCulture'), color: 'bg-emerald-500/10 text-emerald-700 border-emerald-200', icon: '🏛️' },
+    'tham-quan': { label: metaLabel('tham-quan', locale === 'vi' ? 'Tham quan' : 'Sightseeing'), color: 'bg-emerald-500/10 text-emerald-700 border-emerald-200', icon: '🏛️' },
+    heritage: { label: t('explore.intentCulture'), color: 'bg-emerald-500/10 text-emerald-700 border-emerald-200', icon: '🏛️' },
+    local_life: { label: metaLabel('tham-quan', locale === 'vi' ? 'Bản địa' : 'Local Life'), color: 'bg-teal-500/10 text-teal-700 border-teal-200', icon: '🏙️' },
     food: { label: t('explore.intentFood'), color: 'bg-orange-500/10 text-orange-700 border-orange-200', icon: '🍜' },
+    'an-uong': { label: metaLabel('an-uong', locale === 'vi' ? 'Ẩm thực' : 'Food'), color: 'bg-orange-500/10 text-orange-700 border-orange-200', icon: '🍜' },
+    cafe: { label: metaLabel('cafe', locale === 'vi' ? 'Cà phê' : 'Café'), color: 'bg-amber-500/10 text-amber-700 border-amber-200', icon: '☕' },
+    'giai-tri': { label: metaLabel('giai-tri', locale === 'vi' ? 'Giải trí' : 'Entertainment'), color: 'bg-rose-500/10 text-rose-700 border-rose-200', icon: '🎭' },
+    'cho-o': { label: metaLabel('cho-o', locale === 'vi' ? 'Lưu trú' : 'Stay'), color: 'bg-sky-500/10 text-sky-700 border-sky-200', icon: '🏨' },
+    accommodation: { label: metaLabel('cho-o', locale === 'vi' ? 'Lưu trú' : 'Stay'), color: 'bg-sky-500/10 text-sky-700 border-sky-200', icon: '🏨' },
     nature: { label: t('explore.intentNature'), color: 'bg-teal-500/10 text-teal-700 border-teal-200', icon: '🌿' },
     relaxation: { label: t('explore.intentRelax'), color: 'bg-indigo-500/10 text-indigo-700 border-indigo-200', icon: '🍵' },
   }

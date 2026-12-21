@@ -22,10 +22,10 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.admin_geo_entities import (
-    AdministrativeUnit,
-    AdminH3Lookup,
     BoundaryManifest,
     BoundaryValidationIssue,
+    M1AdministrativeUnit,
+    M1AdminH3Lookup,
     MapStagingRow,
     MapWorkPackage,
     MapWorkPackageEvent,
@@ -95,9 +95,9 @@ def _audit(db: Session, actor_id: str | None, action: str, target_type: str, tar
 def get_admin_unit_tree(db: Session, *, version: str, q: str | None = None) -> dict[str, Any]:
     """Return hierarchical tree of administrative units for a boundary version with POI counts (M1-49)."""
     units = db.scalars(
-        select(AdministrativeUnit)
-        .where(AdministrativeUnit.version == version)
-        .order_by(AdministrativeUnit.code)
+        select(M1AdministrativeUnit)
+        .where(M1AdministrativeUnit.version == version)
+        .order_by(M1AdministrativeUnit.code)
     ).all()
     if not units:
         return {"version": version, "total_units": 0, "items": []}
@@ -114,9 +114,9 @@ def get_admin_unit_tree(db: Session, *, version: str, q: str | None = None) -> d
     )
     fallback_counts = dict(
         db.execute(
-            select(POI.admin_unit_id, func.count(POI.id))
-            .where(POI.boundary_version == version, POI.admin_unit_id.is_not(None))
-            .group_by(POI.admin_unit_id)
+            select(POI.m1_admin_unit_id, func.count(POI.id))
+            .where(POI.m1_boundary_version == version, POI.m1_admin_unit_id.is_not(None))
+            .group_by(POI.m1_admin_unit_id)
         ).all()
     )
     counts = snap_counts or fallback_counts
@@ -125,7 +125,7 @@ def get_admin_unit_tree(db: Session, *, version: str, q: str | None = None) -> d
     raw_needle = q.strip().casefold() if q and q.strip() else ""
 
     by_id = {u.id: u for u in units}
-    children_map: dict[str | None, list[AdministrativeUnit]] = defaultdict(list)
+    children_map: dict[str | None, list[M1AdministrativeUnit]] = defaultdict(list)
     for u in units:
         children_map[u.parent_id].append(u)
 
@@ -150,7 +150,7 @@ def get_admin_unit_tree(db: Session, *, version: str, q: str | None = None) -> d
                     visible_ids.add(ch.id)
                     stack.append(ch.id)
 
-    def _build_node(unit: AdministrativeUnit) -> dict[str, Any]:
+    def _build_node(unit: M1AdministrativeUnit) -> dict[str, Any]:
         child_nodes = [
             _build_node(ch)
             for ch in children_map.get(unit.id, ())
@@ -233,15 +233,15 @@ def preview_boundary_impact(
 
     target_unit_ids = {
         row.id: row
-        for row in db.scalars(select(AdministrativeUnit).where(AdministrativeUnit.version == target_version)).all()
+        for row in db.scalars(select(M1AdministrativeUnit).where(M1AdministrativeUnit.version == target_version)).all()
     }
     baseline_units = {
         row.id: row
         for row in db.scalars(
-            select(AdministrativeUnit).where(
-                AdministrativeUnit.version == baseline_version
+            select(M1AdministrativeUnit).where(
+                M1AdministrativeUnit.version == baseline_version
                 if baseline_version
-                else AdministrativeUnit.id.in_({p.admin_unit_id for p in pois if p.admin_unit_id})
+                else M1AdministrativeUnit.id.in_({p.m1_admin_unit_id for p in pois if p.m1_admin_unit_id})
             )
         ).all()
     }
@@ -253,7 +253,7 @@ def preview_boundary_impact(
 
     for poi in pois:
         old_snap = baseline_snaps.get(poi.id)
-        old_unit_id = old_snap.admin_unit_id if old_snap else poi.admin_unit_id
+        old_unit_id = old_snap.admin_unit_id if old_snap else poi.m1_admin_unit_id
         old_unit = baseline_units.get(old_unit_id) if old_unit_id else None
         old_code = old_snap.admin_unit_code if old_snap else (old_unit.code if old_unit else None)
         old_name = old_snap.admin_unit_name if old_snap else (old_unit.name if old_unit else poi.district)
@@ -407,10 +407,10 @@ def get_h3_overlay_geojson(
     """Return H3 hex GeoJSON overlay colored by `core` / `border` with intersecting units per hex (M1-50)."""
     active_res = res if res is not None else resolution_for_zoom(zoom if zoom is not None else 15.0)
     rows = db.execute(
-        select(AdminH3Lookup, AdministrativeUnit.code, AdministrativeUnit.name)
-        .join(AdministrativeUnit, AdministrativeUnit.id == AdminH3Lookup.unit_id)
-        .where(AdminH3Lookup.boundary_version == version, AdminH3Lookup.res == active_res)
-        .order_by(AdminH3Lookup.cell, AdministrativeUnit.code)
+        select(M1AdminH3Lookup, M1AdministrativeUnit.code, M1AdministrativeUnit.name)
+        .join(M1AdministrativeUnit, M1AdministrativeUnit.id == M1AdminH3Lookup.unit_id)
+        .where(M1AdminH3Lookup.boundary_version == version, M1AdminH3Lookup.res == active_res)
+        .order_by(M1AdminH3Lookup.cell, M1AdministrativeUnit.code)
     ).all()
 
     grouped: dict[str, list[dict[str, Any]]] = defaultdict(list)
@@ -493,14 +493,14 @@ def get_h3_cell_detail(db: Session, *, cell: str, version: str) -> dict[str, Any
     res = get_cell_resolution(valid)
 
     lookup_rows = db.execute(
-        select(AdminH3Lookup, AdministrativeUnit.code, AdministrativeUnit.name)
-        .join(AdministrativeUnit, AdministrativeUnit.id == AdminH3Lookup.unit_id)
+        select(M1AdminH3Lookup, M1AdministrativeUnit.code, M1AdministrativeUnit.name)
+        .join(M1AdministrativeUnit, M1AdministrativeUnit.id == M1AdminH3Lookup.unit_id)
         .where(
-            AdminH3Lookup.boundary_version == version,
-            AdminH3Lookup.cell == valid,
-            AdminH3Lookup.res == res,
+            M1AdminH3Lookup.boundary_version == version,
+            M1AdminH3Lookup.cell == valid,
+            M1AdminH3Lookup.res == res,
         )
-        .order_by(AdminH3Lookup.overlap_ratio.desc(), AdministrativeUnit.code)
+        .order_by(M1AdminH3Lookup.overlap_ratio.desc(), M1AdministrativeUnit.code)
     ).all()
 
     units: list[dict[str, Any]] = [
@@ -576,7 +576,7 @@ def get_h3_cell_detail(db: Session, *, cell: str, version: str) -> dict[str, Any
                 "longitude": p.longitude,
                 "h3_r9": p.h3_r9,
                 "verification_status": p.verification_status,
-                "true_admin_unit_id": snaps[p.id].admin_unit_id if p.id in snaps else p.admin_unit_id,
+                "true_admin_unit_id": snaps[p.id].admin_unit_id if p.id in snaps else p.m1_admin_unit_id,
                 "true_admin_unit_code": snaps[p.id].admin_unit_code if p.id in snaps else None,
                 "true_admin_unit_name": snaps[p.id].admin_unit_name if p.id in snaps else p.district,
                 "assignment_status": snaps[p.id].assignment_status if p.id in snaps else p.admin_assignment_status,
@@ -593,7 +593,7 @@ def get_h3_cell_detail(db: Session, *, cell: str, version: str) -> dict[str, Any
 
 def _serialize_package(
     pkg: MapWorkPackage,
-    unit_map: dict[str, AdministrativeUnit] | None = None,
+    unit_map: dict[str, M1AdministrativeUnit] | None = None,
     staging_counts: dict[str, int] | None = None,
 ) -> dict[str, Any]:
     unit = unit_map.get(pkg.unit_id) if (unit_map and pkg.unit_id) else None
@@ -690,11 +690,11 @@ def create_work_package(db: Session, payload: WorkPackageCreateRequest, *, actor
             normalized_cells.append(valid)
     normalized_cells.sort()
 
-    unit: AdministrativeUnit | None = None
+    unit: M1AdministrativeUnit | None = None
     if payload.scope_type == "cell_unit_intersection":
         if not payload.unit_id:
             _fail("UNIT_ID_REQUIRED", "cell_unit_intersection packages require unit_id.", 422)
-        unit = db.get(AdministrativeUnit, payload.unit_id)
+        unit = db.get(M1AdministrativeUnit, payload.unit_id)
         if unit is None or unit.version != payload.boundary_version:
             _fail(
                 "ADMIN_UNIT_NOT_FOUND",
@@ -702,7 +702,7 @@ def create_work_package(db: Session, payload: WorkPackageCreateRequest, *, actor
                 404,
             )
     elif payload.unit_id:
-        unit = db.get(AdministrativeUnit, payload.unit_id)
+        unit = db.get(M1AdministrativeUnit, payload.unit_id)
 
     unit_scope = unit.id if (payload.scope_type == "cell_unit_intersection" and unit is not None) else "*"
 
@@ -765,7 +765,7 @@ def list_work_packages(
         query = query.where(MapWorkPackage.owner_team == owner_team.strip())
     rows = db.scalars(query.order_by(MapWorkPackage.created_at.desc())).all()
     unit_ids = {r.unit_id for r in rows if r.unit_id}
-    unit_map = {u.id: u for u in db.scalars(select(AdministrativeUnit).where(AdministrativeUnit.id.in_(unit_ids))).all()} if unit_ids else {}
+    unit_map = {u.id: u for u in db.scalars(select(M1AdministrativeUnit).where(M1AdministrativeUnit.id.in_(unit_ids))).all()} if unit_ids else {}
     pkg_ids = [r.id for r in rows]
     counts_by_pkg: dict[str, dict[str, int]] = defaultdict(dict)
     if pkg_ids:
@@ -782,7 +782,7 @@ def get_work_package_detail(db: Session, package_id: str) -> dict[str, Any]:
     pkg = db.get(MapWorkPackage, package_id)
     if pkg is None:
         _fail("WORK_PACKAGE_NOT_FOUND", "Work package not found.", 404)
-    unit = db.get(AdministrativeUnit, pkg.unit_id) if pkg.unit_id else None
+    unit = db.get(M1AdministrativeUnit, pkg.unit_id) if pkg.unit_id else None
     events = db.scalars(
         select(MapWorkPackageEvent)
         .where(MapWorkPackageEvent.package_id == pkg.id)
@@ -854,7 +854,7 @@ def reassign_work_package(
         pkg.id,
         {"from_owner": old_owner, "to_owner": pkg.owner_team, "note": pkg.reassignment_reason},
     )
-    unit = db.get(AdministrativeUnit, pkg.unit_id) if pkg.unit_id else None
+    unit = db.get(M1AdministrativeUnit, pkg.unit_id) if pkg.unit_id else None
     return _serialize_package(pkg, {unit.id: unit} if unit else {})
 
 
@@ -879,7 +879,7 @@ def manage_work_package_dispute(
         details: dict[str, Any] = {"dispute_note": pkg.dispute_note}
     else:
         if payload.new_unit_id and payload.new_unit_id != pkg.unit_id:
-            new_unit = db.get(AdministrativeUnit, payload.new_unit_id)
+            new_unit = db.get(M1AdministrativeUnit, payload.new_unit_id)
             if new_unit is None or new_unit.version != pkg.boundary_version:
                 _fail("ADMIN_UNIT_NOT_FOUND", "Target dispute unit not found in package version.", 404)
             db.execute(delete(MapWorkPackageScopeLock).where(MapWorkPackageScopeLock.package_id == pkg.id))
@@ -909,7 +909,7 @@ def manage_work_package_dispute(
         )
     )
     _audit(db, actor_id, f"map_work_package.{event_type}", "map_work_package", pkg.id, details)
-    unit = db.get(AdministrativeUnit, pkg.unit_id) if pkg.unit_id else None
+    unit = db.get(M1AdministrativeUnit, pkg.unit_id) if pkg.unit_id else None
     return _serialize_package(pkg, {unit.id: unit} if unit else {})
 
 
@@ -1475,7 +1475,7 @@ def complete_work_package(
         pkg.id,
         {"created_pois": len(created_pois), "updated_pois": len(updated_pois)},
     )
-    unit = db.get(AdministrativeUnit, pkg.unit_id) if pkg.unit_id else None
+    unit = db.get(M1AdministrativeUnit, pkg.unit_id) if pkg.unit_id else None
     return {
         "package": _serialize_package(pkg, {unit.id: unit} if unit else {}),
         "created_poi_ids": created_pois,

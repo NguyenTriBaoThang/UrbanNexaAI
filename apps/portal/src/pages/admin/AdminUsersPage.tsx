@@ -117,10 +117,16 @@ function UserDrawer({ detail, isSelf, onClose, onChanged }: { detail: AdminUserD
   const [role, setRole] = useState<Role>(detail.role)
   const [isActive, setIsActive] = useState(detail.is_active)
   const [providerId, setProviderId] = useState(detail.provider_id ?? '')
+  const [orgId, setOrgId] = useState(detail.operator_org_id ?? '')
+  const [orgs, setOrgs] = useState<{ id: string; name: string }[]>([])
+  useEffect(() => {
+    if (role !== 'operator') return
+    adminApi.operatorOrgs().then(setOrgs).catch((err) => toast.error(errorMessage(err)))
+  }, [role, toast])
   const [providers, setProviders] = useState<AdminProvider[]>([])
   const [busy, setBusy] = useState(false)
   const [confirmRevoke, setConfirmRevoke] = useState(false)
-  const dirty = role !== detail.role || isActive !== detail.is_active || (role === 'provider' && providerId !== (detail.provider_id ?? ''))
+  const dirty = (role === 'operator' && orgId !== (detail.operator_org_id ?? '')) || role !== detail.role || isActive !== detail.is_active || (role === 'provider' && providerId !== (detail.provider_id ?? ''))
 
   useEffect(() => {
     if (role === 'provider' && providers.length === 0) adminApi.providers({ limit: 500, offset: 0 }).then((page) => setProviders(page.items)).catch(() => undefined)
@@ -129,7 +135,7 @@ function UserDrawer({ detail, isSelf, onClose, onChanged }: { detail: AdminUserD
   const save = async () => {
     setBusy(true)
     try {
-      await adminApi.updateUser(detail.id, { role, is_active: isActive, provider_id: role === 'provider' ? providerId || null : null })
+      await adminApi.updateUser(detail.id, { role, is_active: isActive, operator_org_id: role === 'operator' ? orgId : null, provider_id: role === 'provider' ? providerId || null : null })
       toast.success('Đã cập nhật người dùng. Các phiên cũ đã bị đăng xuất.')
       await onChanged()
     } catch (err) {
@@ -159,7 +165,7 @@ function UserDrawer({ detail, isSelf, onClose, onChanged }: { detail: AdminUserD
       subtitle={detail.email}
       footer={<>
         <Button variant="secondary" icon={LogOut} disabled={isSelf || detail.active_sessions === 0} onClick={() => setConfirmRevoke(true)}>Đăng xuất mọi thiết bị</Button>
-        <Button icon={Save} disabled={!dirty || isSelf || (role === 'provider' && !providerId)} loading={busy} onClick={save}>Lưu thay đổi</Button>
+        <Button icon={Save} disabled={!dirty || isSelf || (role === 'provider' && !providerId) || (role === 'operator' && !orgId)} loading={busy} onClick={save}>Lưu thay đổi</Button>
       </>}>
       <div className="space-y-6">
         {isSelf && <Alert tone="brand">Đây là tài khoản của bạn. Bạn không thể tự đổi vai trò hoặc khóa chính mình.</Alert>}
@@ -180,6 +186,14 @@ function UserDrawer({ detail, isSelf, onClose, onChanged }: { detail: AdminUserD
               {Object.entries(ROLES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
             </Select>
           </Field>
+          {role === 'operator' && (
+            <Field label="Đơn vị điều hành" required>
+              <Select value={orgId} onChange={(e) => setOrgId(e.target.value)}>
+                <option value="">— Chọn đơn vị —</option>
+                {orgs.map((org) => <option key={org.id} value={org.id}>{org.name}</option>)}
+              </Select>
+            </Field>
+          )}
           {role === 'provider' && (
             <Field label="Thuộc đối tác" required hint="Tài khoản đối tác phải gắn với một hồ sơ đối tác.">
               <Select value={providerId} onChange={(e) => setProviderId(e.target.value)}>

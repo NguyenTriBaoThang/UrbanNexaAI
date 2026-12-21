@@ -68,3 +68,11 @@ def test_element_not_ok_is_skipped():
                       client_returning({"rows": [{"elements": [{"status": "ZERO_RESULTS"}, OK]}]}))
     assert distance.lookup(A, B, "xe-may") is None
     assert distance.lookup(A, C, "xe-may") == (2.34, 7)
+
+
+def test_fractional_measurements_and_invalid_cells_are_independent():
+    invalid = {**OK, "duration": {"value": -0.1}}
+    measured = {"status": "OK", "distance": {"value": 2340.5}, "duration": {"value": 420.1}}
+    distance.prefetch([A], [B, C], "xe-may", client_returning({"rows": [{"elements": [invalid, measured]}]}))
+    assert distance.lookup(A, B, "xe-may") is None
+    assert distance.lookup(A, C, "xe-may") == (2.34, 7)

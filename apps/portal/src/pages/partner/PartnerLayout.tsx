@@ -54,7 +54,7 @@ export function PartnerLayout() {
             { to: '/partner/slot-assistant', label: 'Trợ lý cập nhật ca', icon: Sparkles, perm: 'provider:slot_assist' },
           ] },
           { title: 'Tài khoản', items: [
-            { to: '/partner/module-hub', label: 'M1–M5 GeoAI Hub', icon: Layers },
+            { to: '/partner/module-hub', label: 'Trung tâm Tính năng GeoAI', icon: Layers },
             { to: '/partner/profile', label: 'Hồ sơ đối tác', icon: UserRound, perm: 'provider:profile' },
             { to: '/partner/activity', label: 'Nhật ký hoạt động', icon: History, perm: 'provider:audit' },
             { to: '/partner/account', label: 'Tài khoản', icon: UserCog },

@@ -12,7 +12,7 @@ from pathlib import Path
 from geoalchemy2.elements import WKTElement
 from sqlalchemy import select
 
-from app.models.admin_geo_entities import AdministrativeUnit, POIRedirect
+from app.models.admin_geo_entities import M1AdministrativeUnit, POIRedirect
 from app.models.entities import (
     Booking,
     Evidence,
@@ -47,10 +47,10 @@ def _seed_dedup_fixture(client, db_session):
     ).status_code == 201
 
     sg_unit = db_session.scalar(
-        select(AdministrativeUnit).where(AdministrativeUnit.code == "07902", AdministrativeUnit.version == PILOT_CURRENT_VERSION)
+        select(M1AdministrativeUnit).where(M1AdministrativeUnit.code == "07902", M1AdministrativeUnit.version == PILOT_CURRENT_VERSION)
     )
     bt_unit = db_session.scalar(
-        select(AdministrativeUnit).where(AdministrativeUnit.code == "07903", AdministrativeUnit.version == PILOT_CURRENT_VERSION)
+        select(M1AdministrativeUnit).where(M1AdministrativeUnit.code == "07903", M1AdministrativeUnit.version == PILOT_CURRENT_VERSION)
     )
 
     # 1. Cross-border true duplicate pair (~38m apart across Sài Gòn / Bến Thành border, alias + shared osm_id)
@@ -59,8 +59,8 @@ def _seed_dedup_fixture(client, db_session):
         name="Nhà thờ Đức Bà Sài Gòn",
         category="heritage",
         district="Phường Sài Gòn",
-        admin_unit_id=sg_unit.id,
-        boundary_version=PILOT_CURRENT_VERSION,
+        m1_admin_unit_id=sg_unit.id,
+        m1_boundary_version=PILOT_CURRENT_VERSION,
         address="01 Công xã Paris, Bến Nghé",
         latitude=10.77978,
         longitude=106.69918,
@@ -77,8 +77,8 @@ def _seed_dedup_fixture(client, db_session):
         name="Notre-Dame Cathedral Basilica of Saigon",
         category="culture",
         district="Phường Bến Thành",
-        admin_unit_id=bt_unit.id,
-        boundary_version=PILOT_CURRENT_VERSION,
+        m1_admin_unit_id=bt_unit.id,
+        m1_boundary_version=PILOT_CURRENT_VERSION,
         address="1 Công xã Paris",
         latitude=10.77976,
         longitude=106.69883,  # ~38m west across ward border lon=106.699
@@ -97,8 +97,8 @@ def _seed_dedup_fixture(client, db_session):
         name="Uniqlo Saigon Centre Tầng 1",
         category="shop",
         district="Phường Bến Thành",
-        admin_unit_id=bt_unit.id,
-        boundary_version=PILOT_CURRENT_VERSION,
+        m1_admin_unit_id=bt_unit.id,
+        m1_boundary_version=PILOT_CURRENT_VERSION,
         address="65 Lê Lợi",
         latitude=10.77340,
         longitude=106.70090,
@@ -111,8 +111,8 @@ def _seed_dedup_fixture(client, db_session):
         name="Starbucks Saigon Centre Tầng B1",
         category="food",
         district="Phường Bến Thành",
-        admin_unit_id=bt_unit.id,
-        boundary_version=PILOT_CURRENT_VERSION,
+        m1_admin_unit_id=bt_unit.id,
+        m1_boundary_version=PILOT_CURRENT_VERSION,
         address="65 Lê Lợi",
         latitude=10.77346,
         longitude=106.70094,
@@ -127,8 +127,8 @@ def _seed_dedup_fixture(client, db_session):
         name="Highlands Coffee Chi nhánh 1",
         category="coffee",
         district="Phường Sài Gòn",
-        admin_unit_id=sg_unit.id,
-        boundary_version=PILOT_CURRENT_VERSION,
+        m1_admin_unit_id=sg_unit.id,
+        m1_boundary_version=PILOT_CURRENT_VERSION,
         address="12 Đồng Khởi",
         latitude=10.7760,
         longitude=106.7030,
@@ -141,8 +141,8 @@ def _seed_dedup_fixture(client, db_session):
         name="Highlands Coffee Chi nhánh 2",
         category="coffee",
         district="Phường Sài Gòn",
-        admin_unit_id=sg_unit.id,
-        boundary_version=PILOT_CURRENT_VERSION,
+        m1_admin_unit_id=sg_unit.id,
+        m1_boundary_version=PILOT_CURRENT_VERSION,
         address="88 Nguyễn Huệ",
         latitude=10.7746,
         longitude=106.7035,
@@ -448,8 +448,8 @@ def test_m1_47_index_strategy_explain_and_no_premature_partitioning(client, db_s
     res = client.get(f"/api/admin/boundaries/index-strategy?version={PILOT_CURRENT_VERSION}")
     assert res.status_code == 200
     data = res.json()
-    assert "ix_pois_h3_r9_status" in data["indexes"]["pois"]
-    assert "ix_pois_boundary_unit_status" in data["indexes"]["pois"]
+    assert "ix_pois_m1_h3_r9_ver_status" in data["indexes"]["pois"]
+    assert "ix_pois_m1_boundary_unit_status" in data["indexes"]["pois"]
     assert "btree_h3_status" in data["query_plans"]
     assert "composite_boundary_unit_status" in data["query_plans"]
     assert "lookup_h3_join" in data["query_plans"]
@@ -483,11 +483,11 @@ def test_alembic_0035_upgrade_and_downgrade_on_sqlite(tmp_path: Path):
         "DATABASE_URL": f"sqlite:///{db_path.as_posix()}",
     }
     assert subprocess.run(
-        [sys.executable, "-m", "alembic", "-c", str(API_ROOT / "alembic.ini"), "stamp", "0032_m1_source_evidence"],
+        [sys.executable, "-m", "alembic", "-c", str(API_ROOT / "alembic.ini"), "stamp", "0033_m1_source_evidence"],
         cwd=API_ROOT, env=env, capture_output=True, text=True, check=False,
     ).returncode == 0
     up = subprocess.run(
-        [sys.executable, "-m", "alembic", "-c", str(API_ROOT / "alembic.ini"), "upgrade", "0035_m1_duplicates_and_indexes"],
+        [sys.executable, "-m", "alembic", "-c", str(API_ROOT / "alembic.ini"), "upgrade", "0036_m1_duplicates_and_indexes"],
         cwd=API_ROOT, env=env, capture_output=True, text=True, check=False,
     )
     assert up.returncode == 0, up.stderr
@@ -498,11 +498,11 @@ def test_alembic_0035_upgrade_and_downgrade_on_sqlite(tmp_path: Path):
         head_ver = conn.execute("SELECT version_num FROM alembic_version").fetchone()
 
     assert {"poi_duplicate_candidates", "poi_redirects"}.issubset(tables)
-    assert {"ix_pois_h3_r9_status", "ix_pois_boundary_unit_status"}.issubset(poi_indexes)
-    assert head_ver == ("0035_m1_duplicates_and_indexes",)
+    assert {"ix_pois_m1_h3_r9_ver_status", "ix_pois_m1_boundary_unit_status"}.issubset(poi_indexes)
+    assert head_ver == ("0036_m1_duplicates_and_indexes",)
 
     down = subprocess.run(
-        [sys.executable, "-m", "alembic", "-c", str(API_ROOT / "alembic.ini"), "downgrade", "0034_m1_h3_lookup_and_rebuild"],
+        [sys.executable, "-m", "alembic", "-c", str(API_ROOT / "alembic.ini"), "downgrade", "0035_m1_h3_lookup_and_rebuild"],
         cwd=API_ROOT, env=env, capture_output=True, text=True, check=False,
     )
     assert down.returncode == 0, down.stderr
@@ -514,5 +514,5 @@ def test_alembic_0035_upgrade_and_downgrade_on_sqlite(tmp_path: Path):
 
     assert "poi_duplicate_candidates" not in tables_down
     assert "poi_redirects" not in tables_down
-    assert "ix_pois_h3_r9_status" not in poi_indexes_down
-    assert ver_down == ("0034_m1_h3_lookup_and_rebuild",)
+    assert "ix_pois_m1_h3_r9_ver_status" not in poi_indexes_down
+    assert ver_down == ("0035_m1_h3_lookup_and_rebuild",)

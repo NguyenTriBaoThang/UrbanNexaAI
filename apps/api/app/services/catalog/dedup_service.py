@@ -256,7 +256,7 @@ def score_poi_pair(left: POI, right: POI, config: DedupConfig = DedupConfig()) -
 
     reasons: list[str] = []
     cross_border = bool(
-        (left.admin_unit_id and right.admin_unit_id and left.admin_unit_id != right.admin_unit_id)
+        (left.m1_admin_unit_id and right.m1_admin_unit_id and left.m1_admin_unit_id != right.m1_admin_unit_id)
         or (left.district and right.district and left.district.strip().casefold() != right.district.strip().casefold())
     )
     if cross_border:
@@ -367,7 +367,7 @@ def scan_duplicate_candidates(
                             "id": left.id,
                             "name": left.name,
                             "district": left.district,
-                            "admin_unit_id": left.admin_unit_id,
+                            "admin_unit_id": left.m1_admin_unit_id,
                             "address": left.address,
                             "h3_r9": left_cell,
                         },
@@ -375,7 +375,7 @@ def scan_duplicate_candidates(
                             "id": right.id,
                             "name": right.name,
                             "district": right.district,
-                            "admin_unit_id": right.admin_unit_id,
+                            "admin_unit_id": right.m1_admin_unit_id,
                             "address": right.address,
                             "h3_r9": poi_cells[right.id],
                         },
@@ -498,8 +498,8 @@ def _poi_profile_snapshot(db: Session, poi: POI) -> dict[str, object]:
         "category": poi.category,
         "address": poi.address,
         "district": poi.district,
-        "admin_unit_id": poi.admin_unit_id,
-        "boundary_version": poi.boundary_version,
+        "admin_unit_id": poi.m1_admin_unit_id,
+        "boundary_version": poi.m1_boundary_version,
         "latitude": poi.latitude,
         "longitude": poi.longitude,
         "h3_r9": poi.h3_r9,
@@ -746,7 +746,7 @@ def merge_duplicate_pois_safe(
     notify_catalog_version_change(
         db,
         reason="poi_merged",
-        boundary_version=keep.boundary_version,
+        boundary_version=keep.m1_boundary_version,
         changed_poi_ids=[keep.id, duplicate.id],
         actor_id=actor_id,
     )

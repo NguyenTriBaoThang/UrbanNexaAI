@@ -1,6 +1,6 @@
 # Tài liệu Kiến trúc, Data Dictionary & Bàn giao Module M1 (Hybrid H3 – Địa giới hành chính)
 
-> **Mã gói việc:** M1-Bổ sung (`M1-33` → `M1-64`) · **Nhánh:** `feature/m1-h3-admin` · **Alembic head:** `0037_m1_quality_coverage_kpi`  
+> **Mã gói việc:** M1-Bổ sung (`M1-33` → `M1-64`) · **Nhánh:** `feature/m1-h3-admin` · **Alembic head:** `0038_m1_quality_coverage_kpi`  
 > **Đối tượng đọc:** M0 Governance, M1 Data/MapOps, M2–M5 Engineers, QA & Reviewer nghiệm thu
 
 ---
@@ -35,20 +35,20 @@ flowchart LR
 
 ---
 
-## 2. Sơ đồ ERD dữ liệu mở rộng (`0033` → `0037`)
+## 2. Sơ đồ ERD dữ liệu mở rộng (`0033` → `0038`)
 
 ```mermaid
 erDiagram
-    administrative_units ||--o{ administrative_boundaries : "has polygons"
-    boundary_manifests ||--o{ administrative_boundaries : "tracks version"
-    administrative_units ||--o{ administrative_unit_history : "lineage old/new"
+    m1_administrative_units ||--o{ m1_administrative_boundaries : "has polygons"
+    boundary_manifests ||--o{ m1_administrative_boundaries : "tracks version"
+    m1_administrative_units ||--o{ administrative_unit_history : "lineage old/new"
     boundary_manifests ||--o{ boundary_validation_issues : "logs QA issues"
-    administrative_units ||--o{ admin_h3_lookup : "covers H3 R8/R9 cells"
+    m1_administrative_units ||--o{ m1_admin_h3_lookup : "covers H3 R8/R9 cells"
     pois ||--o{ poi_admin_snapshots : "versioned admin assignment"
-    administrative_units ||--o{ poi_admin_snapshots : "assigned unit"
+    m1_administrative_units ||--o{ poi_admin_snapshots : "assigned unit"
     pois ||--o{ poi_duplicate_candidates : "poi_a / poi_b"
     pois ||--o{ poi_redirects : "merged source -> target"
-    administrative_units ||--o{ map_work_packages : "unit scope"
+    m1_administrative_units ||--o{ map_work_packages : "unit scope"
     map_work_packages ||--o{ map_work_package_locks : "exclusive H3 locks"
     map_work_packages ||--o{ map_work_package_events : "audit trail"
     map_work_packages ||--o{ map_staging_rows : "CSV/GeoJSON staging"
@@ -63,40 +63,35 @@ erDiagram
 
 ---
 
-## 3. Data Dictionary (`migrations/versions/0033` → `0037`)
+## 3. Data Dictionary (`migrations/versions/0033` → `0038`, nối sau `0032_geo_catalog_boundaries`)
 
-### Migration `0033_m1_admin_h3_foundation` (Cụm 1)
-- Bổ sung trên `pois`: `admin_unit_id` (`VARCHAR(36)`), `boundary_version` (`VARCHAR(64)`), `admin_assignment_status` (`VARCHAR(24)`, default `'unassigned'`).
-- `administrative_units`: `id`, `code`, `name`, `normalized_name`, `level`, `parent_id`, `version`, `is_historical`, `status`, `valid_from`, `valid_to`, `source_name`, `source_uri`, `metadata_json`, `created_at`, `updated_at`.
+### Migration `0033_m1_source_evidence`
+- Mở rộng `place_import_candidates` thêm `review_version` (`INTEGER`) và tạo `place_source_evidence` (lưu immutable field claims theo nguồn).
+
+### Migration `0034_m1_admin_h3_foundation` (Cụm 1)
+- Bổ sung trên `pois` (tách namespace không đụng cột `admin_unit_id` / `boundary_version` của `0032_geo_catalog_boundaries`): `m1_admin_unit_id` (`VARCHAR(36)` → `m1_administrative_units.id`), `m1_boundary_version` (`VARCHAR(64)`), `admin_assignment_status` (`VARCHAR(24)`, default `'unassigned'`).
+- `m1_administrative_units`: `id`, `code`, `name`, `normalized_name`, `level`, `parent_id`, `version`, `is_historical`, `status`, `valid_from`, `valid_to`, `source_name`, `source_uri`, `metadata_json`, `created_at`, `updated_at`.
 - `boundary_manifests`: `id`, `version`, `source_name`, `source_uri`, `license`, `crs`, `checksum_sha256`, `status`, `summary`, `valid_from`, `valid_to`, `published_by`, `published_at`, `created_at`.
-- `administrative_boundaries`: `id`, `unit_id`, `manifest_id`, `version`, `crs`, `srid`, `geom` (`TEXT` WKT), `raw_geojson` (`JSON`), `bbox` (`JSON`), `area_sqkm`, `is_valid_geom`, `validation_status`, `source_name`, `source_uri`, `valid_from`, `valid_to`, `created_at`, `updated_at`.
+- `m1_administrative_boundaries`: `id`, `unit_id`, `manifest_id`, `version`, `crs`, `srid`, `geom` (`TEXT` WKT / PostGIS MultiPolygon), `raw_geojson` (`JSON`), `bbox` (`JSON`), `area_sqkm`, `is_valid_geom`, `validation_status`, `source_name`, `source_uri`, `valid_from`, `valid_to`, `created_at`, `updated_at`.
 - `boundary_validation_issues`: `id`, `version`, `manifest_id`, `boundary_id`, `unit_id`, `related_unit_id`, `issue_type`, `severity`, `description`, `details`, `status`, `resolved_by`, `resolved_at`, `resolution_note`, `created_at`.
 - `administrative_unit_history`: `id`, `old_unit_id`, `new_unit_id`, `transition_type`, `old_version`, `new_version`, `effective_at`, `share_ratio`, `legal_ref`, `notes`, `created_at`.
 - `poi_admin_snapshots`: `id`, `poi_id`, `boundary_version`, `admin_unit_id`, `admin_unit_code`, `admin_unit_name`, `parent_unit_name`, `address_snapshot`, `assignment_status`, `assignment_reason`, `candidate_units`, `reviewed_by`, `reviewed_at`, `review_note`, `is_current`, `created_at`, `updated_at`.
 
-### Migration `0034_m1_h3_lookup_and_rebuild` (Cụm 2)
+### Migration `0035_m1_h3_lookup_and_rebuild` (Cụm 2)
 - Mở rộng `poi_admin_snapshots` thêm: `assignment_reason`, `candidate_units`, `reviewed_by`, `reviewed_at`, `review_note`.
-- `admin_h3_lookup`: `id`, `cell` (`VARCHAR(15)`), `res` (`INTEGER` 8/9), `unit_id`, `boundary_version`, `intersection_type` (`'core' | 'border'`), `overlap_ratio` (`FLOAT`), `cell_geom`, `created_at`.
+- `m1_admin_h3_lookup`: `id`, `cell` (`VARCHAR(15)`), `res` (`INTEGER` 8/9), `unit_id`, `boundary_version`, `intersection_type` (`'core' | 'border'`), `overlap_ratio` (`FLOAT`), `cell_geom`, `created_at`.
 - `index_rebuild_jobs`: `id`, `boundary_version`, `resolutions` (`JSON`), `scope`, `status`, `lookup_rows_written`, `pois_processed`, `pois_assigned`, `pois_ambiguous`, `pois_outside`, `triggered_by`, `details`, `created_at`, `completed_at`.
 
-### Migration `0035_m1_duplicates_and_indexes` (Cụm 4)
-- `poi_duplicate_candidates`: `id`, `poi_a_id`, `poi_b_id`, `distance_m`, `score`, `classification` (`'exact_duplicate' | 'duplicate_candidate' | 'same_building' | 'distinct'`), `reasons`, `score_breakdown`, `threshold_version` (`'dedup-v1'`), `status`, `reviewed_by`, `reviewed_at`, `review_note`, `created_at`, `updated_at`.
+### Migration `0036_m1_duplicates_and_indexes` (Cụm 4)
+- `poi_duplicate_candidates`: `id`, `poi_a_id`, `poi_b_id`, `distance_m`, `score`, `classification`, `reasons`, `score_breakdown`, `threshold_version` (`'dedup-v1'`), `status`, `reviewed_by`, `reviewed_at`, `review_note`, `created_at`, `updated_at`.
 - `poi_redirects`: `id`, `source_poi_id`, `target_poi_id`, `duplicate_candidate_id`, `reason`, `merged_by`, `relinked_counts`, `created_at`.
-- Chỉ mục SQL/GiST tối ưu lọc hỗn hợp (`idx_pois_h3_r9`, `idx_pois_admin_status`, v.v.) và kiểm tra tương thích SQLite/PostgreSQL.
+- Chỉ mục SQL/GiST tối ưu lọc hỗn hợp (`ix_pois_m1_h3_r9_ver_status`, `ix_pois_m1_boundary_unit_status`).
 
-### Migration `0036_m1_mapops_tasks_and_staging` (Cụm 5)
-- `map_work_packages`: `id`, `title`, `boundary_version`, `scope_type` (`'ward' | 'cell_cluster' | 'corridor'`), `unit_id`, `cell_ids`, `owner_team`, `owner_user_id`, `reviewer_id`, `deadline`, `status`, `dispute_note`, `reassignment_reason`, `notes`, `created_by`, `created_at`, `updated_at`, `completed_at`.
-- `map_work_package_locks`: `id`, `package_id`, `boundary_version`, `cell`, `unit_scope`, `created_at` — khóa độc quyền ngăn trùng lặp giao việc cùng ô H3/địa bàn.
-- `map_work_package_events`: `id`, `package_id`, `event_type`, `actor_id`, `from_owner`, `to_owner`, `note`, `details`, `created_at`.
-- `map_staging_rows`: `id`, `package_id`, `import_format` (`'csv' | 'geojson'`), `source_name`, `batch_sha256`, `row_number`, `external_key`, `content_sha256`, `raw_payload` (bảo toàn 100% cột gốc), `normalized_fields`, `h3_r9`, `in_package_scope`, `matched_poi_id`, `diff_summary`, `validation_errors`, `status`, `target_poi_id`, `reviewed_by`, `reviewed_at`, `review_note`, `created_at`, `updated_at`.
+### Migration `0037_m1_mapops_tasks_and_staging` (Cụm 5)
+- `map_work_packages`, `map_work_package_locks`, `map_work_package_events`, `map_staging_rows` (liên kết `unit_id` tới `m1_administrative_units.id`).
 
-### Migration `0037_m1_quality_coverage_kpi` (Cụm 6)
-- `poi_quality_snapshots`: `id`, `poi_id`, `formula_version` (`'poi-q-v1'`), `boundary_version`, `total_score`, `normalized_score`, `eligible_for_verified`, `counted_as_verified`, `components`, `missing_requirements`, `computed_at`.
-- `h3_cell_eligibility_overrides`: `id`, `boundary_version`, `cell`, `unit_scope`, `is_eligible`, `exclusion_reason`, `note`, `updated_by`, `created_at`, `updated_at`.
-- `kpi_periods`: `id`, `period_key`, `boundary_version`, `formula_version` (`'kpi-v1'`), `new_cell_weight`, `starts_at`, `ends_at`, `status`, `closed_by`, `closed_at`, `summary`, `created_at`.
-- `kpi_leaderboard_entries`: `id`, `period_id`, `actor_key`, `valid_poi_count`, `new_covered_cell_count`, `poi_points`, `cell_points`, `manual_adjustment`, `total_points`, `explanation`, `created_at`, `updated_at`.
-- `kpi_reward_claims`: `id`, `claim_type` (`'poi' | 'h3_r9'`), `entity_key`, `period_id`, `boundary_version`, `actor_key`, `points_awarded`, `created_at` — UNIQUE(`claim_type`, `entity_key`) chống thưởng trùng.
-- `kpi_adjustment_logs`: `id`, `period_id`, `entry_id`, `actor_id`, `delta_points`, `previous_total`, `new_total`, `reason`, `created_at`.
+### Migration `0038_m1_quality_coverage_kpi` (Cụm 6)
+- `poi_quality_snapshots`, `h3_cell_eligibility_overrides`, `kpi_periods`, `kpi_leaderboard_entries`, `kpi_reward_claims`, `kpi_adjustment_logs`.
 
 ---
 
@@ -127,17 +122,18 @@ erDiagram
 Chi tiết số liệu đo thực tế xem tại [benchmark_report.md](file:///d:/TTrung/Project/UrbanNexaAI/docs/m1-h3-dia-gioi/benchmarks/benchmark_report.md) và JSON thô tại [benchmark_results.json](file:///d:/TTrung/Project/UrbanNexaAI/docs/m1-h3-dia-gioi/benchmarks/benchmark_results.json) (chạy bằng [benchmark_m1_hybrid.py](file:///d:/TTrung/Project/UrbanNexaAI/apps/api/scripts/benchmark_m1_hybrid.py)):
 
 - **Ở quy mô 1.000 POIs (SQLite in-memory + Shapely):**
-  - `hybrid_two_tier` đạt **Recall = `1.0`, Precision = `1.0`** (`p50 = 166.939 ms`, `p95 = 202.041 ms`).
+  - `hybrid_two_tier` đạt **Recall = `1.0`, Precision = `1.0`** (`p50 = 132.917 ms`, `p95 = 176.663 ms`).
   - `h3_r9_no_refine` (bỏ bước lọc tinh hình học ở ô biên) làm Precision tụt xuống **`0.6424`** do phát sinh **167 điểm dương tính giả** xuyên ranh giới.
-  - `admin_label_only` có độ trễ SQL thấp nhất (`p50 = 1.458 ms`) nhưng Recall giảm xuống **`0.99`** khi lệch nhãn/phiên bản địa giới.
+  - `admin_label_only` có độ trễ SQL thấp nhất (`p50 = 1.128 ms`) nhưng Recall giảm xuống **`0.99`** khi lệch nhãn/phiên bản địa giới.
 - **Đa cấp H3 bán kính 1,5 km:** H3 `R8` chỉ cần quét **37 ô** so với **169 ô** ở `R9` (giảm **4,57 lần** số ô ứng viên).
-- **Chống trùng H3 Blocking vs O(N²):** Với 1.006 POIs, đối sánh toàn cục cần **505.515 cặp**; H3 Blocking cắt còn **31.029 cặp ứng viên**, đạt **Calibration F1 = `1.0`**, **Held-out Test F1 = `1.0`**.
+- **Chống trùng H3 Blocking vs O(N²):** Với 1.006 POIs, đối sánh toàn cục cần **505.515 cặp**; H3 Blocking cắt còn **31.029 cặp ứng viên** (`9046.43 ms`), đạt **Calibration F1 = `1.0`**, **Held-out Test F1 = `1.0`**.
 
 ---
 
-## 6. Đối chiếu Hợp đồng M0–M5 & Ghi nhận Phối hợp Liên module (`M1-64`)
+## 6. Đối chiếu Hợp đồng M0–M5 & Tích hợp `origin/main` (`M1-64`)
 
-- **OpenAPI Snapshot (`docs/openapi.json`):** Đã đồng bộ lên **287 paths**. Bộ kiểm thử [test_api_contract.py](file:///d:/TTrung/Project/UrbanNexaAI/apps/api/tests/test_api_contract.py) và [test_cross_module_contracts.py](file:///d:/TTrung/Project/UrbanNexaAI/apps/api/tests/test_cross_module_contracts.py) **đạt 10/10**.
-- **Ghi nhận phụ thuộc baseline M0 (`0031_m0_frame_schema` vs `0037_m1_quality_coverage_kpi`):**
-  - Trong repository, các file baseline của M0 ([test_database_foundation.py](file:///d:/TTrung/Project/UrbanNexaAI/apps/api/tests/test_database_foundation.py#L156), [run_release_acceptance.py](file:///d:/TTrung/Project/UrbanNexaAI/apps/api/scripts/run_release_acceptance.py), [module_contracts.json](file:///d:/TTrung/Project/UrbanNexaAI/docs/contracts/module_contracts.json#L3)) vẫn đang gắn cứng chuỗi revision `0031_m0_frame_schema` (đã lệch ngay từ migration `0032_m1_source_evidence` trước đó).
-  - Nhánh `feature/m1-h3-admin` **không tự ý sửa các file M0 thuộc `M0_PY_FILES`**, đồng thời bàn giao rõ để M0 Governance cập nhật `schema_head_revision` lên `0037_m1_quality_coverage_kpi` khi nghiệm thu tích hợp liên module.
+- **OpenAPI Snapshot (`docs/openapi.json`):** Đã đồng bộ lên **339 paths** (bao gồm M2 Routing + `PR #39` GeoCatalog + toàn bộ M1-33..M1-64). Bộ kiểm thử [test_api_contract.py](file:///d:/TTrung/Project/UrbanNexaAI/apps/api/tests/test_api_contract.py) và [test_cross_module_contracts.py](file:///d:/TTrung/Project/UrbanNexaAI/apps/api/tests/test_cross_module_contracts.py) đều vượt qua.
+- **Đồng bộ Head Migration & Isolation sau merge `main`:**
+  - Chuỗi migration đã nối sạch từ `0032_geo_catalog_boundaries` (`main`) → `0038_m1_quality_coverage_kpi`.
+  - Ba bảng trùng tên với `geo_catalog_entities.py` (`administrative_units`, `administrative_boundaries`, `admin_h3_lookup`) và hai cột trên `pois` đã được tách namespace sang `m1_administrative_units`, `m1_administrative_boundaries`, `m1_admin_h3_lookup`, `m1_admin_unit_id`, `m1_boundary_version` để chạy song song không xung đột metadata hay khóa ngoại Postgres.
+  - [module_contracts.json](file:///d:/TTrung/Project/UrbanNexaAI/docs/contracts/module_contracts.json), [test_cross_module_contracts.py](file:///d:/TTrung/Project/UrbanNexaAI/apps/api/tests/test_cross_module_contracts.py), [test_database_foundation.py](file:///d:/TTrung/Project/UrbanNexaAI/apps/api/tests/test_database_foundation.py), [test_release_acceptance.py](file:///d:/TTrung/Project/UrbanNexaAI/apps/api/tests/test_release_acceptance.py) và [run_release_acceptance.py](file:///d:/TTrung/Project/UrbanNexaAI/scripts/run_release_acceptance.py) đã đồng bộ về head `0038_m1_quality_coverage_kpi`.

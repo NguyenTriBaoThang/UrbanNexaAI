@@ -12,7 +12,7 @@ from pathlib import Path
 from geoalchemy2.elements import WKTElement
 from sqlalchemy import select
 
-from app.models.admin_geo_entities import AdministrativeUnit, MapWorkPackageScopeLock, POIAdminSnapshot
+from app.models.admin_geo_entities import M1AdministrativeUnit, MapWorkPackageScopeLock, POIAdminSnapshot
 from app.models.entities import Evidence, POI
 from app.services.catalog.h3_service import latlng_to_h3
 from app.services.catalog.pilot_boundaries_fixture import (
@@ -165,7 +165,7 @@ def test_m1_49_admin_tree_comparison_impact_preview_and_publish_rbac(client, db_
     assert pv["total_pois_evaluated"] >= 2
     assert pv["affected_poi_count"] >= 2
     db_session.expire_all()
-    assert db_session.get(POI, "poi-c5-sg").boundary_version == PILOT_HISTORICAL_VERSION
+    assert db_session.get(POI, "poi-c5-sg").m1_boundary_version == PILOT_HISTORICAL_VERSION
 
     # Draft version with open error geometry issue cannot publish
     invalid_ver = "2025.08-bad"
@@ -213,7 +213,7 @@ def test_m1_49_admin_tree_comparison_impact_preview_and_publish_rbac(client, db_
     assert pub.json()["status"] == "published"
     assert PILOT_HISTORICAL_VERSION in pub.json()["archived_versions"]
     db_session.expire_all()
-    assert db_session.get(POI, "poi-c5-sg").boundary_version == PILOT_CURRENT_VERSION
+    assert db_session.get(POI, "poi-c5-sg").m1_boundary_version == PILOT_CURRENT_VERSION
 
     # RBAC check: non-admin cannot access tree, preview, or publish
     traveler = make_user(db_session, "traveler")
@@ -288,10 +288,10 @@ def test_m1_51_work_package_exclusive_locks_disputes_and_reassignment(client, db
     )
 
     sg_unit = db_session.scalar(
-        select(AdministrativeUnit).where(AdministrativeUnit.code == "07902", AdministrativeUnit.version == PILOT_CURRENT_VERSION)
+        select(M1AdministrativeUnit).where(M1AdministrativeUnit.code == "07902", M1AdministrativeUnit.version == PILOT_CURRENT_VERSION)
     )
     bt_unit = db_session.scalar(
-        select(AdministrativeUnit).where(AdministrativeUnit.code == "07903", AdministrativeUnit.version == PILOT_CURRENT_VERSION)
+        select(M1AdministrativeUnit).where(M1AdministrativeUnit.code == "07903", M1AdministrativeUnit.version == PILOT_CURRENT_VERSION)
     )
 
     cell_1 = latlng_to_h3(10.7770, 106.7020, 9)
@@ -608,11 +608,11 @@ def test_alembic_0036_upgrade_and_downgrade_on_sqlite(tmp_path: Path):
         "DATABASE_URL": f"sqlite:///{db_path.as_posix()}",
     }
     assert subprocess.run(
-        [sys.executable, "-m", "alembic", "-c", str(API_ROOT / "alembic.ini"), "stamp", "0032_m1_source_evidence"],
+        [sys.executable, "-m", "alembic", "-c", str(API_ROOT / "alembic.ini"), "stamp", "0033_m1_source_evidence"],
         cwd=API_ROOT, env=env, capture_output=True, text=True, check=False,
     ).returncode == 0
     up = subprocess.run(
-        [sys.executable, "-m", "alembic", "-c", str(API_ROOT / "alembic.ini"), "upgrade", "0036_m1_mapops_tasks_and_staging"],
+        [sys.executable, "-m", "alembic", "-c", str(API_ROOT / "alembic.ini"), "upgrade", "0037_m1_mapops_tasks_and_staging"],
         cwd=API_ROOT, env=env, capture_output=True, text=True, check=False,
     )
     assert up.returncode == 0, up.stderr
@@ -627,10 +627,10 @@ def test_alembic_0036_upgrade_and_downgrade_on_sqlite(tmp_path: Path):
         "map_work_package_events",
         "map_staging_rows",
     }.issubset(tables)
-    assert head_ver == ("0036_m1_mapops_tasks_and_staging",)
+    assert head_ver == ("0037_m1_mapops_tasks_and_staging",)
 
     down = subprocess.run(
-        [sys.executable, "-m", "alembic", "-c", str(API_ROOT / "alembic.ini"), "downgrade", "0035_m1_duplicates_and_indexes"],
+        [sys.executable, "-m", "alembic", "-c", str(API_ROOT / "alembic.ini"), "downgrade", "0036_m1_duplicates_and_indexes"],
         cwd=API_ROOT, env=env, capture_output=True, text=True, check=False,
     )
     assert down.returncode == 0, down.stderr
@@ -641,4 +641,4 @@ def test_alembic_0036_upgrade_and_downgrade_on_sqlite(tmp_path: Path):
 
     assert "map_work_packages" not in tables_down
     assert "map_staging_rows" not in tables_down
-    assert ver_down == ("0035_m1_duplicates_and_indexes",)
+    assert ver_down == ("0036_m1_duplicates_and_indexes",)

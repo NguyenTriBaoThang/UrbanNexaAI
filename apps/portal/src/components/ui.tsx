@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
 import { AlertCircle, CheckCircle2, ChevronLeft, ChevronRight, Info, Loader2, X, type LucideIcon } from 'lucide-react'
 import { initials } from '../lib/format'
 
@@ -358,7 +358,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
 export function useToast() {
   const push = useContext(ToastContext)
-  return { success: (message: string) => push('success', message), error: (message: string) => push('error', message), info: (message: string) => push('info', message) }
+  return useMemo(() => ({
+    success: (message: string) => push('success', message),
+    error: (message: string) => push('error', message),
+    info: (message: string) => push('info', message),
+  }), [push])
 }
 
 export function SectionTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {

@@ -1,139 +1,114 @@
-# Local Explorer AI — Traveler Web Application (`apps/web`)
+# UrbanNexaAI: Intelligent GeoAI Platform — Traveler Web (`apps/web`)
 
-> **Public Traveler Frontend Application**  
-> **Framework:** React 18.3 · TypeScript 5.6 · Vite 6 · Three.js · Leaflet · Tailwind CSS  
-> **Port:** `8080` (Proxies `/api` to backend `http://127.0.0.1:8000`)
-
----
-
-## 1. Overview & Architectural Role
-
-`apps/web` is the primary B2C single-page application (SPA) for Local Explorer AI. It delivers a modern, human-centered travel exploration experience that combines:
-- **Spatial Exploration:** A 3D WebGL Digital Twin of Saigon and interactive 3D landmark viewer (GLB).
-- **Conversational Intelligence:** An AI Concierge chat that understands natural-language travel requests in Vietnamese and extracts structured itinerary constraints.
-- **Slot-Aware Trip Planning:** A deterministic heuristic planner that balances time, budget, opening hours, capacity, and route travel times.
-- **Offline & PWA Readiness:** Service Worker caching of the application shell and catalog for offline browsing, coupled with client-side heuristic chat fallbacks.
+> **Saigon Editorial Travel Guide & Interactive WebGL 3D Frontend**  
+> **Stack:** React 18.3 · TypeScript 5.6 · Vite 6 · Three.js 0.162 · Goong Maps GL · Leaflet · Tailwind CSS  
+> **Default Port:** `8080` (Proxies `/api` and `/health` to `http://127.0.0.1:8000`)
 
 ---
 
-## 2. Technology Stack & Key Dependencies
+## 1. 3D City Visualization Pipeline & Design Philosophy
 
-| Technology | Version | Purpose |
+`apps/web` is the traveler-facing web application of **UrbanNexaAI**, blending a warm **Saigon Editorial Travel Magazine** aesthetic (`#FAF7F0` paper cream, `#08705C` jade emerald, `#B95132` terracotta clay in Light Mode; `#0A1815` tropical night in Dark Mode) with hardware-accelerated **WebGL 3D geospatial visualization**.
+
+<p align="center">
+  <img src="../../assets/diagrams/3d-city-visualization-pipeline.jpg" alt="UrbanNexaAI 3D City Visualization Pipeline" width="100%"/>
+</p>
+
+### Key UI & 3D Capabilities
+- **WebGL 3D Saigon Landmarks (`MapGL3DHero.tsx`, `Map3DLandmarkViewer.tsx`):** Synchronizes an independent WebGL 2 Three.js scene with Goong GL 3D vector tiles to render calibrated `.glb` models (*Dinh Độc Lập, Bitexco Financial Tower, Nhà thờ Đức Bà, Chợ Bến Thành, Nhà hát Thành phố, Landmark 81*) with quick camera fly-to presets.
+- **Tactile 3D Perspective Postcards (`TiltCard3D.tsx`, `TravelHeroDeck3D.tsx`):** 60fps `requestAnimationFrame` pointer-tracked 3D tilt, specular glare, multi-plane `translateZ` depth badges, and gyroscopic compass rings (with automatic `prefers-reduced-motion` and touch-device fallbacks).
+- **Network-Aware Directions & Detour Studio (`DirectionsPage.tsx`):** Visualizes real street-network routes, entrance selection notices, weather/traffic context, turn-by-turn maneuvers, and low-detour POI stops along the route without inventing straight-line or client-side fallback ETAs.
+- **Conversational AI Concierge & Slot-Aware Planner (`ChatPage`, `ExplorePage`, `PlannerPage`):** Streams multi-turn trip proposals over SSE and verifies opening windows, budgets, and travel legs.
+
+---
+
+## 2. Product UI Previews
+
+<table align="center" width="100%">
+<tr>
+<td align="center" width="50%">
+  <img src="../../assets/screenshots/home_3d.png" width="100%" alt="3D WebGL Saigon Cityscape"/>
+  <br/><b>Homepage & WebGL 3D Saigon Map</b>
+</td>
+<td align="center" width="50%">
+  <img src="../../assets/screenshots/map_3d.png" width="100%" alt="3D Landmark Viewer"/>
+  <br/><b>3D Landmark Calibration & Heritage Viewer (GLB)</b>
+</td>
+</tr>
+<tr>
+<td align="center" width="33%">
+  <img src="../../assets/screenshots/explore.png" width="100%" alt="Explore Experiences & 3D Tilt Cards"/>
+  <br/><b>Experience Discovery & 3D Postcards</b>
+</td>
+<td align="center" width="33%">
+  <img src="../../assets/screenshots/planner.png" width="100%" alt="Slot-Aware Route Planner"/>
+  <br/><b>Slot-Aware Trip Planner</b>
+</td>
+<td align="center" width="33%">
+  <img src="../../assets/screenshots/itinerary.png" width="100%" alt="Itinerary Timeline & Road Segments"/>
+  <br/><b>Timeline & Directed Road Segments</b>
+</td>
+</tr>
+</table>
+
+---
+
+## 3. Primary Routes
+
+| Route | Page Component | Description |
 |---|---|---|
-| **React** | `18.3.1` | Declarative component UI and concurrent rendering |
-| **TypeScript** | `5.6.3` | Type safety and domain contracts |
-| **Vite** | `6.0.5` | Fast HMR dev server and optimized Rollup production builds |
-| **Three.js** | `0.162.0` | 3D WebGL city rendering, lighting, materials, and GLB loading |
-| **Leaflet & React-Leaflet** | `1.9.4` / `4.2.1` | 2D/2.5D interactive maps with custom marker pulses and polylines |
-| **Lucide React** | `1.49.0` | Accessible, modern iconography |
-| **Tailwind CSS** | `3.4.16` | Utility classes and design tokens |
-| **Axios** | `1.7.9` | HTTP client with request ID propagation and error handling |
+| `/` | `HomePage.tsx` | Saigon sunset hero with 3D postcard deck, curated 3D travel trails, featured places, and full-width WebGL 3D landmark map |
+| `/explore` | `ExplorePage.tsx` | Time-window, party-size & budget experience finder with synchronized 2D/3D map |
+| `/places` | `PlacesPage.tsx` | Saigon Destination Guide with featured-photo sorting, district chips, category filters & 3D postcards |
+| `/places/:placeId` | `PlaceDetailPage.tsx` | Verified place profile, photo attributions, dated slots, open-data provenance & 3D boarding-pass sidebar |
+| `/directions` | `DirectionsPage.tsx` | Real street-network directions, entrance picker, corridor POI detours & departure window comparison |
+| `/map-3d` | `Map3DPage.tsx` | Full-screen interactive 3D GLB landmark explorer and architectural stories |
+| `/guides` | `GuidesPage.tsx` | Editorial Saigon travel magazine with featured lead story and topic filters |
+| `/chat` | `ChatPage.tsx` | Bilingual AI Travel Concierge with streaming SSE itinerary generation |
+| `/planner` | `PlannerPage.tsx` | Multi-stop deterministic itinerary builder |
+| `/itinerary/:id` | `ItineraryPage.tsx` | Saved itinerary timeline, road polylines, collaboration & 15-min booking holds |
+| `/compare` | `ComparePage.tsx` | Side-by-side itinerary version comparison |
+| `/modules` | `ModulesHubPage.tsx` | Interactive overview of platform GeoAI capabilities and shared map state |
 
 ---
 
-## 3. Routes & Page Catalog
-
-| Path | Component | Description | Access |
-|---|---|---|---|
-| `/` | `HomePage.tsx` | Landing page featuring Three.js 3D Saigon Cityscape, search bar, and curated categories | Public |
-| `/explore` | `ExplorePage.tsx` | Category browsing with 3D TiltCards and quick-filter chips | Public |
-| `/places` | `PlacesPage.tsx` | Verified Saigon POI catalog with search, tags, and district filtering | Public |
-| `/places/:id` | `PlaceDetailPage.tsx` | Rich place profile, operating hours, experience cards, and directions link | Public |
-| `/planner` | `PlannerPage.tsx` | Multi-step smart route planner with feasibility constraints and live map preview | Public |
-| `/itinerary/:id` | `ItineraryPage.tsx` | Detailed trip timeline, KPI cards, road segments, and booking hold triggers | Public |
-| `/compare` | `ComparePage.tsx` | Side-by-side comparison of multiple itinerary versions | Public |
-| `/chat` | `TripChatPage.tsx` | Multi-turn conversational AI Concierge with streaming SSE events | Public |
-| `/history` | `TripHistoryPage.tsx` | User trip history and saved itinerary versions | Authenticated |
-| `/map-3d` | `Map3DPage.tsx` | 3D Digital Twin Landmark Viewer with GLB model inspection | Public |
-| `/guides` | `GuidesPage.tsx` | Local neighborhood travel guides and cultural tips | Public |
-| `/provider` | `ProviderPage.tsx` | Information page for local cultural experience providers | Public |
-| `/about` | `AboutPage.tsx` | Platform mission, data architecture, and verification manifesto | Public |
-| `/login` | `LoginPage.tsx` | Traveler authentication with password and Google OAuth PKCE | Public |
-| `/register` | `RegisterPage.tsx` | Account registration with password strength meter | Public |
-
----
-
-## 4. Key Component Architecture
+## 4. Directory Layout
 
 ```text
 apps/web/src/
-├── api/                  # Axios HTTP client and API endpoints
+├── api/                  # Typed Axios clients (catalog, routing, content, siteConfig)
 ├── components/
-│   ├── 3d/               # Three.js CityHero3D, TiltCard3D, Landmark guides
-│   ├── content/          # Content layouts, badges, and cards
-│   ├── experience/       # Experience cards and pricing chips
-│   ├── journey/          # Itinerary suggestions and journey bar
-│   ├── map/              # Leaflet MapAdapter, tile presets, route overlays
-│   └── trip/             # ChatPanel, Timeline, LocationConditions, Rail
-├── layouts/              # AppLayout (Header, Navigation drawer, Footer, MapBot widget)
-├── pages/                # Route views listed in table above
-├── i18n.ts               # Bilingual VI/EN translation dictionary
-├── theme.ts              # Theme management (Warm Light / Emerald Dark)
-├── main.tsx              # Application entry point and session bootstrapper
-└── styles.css            # Base stylesheet, CSS variables, and design tokens
+│   ├── 3d/               # TiltCard3D, TravelHeroDeck3D, Map3DLandmarkViewer, GLB calibration
+│   ├── common/           # LanguageSwitcher, SiteNotice, UIKit, StatusBadge
+│   ├── content/          # ArticleCard, ReviewsPanel, HomeContentSections
+│   ├── experience/       # ExperienceCard with 3D tilt & verified badges
+│   ├── map/              # MapGL3DHero (Three.js + Goong GL), MapAdapter, MapShell
+│   └── trip/             # Directions helpers, SSE parser, timeline & road leg utilities
+├── layouts/              # AppLayout (Sticky glass navbar, "Thêm" menu, theme toggle, footer)
+├── pages/                # Route page components
+├── styles.css            # Base tokens & component layout rules
+├── design-system.css     # Shared typography, radii & elevation scale
+├── home-saigon-guide.css # Saigon guidebook hero & grid foundations
+└── travel-3d.css         # Unified Light/Dark Saigon palette & 3D perspective system
 ```
 
 ---
 
-## 5. Core Workflows & Data Flow
+## 5. Local Development & Testing
 
-### 5.1. AI Chat to Itinerary Planning
-1. **Chat Interaction:** `ChatPanel.tsx` communicates with `/api/trips/stream` via Server-Sent Events (SSE).
-2. **Intent Parsing:** If the user supplies incomplete information, the backend returns a `clarification` event, rendered as interactive response chips.
-3. **Plan Generation:** Once constraints are complete, the backend solves a feasible plan and streams a `plan_created` event with itinerary ID.
-4. **State Transition:** The web app seamlessly mounts the resulting itinerary into the Laser Timeline view without losing chat context.
-
-### 5.2. Map Visualization (`MapAdapter.tsx`)
-- Supports dynamic layer switching: **Bản đồ HD** (CartoDB Voyager), **Google Maps** (or satellite hybrid), and **Bản đồ tối** (CartoDB Dark Matter).
-- Renders turn-by-turn road routes decoded from Goong Directions polylines.
-- Highlights active stops and opening hour indicators directly on map popups.
-
-### 5.3. 3D WebGL Digital Twin (`CityHero3D.tsx`)
-- Built on Three.js: procedural buildings, glowing windows, specular water reflections for the Saigon River, and animated radar markers over District 1 landmarks.
-- Hardware-accelerated with fallback to static illustration for low-power mobile GPUs.
-
----
-
-## 6. Authentication & Session Security
-
-- **Session Handling:** Handled via HTTP-only cookies (`le_at` access token, `le_rt` refresh token). The frontend JavaScript never directly handles raw tokens, mitigating XSS risks.
-- **CSRF Protection:** Browser requests enforce `SameSite=Lax` cookies with strict origin validation headers.
-- **Cold Boot:** `main.tsx` performs an initial session check against `/api/auth/session` with a 6-second timeout, falling back gracefully to unauthenticated state.
-
----
-
-## 7. Local Development & Verification
-
-### Prerequisites
-- Node.js `20.x` or higher
-- npm `10.x` or higher
-
-### Commands
-```bash
-# Navigate to web app
+```powershell
 cd apps/web
 
 # Install dependencies
 npm ci
 
-# Run development server (runs on port 8080)
+# Start Vite dev server at http://localhost:8080
 npm run dev
 
-# Run TypeScript typecheck & linter
+# Run 30 unit tests (routing helpers, SSE parser, trip legs, schedule logic)
+npm test
+
+# Type-check & build production bundle
 npm run lint
-
-# Run unit tests (18 tests covering trip state, road routes, SSE parsing)
-npm run test
-
-# Production build
 npm run build
-
-# Preview production build locally
-npm run preview
-```
-
-### Environment Configuration
-The frontend uses standard Vite configuration in `vite.config.ts`. By default, it proxies `/api` and `/health` requests to `http://127.0.0.1:8000`. To override:
-```bash
-API_PROXY_TARGET=http://127.0.0.1:8000 npm run dev
 ```

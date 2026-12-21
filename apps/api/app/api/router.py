@@ -9,11 +9,13 @@ from fastapi import APIRouter, FastAPI
 from app.api.routes import (
     admin,
     admin_bot,
+    admin_geo_catalog,
     ai,
     analytics,
     auth,
     bookings,
     catalog,
+    catalog_geo,
     chat,
     collaboration,
     health,
@@ -43,6 +45,7 @@ from app.api.routes import (
     site_content,
     trips,
 )
+from app.core.feature_flags import require_feature
 
 
 @dataclass(frozen=True, slots=True)
@@ -64,6 +67,8 @@ MODULE_ROUTERS: tuple[RouterMount, ...] = (
     RouterMount("M0", site_content.router),
     # M1 POI Data & Admin QA
     RouterMount("M1", catalog.router),
+    RouterMount("M1", catalog_geo.router),
+    RouterMount("M1", admin_geo_catalog.router),
     RouterMount("M1", places_admin.router),
     RouterMount("M1", places_admin_boundaries.router),
     RouterMount("M1", place_sources.router),
@@ -101,9 +106,7 @@ def register_module_routers(app: FastAPI) -> dict[str, int]:
     """Mount every module router while preserving legacy route prefixes and OpenAPI paths."""
     counts: dict[str, int] = {}
     for mount in MODULE_ROUTERS:
-        if mount.prefix:
-            app.include_router(mount.router, prefix=mount.prefix)
-        else:
-            app.include_router(mount.router)
+        dependencies = [] if mount.module == "M0" else [require_feature(f"feature_{mount.module.lower()}_enabled")]
+        app.include_router(mount.router, prefix=mount.prefix, dependencies=dependencies)
         counts[mount.module] = counts.get(mount.module, 0) + 1
     return counts

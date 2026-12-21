@@ -15,10 +15,10 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.db.spatial import SRID_WGS84, as_geography, geodesic_distance_meters
 from app.models.admin_geo_entities import (
-    AdministrativeBoundary,
-    AdministrativeUnit,
-    AdminH3Lookup,
     BoundaryManifest,
+    M1AdministrativeBoundary,
+    M1AdministrativeUnit,
+    M1AdminH3Lookup,
     POIAdminSnapshot,
 )
 from app.models.entities import Evidence, POI
@@ -63,12 +63,12 @@ def _active_boundary_version(db: Session, requested: str | None) -> str | None:
     )
 
 
-def _expand_unit_ids(db: Session, root_unit: AdministrativeUnit) -> list[str]:
+def _expand_unit_ids(db: Session, root_unit: M1AdministrativeUnit) -> list[str]:
     """Expand a province/district unit into its descendant leaf units (or itself if leaf)."""
     all_units = db.scalars(
-        select(AdministrativeUnit).where(AdministrativeUnit.version == root_unit.version)
+        select(M1AdministrativeUnit).where(M1AdministrativeUnit.version == root_unit.version)
     ).all()
-    children_by_parent: dict[str | None, list[AdministrativeUnit]] = {}
+    children_by_parent: dict[str | None, list[M1AdministrativeUnit]] = {}
     for u in all_units:
         children_by_parent.setdefault(u.parent_id, []).append(u)
 
@@ -91,10 +91,10 @@ def _expand_unit_ids(db: Session, root_unit: AdministrativeUnit) -> list[str]:
 
 def _load_unit_geometries(db: Session, unit_ids: list[str], boundary_version: str) -> list[tuple[str, Any]]:
     rows = db.execute(
-        select(AdministrativeBoundary.unit_id, AdministrativeBoundary.raw_geojson).where(
-            AdministrativeBoundary.unit_id.in_(unit_ids),
-            AdministrativeBoundary.version == boundary_version,
-            AdministrativeBoundary.is_valid_geom.is_(True),
+        select(M1AdministrativeBoundary.unit_id, M1AdministrativeBoundary.raw_geojson).where(
+            M1AdministrativeBoundary.unit_id.in_(unit_ids),
+            M1AdministrativeBoundary.version == boundary_version,
+            M1AdministrativeBoundary.is_valid_geom.is_(True),
         )
     ).all()
     return [(uid, shape(raw)) for uid, raw in rows if raw]
@@ -143,7 +143,7 @@ def _filter_by_admin_unit(
     force_spatial_fallback: bool = False,
 ) -> tuple[list[POI], str, bool, str, int]:
     """Run two-tier H3 + boundary verification (M1-41), falling back to full spatial if lookup is absent."""
-    unit = db.get(AdministrativeUnit, admin_unit_id)
+    unit = db.get(M1AdministrativeUnit, admin_unit_id)
     if unit is None:
         _fail("ADMIN_UNIT_NOT_FOUND", f"Administrative unit {admin_unit_id!r} not found.", 404)
 
@@ -151,9 +151,9 @@ def _filter_by_admin_unit(
     if unit.version != target_version:
         # Resolve unit by code in the requested boundary_version if unit ID came from another version.
         matched = db.scalar(
-            select(AdministrativeUnit).where(
-                AdministrativeUnit.code == unit.code,
-                AdministrativeUnit.version == target_version,
+            select(M1AdministrativeUnit).where(
+                M1AdministrativeUnit.code == unit.code,
+                M1AdministrativeUnit.version == target_version,
             )
         )
         if matched is None:
@@ -171,10 +171,10 @@ def _filter_by_admin_unit(
     lookup_rows = []
     if not force_spatial_fallback:
         lookup_rows = db.scalars(
-            select(AdminH3Lookup).where(
-                AdminH3Lookup.boundary_version == target_version,
-                AdminH3Lookup.res == res,
-                AdminH3Lookup.unit_id.in_(target_unit_ids),
+            select(M1AdminH3Lookup).where(
+                M1AdminH3Lookup.boundary_version == target_version,
+                M1AdminH3Lookup.res == res,
+                M1AdminH3Lookup.unit_id.in_(target_unit_ids),
             )
         ).all()
 
@@ -200,7 +200,7 @@ def _filter_by_admin_unit(
             return any(geom.covers(pt) for _, geom in geometries)
         if snap is not None:
             return snap.admin_unit_id in target_unit_set
-        return poi.admin_unit_id in target_unit_set and poi.boundary_version == target_version
+        return poi.m1_admin_unit_id in target_unit_set and poi.m1_boundary_version == target_version
 
     # Fallback path when lookup is unavailable or explicitly bypassed
     if not lookup_rows or force_spatial_fallback:
@@ -224,11 +224,11 @@ def _filter_by_admin_unit(
     # Cells that also intersect non-target units at the same version/res must still go through tier-2 border check
     shared_outside_cells = set(
         db.scalars(
-            select(AdminH3Lookup.cell).where(
-                AdminH3Lookup.boundary_version == target_version,
-                AdminH3Lookup.res == res,
-                AdminH3Lookup.cell.in_(lookup_cells),
-                ~AdminH3Lookup.unit_id.in_(target_unit_ids),
+            select(M1AdminH3Lookup.cell).where(
+                M1AdminH3Lookup.boundary_version == target_version,
+                M1AdminH3Lookup.res == res,
+                M1AdminH3Lookup.cell.in_(lookup_cells),
+                ~M1AdminH3Lookup.unit_id.in_(target_unit_ids),
             )
         ).all()
     ) if lookup_cells else set()
@@ -292,23 +292,23 @@ def _serialize_hybrid_items(
     unit_ids = {
         uid
         for p, _, _, _ in pois_with_meta
-        for uid in ((snap_by_poi[p.id].admin_unit_id if p.id in snap_by_poi else p.admin_unit_id),)
+        for uid in ((snap_by_poi[p.id].admin_unit_id if p.id in snap_by_poi else p.m1_admin_unit_id),)
         if uid
     }
     units_map = {
         u.id: u
-        for u in db.scalars(select(AdministrativeUnit).where(AdministrativeUnit.id.in_(unit_ids))).all()
+        for u in db.scalars(select(M1AdministrativeUnit).where(M1AdministrativeUnit.id.in_(unit_ids))).all()
     } if unit_ids else {}
 
     serialized: list[dict] = []
     for poi, dist_m, corr_prog, is_mand in pois_with_meta:
         snap = snap_by_poi.get(poi.id)
-        unit_id = snap.admin_unit_id if snap else poi.admin_unit_id
+        unit_id = snap.admin_unit_id if snap else poi.m1_admin_unit_id
         unit_obj = units_map.get(unit_id or "")
         unit_code = snap.admin_unit_code if snap else (unit_obj.code if unit_obj else None)
         unit_name = snap.admin_unit_name if snap else (unit_obj.name if unit_obj else poi.district)
         assign_status = snap.assignment_status if snap else poi.admin_assignment_status
-        b_ver = boundary_version or poi.boundary_version
+        b_ver = boundary_version or poi.m1_boundary_version
 
         all_ev = ev_by_poi.get(poi.id, [])
         verified_ev = [

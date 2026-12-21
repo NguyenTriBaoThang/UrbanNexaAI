@@ -20,11 +20,11 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models.admin_geo_entities import (
-    AdministrativeBoundary,
-    AdministrativeUnit,
     AdministrativeUnitHistory,
     BoundaryManifest,
     BoundaryValidationIssue,
+    M1AdministrativeBoundary,
+    M1AdministrativeUnit,
     POIAdminSnapshot,
 )
 from app.models.entities import AuditLog, POI
@@ -148,9 +148,9 @@ def import_administrative_units(
 
     # Load existing units for targeted versions so re-imports are idempotent.
     versions = {ver for _, ver in ordered_items}
-    existing_by_key: dict[tuple[str, str], AdministrativeUnit] = {
+    existing_by_key: dict[tuple[str, str], M1AdministrativeUnit] = {
         (row.code, row.version): row
-        for row in db.scalars(select(AdministrativeUnit).where(AdministrativeUnit.version.in_(versions))).all()
+        for row in db.scalars(select(M1AdministrativeUnit).where(M1AdministrativeUnit.version.in_(versions))).all()
     }
 
     level_rank = {"province": 0, "district": 1, "ward": 2}
@@ -185,7 +185,7 @@ def import_administrative_units(
 
         row = existing_by_key.get((item.code, unit_version))
         if row is None:
-            row = AdministrativeUnit(
+            row = M1AdministrativeUnit(
                 id=str(uuid4()),
                 code=item.code,
                 name=item.name.strip(),
@@ -245,7 +245,7 @@ def import_boundary_dataset(
     """
     units_by_code = {
         row.code: row
-        for row in db.scalars(select(AdministrativeUnit).where(AdministrativeUnit.version == payload.version)).all()
+        for row in db.scalars(select(M1AdministrativeUnit).where(M1AdministrativeUnit.version == payload.version)).all()
     }
     if not units_by_code:
         _fail("VERSION_UNITS_NOT_FOUND", f"No administrative units registered for version {payload.version!r}.", 404)
@@ -308,11 +308,11 @@ def import_boundary_dataset(
     existing_boundaries = {
         row.unit_id: row
         for row in db.scalars(
-            select(AdministrativeBoundary).where(AdministrativeBoundary.version == payload.version)
+            select(M1AdministrativeBoundary).where(M1AdministrativeBoundary.version == payload.version)
         ).all()
     }
 
-    valid_geoms_by_level: dict[str, list[tuple[AdministrativeUnit, AdministrativeBoundary, MultiPolygon]]] = defaultdict(list)
+    valid_geoms_by_level: dict[str, list[tuple[M1AdministrativeUnit, M1AdministrativeBoundary, MultiPolygon]]] = defaultdict(list)
     valid_count = 0
     invalid_count = 0
     issue_rows: list[BoundaryValidationIssue] = []
@@ -328,7 +328,7 @@ def import_boundary_dataset(
 
         boundary = existing_boundaries.get(unit.id)
         if boundary is None:
-            boundary = AdministrativeBoundary(
+            boundary = M1AdministrativeBoundary(
                 id=str(uuid4()),
                 unit_id=unit.id,
                 manifest_id=manifest.id,
@@ -575,7 +575,7 @@ def resolve_boundary_issue(
     return {"id": issue.id, "status": issue.status, "resolved_at": issue.resolved_at, "resolution_note": issue.resolution_note}
 
 
-def _format_unit_address(poi: POI, unit: AdministrativeUnit, parent: AdministrativeUnit | None) -> str:
+def _format_unit_address(poi: POI, unit: M1AdministrativeUnit, parent: M1AdministrativeUnit | None) -> str:
     base = (poi.address or "").strip()
     suffix = f"{unit.name}, {parent.name}" if parent else unit.name
     return f"{base} ({suffix})" if base else suffix
@@ -587,11 +587,11 @@ def record_and_apply_transitions(
     """Record N-N unit merge/split transitions and migrate POI version snapshots while preserving POI IDs (M1-35)."""
     old_units = {
         row.code: row
-        for row in db.scalars(select(AdministrativeUnit).where(AdministrativeUnit.version == payload.old_version)).all()
+        for row in db.scalars(select(M1AdministrativeUnit).where(M1AdministrativeUnit.version == payload.old_version)).all()
     }
     new_units = {
         row.code: row
-        for row in db.scalars(select(AdministrativeUnit).where(AdministrativeUnit.version == payload.new_version)).all()
+        for row in db.scalars(select(M1AdministrativeUnit).where(M1AdministrativeUnit.version == payload.new_version)).all()
     }
     if not old_units or not new_units:
         _fail(
@@ -610,7 +610,7 @@ def record_and_apply_transitions(
         ).all()
     }
 
-    old_to_new: dict[str, list[AdministrativeUnit]] = defaultdict(list)
+    old_to_new: dict[str, list[M1AdministrativeUnit]] = defaultdict(list)
     recorded = 0
     for item in payload.transitions:
         old_u = old_units.get(item.old_unit_code)
@@ -648,14 +648,14 @@ def record_and_apply_transitions(
         parent_lookup = {
             row.id: row
             for row in db.scalars(
-                select(AdministrativeUnit).where(AdministrativeUnit.version.in_([payload.old_version, payload.new_version]))
+                select(M1AdministrativeUnit).where(M1AdministrativeUnit.version.in_([payload.old_version, payload.new_version]))
             ).all()
         }
         new_boundaries = {}
         for bnd in db.scalars(
-            select(AdministrativeBoundary).where(
-                AdministrativeBoundary.version == payload.new_version,
-                AdministrativeBoundary.is_valid_geom.is_(True),
+            select(M1AdministrativeBoundary).where(
+                M1AdministrativeBoundary.version == payload.new_version,
+                M1AdministrativeBoundary.is_valid_geom.is_(True),
             )
         ).all():
             if bnd.raw_geojson:
@@ -671,7 +671,7 @@ def record_and_apply_transitions(
                 )
             ).all()
         )
-        direct_pois = db.scalars(select(POI).where(POI.admin_unit_id.in_(old_unit_ids))).all()
+        direct_pois = db.scalars(select(POI).where(POI.m1_admin_unit_id.in_(old_unit_ids))).all()
         poi_by_id: dict[str, POI] = {p.id: p for p in direct_pois}
         missing_ids = snap_poi_ids - poi_by_id.keys()
         if missing_ids:
@@ -685,7 +685,7 @@ def record_and_apply_transitions(
                     POIAdminSnapshot.boundary_version == payload.old_version,
                 )
             )
-            old_unit_id = old_snap.admin_unit_id if old_snap else poi.admin_unit_id
+            old_unit_id = old_snap.admin_unit_id if old_snap else poi.m1_admin_unit_id
             old_unit = parent_lookup.get(old_unit_id or "")
             if old_unit is None:
                 continue
@@ -710,7 +710,7 @@ def record_and_apply_transitions(
                 old_snap.is_current = False
 
             targets = old_to_new.get(old_unit.id, [])
-            chosen_target: AdministrativeUnit | None = None
+            chosen_target: M1AdministrativeUnit | None = None
             status_out = "assigned"
 
             if len(targets) == 1:
@@ -750,8 +750,8 @@ def record_and_apply_transitions(
                 new_snap.assignment_status = "assigned"
                 new_snap.is_current = True
 
-                poi.admin_unit_id = chosen_target.id
-                poi.boundary_version = payload.new_version
+                poi.m1_admin_unit_id = chosen_target.id
+                poi.m1_boundary_version = payload.new_version
                 poi.admin_assignment_status = "assigned"
                 poi.district = chosen_target.name
                 reassigned_pois += 1
@@ -771,8 +771,8 @@ def record_and_apply_transitions(
                 new_snap.assignment_status = status_out
                 new_snap.is_current = True
 
-                poi.admin_unit_id = None
-                poi.boundary_version = payload.new_version
+                poi.m1_admin_unit_id = None
+                poi.m1_boundary_version = payload.new_version
                 poi.admin_assignment_status = status_out
                 ambiguous_pois += 1
 
@@ -799,7 +799,7 @@ def record_and_apply_transitions(
 
 
 def trace_unit_lineage(db: Session, unit_id: str) -> dict[str, object]:
-    unit = db.get(AdministrativeUnit, unit_id)
+    unit = db.get(M1AdministrativeUnit, unit_id)
     if unit is None:
         _fail("ADMIN_UNIT_NOT_FOUND", "Administrative unit not found.", 404)
     incoming = db.scalars(select(AdministrativeUnitHistory).where(AdministrativeUnitHistory.new_unit_id == unit.id)).all()
@@ -807,7 +807,7 @@ def trace_unit_lineage(db: Session, unit_id: str) -> dict[str, object]:
     related_ids = {e.old_unit_id for e in incoming} | {e.new_unit_id for e in outgoing}
     units_map = {
         row.id: row
-        for row in db.scalars(select(AdministrativeUnit).where(AdministrativeUnit.id.in_(related_ids))).all()
+        for row in db.scalars(select(M1AdministrativeUnit).where(M1AdministrativeUnit.id.in_(related_ids))).all()
     } if related_ids else {}
 
     def _edge_view(edge: AdministrativeUnitHistory, peer_id: str) -> dict:
@@ -844,8 +844,8 @@ def get_poi_history_by_version(db: Session, poi_id: str, version: str | None = N
     return {
         "poi_id": poi.id,
         "name": poi.name,
-        "current_admin_unit_id": poi.admin_unit_id,
-        "current_boundary_version": poi.boundary_version,
+        "current_admin_unit_id": poi.m1_admin_unit_id,
+        "current_boundary_version": poi.m1_boundary_version,
         "current_assignment_status": poi.admin_assignment_status,
         "snapshots": [
             {
@@ -866,7 +866,7 @@ def get_poi_history_by_version(db: Session, poi_id: str, version: str | None = N
 def aggregate_report_by_version(db: Session, version: str) -> dict[str, object]:
     """Compute POI summary report pinned to a specific boundary_version (M1-35)."""
     units = db.scalars(
-        select(AdministrativeUnit).where(AdministrativeUnit.version == version).order_by(AdministrativeUnit.code)
+        select(M1AdministrativeUnit).where(M1AdministrativeUnit.version == version).order_by(M1AdministrativeUnit.code)
     ).all()
     if not units:
         _fail("VERSION_UNITS_NOT_FOUND", f"No units found for version {version!r}.", 404)

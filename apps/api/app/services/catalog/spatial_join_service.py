@@ -13,7 +13,7 @@ from sqlalchemy import Select, func, select
 from sqlalchemy.orm import Session
 
 from app.db.spatial import geodesic_distance_meters
-from app.models.admin_geo_entities import AdministrativeBoundary, AdministrativeUnit, POIAdminSnapshot
+from app.models.admin_geo_entities import M1AdministrativeBoundary, M1AdministrativeUnit, POIAdminSnapshot
 from app.models.entities import AuditLog, POI
 
 DEFAULT_NEAR_BORDER_METERS = 2.0
@@ -22,7 +22,7 @@ EXACT_BOUNDARY_EPS_METERS = 0.25
 
 @dataclass(frozen=True)
 class LoadedBoundary:
-    unit: AdministrativeUnit
+    unit: M1AdministrativeUnit
     parent_name: str | None
     geom: object
 
@@ -31,7 +31,7 @@ class LoadedBoundary:
 class SpatialJoinOutcome:
     assignment_status: str  # assigned | ambiguous | outside
     assignment_reason: str
-    unit: AdministrativeUnit | None
+    unit: M1AdministrativeUnit | None
     parent_name: str | None
     candidate_units: list[dict]
 
@@ -39,16 +39,16 @@ class SpatialJoinOutcome:
 def build_postgis_covers_query(boundary_version: str, level: str = "ward") -> Select:
     """Canonical PostGIS spatial join using `ST_Covers` on SRID 4326 geometries."""
     return (
-        select(POI.id, AdministrativeUnit.id, AdministrativeUnit.code, AdministrativeUnit.name)
+        select(POI.id, M1AdministrativeUnit.id, M1AdministrativeUnit.code, M1AdministrativeUnit.name)
         .join(
-            AdministrativeBoundary,
-            func.ST_Covers(AdministrativeBoundary.geom, POI.geom),
+            M1AdministrativeBoundary,
+            func.ST_Covers(M1AdministrativeBoundary.geom, POI.geom),
         )
-        .join(AdministrativeUnit, AdministrativeUnit.id == AdministrativeBoundary.unit_id)
+        .join(M1AdministrativeUnit, M1AdministrativeUnit.id == M1AdministrativeBoundary.unit_id)
         .where(
-            AdministrativeBoundary.version == boundary_version,
-            AdministrativeBoundary.is_valid_geom.is_(True),
-            AdministrativeUnit.level == level,
+            M1AdministrativeBoundary.version == boundary_version,
+            M1AdministrativeBoundary.is_valid_geom.is_(True),
+            M1AdministrativeUnit.level == level,
         )
     )
 
@@ -59,21 +59,21 @@ def load_valid_boundaries(
     level: str = "ward",
 ) -> list[LoadedBoundary]:
     rows = db.execute(
-        select(AdministrativeBoundary, AdministrativeUnit)
-        .join(AdministrativeUnit, AdministrativeUnit.id == AdministrativeBoundary.unit_id)
+        select(M1AdministrativeBoundary, M1AdministrativeUnit)
+        .join(M1AdministrativeUnit, M1AdministrativeUnit.id == M1AdministrativeBoundary.unit_id)
         .where(
-            AdministrativeBoundary.version == boundary_version,
-            AdministrativeBoundary.is_valid_geom.is_(True),
-            AdministrativeUnit.level == level,
+            M1AdministrativeBoundary.version == boundary_version,
+            M1AdministrativeBoundary.is_valid_geom.is_(True),
+            M1AdministrativeUnit.level == level,
         )
-        .order_by(AdministrativeUnit.code)
+        .order_by(M1AdministrativeUnit.code)
     ).all()
     if not rows:
         return []
     parent_ids = {u.parent_id for _, u in rows if u.parent_id}
     parents = {
         row.id: row.name
-        for row in db.scalars(select(AdministrativeUnit).where(AdministrativeUnit.id.in_(parent_ids))).all()
+        for row in db.scalars(select(M1AdministrativeUnit).where(M1AdministrativeUnit.id.in_(parent_ids))).all()
     } if parent_ids else {}
 
     loaded: list[LoadedBoundary] = []
@@ -190,7 +190,7 @@ def evaluate_point_assignment(
     )
 
 
-def _format_snapshot_address(poi: POI, unit: AdministrativeUnit, parent_name: str | None) -> str:
+def _format_snapshot_address(poi: POI, unit: M1AdministrativeUnit, parent_name: str | None) -> str:
     base = (poi.address or "").strip()
     suffix = f"{unit.name}, {parent_name}" if parent_name else unit.name
     return f"{base} ({suffix})" if base else suffix
@@ -233,7 +233,7 @@ def review_poi_admin_assignment(
                 status_code=422,
                 detail={"code": "UNIT_ID_REQUIRED", "message": "unit_id is required when approving a unit."},
             )
-        unit = db.get(AdministrativeUnit, unit_id)
+        unit = db.get(M1AdministrativeUnit, unit_id)
         if unit is None or unit.version != boundary_version:
             raise HTTPException(
                 status_code=422,
@@ -242,7 +242,7 @@ def review_poi_admin_assignment(
                     "message": f"Unit {unit_id!r} does not belong to version {boundary_version!r}.",
                 },
             )
-        parent = db.get(AdministrativeUnit, unit.parent_id) if unit.parent_id else None
+        parent = db.get(M1AdministrativeUnit, unit.parent_id) if unit.parent_id else None
         parent_name = parent.name if parent else None
         snapshot.admin_unit_id = unit.id
         snapshot.admin_unit_code = unit.code
@@ -266,9 +266,9 @@ def review_poi_admin_assignment(
     snapshot.reviewed_at = now
     snapshot.review_note = note.strip()
 
-    if snapshot.is_current or poi.boundary_version == boundary_version:
-        poi.admin_unit_id = snapshot.admin_unit_id
-        poi.boundary_version = boundary_version
+    if snapshot.is_current or poi.m1_boundary_version == boundary_version:
+        poi.m1_admin_unit_id = snapshot.admin_unit_id
+        poi.m1_boundary_version = boundary_version
         poi.admin_assignment_status = snapshot.assignment_status
         if snapshot.admin_unit_name:
             poi.district = snapshot.admin_unit_name

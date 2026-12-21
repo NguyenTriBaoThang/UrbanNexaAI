@@ -12,7 +12,7 @@ from geoalchemy2.elements import WKTElement
 from sqlalchemy import select
 from sqlalchemy.dialects import postgresql
 
-from app.models.admin_geo_entities import AdministrativeBoundary, AdministrativeUnit, BoundaryValidationIssue
+from app.models.admin_geo_entities import BoundaryValidationIssue, M1AdministrativeBoundary, M1AdministrativeUnit
 from app.models.entities import POI
 from app.services.catalog.h3_service import (
     children_cells,
@@ -168,10 +168,10 @@ def test_m1_34_boundary_validation_and_issue_queue_no_silent_repair(client, db_s
 
     # Verify bowtie geometry was NOT silently auto-repaired (`geom` must stay None)
     bowtie_unit = db_session.scalar(
-        select(AdministrativeUnit).where(AdministrativeUnit.code == "00101", AdministrativeUnit.version == "v-broken")
+        select(M1AdministrativeUnit).where(M1AdministrativeUnit.code == "00101", M1AdministrativeUnit.version == "v-broken")
     )
     bowtie_bnd = db_session.scalar(
-        select(AdministrativeBoundary).where(AdministrativeBoundary.unit_id == bowtie_unit.id)
+        select(M1AdministrativeBoundary).where(M1AdministrativeBoundary.unit_id == bowtie_unit.id)
     )
     assert bowtie_bnd.is_valid_geom is False
     assert bowtie_bnd.geom is None
@@ -204,10 +204,10 @@ def test_m1_35_merge_split_history_preserves_poi_id_and_versioned_reports(client
 
     # Add a simulated split scenario: old unit '26743' splits across '07903' and '07904'
     old_ben_nghe = db_session.scalar(
-        select(AdministrativeUnit).where(AdministrativeUnit.code == "26740", AdministrativeUnit.version == PILOT_HISTORICAL_VERSION)
+        select(M1AdministrativeUnit).where(M1AdministrativeUnit.code == "26740", M1AdministrativeUnit.version == PILOT_HISTORICAL_VERSION)
     )
     old_ben_thanh = db_session.scalar(
-        select(AdministrativeUnit).where(AdministrativeUnit.code == "26743", AdministrativeUnit.version == PILOT_HISTORICAL_VERSION)
+        select(M1AdministrativeUnit).where(M1AdministrativeUnit.code == "26743", M1AdministrativeUnit.version == PILOT_HISTORICAL_VERSION)
     )
 
     poi_post = POI(
@@ -220,8 +220,8 @@ def test_m1_35_merge_split_history_preserves_poi_id_and_versioned_reports(client
         geom=WKTElement("POINT(106.6999 10.7798)", srid=4326),
         h3_r9=latlng_to_h3(10.7798, 106.6999, 9),
         category="heritage",
-        admin_unit_id=old_ben_nghe.id,
-        boundary_version=PILOT_HISTORICAL_VERSION,
+        m1_admin_unit_id=old_ben_nghe.id,
+        m1_boundary_version=PILOT_HISTORICAL_VERSION,
         admin_assignment_status="assigned",
     )
     poi_market = POI(
@@ -234,8 +234,8 @@ def test_m1_35_merge_split_history_preserves_poi_id_and_versioned_reports(client
         geom=WKTElement("POINT(106.6983 10.7721)", srid=4326),
         h3_r9=latlng_to_h3(10.7721, 106.6983, 9),
         category="food",
-        admin_unit_id=old_ben_thanh.id,
-        boundary_version=PILOT_HISTORICAL_VERSION,
+        m1_admin_unit_id=old_ben_thanh.id,
+        m1_boundary_version=PILOT_HISTORICAL_VERSION,
         admin_assignment_status="assigned",
     )
     poi_border = POI(
@@ -248,8 +248,8 @@ def test_m1_35_merge_split_history_preserves_poi_id_and_versioned_reports(client
         geom=WKTElement("POINT(106.690 10.771)", srid=4326),
         h3_r9=latlng_to_h3(10.771, 106.690, 9),
         category="culture",
-        admin_unit_id=old_ben_thanh.id,
-        boundary_version=PILOT_HISTORICAL_VERSION,
+        m1_admin_unit_id=old_ben_thanh.id,
+        m1_boundary_version=PILOT_HISTORICAL_VERSION,
         admin_assignment_status="assigned",
     )
     db_session.add_all([poi_post, poi_market, poi_border])
@@ -268,11 +268,11 @@ def test_m1_35_merge_split_history_preserves_poi_id_and_versioned_reports(client
     # POI IDs preserved; current version updated; old address/unit preserved by version!
     db_session.expire_all()
     post_after = db_session.get(POI, "poi-immutable-post-office")
-    assert post_after is not None and post_after.boundary_version == PILOT_CURRENT_VERSION
+    assert post_after is not None and post_after.m1_boundary_version == PILOT_CURRENT_VERSION
     assert post_after.district == "Phường Sài Gòn"
 
     border_after = db_session.get(POI, "poi-immutable-split-border")
-    assert border_after.admin_unit_id is None
+    assert border_after.m1_admin_unit_id is None
     assert border_after.admin_assignment_status == "ambiguous"
 
     hist_old = client.get(
@@ -291,7 +291,7 @@ def test_m1_35_merge_split_history_preserves_poi_id_and_versioned_reports(client
 
     # Lineage graph check
     sai_gon_unit = db_session.scalar(
-        select(AdministrativeUnit).where(AdministrativeUnit.code == "07902", AdministrativeUnit.version == PILOT_CURRENT_VERSION)
+        select(M1AdministrativeUnit).where(M1AdministrativeUnit.code == "07902", M1AdministrativeUnit.version == PILOT_CURRENT_VERSION)
     )
     lineage = client.get(f"/api/admin/boundaries/units/{sai_gon_unit.id}/lineage").json()
     assert [edge["unit"]["code"] for edge in lineage["merged_from"]] == ["26740"]
@@ -358,7 +358,7 @@ def test_rbac_boundary_endpoints_forbid_non_admin(client, db_session):
 
 
 def test_alembic_0033_upgrade_and_downgrade_on_sqlite_and_postgres_ddl(tmp_path: Path):
-    assert AdministrativeBoundary.__table__.c.geom.type.compile(dialect=postgresql.dialect()).upper() == "GEOMETRY(MULTIPOLYGON,4326)"
+    assert M1AdministrativeBoundary.__table__.c.geom.type.compile(dialect=postgresql.dialect()).upper() == "GEOMETRY(MULTIPOLYGON,4326)"
 
     db_path = tmp_path / "m1_c1_migration.sqlite3"
     with sqlite3.connect(db_path) as conn:
@@ -373,7 +373,7 @@ def test_alembic_0033_upgrade_and_downgrade_on_sqlite_and_postgres_ddl(tmp_path:
         "DATABASE_URL": f"sqlite:///{db_path.as_posix()}",
     }
     stamp = subprocess.run(
-        [sys.executable, "-m", "alembic", "-c", str(API_ROOT / "alembic.ini"), "stamp", "0032_m1_source_evidence"],
+        [sys.executable, "-m", "alembic", "-c", str(API_ROOT / "alembic.ini"), "stamp", "0033_m1_source_evidence"],
         cwd=API_ROOT,
         env=env,
         capture_output=True,
@@ -383,7 +383,7 @@ def test_alembic_0033_upgrade_and_downgrade_on_sqlite_and_postgres_ddl(tmp_path:
     assert stamp.returncode == 0, stamp.stderr
 
     up = subprocess.run(
-        [sys.executable, "-m", "alembic", "-c", str(API_ROOT / "alembic.ini"), "upgrade", "0033_m1_admin_h3_foundation"],
+        [sys.executable, "-m", "alembic", "-c", str(API_ROOT / "alembic.ini"), "upgrade", "0034_m1_admin_h3_foundation"],
         cwd=API_ROOT,
         env=env,
         capture_output=True,
@@ -398,18 +398,18 @@ def test_alembic_0033_upgrade_and_downgrade_on_sqlite_and_postgres_ddl(tmp_path:
         head_ver = conn.execute("SELECT version_num FROM alembic_version").fetchone()
 
     assert {
-        "administrative_units",
+        "m1_administrative_units",
         "boundary_manifests",
-        "administrative_boundaries",
+        "m1_administrative_boundaries",
         "boundary_validation_issues",
         "administrative_unit_history",
         "poi_admin_snapshots",
     }.issubset(tables)
-    assert {"admin_unit_id", "boundary_version", "admin_assignment_status"}.issubset(poi_cols)
-    assert head_ver == ("0033_m1_admin_h3_foundation",)
+    assert {"m1_admin_unit_id", "m1_boundary_version", "admin_assignment_status"}.issubset(poi_cols)
+    assert head_ver == ("0034_m1_admin_h3_foundation",)
 
     down = subprocess.run(
-        [sys.executable, "-m", "alembic", "-c", str(API_ROOT / "alembic.ini"), "downgrade", "0032_m1_source_evidence"],
+        [sys.executable, "-m", "alembic", "-c", str(API_ROOT / "alembic.ini"), "downgrade", "0033_m1_source_evidence"],
         cwd=API_ROOT,
         env=env,
         capture_output=True,
@@ -423,13 +423,13 @@ def test_alembic_0033_upgrade_and_downgrade_on_sqlite_and_postgres_ddl(tmp_path:
         poi_cols_after_down = {row[1] for row in conn.execute("PRAGMA table_info(pois)")}
         ver_after_down = conn.execute("SELECT version_num FROM alembic_version").fetchone()
 
-    assert "administrative_units" not in tables_after_down
+    assert "m1_administrative_units" not in tables_after_down
     assert "boundary_manifests" not in tables_after_down
-    assert "admin_unit_id" not in poi_cols_after_down
-    assert ver_after_down == ("0032_m1_source_evidence",)
+    assert "m1_admin_unit_id" not in poi_cols_after_down
+    assert ver_after_down == ("0033_m1_source_evidence",)
 
     reup = subprocess.run(
-        [sys.executable, "-m", "alembic", "-c", str(API_ROOT / "alembic.ini"), "upgrade", "0033_m1_admin_h3_foundation"],
+        [sys.executable, "-m", "alembic", "-c", str(API_ROOT / "alembic.ini"), "upgrade", "0034_m1_admin_h3_foundation"],
         cwd=API_ROOT,
         env=env,
         capture_output=True,

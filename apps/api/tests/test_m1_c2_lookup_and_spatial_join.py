@@ -15,9 +15,9 @@ from sqlalchemy import func, select
 from sqlalchemy.dialects import postgresql
 
 from app.models.admin_geo_entities import (
-    AdministrativeUnit,
-    AdminH3Lookup,
     BoundaryManifest,
+    M1AdministrativeUnit,
+    M1AdminH3Lookup,
     POIAdminSnapshot,
 )
 from app.models.entities import POI
@@ -111,7 +111,7 @@ def test_m1_36_spatial_join_inside_outside_border_hole_overlap_and_review(client
     assert db_session.get(POI, "poi-outside").admin_assignment_status == "outside"
     assert db_session.get(POI, "poi-in-hole").admin_assignment_status == "outside"
     assert db_session.get(POI, "poi-on-edge").admin_assignment_status == "ambiguous"
-    assert db_session.get(POI, "poi-on-edge").admin_unit_id is None
+    assert db_session.get(POI, "poi-on-edge").m1_admin_unit_id is None
     assert db_session.get(POI, "poi-near-edge").admin_assignment_status == "ambiguous"
 
     # Overlapping polygons case (non-published draft) must also mark intersection points ambiguous
@@ -149,7 +149,7 @@ def test_m1_36_spatial_join_inside_outside_border_hole_overlap_and_review(client
 
     # Admin reviews ambiguous border point -> approves Ward East ('07911')
     w2_unit = db_session.scalar(
-        select(AdministrativeUnit).where(AdministrativeUnit.code == "07911", AdministrativeUnit.version == "v-join")
+        select(M1AdministrativeUnit).where(M1AdministrativeUnit.code == "07911", M1AdministrativeUnit.version == "v-join")
     )
     ambiguous_list = client.get("/api/admin/boundaries/assignments?version=v-join&status=ambiguous").json()
     assert {row["poi_id"] for row in ambiguous_list} == {"poi-on-edge", "poi-near-edge"}
@@ -167,7 +167,7 @@ def test_m1_36_spatial_join_inside_outside_border_hole_overlap_and_review(client
     assert review_res.json()["assignment_status"] == "assigned"
     assert review_res.json()["admin_unit_code"] == "07911"
     db_session.expire_all()
-    assert db_session.get(POI, "poi-on-edge").admin_unit_id == w2_unit.id
+    assert db_session.get(POI, "poi-on-edge").m1_admin_unit_id == w2_unit.id
 
 
 def test_m1_38_admin_h3_lookup_multi_unit_cell_not_center_based(client, db_session):
@@ -282,7 +282,7 @@ def test_m1_40_idempotent_rebuild_version_isolation_rollback_and_poi_hook(client
     poi_id = created.json()["id"]
     poi = db_session.get(POI, poi_id)
     assert poi.h3_r9 == latlng_to_h3(10.7798, 106.6999, 9)
-    assert poi.boundary_version == PILOT_CURRENT_VERSION
+    assert poi.m1_boundary_version == PILOT_CURRENT_VERSION
     assert poi.admin_assignment_status == "assigned"
 
     # Rebuild twice -> idempotent count, zero duplicate rows
@@ -290,7 +290,7 @@ def test_m1_40_idempotent_rebuild_version_isolation_rollback_and_poi_hook(client
     r2 = client.post("/api/admin/boundaries/rebuild", json={"boundary_version": PILOT_CURRENT_VERSION, "resolutions": [8, 9]}).json()
     assert r1["lookup"]["rows_written"] == r2["lookup"]["rows_written"]
     db_rows_v1 = db_session.scalar(
-        select(func.count(AdminH3Lookup.id)).where(AdminH3Lookup.boundary_version == PILOT_CURRENT_VERSION)
+        select(func.count(M1AdminH3Lookup.id)).where(M1AdminH3Lookup.boundary_version == PILOT_CURRENT_VERSION)
     )
     assert db_rows_v1 == r1["lookup"]["rows_written"]
 
@@ -329,9 +329,9 @@ def test_m1_40_idempotent_rebuild_version_isolation_rollback_and_poi_hook(client
 
     # Active POI still points to v1 (2025.07), and v1 lookup count is untouched!
     db_session.expire_all()
-    assert db_session.get(POI, poi_id).boundary_version == PILOT_CURRENT_VERSION
+    assert db_session.get(POI, poi_id).m1_boundary_version == PILOT_CURRENT_VERSION
     assert db_session.scalar(
-        select(func.count(AdminH3Lookup.id)).where(AdminH3Lookup.boundary_version == PILOT_CURRENT_VERSION)
+        select(func.count(M1AdminH3Lookup.id)).where(M1AdminH3Lookup.boundary_version == PILOT_CURRENT_VERSION)
     ) == db_rows_v1
 
     # Activate v2, then rollback to v1
@@ -340,7 +340,7 @@ def test_m1_40_idempotent_rebuild_version_isolation_rollback_and_poi_hook(client
         json={"boundary_version": "2026.01", "resolutions": [9], "activate_version": True},
     ).status_code == 200
     db_session.expire_all()
-    assert db_session.get(POI, poi_id).boundary_version == "2026.01"
+    assert db_session.get(POI, poi_id).m1_boundary_version == "2026.01"
     assert db_session.get(POI, poi_id).district == "Phường Mới 2026"
 
     rb = client.post("/api/admin/boundaries/rollback", json={"target_version": PILOT_CURRENT_VERSION})
@@ -349,7 +349,7 @@ def test_m1_40_idempotent_rebuild_version_isolation_rollback_and_poi_hook(client
 
     db_session.expire_all()
     restored_poi = db_session.get(POI, poi_id)
-    assert restored_poi.boundary_version == PILOT_CURRENT_VERSION
+    assert restored_poi.m1_boundary_version == PILOT_CURRENT_VERSION
     assert restored_poi.district == "Phường Sài Gòn"
     assert db_session.scalar(select(BoundaryManifest.status).where(BoundaryManifest.version == "2026.01")) == "rolled_back"
     assert db_session.scalar(select(BoundaryManifest.status).where(BoundaryManifest.version == PILOT_CURRENT_VERSION)) == "published"
@@ -379,7 +379,7 @@ def test_m1_40_idempotent_rebuild_version_isolation_rollback_and_poi_hook(client
 
 
 def test_alembic_0034_upgrade_and_downgrade_and_postgres_ddl(tmp_path: Path):
-    assert AdminH3Lookup.__table__.c.cell_geom.type.compile(dialect=postgresql.dialect()).upper() == "GEOMETRY(MULTIPOLYGON,4326)"
+    assert M1AdminH3Lookup.__table__.c.cell_geom.type.compile(dialect=postgresql.dialect()).upper() == "GEOMETRY(MULTIPOLYGON,4326)"
 
     db_path = tmp_path / "m1_c2_migration.sqlite3"
     with sqlite3.connect(db_path) as conn:
@@ -394,11 +394,11 @@ def test_alembic_0034_upgrade_and_downgrade_and_postgres_ddl(tmp_path: Path):
         "DATABASE_URL": f"sqlite:///{db_path.as_posix()}",
     }
     assert subprocess.run(
-        [sys.executable, "-m", "alembic", "-c", str(API_ROOT / "alembic.ini"), "stamp", "0032_m1_source_evidence"],
+        [sys.executable, "-m", "alembic", "-c", str(API_ROOT / "alembic.ini"), "stamp", "0033_m1_source_evidence"],
         cwd=API_ROOT, env=env, capture_output=True, text=True, check=False,
     ).returncode == 0
     assert subprocess.run(
-        [sys.executable, "-m", "alembic", "-c", str(API_ROOT / "alembic.ini"), "upgrade", "0034_m1_h3_lookup_and_rebuild"],
+        [sys.executable, "-m", "alembic", "-c", str(API_ROOT / "alembic.ini"), "upgrade", "0035_m1_h3_lookup_and_rebuild"],
         cwd=API_ROOT, env=env, capture_output=True, text=True, check=False,
     ).returncode == 0
 
@@ -407,12 +407,12 @@ def test_alembic_0034_upgrade_and_downgrade_and_postgres_ddl(tmp_path: Path):
         snap_cols = {row[1] for row in conn.execute("PRAGMA table_info(poi_admin_snapshots)")}
         head_ver = conn.execute("SELECT version_num FROM alembic_version").fetchone()
 
-    assert {"admin_h3_lookup", "index_rebuild_jobs"}.issubset(tables)
+    assert {"m1_admin_h3_lookup", "index_rebuild_jobs"}.issubset(tables)
     assert {"assignment_reason", "candidate_units", "reviewed_by", "reviewed_at", "review_note"}.issubset(snap_cols)
-    assert head_ver == ("0034_m1_h3_lookup_and_rebuild",)
+    assert head_ver == ("0035_m1_h3_lookup_and_rebuild",)
 
     down = subprocess.run(
-        [sys.executable, "-m", "alembic", "-c", str(API_ROOT / "alembic.ini"), "downgrade", "0033_m1_admin_h3_foundation"],
+        [sys.executable, "-m", "alembic", "-c", str(API_ROOT / "alembic.ini"), "downgrade", "0034_m1_admin_h3_foundation"],
         cwd=API_ROOT, env=env, capture_output=True, text=True, check=False,
     )
     assert down.returncode == 0, down.stderr
@@ -422,7 +422,7 @@ def test_alembic_0034_upgrade_and_downgrade_and_postgres_ddl(tmp_path: Path):
         snap_cols_down = {row[1] for row in conn.execute("PRAGMA table_info(poi_admin_snapshots)")}
         ver_down = conn.execute("SELECT version_num FROM alembic_version").fetchone()
 
-    assert "admin_h3_lookup" not in tables_down
+    assert "m1_admin_h3_lookup" not in tables_down
     assert "index_rebuild_jobs" not in tables_down
     assert "candidate_units" not in snap_cols_down
-    assert ver_down == ("0033_m1_admin_h3_foundation",)
+    assert ver_down == ("0034_m1_admin_h3_foundation",)

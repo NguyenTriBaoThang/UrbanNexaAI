@@ -1,6 +1,6 @@
 {
   "contract_version": "1.0.0-m0",
-  "schema_head_revision": "0031_m0_frame_schema",
+  "schema_head_revision": "0038_m1_quality_coverage_kpi",
   "fixtures_file": "docs/contracts/fixtures/m0_contracts.json",
   "breaking_change_policy": {
     "require_adr": true,
@@ -51,12 +51,14 @@
       "consumed_modules": ["M0"],
       "live_openapi_endpoints": [
         "GET /api/routing/capabilities",
+        "POST /api/routing/route",
         "POST /api/routing/road",
         "GET /api/geocoding/forward"
       ],
       "mock_contract_endpoints": [
         "GET /api/routing/capabilities",
         "POST /api/routing/matrix",
+        "POST /api/routing/route",
         "POST /api/routing/road"
       ],
       "fixtures": ["m2_route_request", "m2_matrix_result"]

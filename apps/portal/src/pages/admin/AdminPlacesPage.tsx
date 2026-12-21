@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Clock, Eye, ImageOff, LayoutGrid, List, MapPin, Plus, Search, Star } from 'lucide-react'
 import { Badge, Button, Card, cx, EmptyState, IconButton, Input, PageHeader, Pagination, Select, Spinner, StatusBadge, Tabs, useToast } from '../../components/ui'
@@ -14,7 +14,9 @@ const PAGE_SIZE = 24
 export function AdminPlacesPage() {
   const navigate = useNavigate()
   const toast = useToast()
-  const [places, setPlaces] = useState<AdminPlace[] | null>(null)
+  const [pageRows, setPageRows] = useState<AdminPlace[] | null>(null)
+  const [counts, setCounts] = useState<Record<string, number>>({})
+  const [total, setTotal] = useState(0)
   const [status, setStatus] = useState<StatusFilter>('all')
   const [category, setCategory] = useState('')
   const [district, setDistrict] = useState('')
@@ -23,17 +25,25 @@ export function AdminPlacesPage() {
   const [offset, setOffset] = useState(0)
   useEffect(() => setOffset(0), [status, category, district, query])
 
-  useEffect(() => { adminApi.places().then(setPlaces).catch((err) => { toast.error(errorMessage(err)); setPlaces([]) }) }, []) // eslint-disable-line react-hooks/exhaustive-deps
-
-  const counts = useMemo(() => {
-    const all = places ?? []
-    return { all: all.length, verified: all.filter((p) => p.status === 'verified').length, pending: all.filter((p) => p.status === 'pending').length, draft: all.filter((p) => p.status === 'draft').length, hidden: all.filter((p) => p.status === 'hidden').length, simulated: all.filter((p) => p.status === 'simulated').length }
-  }, [places])
-
-  const rows = (places ?? []).filter((place) =>
-    (status === 'all' || place.status === status) && (!category || place.category === category) && (!district || place.district === district)
-    && (place.name + place.address).toLowerCase().includes(query.trim().toLowerCase()))
-  const pageRows = rows.slice(offset, offset + PAGE_SIZE)
+  useEffect(() => {
+    const controller = new AbortController()
+    setPageRows(null)
+    const timer = window.setTimeout(async () => {
+      try {
+        const page = await adminApi.placePage({
+          q: query.trim() || undefined, status: status === 'all' ? undefined : status,
+          category: category || undefined, district: district || undefined, offset, limit: PAGE_SIZE,
+        }, controller.signal)
+        if (controller.signal.aborted) return
+        setCounts({ all: Object.values(page.counts).reduce((a, b) => a + b, 0), ...page.counts })
+        setTotal(page.total)
+        setPageRows(page.items)
+      } catch (error) {
+        if (!controller.signal.aborted) { toast.error(errorMessage(error)); setPageRows([]) }
+      }
+    }, query ? 250 : 0)
+    return () => { window.clearTimeout(timer); controller.abort() }
+  }, [status, category, district, query, offset, toast])
 
   return (
     <>
@@ -42,8 +52,8 @@ export function AdminPlacesPage() {
 
       <div className="mb-5 flex flex-wrap items-center gap-3">
         <Tabs value={status} onChange={setStatus} items={[
-          { value: 'all', label: 'Tất cả', count: counts.all }, { value: 'verified', label: 'Đang hiển thị', count: counts.verified },
-          { value: 'pending', label: 'Chờ duyệt', count: counts.pending }, { value: 'draft', label: 'Nháp', count: counts.draft }, { value: 'hidden', label: 'Đã ẩn', count: counts.hidden },
+          { value: 'all', label: 'Tất cả', count: counts.all ?? 0 }, { value: 'verified', label: 'Đang hiển thị', count: counts.verified ?? 0 },
+          { value: 'pending', label: 'Chờ duyệt', count: counts.pending ?? 0 }, { value: 'draft', label: 'Nháp', count: counts.draft ?? 0 }, { value: 'hidden', label: 'Đã ẩn', count: counts.hidden ?? 0 },
           ...(counts.simulated ? [{ value: 'simulated' as const, label: 'Dữ liệu demo', count: counts.simulated }] : []),
         ]} />
         <div className="ml-auto flex rounded-lg bg-slate-100 p-1">
@@ -66,7 +76,7 @@ export function AdminPlacesPage() {
         </Select>
       </div>
 
-      {!places ? <Spinner /> : rows.length === 0 ? (
+      {!pageRows ? <Spinner /> : pageRows.length === 0 ? (
         <Card><EmptyState icon={MapPin} title="Không có địa điểm phù hợp" action={<Button icon={Plus} onClick={() => navigate('/admin/places/new')}>Thêm địa điểm</Button>} /></Card>
       ) : view === 'grid' ? (
         <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
@@ -91,7 +101,7 @@ export function AdminPlacesPage() {
               </div>
             </Link>
           ))}
-          {rows.length > PAGE_SIZE && <div className="sm:col-span-2 xl:col-span-3"><Card><Pagination offset={offset} limit={PAGE_SIZE} total={rows.length} onChange={setOffset} /></Card></div>}
+          {total > PAGE_SIZE && <div className="sm:col-span-2 xl:col-span-3"><Card><Pagination offset={offset} limit={PAGE_SIZE} total={total} onChange={setOffset} /></Card></div>}
         </div>
       ) : (
         <Card className="overflow-hidden">
@@ -123,7 +133,7 @@ export function AdminPlacesPage() {
               </tbody>
             </table>
           </div>
-          <Pagination offset={offset} limit={PAGE_SIZE} total={rows.length} onChange={setOffset} />
+          <Pagination offset={offset} limit={PAGE_SIZE} total={total} onChange={setOffset} />
         </Card>
       )}
     </>

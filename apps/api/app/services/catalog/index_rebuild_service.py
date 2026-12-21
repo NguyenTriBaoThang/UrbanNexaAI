@@ -11,9 +11,9 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.models.admin_geo_entities import (
-    AdministrativeUnit,
     BoundaryManifest,
     IndexRebuildJob,
+    M1AdministrativeUnit,
     POIAdminSnapshot,
 )
 from app.models.entities import AuditLog, POI
@@ -28,7 +28,7 @@ from app.services.catalog.spatial_join_service import (
 from app.services.catalog.version_sync_service import notify_catalog_version_change
 
 
-def _format_snapshot_address(poi: POI, unit: AdministrativeUnit, parent_name: str | None) -> str:
+def _format_snapshot_address(poi: POI, unit: M1AdministrativeUnit, parent_name: str | None) -> str:
     base = (poi.address or "").strip()
     suffix = f"{unit.name}, {parent_name}" if parent_name else unit.name
     return f"{base} ({suffix})" if base else suffix
@@ -46,7 +46,7 @@ def sync_poi_spatial_fields(
 ) -> POIAdminSnapshot | None:
     """Recompute `h3_r9` and optional boundary snapshot for a single POI when created or moved."""
     poi.h3_r9 = latlng_to_h3(poi.latitude, poi.longitude, PRIMARY_RES)
-    target_version = boundary_version or poi.boundary_version
+    target_version = boundary_version or poi.m1_boundary_version
     if not target_version:
         return None
 
@@ -69,8 +69,8 @@ def sync_poi_spatial_fields(
                 .values(is_current=False)
             )
             snap.is_current = True
-            poi.admin_unit_id = snap.admin_unit_id
-            poi.boundary_version = target_version
+            poi.m1_admin_unit_id = snap.admin_unit_id
+            poi.m1_boundary_version = target_version
             poi.admin_assignment_status = snap.assignment_status
             if snap.admin_unit_name:
                 poi.district = snap.admin_unit_name
@@ -113,8 +113,8 @@ def sync_poi_spatial_fields(
             .values(is_current=False)
         )
         snap.is_current = True
-        poi.admin_unit_id = snap.admin_unit_id
-        poi.boundary_version = target_version
+        poi.m1_admin_unit_id = snap.admin_unit_id
+        poi.m1_boundary_version = target_version
         poi.admin_assignment_status = snap.assignment_status
         if snap.admin_unit_name:
             poi.district = snap.admin_unit_name
@@ -133,9 +133,9 @@ def rebuild_version_index(
     preserve_manual_reviews: bool = True,
     actor_id: str | None = None,
 ) -> dict[str, object]:
-    """Transactionally rebuild `admin_h3_lookup` and/or POI spatial assignments for one version (M1-40)."""
+    """Transactionally rebuild `m1_admin_h3_lookup` and/or POI spatial assignments for one version (M1-40)."""
     units_exist = db.scalar(
-        select(AdministrativeUnit.id).where(AdministrativeUnit.version == boundary_version).limit(1)
+        select(M1AdministrativeUnit.id).where(M1AdministrativeUnit.version == boundary_version).limit(1)
     )
     if units_exist is None:
         raise HTTPException(
@@ -303,8 +303,8 @@ def rollback_to_boundary_version(
                 snap.is_current = True
                 poi = poi_map.get(snap.poi_id)
                 if poi is not None:
-                    poi.admin_unit_id = snap.admin_unit_id
-                    poi.boundary_version = target_version
+                    poi.m1_admin_unit_id = snap.admin_unit_id
+                    poi.m1_boundary_version = target_version
                     poi.admin_assignment_status = snap.assignment_status
                     if snap.admin_unit_name:
                         poi.district = snap.admin_unit_name

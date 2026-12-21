@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from fastapi import Depends
+from fastapi import Depends, WebSocketException
+from starlette.requests import HTTPConnection
 
 from app.core.config import Settings, settings
 from app.core.errors import AppError
@@ -107,8 +108,18 @@ def require_feature(flag_key: str):
     if flag_key not in _SPEC_BY_KEY:
         raise KeyError(f"Unknown feature flag: {flag_key}")
 
-    def _guard() -> None:
+    def _guard(connection: HTTPConnection) -> None:
         if not is_feature_enabled(flag_key):
+            if connection.scope["type"] == "websocket":
+                raise WebSocketException(code=1013)
+            # Even during a booking shutdown we must reconcile previously submitted payments.
+            if flag_key == "feature_m5_enabled" and connection.url.path in {
+                "/api/payments/vnpay/ipn",
+                "/api/payments/momo/ipn",
+                "/api/payments/vnpay/return",
+                "/api/payments/momo/return",
+            }:
+                return
             spec = _SPEC_BY_KEY[flag_key]
             raise AppError(
                 "FEATURE_DISABLED",

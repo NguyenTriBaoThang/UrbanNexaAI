@@ -1,6 +1,6 @@
 import { useAuth } from '../auth'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { useEffect, useRef, useState } from 'react'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import {
   ApiError, applyGroupReview, applyProposal, cancelGroupReview, clarifyAfter, confirmAfter, getMessages, getTrip,
   listTrips, optionPlaces, reportDisruption, restoreVersion, searchLine, setPin, streamGroupReview, streamPlan,
@@ -24,12 +24,16 @@ import { buildTripPrintModel, type TripPrintModel } from '../components/trip/tri
 import { useJourney } from '../journey'
 import { useTranslation } from '../i18n'
 
+// Saved planner itineraries and numbered Chat trips use separate APIs and identifiers.
+const SavedItineraryChat = lazy(() => import('./ChatPage').then(({ ChatPage }) => ({ default: ChatPage })))
+
 function TripWorkspace() {
   const { user, setUser } = useAuth()
   const { t, formatCurrency } = useTranslation()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-  const initialPrompt = searchParams.get('prompt') ?? ''
+  const [initialPrompt, setInitialPrompt] = useState(() => searchParams.get('prompt') ?? searchParams.get('q') ?? '')
+  const resumeLast = useRef(!initialPrompt)
   const { syncChatTrip, syncChatItinerary } = useJourney()
   const [chat, setChat] = useState<ChatItem[]>([])
   const [busy, setBusy] = useState(false)
@@ -76,10 +80,13 @@ function TripWorkspace() {
 
   useEffect(() => {  // mở app: tải danh sách + mở Trip gần nhất
     if (!user) return
+    let active = true
     listTrips().then((ts) => {
+      if (!active) return
       setTrips(ts)
-      if (ts.length > 0) openTrip(ts[0].id)
+      if (resumeLast.current && ts.length > 0) openTrip(ts[0].id)
     }).catch(() => { /* server chưa chạy → giữ empty state, lỗi sẽ hiện khi gửi tin */ })
+    return () => { active = false }
   }, [user?.id])
 
 
@@ -321,6 +328,11 @@ function TripWorkspace() {
   }
 
   const send = async (message: string) => {
+    resumeLast.current = false
+    if (initialPrompt) {
+      setInitialPrompt('')
+      navigate('/chat', { replace: true })
+    }
     if (viewingOld(version, latest)) await viewVersion(latest!)
     add({ role: 'user', text: message })
     await run((on) => streamTrip(message, tripId, on))
@@ -364,7 +376,7 @@ function TripWorkspace() {
           open={panels.chat} onToggle={() => openPanel('chat', !panels.chat)}
           badge={panels.chat ? 0 : unread}>
           <ChatPanel key={tripId ?? `new-${initialPrompt}`} items={chat} busy={busy} onSend={send}
-            initialDraft={initialPrompt}
+            initialDraft={tripId == null ? initialPrompt : ''}
             versions={versions} version={version} latest={latest} reviewPending={groupReview != null}
             onGroupReview={onGroupReview} onRetryGroupReview={retryGroupReview} retry={groupReviewRetry}>
             {groupReview && <GroupReviewPanel review={groupReview} stale={groupReviewStale} busy={busy}
@@ -398,9 +410,13 @@ function TripWorkspace() {
 
 export default function TripChatPage() {
   const { user, loading } = useAuth()
+  const location = useLocation()
   const { t } = useTranslation()
   if (loading) return <p className="page-wrap">{t('common.authChecking')}</p>
-  if (!user) return <section className="page-wrap"><h1>{t('tripChat.loginRequired')}</h1><Link className="btn-primary-3d" to="/login?next=/chat" state={{ from: '/chat' }}>{t('auth.loginTitle')}</Link></section>
+  if (!user) return <section className="page-wrap"><h1>{t('tripChat.loginRequired')}</h1><Link className="btn-primary-3d" to="/login?next=/chat" state={{ from: location.pathname + location.search }}>{t('auth.loginTitle')}</Link></section>
   if (user.role !== 'traveler') return <section className="page-wrap">{t('tripChat.travelerOnly')}</section>
+  if (location.state?.editItinerary) {
+    return <Suspense fallback={<p className="page-wrap">{t('common.authChecking')}</p>}><SavedItineraryChat /></Suspense>
+  }
   return <TripWorkspace key={user.id} />
 }

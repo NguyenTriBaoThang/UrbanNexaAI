@@ -11,7 +11,7 @@ from shapely.geometry import MultiPolygon, Polygon, shape
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app.models.admin_geo_entities import AdministrativeBoundary, AdministrativeUnit, AdminH3Lookup
+from app.models.admin_geo_entities import M1AdministrativeBoundary, M1AdministrativeUnit, M1AdminH3Lookup
 from app.services.catalog.h3_service import (
     PRIMARY_RES,
     ROLLUP_RES,
@@ -141,14 +141,14 @@ def build_admin_h3_lookup_for_version(
             raise ValueError(f"Unsupported H3 resolution {r}; expected one of {SUPPORTED_RESOLUTIONS}")
 
     boundaries = db.execute(
-        select(AdministrativeBoundary, AdministrativeUnit)
-        .join(AdministrativeUnit, AdministrativeUnit.id == AdministrativeBoundary.unit_id)
+        select(M1AdministrativeBoundary, M1AdministrativeUnit)
+        .join(M1AdministrativeUnit, M1AdministrativeUnit.id == M1AdministrativeBoundary.unit_id)
         .where(
-            AdministrativeBoundary.version == boundary_version,
-            AdministrativeBoundary.is_valid_geom.is_(True),
-            AdministrativeUnit.level.in_(list(unit_levels)),
+            M1AdministrativeBoundary.version == boundary_version,
+            M1AdministrativeBoundary.is_valid_geom.is_(True),
+            M1AdministrativeUnit.level.in_(list(unit_levels)),
         )
-        .order_by(AdministrativeUnit.code)
+        .order_by(M1AdministrativeUnit.code)
     ).all()
 
     if not boundaries:
@@ -164,9 +164,9 @@ def build_admin_h3_lookup_for_version(
 
     # Replace only the target (boundary_version, res) rows; keep all other versions isolated.
     db.execute(
-        delete(AdminH3Lookup).where(
-            AdminH3Lookup.boundary_version == boundary_version,
-            AdminH3Lookup.res.in_(target_res),
+        delete(M1AdminH3Lookup).where(
+            M1AdminH3Lookup.boundary_version == boundary_version,
+            M1AdminH3Lookup.res.in_(target_res),
         )
     )
     db.flush()
@@ -192,7 +192,7 @@ def build_admin_h3_lookup_for_version(
                     cell_geom_val = geom_wkt_cache[cell]
 
                 db.add(
-                    AdminH3Lookup(
+                    M1AdminH3Lookup(
                         cell=cell,
                         res=res,
                         unit_id=unit.id,

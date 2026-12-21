@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.dialects import postgresql
 
 from app.db.spatial import geodesic_distance_meters
-from app.models.admin_geo_entities import AdministrativeUnit
+from app.models.admin_geo_entities import M1AdministrativeUnit
 from app.models.entities import Evidence, POI
 from app.services.catalog.h3_service import latlng_to_h3
 from app.services.catalog.hybrid_query_service import (
@@ -168,7 +168,7 @@ def _seed_pilot_with_pois(client, db_session):
     units = {
         u.code: u
         for u in db_session.scalars(
-            select(AdministrativeUnit).where(AdministrativeUnit.version == PILOT_CURRENT_VERSION)
+            select(M1AdministrativeUnit).where(M1AdministrativeUnit.version == PILOT_CURRENT_VERSION)
         ).all()
     }
     return units
@@ -244,7 +244,7 @@ def test_m1_41_two_tier_h3_matches_ground_truth_geometry_and_fallback(client, db
         json={"boundary_version": "v-hole", "resolutions": [9], "activate_version": False},
     ).status_code == 200
     hole_unit = db_session.scalar(
-        select(AdministrativeUnit).where(AdministrativeUnit.code == "07950", AdministrativeUnit.version == "v-hole")
+        select(M1AdministrativeUnit).where(M1AdministrativeUnit.code == "07950", M1AdministrativeUnit.version == "v-hole")
     )
     hole_res = client.get(f"/api/pois/hybrid?admin_unit_id={hole_unit.id}&boundary_version=v-hole&res=9").json()
     hole_ids = {item["id"] for item in hole_res["items"]}

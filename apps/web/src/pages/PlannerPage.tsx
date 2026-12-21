@@ -1,3 +1,4 @@
+import { inclusiveDays, matchChatStops } from '../components/trip/plannerTransfer'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import {
   ArrowRight,
@@ -89,7 +90,7 @@ export function PlannerPage() {
   const transportModes = useMemo(() => [
     { id: 'motorcycle', label: locale === 'en' ? 'Motorcycle' : 'Xe máy', icon: '🛵', note: locale === 'en' ? 'Goong motorcycle profile' : 'Tuyến xe máy từ Goong' },
     { id: 'car', label: locale === 'en' ? 'Car' : 'Ô tô', icon: '🚗', note: locale === 'en' ? 'Goong car profile' : 'Tuyến ô tô từ Goong' },
-    { id: 'walking', label: locale === 'en' ? 'Walking' : 'Đi bộ', icon: '🚶', note: locale === 'en' ? 'Goong walking profile' : 'Tuyến đi bộ từ Goong' },
+    { id: 'walking', label: locale === 'en' ? 'Walking' : 'Đi bộ', icon: '🚶', note: locale === 'en' ? 'Pedestrian network' : 'Mạng đường đi bộ' },
   ], [locale])
 
   const [date, setDate] = useTripField('date')
@@ -144,11 +145,12 @@ export function PlannerPage() {
     if (editSource.budget_vnd != null) setBudget(editSource.budget_vnd)
     if (editSource.transport_mode) setTransport(editSource.transport_mode)
     if (editSource.intent_weights) setSelectedIntents(Object.entries(editSource.intent_weights).filter(([, weight]) => weight > 0).map(([intent]) => intent))
-    setDurationDays(1)
+    const days = sourceStartAt && editSource.return_deadline
+      ? inclusiveDays(localDate(sourceStartAt), localDate(editSource.return_deadline)) : 1
     setLockedPois([])
     setTrip((current) => ({
       ...current,
-      durationDays: 1,
+      durationDays: days,
       chatContext: null,
       demo: editSource.data_mode !== 'real',
       selected: editSource.stops.map((stop) => ({ id: stop.experience_id, name: stop.name, poiId: stop.poi.id })),
@@ -177,7 +179,7 @@ export function PlannerPage() {
     }
     setCustomizing(true)
     setSuggestions(null)
-  }, [editSource, locale, setBudget, setDate, setDurationDays, setEndTime, setGroupSize, setLockedPois, setOriginId, setSelectedIntents, setStartTime, setDestinationId, setTransport, setTrip])
+  }, [editSource, locale, setBudget, setDate, setEndTime, setGroupSize, setLockedPois, setOriginId, setSelectedIntents, setStartTime, setDestinationId, setTransport, setTrip])
   const inputKey = JSON.stringify([trip, originAddress, destinationAddress, originResolved, destinationResolved])
   const currentSuggestions = suggestions?.key === inputKey ? suggestions.data : null
   useEffect(() => {
@@ -386,6 +388,14 @@ export function PlannerPage() {
           ? 'Choose both a departure point and a return destination so the route and return deadline can be checked.'
           : 'Hãy chọn cả điểm xuất phát và điểm về để kiểm tra đủ lộ trình và giờ về.')
       }
+      const chatStops = matchChatStops(chatContext?.routeStops ?? [], chatContext?.selectedRouteStopIds ?? [], pois)
+      if (chatStops.missing.length) {
+        const message = locale === 'en'
+          ? 'These stops have no unique match in the pilot catalog. Deselect them to continue.'
+          : 'Các điểm sau chưa khớp duy nhất với danh mục thí điểm. Hãy bỏ chọn để tiếp tục.'
+        setError([message, chatStops.missing.join(', ')].join(' '))
+        return
+      }
       const result = await getItinerarySuggestions({
         start_at: startAt,
         end_at: endAt,
@@ -396,7 +406,7 @@ export function PlannerPage() {
         require_verified: !trip.demo,
         routing_mode: 'configured',
         locked_experience_ids: trip.selected.map((item) => item.id),
-        locked_poi_ids: lockedPois,
+        locked_poi_ids: [...new Set([...lockedPois, ...chatStops.ids])],
         ...(originPoint
           ? {
               origin_latitude: originPoint.latitude,
@@ -687,7 +697,8 @@ export function PlannerPage() {
             {trip.demo && <p className="routing-provider-note">{locale === 'en' ? 'Demo experiences and availability are simulated. Routes still come from the configured map routing API; ETAs are estimates, not live traffic.' : 'Trải nghiệm và tình trạng chỗ đang mô phỏng. Tuyến đường vẫn lấy từ API chỉ đường đã cấu hình; ETA là ước tính, không phải giao thông thời gian thực.'}</p>}
             {routingCapabilities && (
               <p className="routing-provider-note">
-                {locale === 'en' ? 'Routing provider' : 'Nhà cung cấp tuyến đường'}: {routingCapabilities.provider}. {routingCapabilities.eta_is_realtime ? (locale === 'en' ? 'Live traffic ETA.' : 'ETA giao thông thời gian thực.') : (locale === 'en' ? 'ETAs are estimates, not live traffic.' : 'ETA là ước tính, không phải giao thông thời gian thực.')}
+                {locale === 'en' ? 'Routing provider' : 'Nhà cung cấp tuyến đường'}: {transport === 'walking' && routingCapabilities.walking_network_version
+                  ? 'Valhalla · © OpenStreetMap contributors' : routingCapabilities.provider}. {routingCapabilities.eta_is_realtime ? (locale === 'en' ? 'Live traffic ETA.' : 'ETA giao thông thời gian thực.') : (locale === 'en' ? 'ETAs are estimates, not live traffic.' : 'ETA là ước tính, không phải giao thông thời gian thực.')}
                 {!routingCapabilities.configured && ` · ${locale === 'en' ? 'Routing provider is not configured' : 'Chưa cấu hình nhà cung cấp tuyến đường'}`}
                 {routingCapabilities.geocoding_configured === false && ` · ${locale === 'en' ? `Geocoding provider/key unavailable (${routingCapabilities.geocoding_provider})` : `Nhà cung cấp/khóa geocoding chưa sẵn sàng (${routingCapabilities.geocoding_provider})`}`}
               </p>

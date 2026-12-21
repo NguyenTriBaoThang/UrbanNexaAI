@@ -137,6 +137,7 @@ export function ExplorePage() {
   const [placeTag, setPlaceTag] = useState('')
   const [selectedId, setSelectedId] = useState(searchParams.get('focus') || '')
   const [showAdvanced, setShowAdvanced] = useState(false)
+  const [scheduleFallbackNotice, setScheduleFallbackNotice] = useState('')
   const [recommendationTrackingEnabled, setRecommendationTrackingEnabled] = useState(false)
   const [recommendationPersonalizationEnabled, setRecommendationPersonalizationEnabled] = useState(false)
   const [behaviorRankerAvailable, setBehaviorRankerAvailable] = useState(false)
@@ -206,9 +207,34 @@ export function ExplorePage() {
           : getExperiences({ ...params, ...(search.trim() ? { query: search.trim() } : {}) })
       request
         .then(async (response) => {
+          let rawList = response
+          let relaxedSchedule = false
+          if (!trip.demo && rawList.length === 0) {
+            const fallbackRows = await getExperiences({
+              scope: 'pilot',
+              verified_only: true,
+              ...(poiId ? { poi_id: poiId } : {}),
+              ...(intent ? { intent } : {}),
+              ...(topic ? { topic } : {}),
+              ...(search.trim() ? { query: search.trim() } : {}),
+            }).catch(() => [])
+            if (fallbackRows.length > 0) {
+              rawList = fallbackRows
+              relaxedSchedule = true
+            }
+          }
+          if (active) {
+            setScheduleFallbackNotice(
+              relaxedSchedule
+                ? locale === 'en'
+                  ? 'No confirmed time slots for the selected window yet — showing available Saigon experiences.'
+                  : 'Khung giờ bạn chọn chưa mở ca đặt trước — đang hiển thị các trải nghiệm tiêu biểu để bạn tham khảo.'
+                : ''
+            )
+          }
           const data = trip.demo
-            ? uniqueSimulatedPlaces(response.filter((item) => item.data_mode === 'simulated'))
-            : response
+            ? uniqueSimulatedPlaces(rawList.filter((item) => item.data_mode === 'simulated'))
+            : rawList
           let ordered = data
           setBehaviorRankerApplied(false)
           setBehaviorRankerError('')
@@ -446,42 +472,63 @@ export function ExplorePage() {
 
   return (
     <div className="explore-page-3d page-wrap">
-      {/* Title & Banner */}
-      <div className="page-title-row-3d">
-        <div>
-          <span className="eyebrow-3d">
-            <span className="eyebrow-dot" /> {t('explore.eyebrow')}
-          </span>
-          <h1 className="page-heading-3d">
-            {t('explore.headingMain')} <em>{t('explore.headingHighlight')}</em>
-          </h1>
-          <p className="page-subtext-3d">
-            {t('explore.headingLead')}
-          </p>
-          <p className="page-subtext-3d" role="note">
-            {trip.demo
-              ? (locale === 'en'
-                ? 'Simulation: browsing Ho Chi Minh City places from the previous project. Location, details, prices and hours are unverified; time, schedule, group, distance, budget and indoor/outdoor filters are not applied. These listings cannot be booked.'
-                : 'Chế độ mô phỏng: xem địa điểm TP.HCM từ dự án cũ. Vị trí, thông tin, giá và giờ mở cửa chưa được xác minh; bộ lọc giờ, lịch, số người, khoảng cách, ngân sách và trong/ngoài trời không áp dụng. Các mục này không đặt chỗ được.')
-              : (locale === 'en'
-                ? 'District 1 pilot. Filters use your shared trip time, group and total budget. The planner also checks travel and the return leg.'
-                : 'Pilot Quận 1. Bộ lọc dùng thời gian, số người và tổng ngân sách của hành trình. Planner sẽ kiểm tra thêm thời gian di chuyển và chặng về.')}
-          </p>
-        </div>
-        <div className="title-extra-badges">
-          <span className="pilot-scope-badge"><MapPin size={13} /> {trip.demo
-            ? (locale === 'en' ? 'Ho Chi Minh City · simulated places' : 'TP.HCM · địa điểm mô phỏng')
-            : (locale === 'en' ? 'District 1 · heritage pilot' : 'Quận 1 · pilot di sản')}</span>
-          {items.some((item) => item.data_mode !== 'real') && <SimulatedBadge />}
-          {items.some((item) => item.data_mode === 'real') && <VerificationBadge status="verified" />}
-        </div>
-      </div>
+      {/* Travel Editorial Header Banner */}
+      <header className="places-atlas-banner explore-hero-banner">
+        <div className="explore-hero-top">
+          <div style={{ maxWidth: 700 }}>
+            <div className="flex items-center gap-2.5 flex-wrap mb-2">
+              <span className="saigon-eyebrow" style={{ marginBottom: 0 }}>
+                {locale === 'en' ? 'Saigon Experience Finder' : 'Khám phá Trải nghiệm Sài Gòn'}
+              </span>
+              <span className="travel-pilot-pill">
+                <MapPin size={12} aria-hidden="true" />
+                <span>
+                  {trip.demo
+                    ? locale === 'en'
+                      ? 'Ho Chi Minh City · Reference'
+                      : 'TP. Hồ Chí Minh · Tham khảo'
+                    : locale === 'en'
+                      ? 'Central Saigon · Verified Hours'
+                      : 'Trung tâm Sài Gòn · Giờ mở cửa thực'}
+                </span>
+              </span>
+              {items.some((item) => item.data_mode !== 'real') && <SimulatedBadge />}
+              {items.some((item) => item.data_mode === 'real') && <VerificationBadge status="verified" />}
+            </div>
 
-      <div className="mb-4 flex flex-wrap items-center gap-4 text-sm">
-        <label>Giờ về <input type="time" value={trip.endTime} onChange={(event) => setTrip((current) => ({ ...current, endTime: event.target.value }))} /></label>
-        {poiId && <Link to="/explore" className="underline">Bỏ lọc địa danh · Xem toàn pilot</Link>}
-        <Link to="/planner" className="font-semibold text-emerald-700 underline">Tạo lịch trình với {trip.selected.length} trải nghiệm đã chọn →</Link>
-      </div>
+            <h1 className="page-heading-3d">
+              {t('explore.headingMain')} <em>{t('explore.headingHighlight')}</em>
+            </h1>
+            <p className="page-subtext-3d" style={{ marginTop: 8, color: 'var(--sg-ink-secondary)' }}>
+              {trip.demo
+                ? locale === 'en'
+                  ? 'Browsing reference places across Ho Chi Minh City. Opening hours and fees are for preview only.'
+                  : 'Đang xem danh sách địa điểm mở rộng tại TP.HCM. Thông tin giá và giờ mở cửa mang tính tham khảo.'
+                : locale === 'en'
+                  ? 'Choose your free time window, group size, and budget to discover cultural landmarks, hidden cafés, and hands-on workshops.'
+                  : 'Chọn khung giờ rảnh, số người và ngân sách để tìm ngay điểm tham quan, góc cà phê, ẩm thực và hoạt động phù hợp nhất.'}
+            </p>
+          </div>
+
+          <div className="explore-hero-actions">
+            {poiId && (
+              <Link to="/explore" className="saigon-section-link">
+                <span>{locale === 'en' ? 'Show all places' : 'Xem tất cả địa điểm'}</span>
+              </Link>
+            )}
+            <Link to="/planner" className="place-action-btn-route" style={{ width: 'auto', padding: '11px 18px' }}>
+              <Sparkles size={15} aria-hidden="true" />
+              <span>
+                {locale === 'en'
+                  ? `Build itinerary (${trip.selected.length} selected)`
+                  : `Lập lịch trình (${trip.selected.length} đã chọn)`}
+              </span>
+              <ArrowRight size={15} aria-hidden="true" />
+            </Link>
+          </div>
+        </div>
+      </header>
+
       {/* Category Pills Strip */}
       <div className="category-pills-strip">
         {categories.map((cat) => {
@@ -500,7 +547,7 @@ export function ExplorePage() {
         })}
       </div>
 
-      {/* Modern Glassmorphic Toolbar */}
+      {/* Warm Editorial Filter Toolbar */}
       <div className="explore-toolbar-3d">
         <div className="search-box-3d">
           <Search size={18} className="search-icon" />
@@ -547,13 +594,27 @@ export function ExplorePage() {
             />
           </div>
 
-          {/* Time Picker */}
+          {/* Arrival Time Picker */}
           <div className="toolbar-input-card">
             <div className="input-card-label">
               <Clock size={13} className="text-amber" />
               <span>{t('explore.timeArrive')}</span>
             </div>
             <input type="time" aria-label={t('explore.timeArrive')} value={time} onChange={(e) => setTime(e.target.value)} />
+          </div>
+
+          {/* Return Time Picker (integrated cleanly into filter bar) */}
+          <div className="toolbar-input-card">
+            <div className="input-card-label">
+              <Clock size={13} className="text-amber" />
+              <span>{locale === 'en' ? 'End time' : 'Giờ kết thúc'}</span>
+            </div>
+            <input
+              type="time"
+              aria-label={locale === 'en' ? 'End time' : 'Giờ kết thúc'}
+              value={trip.endTime}
+              onChange={(event) => setTrip((current) => ({ ...current, endTime: event.target.value }))}
+            />
           </div>
 
           {/* Group Size */}
@@ -625,14 +686,16 @@ export function ExplorePage() {
           </div>
         </div>
 
-        {behaviorRankerAvailable && user?.role === 'traveler' && (behaviorRankerEnabled || !recommendationPersonalizationEnabled) && (
+        {behaviorRankerAvailable && user?.role === 'traveler' && behaviorRankerEnabled && (
           <div role="status" className="behavior-model-note" style={{ marginTop: 10, fontSize: 12 }}>
-            {behaviorRankerEnabled && (behaviorRankerApplied
+            {behaviorRankerApplied
               ? t('explore.behaviorModelActive')
-              : behaviorRankerError || behaviorRankerWarning || t('explore.behaviorModelPreparing'))}
-            {!recommendationPersonalizationEnabled && (
-              <> {' '}<Link to="/profile">{t('explore.behaviorModelConsentLink')}</Link></>
-            )}
+              : behaviorRankerError || behaviorRankerWarning || t('explore.behaviorModelPreparing')}
+          </div>
+        )}
+        {scheduleFallbackNotice && (
+          <div role="status" style={{ marginTop: 10, padding: '8px 12px', borderRadius: 10, background: 'rgba(185, 81, 50, 0.1)', color: 'var(--sg-accent)', fontSize: 12.5, fontWeight: 600 }}>
+            {scheduleFallbackNotice}
           </div>
         )}
 

@@ -21,7 +21,8 @@ def health() -> dict[str, str]:
 def readiness(db: Annotated[Session, Depends(get_db)]) -> dict[str, str]:
     checks = {"database": "ok", "redis": "not_required", "timezone": settings.default_timezone}
     try:
-        db.execute(text("SELECT 1"))
+        # A new, unmigrated database accepts SELECT 1 but cannot serve application requests.
+        db.execute(text("SELECT users.id, pois.id, bookings.id FROM users, pois, bookings WHERE 1=0"))
     except Exception as exc:
         raise HTTPException(
             status_code=503,

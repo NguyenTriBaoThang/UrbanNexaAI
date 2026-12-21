@@ -32,7 +32,7 @@ def _utcnow() -> datetime:
 _JSON_DOCUMENT = JSON().with_variant(JSONB(), "postgresql")
 
 
-class AdministrativeUnit(Base):
+class M1AdministrativeUnit(Base):
     """Versioned administrative unit catalog (M1-33).
 
     Supports current 2-tier (province -> ward) without forcing a district row,
@@ -40,11 +40,11 @@ class AdministrativeUnit(Base):
     Codes are stored strictly as text so leading zeros remain intact.
     """
 
-    __tablename__ = "administrative_units"
+    __tablename__ = "m1_administrative_units"
     __table_args__ = (
-        UniqueConstraint("code", "version", name="uq_admin_units_code_version"),
-        CheckConstraint("level IN ('province', 'district', 'ward')", name="ck_admin_units_level"),
-        CheckConstraint("status IN ('active', 'historical', 'draft', 'archived')", name="ck_admin_units_status"),
+        UniqueConstraint("code", "version", name="uq_m1_admin_units_code_version"),
+        CheckConstraint("level IN ('province', 'district', 'ward')", name="ck_m1_admin_units_level"),
+        CheckConstraint("status IN ('active', 'historical', 'draft', 'archived')", name="ck_m1_admin_units_status"),
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
@@ -53,7 +53,7 @@ class AdministrativeUnit(Base):
     normalized_name: Mapped[str] = mapped_column(String(180), index=True, nullable=False)
     level: Mapped[str] = mapped_column(String(24), index=True, nullable=False)
     parent_id: Mapped[str | None] = mapped_column(
-        ForeignKey("administrative_units.id", ondelete="SET NULL"), nullable=True, index=True
+        ForeignKey("m1_administrative_units.id", ondelete="SET NULL"), nullable=True, index=True
     )
     version: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
     is_historical: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false(), nullable=False)
@@ -66,9 +66,9 @@ class AdministrativeUnit(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_utcnow, onupdate=_utcnow, nullable=False)
 
-    parent: Mapped["AdministrativeUnit | None"] = relationship(remote_side=[id], back_populates="children")
-    children: Mapped[list["AdministrativeUnit"]] = relationship(back_populates="parent")
-    boundaries: Mapped[list["AdministrativeBoundary"]] = relationship(back_populates="unit", cascade="all, delete-orphan")
+    parent: Mapped["M1AdministrativeUnit | None"] = relationship(remote_side=[id], back_populates="children")
+    children: Mapped[list["M1AdministrativeUnit"]] = relationship(back_populates="parent")
+    boundaries: Mapped[list["M1AdministrativeBoundary"]] = relationship(back_populates="unit", cascade="all, delete-orphan")
 
 
 class BoundaryManifest(Base):
@@ -98,22 +98,22 @@ class BoundaryManifest(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_utcnow, nullable=False)
 
 
-class AdministrativeBoundary(Base):
+class M1AdministrativeBoundary(Base):
     """Versioned polygon geometry for an administrative unit (M1-34).
 
     Invalid geometries are never silently repaired (`buffer(0)`/`ST_MakeValid`);
     they remain `geom=None` with `validation_status='invalid'` and are queued for review.
     """
 
-    __tablename__ = "administrative_boundaries"
+    __tablename__ = "m1_administrative_boundaries"
     __table_args__ = (
-        UniqueConstraint("unit_id", "version", name="uq_admin_boundaries_unit_version"),
-        CheckConstraint("validation_status IN ('valid', 'invalid', 'pending_review')", name="ck_admin_boundaries_val_status"),
-        Index("ix_administrative_boundaries_geom", "geom", postgresql_using="gist"),
+        UniqueConstraint("unit_id", "version", name="uq_m1_admin_boundaries_unit_version"),
+        CheckConstraint("validation_status IN ('valid', 'invalid', 'pending_review')", name="ck_m1_admin_boundaries_val_status"),
+        Index("ix_m1_administrative_boundaries_geom", "geom", postgresql_using="gist"),
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
-    unit_id: Mapped[str] = mapped_column(ForeignKey("administrative_units.id", ondelete="CASCADE"), index=True, nullable=False)
+    unit_id: Mapped[str] = mapped_column(ForeignKey("m1_administrative_units.id", ondelete="CASCADE"), index=True, nullable=False)
     manifest_id: Mapped[str | None] = mapped_column(
         ForeignKey("boundary_manifests.id", ondelete="SET NULL"), nullable=True, index=True
     )
@@ -135,7 +135,7 @@ class AdministrativeBoundary(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_utcnow, onupdate=_utcnow, nullable=False)
 
-    unit: Mapped[AdministrativeUnit] = relationship(back_populates="boundaries")
+    unit: Mapped[M1AdministrativeUnit] = relationship(back_populates="boundaries")
 
 
 class BoundaryValidationIssue(Base):
@@ -157,11 +157,11 @@ class BoundaryValidationIssue(Base):
         ForeignKey("boundary_manifests.id", ondelete="SET NULL"), nullable=True, index=True
     )
     boundary_id: Mapped[str | None] = mapped_column(
-        ForeignKey("administrative_boundaries.id", ondelete="SET NULL"), nullable=True, index=True
+        ForeignKey("m1_administrative_boundaries.id", ondelete="SET NULL"), nullable=True, index=True
     )
-    unit_id: Mapped[str | None] = mapped_column(ForeignKey("administrative_units.id", ondelete="SET NULL"), nullable=True)
+    unit_id: Mapped[str | None] = mapped_column(ForeignKey("m1_administrative_units.id", ondelete="SET NULL"), nullable=True)
     related_unit_id: Mapped[str | None] = mapped_column(
-        ForeignKey("administrative_units.id", ondelete="SET NULL"), nullable=True
+        ForeignKey("m1_administrative_units.id", ondelete="SET NULL"), nullable=True
     )
     issue_type: Mapped[str] = mapped_column(String(32), index=True, nullable=False)
     severity: Mapped[str] = mapped_column(String(16), default="error", server_default="error", nullable=False)
@@ -187,8 +187,8 @@ class AdministrativeUnitHistory(Base):
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
-    old_unit_id: Mapped[str] = mapped_column(ForeignKey("administrative_units.id", ondelete="CASCADE"), index=True, nullable=False)
-    new_unit_id: Mapped[str] = mapped_column(ForeignKey("administrative_units.id", ondelete="CASCADE"), index=True, nullable=False)
+    old_unit_id: Mapped[str] = mapped_column(ForeignKey("m1_administrative_units.id", ondelete="CASCADE"), index=True, nullable=False)
+    new_unit_id: Mapped[str] = mapped_column(ForeignKey("m1_administrative_units.id", ondelete="CASCADE"), index=True, nullable=False)
     transition_type: Mapped[str] = mapped_column(String(24), nullable=False)
     old_version: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
     new_version: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
@@ -215,7 +215,7 @@ class POIAdminSnapshot(Base):
     poi_id: Mapped[str] = mapped_column(ForeignKey("pois.id", ondelete="CASCADE"), index=True, nullable=False)
     boundary_version: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
     admin_unit_id: Mapped[str | None] = mapped_column(
-        ForeignKey("administrative_units.id", ondelete="SET NULL"), nullable=True, index=True
+        ForeignKey("m1_administrative_units.id", ondelete="SET NULL"), nullable=True, index=True
     )
     admin_unit_code: Mapped[str | None] = mapped_column(String(32), nullable=True)
     admin_unit_name: Mapped[str | None] = mapped_column(String(180), nullable=True)
@@ -234,22 +234,22 @@ class POIAdminSnapshot(Base):
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_utcnow, onupdate=_utcnow, nullable=False)
 
 
-class AdminH3Lookup(Base):
+class M1AdminH3Lookup(Base):
     """Many-to-many H3 cell <-> administrative unit lookup with core/border classification (M1-38, M1-39)."""
 
-    __tablename__ = "admin_h3_lookup"
+    __tablename__ = "m1_admin_h3_lookup"
     __table_args__ = (
-        UniqueConstraint("cell", "res", "unit_id", "boundary_version", name="uq_admin_h3_lookup_cell_unit_ver"),
-        CheckConstraint("intersection_type IN ('core', 'border')", name="ck_admin_h3_lookup_type"),
-        CheckConstraint("overlap_ratio > 0.0 AND overlap_ratio <= 1.000001", name="ck_admin_h3_lookup_overlap_ratio"),
-        Index("ix_admin_h3_lookup_ver_res_cell", "boundary_version", "res", "cell"),
-        Index("ix_admin_h3_lookup_ver_unit_res", "boundary_version", "unit_id", "res"),
+        UniqueConstraint("cell", "res", "unit_id", "boundary_version", name="uq_m1_admin_h3_lookup_cell_unit_ver"),
+        CheckConstraint("intersection_type IN ('core', 'border')", name="ck_m1_admin_h3_lookup_type"),
+        CheckConstraint("overlap_ratio > 0.0 AND overlap_ratio <= 1.000001", name="ck_m1_admin_h3_lookup_overlap_ratio"),
+        Index("ix_m1_admin_h3_lookup_ver_res_cell", "boundary_version", "res", "cell"),
+        Index("ix_m1_admin_h3_lookup_ver_unit_res", "boundary_version", "unit_id", "res"),
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
     cell: Mapped[str] = mapped_column(String(15), index=True, nullable=False)
     res: Mapped[int] = mapped_column(Integer, index=True, nullable=False)
-    unit_id: Mapped[str] = mapped_column(ForeignKey("administrative_units.id", ondelete="CASCADE"), index=True, nullable=False)
+    unit_id: Mapped[str] = mapped_column(ForeignKey("m1_administrative_units.id", ondelete="CASCADE"), index=True, nullable=False)
     boundary_version: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
     intersection_type: Mapped[str] = mapped_column(String(16), index=True, nullable=False)
     overlap_ratio: Mapped[float] = mapped_column(Float, nullable=False)
@@ -353,7 +353,7 @@ class MapWorkPackage(Base):
     boundary_version: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
     scope_type: Mapped[str] = mapped_column(String(32), nullable=False)
     unit_id: Mapped[str | None] = mapped_column(
-        ForeignKey("administrative_units.id", ondelete="SET NULL"), nullable=True, index=True
+        ForeignKey("m1_administrative_units.id", ondelete="SET NULL"), nullable=True, index=True
     )
     cell_ids: Mapped[list[str]] = mapped_column(_JSON_DOCUMENT, default=list, nullable=False)
     owner_team: Mapped[str] = mapped_column(String(120), index=True, nullable=False)

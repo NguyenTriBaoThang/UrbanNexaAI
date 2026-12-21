@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -19,7 +20,25 @@ def test_openapi_snapshot_matches_live_paths():
     live = app.openapi()
     assert live["info"]["title"] == "UrbanNexaAI API"
     assert snapshot["info"]["title"] == live["info"]["title"]
-    assert set(live["paths"].keys()) == set(snapshot["paths"].keys())
+    assert live["paths"].keys() == snapshot["paths"].keys()
+    for path, operations in live["paths"].items():
+        assert operations.keys() == snapshot["paths"][path].keys(), path
+
+
+def test_docs_site_endpoints_exist():
+    source = (REPO_ROOT / "docs-site" / "src" / "data" / "api.ts").read_text(encoding="utf-8")
+    endpoints = re.findall(r"method:\s*'([^']+)',\s*path:\s*'([^']+)'", source)
+    assert endpoints, "No API entries found in the documentation"
+
+    def normalize(path):
+        return re.sub(r"\{[^}]+\}", "{}", path.rstrip("/"))
+
+    live = {
+        (method.upper(), normalize(path))
+        for path, operations in app.openapi()["paths"].items()
+        for method in operations
+    }
+    assert not {(method, normalize(path)) for method, path in endpoints} - live
 
 
 def test_request_id_and_standard_error_envelope(client):

@@ -38,6 +38,8 @@ Centralized in [feature_flags.py](../apps/api/app/core/feature_flags.py), [confi
 | `FEATURE_M5_B2B_QUOTES_LIVE` | `M5` | `experimental` | `false` | `false` | Live B2B quote payment settlement |
 | `FEATURE_M1..M5_ENABLED` | `M1..M5` | `stable` | `true` | `true` | Module-level emergency kill switches (`require_feature` -> `503 FEATURE_DISABLED`) |
 
+When M5 is disabled, the API still accepts VNPay and MoMo payment notifications and return requests so it can reconcile payments already in progress. Disabled WebSocket routes close with code `1013`.
+
 Inspect flags at runtime via `GET /` (`features` key) or `GET /api/ops/features` (`P.OPS_READ`).
 
 ---

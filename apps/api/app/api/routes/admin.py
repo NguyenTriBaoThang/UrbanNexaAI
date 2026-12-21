@@ -558,6 +558,13 @@ def promote_place_candidate(
     }
 
 
+@router.get("/operator-orgs")
+def list_operator_orgs(actor: User = Depends(require_user(P.ADMIN_USERS)), db: Session = Depends(get_db)):
+    return [{"id": org.id, "name": org.name} for org in db.execute(
+        select(OperatorOrg.id, OperatorOrg.name).order_by(OperatorOrg.name, OperatorOrg.id)
+    )]
+
+
 @router.patch("/users/{user_id}")
 def update_user(user_id: str, payload: AdminUserUpdateRequest, actor: User = Depends(require_user(P.ADMIN_USERS)), db: Session = Depends(get_db)):
     target = db.get(User, user_id)
@@ -565,6 +572,7 @@ def update_user(user_id: str, payload: AdminUserUpdateRequest, actor: User = Dep
         raise HTTPException(status_code=404, detail={"code": "USER_NOT_FOUND", "message": "User not found."})
     if target.id == actor.id and (not payload.is_active or payload.role != "admin"):
         raise HTTPException(status_code=409, detail={"code": "SELF_LOCKOUT", "message": "You cannot deactivate or demote your own account."})
+    old_scope = (target.provider_id, target.operator_org_id)
     if payload.role == "provider":
         if not payload.provider_id or db.get(Provider, payload.provider_id) is None:
             raise HTTPException(status_code=422, detail={"code": "PROVIDER_REQUIRED", "message": "Provider accounts must be linked to a provider profile."})
@@ -579,7 +587,7 @@ def update_user(user_id: str, payload: AdminUserUpdateRequest, actor: User = Dep
         target.operator_org_id = None
     old_role, old_active = target.role, target.is_active
     target.role, target.is_active = payload.role, payload.is_active
-    if (old_role, old_active) != (target.role, target.is_active):
+    if (old_role, old_active) != (target.role, target.is_active) or old_scope != (target.provider_id, target.operator_org_id):
         bump_token_version(db, target, reason="role_or_status_changed")  # old tokens stop working at once
     _audit(db, actor, "user.updated", "user", target.id, {"old_role": old_role, "role": target.role, "old_active": old_active, "is_active": target.is_active})
     db.commit()
@@ -911,7 +919,7 @@ def test_integration_connection(
             status = "connected"
             detail_vi = "Chế độ Tuyến đường giả lập (Mock Routing) đang hoạt động bình thường."
         else:
-            api_key = resolve_integration_value(db, "routing", "goong_api_key")
+            api_key = (resolve_integration_value(db, "routing", "goong_api_key") or "").strip()
             if not api_key:
                 status = "not_configured"
                 detail_vi = "Chưa nhập Goong API Key."
@@ -924,27 +932,24 @@ def test_integration_connection(
                     if resolution.results and route.distance_m > 0 and route.duration_min > 0:
                         status = "connected"
                         maptiles_key = resolve_integration_value(db, "routing", "goong_maptiles_key")
-                        maptiles_note = f" Đồng thời phát hiện Goong Maptiles Key ({maptiles_key[:6]}...) sẵn sàng cho đồ họa bản đồ nền." if maptiles_key else ""
-                        detail_vi = f"Kết nối Goong thành công! Geocode tìm thấy '{resolution.results[0].formatted_address}', Tuyến đường: {route.distance_m}m (~{route.duration_min} phút).{maptiles_note}"
+                        maptiles_note = " Đã cấu hình bản đồ nền." if maptiles_key else ""
+                        detail_vi = (
+                            f"Đã kết nối Goong Geocoding và Directions. Tuyến kiểm tra dài {route.distance_m} m, "
+                            f"ước tính {route.duration_min} phút.{maptiles_note}"
+                        )
                     else:
                         status = "no_results"
                         detail_vi = "Kết nối được nhưng Goong không trả kết quả kiểm tra mẫu."
-                except (IntegrationSecretConfigurationError, RoutingConfigurationError) as exc:
+                except (IntegrationSecretConfigurationError, RoutingConfigurationError):
                     status = "not_configured"
-                    detail_vi = str(exc)
+                    detail_vi = "Kiểm tra cấu hình và khóa REST của Goong trên máy chủ."
                 except RoutingProviderError as exc:
                     status = "failed"
-                    err_msg = str(exc)
-                    if "403" in err_msg or "API_KEY_INVALID" in err_msg or "401" in err_msg:
-                        detail_vi = (
-                            "Lỗi từ chối truy cập (403 Forbidden / API_KEY_INVALID).\n"
-                            "⚠️ LƯU Ý QUAN TRỌNG: Goong phân chia 2 loại khóa riêng biệt:\n"
-                            "1. 'Maptiles Key' (chỉ dùng tải bản đồ nền tile — bạn có thể đã lấy nhầm loại này)\n"
-                            "2. 'API Key' (dùng cho REST API Tuyến đường & Geocode)\n"
-                            "👉 Cách khắc phục: Vào account.goong.io -> mục 'API Keys' -> bấm nút 'Tạo Key' -> CHỌN LOẠI 'API Key' (không chọn Maptiles Key) -> Copy khóa đó và dán lại vào ô 'Goong API key'."
-                        )
-                    else:
-                        detail_vi = f"Lỗi phản hồi từ Goong: {err_msg}"
+                    detail_vi = {
+                        "ROUTING_ACCESS_DENIED": "Goong từ chối truy cập. Kiểm tra quyền của khóa REST và giới hạn IP.",
+                        "ROUTING_TIMEOUT": "Goong phản hồi quá chậm. Vui lòng thử lại sau.",
+                        "ROUTING_QUOTA_EXCEEDED": f"Đã chạm hạn mức Goong. Thử lại sau {exc.retry_after_sec} giây.",
+                    }.get(exc.code, "Goong chưa trả kết quả hợp lệ. Vui lòng kiểm tra lại dịch vụ.")
     elif service == "payments":
         provider_name = (resolve_integration_value(db, "payments", "provider") or "vnpay").strip().lower()
         if provider_name == "vnpay":

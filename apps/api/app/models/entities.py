@@ -314,24 +314,33 @@ class POI(Base):
     __tablename__ = "pois"
     __table_args__ = (
         Index("ix_pois_geom", "geom", postgresql_using="gist"),
-        Index("ix_pois_h3_r9_status", "h3_r9", "verification_status"),
-        Index("ix_pois_boundary_unit_status", "boundary_version", "admin_unit_id", "verification_status"),
+        Index("ix_pois_h3_r9_status", "h3_r9", "catalog_status", "verification_status"),
+        Index("ix_pois_m1_h3_r9_ver_status", "h3_r9", "verification_status"),
+        Index("ix_pois_m1_boundary_unit_status", "m1_boundary_version", "m1_admin_unit_id", "verification_status"),
     )
 
     # String IDs support both existing UUID values and the team's readable IDs.
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
     stable_key: Mapped[str | None] = mapped_column(String(120), nullable=True, unique=True)
     name: Mapped[str] = mapped_column(String(180), index=True)
+    aliases: Mapped[list[str]] = mapped_column(JSON_DOCUMENT, default=list)
     description: Mapped[str] = mapped_column(Text, default="")
     district: Mapped[str | None] = mapped_column(String(120), nullable=True, index=True)
+    admin_unit_id: Mapped[str | None] = mapped_column(
+        ForeignKey("administrative_units.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    ward_code: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
     latitude: Mapped[float]
     longitude: Mapped[float]
     geom: Mapped[object] = mapped_column(PointGeometry(), nullable=False)
     h3_r9: Mapped[str | None] = mapped_column(String(15), nullable=True, index=True)
-    admin_unit_id: Mapped[str | None] = mapped_column(
-        ForeignKey("administrative_units.id", ondelete="SET NULL"), nullable=True, index=True
-    )
+    h3_r8: Mapped[str | None] = mapped_column(String(15), nullable=True, index=True)
     boundary_version: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    boundary_ambiguous: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false(), nullable=False)
+    m1_admin_unit_id: Mapped[str | None] = mapped_column(
+        ForeignKey("m1_administrative_units.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    m1_boundary_version: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     admin_assignment_status: Mapped[str] = mapped_column(
         String(24), default="unassigned", server_default="unassigned", nullable=False
     )
@@ -343,6 +352,7 @@ class POI(Base):
     image_urls: Mapped[list[str]] = mapped_column(JSON_DOCUMENT, default=list)
     # Visitor information curated in the admin portal (not part of the evidence-backed required fields).
     opening_hours: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    structured_hours: Mapped[dict] = mapped_column(JSON_DOCUMENT, default=dict)
     ticket_info: Mapped[str | None] = mapped_column(String(200), nullable=True)
     tags: Mapped[list[str]] = mapped_column(JSON_DOCUMENT, default=list)
     is_landmark: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false(), nullable=False)
@@ -352,6 +362,13 @@ class POI(Base):
     # Untouched, source-backed place facts (e.g. OSM tags and image credits).
     # These are descriptive catalog metadata, not proof of operational verification.
     details: Mapped[dict] = mapped_column(JSON_DOCUMENT, default=dict)
+    catalog_status: Mapped[str] = mapped_column(
+        String(24), default="published", server_default="published", index=True, nullable=False
+    )
+    published_version: Mapped[int] = mapped_column(Integer, default=1, server_default="1", nullable=False)
+    quality_score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    quality_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    quality_breakdown: Mapped[dict] = mapped_column(JSON_DOCUMENT, default=dict)
     verification_status: Mapped[str] = mapped_column(String(24), default=VerificationStatus.SIMULATED.value)
     data_revision: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     data_version: Mapped[str] = mapped_column(String(64), default="v1", server_default="v1", nullable=False)
@@ -382,8 +399,13 @@ class POIEntrance(Base):
     latitude: Mapped[float] = mapped_column(Float, nullable=False)
     longitude: Mapped[float] = mapped_column(Float, nullable=False)
     geom: Mapped[object] = mapped_column(PointGeometry(), nullable=False)
+    allowed_modes: Mapped[list[str]] = mapped_column(JSON_DOCUMENT, default=list)
+    opening_hours: Mapped[dict] = mapped_column(JSON_DOCUMENT, default=dict)
+    priority: Mapped[int] = mapped_column(Integer, default=1, server_default="1", nullable=False)
+    wheelchair_accessible: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false(), nullable=False)
     is_primary: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    deleted_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
     poi: Mapped[POI] = relationship(back_populates="entrances")
@@ -1115,9 +1137,23 @@ class ExternalApiUsage(Base):
     calls: Mapped[int] = mapped_column(Integer, default=0)
 
 
-from app.models import auth_entities  # noqa: E402,F401
-from app.models import trip_entities  # noqa: E402,F401
 from app.models import admin_geo_entities  # noqa: E402,F401
+from app.models import auth_entities  # noqa: E402,F401
+from app.models import geo_catalog_entities  # noqa: E402,F401
+from app.models import trip_entities  # noqa: E402,F401
+from app.models.geo_catalog_entities import (  # noqa: E402,F401
+    AdminH3Lookup,
+    AdministrativeBoundary,
+    AdministrativeUnit,
+    AdministrativeUnitMapping,
+    CatalogOutboxEvent,
+    DuplicateCandidate,
+    MapOpsKpiSnapshot,
+    MapOpsTask,
+    POIAlias,
+    POIFootprintLink,
+    POIVersion,
+)
 
 
 class SiteBanner(Base):

@@ -3,6 +3,7 @@ from math import asin, cos, radians, sin, sqrt
 
 from app.core.enums import SlotStatus
 from app.repositories.experience_repository import ExperienceRepository
+from app.repositories.catalog_capacity import held_seats_by_slot, remaining_seats
 from app.schemas.common import ExperienceRead, POIRead, SlotRead
 
 
@@ -35,6 +36,10 @@ class ExperienceService:
         poi_id: str | None = None,
         total_budget_vnd: int | None = None,
     ):
+        if start_at:
+            start_at = start_at.astimezone(timezone.utc)
+        if end_at:
+            end_at = end_at.astimezone(timezone.utc)
         items = self.repository.list_experiences(
             intent=intent,
             max_price=max_price,
@@ -42,6 +47,11 @@ class ExperienceService:
             slot_start_at=start_at,
             slot_end_at=end_at,
         )
+        now = datetime.now(timezone.utc)
+        held = held_seats_by_slot(self.repository.db, (
+            slot.id for item in items for slot in item.slots
+            if slot.start_at.replace(tzinfo=slot.start_at.tzinfo or timezone.utc) > now
+        ))
         result: list[ExperienceRead] = []
         for item in items:
             if verified_only and item.verification_status != "verified":
@@ -72,7 +82,7 @@ class ExperienceService:
                     continue
             slots = [slot for slot in item.slots if slot.status not in {
                 SlotStatus.FULL.value, SlotStatus.UNAVAILABLE.value, SlotStatus.CANCELLED.value,
-            } and slot.available_reported != 0]
+            } and remaining_seats(slot, held) != 0]
             if item.verification_status == "verified":
                 slots = [slot for slot in slots if slot.status in {SlotStatus.OPEN.value, SlotStatus.AVAILABLE.value}
                          and self.repository.is_fresh_slot(slot)]
@@ -82,12 +92,12 @@ class ExperienceService:
             if end_at:
                 slots = [slot for slot in slots if slot.end_at.replace(tzinfo=slot.end_at.tzinfo or end_at.tzinfo) <= end_at]
             if group_size:
-                slots = [slot for slot in slots if slot.available_reported is None or slot.available_reported >= group_size]
+                slots = [slot for slot in slots if (free := remaining_seats(slot, held)) is None or free >= group_size]
             if slot_id:
                 slots = [slot for slot in slots if slot.id == slot_id]
             if (start_at or end_at or group_size or slot_id) and not slots:
                 continue
-            result.append(self.serialize(item, slots, item.verification_status == "verified"))
+            result.append(self.serialize(item, slots, item.verification_status == "verified", held))
         stats = self.repository.review_stats([item.id for item in result])
         return [item.model_copy(update={"rating_count": stats[item.id][0], "rating_average": stats[item.id][1]}) if item.id in stats else item for item in result]
 
@@ -95,20 +105,21 @@ class ExperienceService:
         item = self.repository.get_experience(experience_id)
         if item is None:
             return None
+        held = held_seats_by_slot(self.repository.db, (slot.id for slot in item.slots))
         slots = [slot for slot in item.slots if slot.status not in {
             SlotStatus.FULL.value, SlotStatus.UNAVAILABLE.value, SlotStatus.CANCELLED.value,
-        } and slot.available_reported != 0]
+        } and remaining_seats(slot, held) != 0]
         if item.verification_status == "verified":
             slots = [slot for slot in slots if slot.status in {SlotStatus.OPEN.value, SlotStatus.AVAILABLE.value}
                      and self.repository.is_fresh_slot(slot)]
         slots = _upcoming(slots)
-        experience = self.serialize(item, slots, item.verification_status == "verified")
+        experience = self.serialize(item, slots, item.verification_status == "verified", held)
         stats = self.repository.review_stats([item.id])
         if item.id in stats:
             experience = experience.model_copy(update={"rating_count": stats[item.id][0], "rating_average": stats[item.id][1]})
         return experience
 
-    def serialize(self, item, slots, is_real: bool) -> ExperienceRead:
+    def serialize(self, item, slots, is_real: bool, held: dict[str, int] | None = None) -> ExperienceRead:
         poi = POIRead.model_validate(item.poi)
         poi = POIRead.model_validate({
             **poi.model_dump(),
@@ -128,6 +139,7 @@ class ExperienceService:
             slot_read = SlotRead.model_validate(slot)
             slot_reads.append(SlotRead.model_validate({
                 **slot_read.model_dump(),
+                "available_remaining": remaining_seats(slot, held or {}),
                 "data_mode": "real" if is_real else "simulated",
                 "source_evidence": self.repository.source_evidence("slot", slot.id, slot.version) if is_real else [],
             }))

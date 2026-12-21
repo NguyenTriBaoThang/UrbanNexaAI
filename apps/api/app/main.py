@@ -52,7 +52,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
-    expose_headers=["X-Request-ID", "X-Trace-ID"],
+    expose_headers=["X-Request-ID", "X-Trace-ID", "X-Total-Count", "X-Place-Counts"],
 )
 _request_logger = logging.getLogger("urbannexa.request")
 

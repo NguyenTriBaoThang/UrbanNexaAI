@@ -3,6 +3,7 @@ import type {
   GeoVizCalibration,
   ItineraryLegContract,
   MatrixResult,
+  Routing,
   PlanPreviewContract,
   POISummary,
   StructuredTripRequest,
@@ -307,7 +308,35 @@ export function createMockFetch(): typeof fetch {
     if (method === 'GET' && path === '/routing/capabilities') {
       return json(200, { provider: 'mock', configured: true, supported_modes: ['walking', 'motorcycle', 'car'] })
     }
-    if (method === 'POST' && path === '/routing/matrix') return json(200, MOCK_PAGE7_MATRIX)
+    if (method === 'POST' && path === '/routing/route') {
+      const request = JSON.parse(String(init?.body ?? '{}')) as Routing.RouteRequest
+      return json(200, {
+        ...request, source: 'mock', network_version: null, status: 'unavailable',
+        reason_code: 'MOCK_NO_ROAD', geometry: null, distance_m: null, duration_sec: null,
+        duration_precision: null, departure_applied: false, is_realtime: false,
+      } satisfies Routing.RouteResult)
+    }
+    if (method === 'POST' && path === '/routing/matrix') {
+      const request = JSON.parse(String(init?.body ?? '{}'))
+      if (!request.mode) return json(200, MOCK_PAGE7_MATRIX)
+      const { origins, destinations, mode, departure_at, network_version }: Routing.MatrixRequest = request
+      if (!origins?.length || !destinations?.length) return json(422, { detail: 'Provide origins and destinations' })
+      // Only the first walking leg is shared by the M0 Python and TypeScript samples.
+      const known = MOCK_PAGE7_MATRIX.cells[0]
+      const matches = mode === MOCK_PAGE7_MATRIX.travel_mode && departure_at === MOCK_PAGE7_MATRIX.departure_at
+        && (network_version == null || network_version === MOCK_PAGE7_MATRIX.network_version)
+      const cells = origins.flatMap(origin => destinations.map((destination): Routing.MatrixCell => {
+        const pair = { origin_id: origin.id, destination_id: destination.id }
+        if (matches && origin.id === known.origin_id && destination.id === known.destination_id
+          && known.distance_m != null && known.duration_s != null) {
+          return { ...pair, status: 'ok', distance_m: known.distance_m, duration_sec: known.duration_s }
+        }
+        return { ...pair, status: 'unavailable', distance_m: null, duration_sec: null }
+      }))
+      return json(200, {
+        mode, departure_at, network_version: matches ? MOCK_PAGE7_MATRIX.network_version : null, cells,
+      } satisfies Routing.MatrixResult)
+    }
     if (method === 'GET' && path === '/models-3d/calibration') {
       return json(200, { models: MOCK_PAGE7_CALIBRATIONS })
     }

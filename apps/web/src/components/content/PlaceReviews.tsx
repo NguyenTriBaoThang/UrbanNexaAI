@@ -226,7 +226,9 @@ export function PlaceReviews({ poiId }: { poiId: string }) {
               <span className="review-date">({google.rating_count.toLocaleString(vi ? 'vi-VN' : 'en-GB')} {vi ? 'đánh giá' : 'reviews'})</span>
             </div>
             <p className="pr-note">{vi ? 'Dữ liệu từ Google Maps' : 'Data from Google Maps'}</p>
-            <p className="review-date">{vi ? 'Cập nhật: ' : 'Updated: '}{fmtDate(google.fetched_at, vi)}</p>
+            <p className="review-date">{google.stale
+              ? (vi ? 'Điểm đã lưu. Chưa thể cập nhật từ Google.' : 'Saved rating. Google is temporarily unavailable.')
+              : <>{vi ? 'Cập nhật: ' : 'Updated: '}{fmtDate(google.fetched_at, vi)}</>}</p>
             {safeMaps && (
               <a className="pr-link" href={safeMaps} target="_blank" rel="noreferrer noopener">
                 <ExternalLink size={14} /> {vi ? 'Xem trên Google Maps' : 'View on Google Maps'}

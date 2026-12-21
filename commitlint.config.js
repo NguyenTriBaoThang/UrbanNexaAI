@@ -1,5 +1,9 @@
 module.exports = {
   extends: ['@commitlint/config-conventional'],
+  defaultIgnores: true,
+  ignores: [
+    (commit) => /^(Bump|Add Dependabot)\b/i.test(commit.trim()),
+  ],
   rules: {
     'type-enum': [
       2,

@@ -1,0 +1,18 @@
+# Use with -f docker-compose.yml -f docker-compose.walking.yml
+services:
+  valhalla:
+    build: ./deploy/valhalla
+    image: urbannexa-walking:m2-04
+    ports:
+      - "127.0.0.1:${VALHALLA_PORT:-8002}:8002"
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+
+  api:
+    environment:
+      VALHALLA_BASE_URL: http://valhalla:8002
+      VALHALLA_TIMEOUT_SECONDS: ${VALHALLA_TIMEOUT_SECONDS:-4}

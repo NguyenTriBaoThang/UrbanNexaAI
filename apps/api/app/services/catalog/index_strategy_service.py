@@ -10,7 +10,7 @@ from sqlalchemy import select, text
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.orm import Session
 
-from app.models.admin_geo_entities import AdminH3Lookup
+from app.models.admin_geo_entities import M1AdminH3Lookup
 from app.models.entities import POI
 from app.services.catalog.hybrid_query_service import build_postgis_dwithin_filter
 from app.services.catalog.spatial_join_service import build_postgis_covers_query
@@ -31,41 +31,43 @@ def inspect_index_strategy(db: Session, *, boundary_version: str | None = None) 
     """
     dialect_name = db.bind.dialect.name if db.bind is not None else "sqlite"
 
-    # 1. Discover active indexes on `pois` and `admin_h3_lookup`
+    # 1. Discover active indexes on `pois` and `m1_admin_h3_lookup`
     poi_indexes: list[str] = []
     lookup_indexes: list[str] = []
     if dialect_name == "sqlite":
         poi_indexes = [row[1] for row in db.execute(text("PRAGMA index_list('pois')")).all()]
-        lookup_indexes = [row[1] for row in db.execute(text("PRAGMA index_list('admin_h3_lookup')")).all()]
+        lookup_indexes = [row[1] for row in db.execute(text("PRAGMA index_list('m1_admin_h3_lookup')")).all()]
     else:
         poi_indexes = list(
             db.scalars(text("SELECT indexname FROM pg_indexes WHERE tablename = 'pois' ORDER BY indexname")).all()
         )
         lookup_indexes = list(
             db.scalars(
-                text("SELECT indexname FROM pg_indexes WHERE tablename = 'admin_h3_lookup' ORDER BY indexname")
+                text("SELECT indexname FROM pg_indexes WHERE tablename = 'm1_admin_h3_lookup' ORDER BY indexname")
             ).all()
         )
 
     # 2. Sample real cells/units for query plan inspection
     sample_cell = db.scalar(select(POI.h3_r9).where(POI.h3_r9.is_not(None)).limit(1)) or "8965b5662abffff"
-    sample_ver = boundary_version or db.scalar(select(AdminH3Lookup.boundary_version).limit(1)) or "2025.07"
-    sample_unit = db.scalar(select(POI.admin_unit_id).where(POI.admin_unit_id.is_not(None)).limit(1)) or "unit-sample"
+    sample_ver = boundary_version or db.scalar(select(M1AdminH3Lookup.boundary_version).limit(1)) or "2025.07"
+    sample_unit = (
+        db.scalar(select(POI.m1_admin_unit_id).where(POI.m1_admin_unit_id.is_not(None)).limit(1)) or "unit-sample"
+    )
 
     queries = {
         "btree_h3_status": select(POI.id).where(POI.h3_r9 == sample_cell, POI.verification_status == "verified"),
         "composite_boundary_unit_status": select(POI.id).where(
-            POI.boundary_version == sample_ver,
-            POI.admin_unit_id == sample_unit,
+            POI.m1_boundary_version == sample_ver,
+            POI.m1_admin_unit_id == sample_unit,
             POI.verification_status == "verified",
         ),
         "lookup_h3_join": (
-            select(POI.id, AdminH3Lookup.intersection_type)
-            .join(AdminH3Lookup, AdminH3Lookup.cell == POI.h3_r9)
+            select(POI.id, M1AdminH3Lookup.intersection_type)
+            .join(M1AdminH3Lookup, M1AdminH3Lookup.cell == POI.h3_r9)
             .where(
-                AdminH3Lookup.boundary_version == sample_ver,
-                AdminH3Lookup.res == 9,
-                AdminH3Lookup.unit_id == sample_unit,
+                M1AdminH3Lookup.boundary_version == sample_ver,
+                M1AdminH3Lookup.res == 9,
+                M1AdminH3Lookup.unit_id == sample_unit,
             )
         ),
     }
@@ -120,7 +122,7 @@ def inspect_index_strategy(db: Session, *, boundary_version: str | None = None) 
         "partitioning_decision": {
             "physical_h3_partitioning_enabled": False,
             "rationale": (
-                "Composite B-tree indexes (ix_pois_h3_r9_status, ix_pois_boundary_unit_status) paired with "
+                "Composite B-tree indexes (ix_pois_m1_h3_r9_ver_status, ix_pois_m1_boundary_unit_status) paired with "
                 "PostGIS GiST (ix_pois_geom) handle current urban scale without partition overhead. "
                 "H3 cell density is skewed toward central business cells, so physical H3 partitioning is not enabled "
                 "unless large-scale benchmarks prove measurable gain."

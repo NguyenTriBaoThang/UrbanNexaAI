@@ -8,7 +8,7 @@ const sourceRoot = resolve(repoRoot, 'models_3d')
 const generatedRoot = resolve(repoRoot, 'apps', 'web', 'public', 'models_3d', '_generated')
 const registeredIds = new Set([
   'nhathoducba', 'dinhdoclap', 'chobenthanh', 'nhahatthanhpho',
-  'bitexco', 'landmark81', 'hoian', 'vungtauchrist',
+  'bitexco', 'landmark81', 'hoian', 'vungtauchrist', 'gyeongbokgung',
 ])
 
 function toSlug(value) {

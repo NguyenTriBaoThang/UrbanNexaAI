@@ -16,11 +16,12 @@ from app.schemas.planner import PlanRequest
 from app.services.explanation_service import ExplanationService
 from app.services.evidence_service import entity_is_operationally_verified
 from app.services.availability_service import AvailabilityService
+from app.repositories.catalog_capacity import held_seats_by_slot, remaining_seats
 from app.services.catalog.version_sync_service import get_catalog_sync_state
 from app.services.ml_ranker_service import MLRankerUnavailable, ranker_service
 from app.services.planner_engine import HeuristicPlanner, PlannerEngine, SuggestionPlanner
 from app.services.recommendation_service import RecommendationService
-from app.services.routing_service import RoutingService
+from app.services.routing_service import RoutingService, routing_reason
 from app.services.plan_preview_token import plan_fingerprint
 from app.services.open_meteo_service import OpenMeteoUnavailable, daily_forecast
 from app.services.flood_model_service import flood_model_service
@@ -295,17 +296,22 @@ class PlannerService:
         )
         pool = [by_id[item] for item in ordered_ids] + remaining
 
+        held = held_seats_by_slot(self.db, (slot.id for exp in pool for slot in exp.slots))
         remaining_locked = set(request.locked_experience_ids)
         while len(chosen) < 6:
             candidates: list[dict] = []
+            pending_pois = set(request.locked_poi_ids) - chosen_poi_ids
             for experience in pool:
+                # The five-candidate shortcut must never discard a pinned place
+                # simply because its experiences score below unpinned alternatives.
                 if len(candidates) >= 5 and not (remaining_locked - chosen_experience_ids):
-                    break
+                    if not pending_pois:
+                        break
+                    if experience.poi_id not in pending_pois:
+                        continue
                 if experience.id in chosen_experience_ids:
                     continue
-                locked = experience.id in request.locked_experience_ids or (
-                    experience.poi_id in request.locked_poi_ids and experience.poi_id not in chosen_poi_ids
-                )
+                locked = experience.id in remaining_locked or experience.poi_id in pending_pois
                 cost = experience.price_vnd * request.group_size if experience.price_basis == PriceBasis.PER_PERSON.value else experience.price_vnd
                 if total_cost + cost > request.budget_vnd:
                     rejection_counts["over_budget"] += len(experience.slots)
@@ -318,7 +324,8 @@ class PlannerService:
                     if experience.verification_status == "verified" and not self.repository.is_fresh_slot(slot):
                         rejection_counts["stale_slots"] += 1
                         continue
-                    if not self.availability.can_fit(slot, request.group_size):
+                    free = remaining_seats(slot, held)
+                    if not self.availability.can_fit(slot, request.group_size) or (free is not None and free < request.group_size):
                         if slot.status in {"full", "unavailable", "cancelled"} or slot.available_reported == 0:
                             rejection_counts["unavailable_slots"] += 1
                         else:
@@ -403,11 +410,12 @@ class PlannerService:
                     "from_experience_id": chosen[-1]["experience"].id if chosen else None,
                     "to_experience_id": experience.id,
                     "from_label": None if chosen else (request.origin_label or "Điểm xuất phát"),
-                    "distance_m": next_item["leg"].distance_m,
-                    "duration_min": next_item["leg"].duration_min,
-                    **self.routing.eta_metadata(next_item["leg"]),
+                    **self.routing.planner_leg(
+                        next_item["leg"], request.transport_mode, cursor, previous_poi,
+                        (experience.poi.latitude, experience.poi.longitude),
+                    ),
                 })
-                reason_codes.add("MOCK_ROUTING" if next_item["leg"].provider == "mock" else "GOONG_ROUTING")
+                reason_codes.add(routing_reason(next_item["leg"].provider))
             chosen.append({**next_item, "arrival": slot_start})
             chosen_experience_ids.add(experience.id)
             chosen_poi_ids.add(experience.poi_id)
@@ -451,8 +459,10 @@ class PlannerService:
                 if slot.experience_id == experience.id
                 and requested_local_date <= as_aware(slot.start_at).astimezone(LOCAL_TIMEZONE).date() <= requested_local_end_date
             ]
+            day_holds = held_seats_by_slot(self.db, (slot.id for slot in all_catalog_slots))
             has_bookable_slot = any(
                 self.availability.can_fit(slot, request.group_size)
+                and ((free := remaining_seats(slot, day_holds)) is None or free >= request.group_size)
                 and (
                     experience.verification_status != "verified"
                     or self.repository.is_fresh_slot(slot)
@@ -460,11 +470,11 @@ class PlannerService:
                 for experience, slot in slots_on_requested_date
             )
             date_slots_unavailable = sum(
-                slot.status in {"full", "unavailable", "cancelled"} or slot.available_reported == 0
+                slot.status in {"full", "unavailable", "cancelled"} or remaining_seats(slot, day_holds) == 0
                 for _, slot in slots_on_requested_date
             )
             date_slots_insufficient_capacity = sum(
-                slot.available_reported is not None and 0 < slot.available_reported < request.group_size
+                (free := remaining_seats(slot, day_holds)) is not None and 0 < free < request.group_size
                 for _, slot in slots_on_requested_date
             )
             date_slots_stale = sum(
@@ -568,11 +578,12 @@ class PlannerService:
                     "from_experience_id": final["experience"].id,
                     "to_experience_id": None,
                     "to_label": request.destination_label or "Điểm về",
-                    "distance_m": route.distance_m,
-                    "duration_min": route.duration_min,
-                    **self.routing.eta_metadata(route),
+                    **self.routing.planner_leg(
+                        route, request.transport_mode, as_aware(final["slot"].end_at), previous_poi,
+                        (request.destination_latitude, request.destination_longitude),
+                    ),
                 })
-                reason_codes.add("MOCK_ROUTING" if route.provider == "mock" else "GOONG_ROUTING")
+                reason_codes.add(routing_reason(route.provider))
 
         requested_intents = {tag for tag, weight in request.intent_weights.items() if weight > 0}
         if weather_forecast is not None:
@@ -602,7 +613,7 @@ class PlannerService:
             id=str(uuid4()), user_id=user_id, group_size=request.group_size, budget_vnd=request.budget_vnd,
             start_at=start_at, end_at=end_at, status=status,
             data_version=sync_state["catalog_version"],
-            planned_date=start_at.date(), start_time=start_at, return_deadline=end_at,
+            planned_date=start_at.astimezone(LOCAL_TIMEZONE).date(), start_time=start_at, return_deadline=end_at,
             travel_mode=request.transport_mode, target_intents=request.intent_weights, current_version=1,
             origin_latitude=request.origin_latitude, origin_longitude=request.origin_longitude,
             destination_latitude=request.destination_latitude, destination_longitude=request.destination_longitude,
@@ -652,9 +663,11 @@ class PlannerService:
                 "ranking_score": stop_data["ranking_score"],
                 "ranking_reasons": stop_data["ranking_reasons"],
             })
+        # Keep conservative minutes for scheduling, but persist the original ETA in seconds.
+        travel_seconds = sum(leg["duration_sec"] for leg in routes)
         version_record = ItineraryVersion(
             itinerary_id=itinerary.id, version_number=1, stops_snapshot=version_snapshot,
-            total_cost_vnd=total_cost, total_travel_time_s=total_travel * 60,
+            total_cost_vnd=total_cost, total_travel_time_s=travel_seconds,
             preserved_intents_ratio=(len(preserved) / sum(weight > 0 for weight in request.intent_weights.values())) if any(weight > 0 for weight in request.intent_weights.values()) else 1.0,
         )
         explanation = self.explainer.explain(sorted(reason_codes), preserved, lost)
@@ -670,7 +683,7 @@ class PlannerService:
         decision_record = DecisionLog(
             itinerary_id=itinerary.id, base_version=0, new_version=1,
             preserved_intents=preserved, lost_intents=lost,
-            comparative_metrics={"estimated_cost_vnd": total_cost, "total_travel_time_s": total_travel * 60},
+            comparative_metrics={"estimated_cost_vnd": total_cost, "total_travel_time_s": travel_seconds},
             explanation_vi="Lịch trình được tạo theo ngân sách, thời gian và mục đích chuyến đi đã chọn.",
             reason_codes=sorted(reason_codes), rejected_candidates=[], model_version=ranking_model_version,
         )
@@ -786,7 +799,8 @@ class PlannerService:
         routes = []
         travel = 0
         mode = itinerary.constraints.get("transport_mode", "driving")
-        saved_routes = itinerary.constraints.get("route_snapshot")
+        # The planner records the initial route only. Edits can change stops and departure times.
+        saved_routes = itinerary.constraints.get("route_snapshot") if itinerary.current_version == 1 else None
         if isinstance(saved_routes, list):
             routes = saved_routes
             travel = sum(int(route.get("duration_min", 0)) for route in routes)
@@ -797,8 +811,11 @@ class PlannerService:
             travel += route.duration_min
             routes.append({"from_experience_id": None, "to_experience_id": first["experience_id"],
                            "from_label": itinerary.constraints.get("origin_label") or "Điểm xuất phát",
-                           "distance_m": route.distance_m, "duration_min": route.duration_min,
-                           **self.routing.eta_metadata(route)})
+                           **self.routing.planner_leg(
+                               route, mode, as_aware(itinerary.start_at),
+                               (itinerary.origin_latitude, itinerary.origin_longitude),
+                               (first["poi"]["latitude"], first["poi"]["longitude"]),
+                           )})
         if not isinstance(saved_routes, list):
             for previous, current in zip(stops, stops[1:]):
                 route = self.routing.get_route(
@@ -807,7 +824,12 @@ class PlannerService:
                     mode,
                 )
                 travel += route.duration_min
-                routes.append({"from_experience_id": previous["experience_id"], "to_experience_id": current["experience_id"], "distance_m": route.distance_m, "duration_min": route.duration_min, **self.routing.eta_metadata(route)})
+                routes.append({"from_experience_id": previous["experience_id"], "to_experience_id": current["experience_id"],
+                               **self.routing.planner_leg(
+                                   route, mode, previous["end_at"],
+                                   (previous["poi"]["latitude"], previous["poi"]["longitude"]),
+                                   (current["poi"]["latitude"], current["poi"]["longitude"]),
+                               )})
         if not isinstance(saved_routes, list) and stops and itinerary.destination_latitude is not None and itinerary.destination_longitude is not None:
             last = stops[-1]
             route = self.routing.get_route((last["poi"]["latitude"], last["poi"]["longitude"]),
@@ -815,14 +837,13 @@ class PlannerService:
             travel += route.duration_min
             routes.append({"from_experience_id": last["experience_id"], "to_experience_id": None,
                            "to_label": itinerary.constraints.get("destination_label") or "Điểm về",
-                           "distance_m": route.distance_m, "duration_min": route.duration_min,
-                           **self.routing.eta_metadata(route)})
+                           **self.routing.planner_leg(
+                               route, mode, last["end_at"], (last["poi"]["latitude"], last["poi"]["longitude"]),
+                               (itinerary.destination_latitude, itinerary.destination_longitude),
+                           )})
         current_modes = {stop["data_status"] for stop in stops}
         reasons = ["SLOT_AVAILABLE"]
-        if any(route["provider"] == "mock" for route in routes):
-            reasons.append("MOCK_ROUTING")
-        if any(route["provider"] != "mock" for route in routes):
-            reasons.append("GOONG_ROUTING")
+        reasons.extend(sorted({routing_reason(route["provider"]) for route in routes}))
         if "verified" in current_modes:
             reasons.append("VERIFIED_DATA")
         if "simulated" in current_modes:

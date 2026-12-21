@@ -123,6 +123,7 @@ export type AdminUser = {
   display_name: string
   role: Role
   provider_id: string | null
+  operator_org_id: string | null
   provider_name: string | null
   phone: string | null
   is_active: boolean

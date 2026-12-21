@@ -74,6 +74,7 @@ class SlotRead(ORMModel):
     end_at: datetime
     capacity_total: int | None
     available_reported: int | None
+    available_remaining: int | None = None
     status: str
     version: int
     confirmed_at: datetime | None = None

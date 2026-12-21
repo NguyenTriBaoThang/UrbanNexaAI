@@ -1,30 +1,30 @@
 # Báo cáo Benchmark & Thực nghiệm Ablation M1 (H3 – Địa giới)
 
-> **Sinh lúc:** `2026-12-20T08:33:49.904275+00:00`  
+> **Sinh lúc:** `2026-12-21T01:44:12.257344+00:00`  
 > **Môi trường:** `sqlite_in_memory + shapely + h3` · Boundary `2025.07`
 
 ## 1. Benchmark 4 Chiến lược Truy vấn theo Quy mô Dữ liệu (`M1-61`)
 
 | Quy mô (POIs) | Chiến lược | p50 (ms) | p95 (ms) | Throughput (qps) | Peak RAM (KB) | Recall | Precision |
 |---:|---|---:|---:|---:|---:|---:|---:|
-| 100 | `spatial_reference` | 5.568 | 7.297 | 168.13 | 385.74 | 1.0 | 1.0 |
-| 100 | `admin_label_only` | 0.549 | 1.121 | 1549.59 | 39.66 | 1.0 | 1.0 |
-| 100 | `h3_r9_no_refine` | 0.779 | 1.674 | 1069.66 | 75.25 | 1.0 | 0.6458 |
-| 100 | `hybrid_two_tier` | 22.565 | 25.404 | 43.31 | 1152.42 | 1.0 | 1.0 |
-| 400 | `spatial_reference` | 24.565 | 26.831 | 41.11 | 1381.99 | 1.0 | 1.0 |
-| 400 | `admin_label_only` | 0.873 | 0.953 | 1097.63 | 64.81 | 1.0 | 1.0 |
-| 400 | `h3_r9_no_refine` | 1.206 | 1.568 | 791.01 | 110.17 | 1.0 | 0.6782 |
-| 400 | `hybrid_two_tier` | 63.892 | 84.523 | 14.36 | 3137.34 | 1.0 | 1.0 |
-| 1000 | `spatial_reference` | 58.987 | 76.66 | 15.64 | 3481.65 | 1.0 | 1.0 |
-| 1000 | `admin_label_only` | 1.458 | 1.861 | 652.33 | 101.93 | 0.99 | 1.0 |
-| 1000 | `h3_r9_no_refine` | 2.019 | 3.116 | 450.15 | 190.89 | 1.0 | 0.6424 |
-| 1000 | `hybrid_two_tier` | 166.939 | 202.041 | 5.82 | 7992.66 | 1.0 | 1.0 |
+| 100 | `spatial_reference` | 6.22 | 7.836 | 152.72 | 499.36 | 1.0 | 1.0 |
+| 100 | `admin_label_only` | 0.453 | 0.651 | 1855.91 | 40.25 | 1.0 | 1.0 |
+| 100 | `h3_r9_no_refine` | 0.683 | 0.746 | 1364.67 | 76.04 | 1.0 | 0.6458 |
+| 100 | `hybrid_two_tier` | 17.922 | 19.118 | 52.76 | 1219.65 | 1.0 | 1.0 |
+| 400 | `spatial_reference` | 21.502 | 22.249 | 46.61 | 1812.53 | 1.0 | 1.0 |
+| 400 | `admin_label_only` | 0.638 | 0.767 | 1365.46 | 63.86 | 1.0 | 1.0 |
+| 400 | `h3_r9_no_refine` | 1.085 | 1.395 | 892.62 | 108.35 | 1.0 | 0.6782 |
+| 400 | `hybrid_two_tier` | 53.511 | 60.425 | 17.54 | 3590.25 | 1.0 | 1.0 |
+| 1000 | `spatial_reference` | 55.75 | 56.78 | 17.9 | 4458.89 | 1.0 | 1.0 |
+| 1000 | `admin_label_only` | 1.128 | 1.302 | 865.03 | 98.24 | 0.99 | 1.0 |
+| 1000 | `h3_r9_no_refine` | 1.545 | 1.85 | 614.76 | 187.66 | 1.0 | 0.6424 |
+| 1000 | `hybrid_two_tier` | 132.917 | 176.663 | 7.17 | 8724.17 | 1.0 | 1.0 |
 
 ## 2. Kết quả Thực nghiệm Ablation (`M1-62`)
 
 - **Bỏ lọc tinh ô biên (`h3_r9_no_refine`):** Precision tụt xuống `0.6424` (sinh `167` điểm dương tính giả xuyên ranh) so với `hybrid_two_tier` (`1.0`).
 - **Đa cấp H3 bán kính 1.5 km:** `R8` chỉ duyệt `37` ô so với `169` ô ở `R9` (giảm `4.57x` số ô truy vấn).
-- **Chống trùng H3 Blocking vs O(N²):** Với `1006` POIs, quét toàn cục cần `505515` cặp; H3 blocking chỉ giữ `31029` cặp ứng viên trong `12378.93 ms`. Calibration F1=`1.0`, Held-out Test F1=`1.0`.
+- **Chống trùng H3 Blocking vs O(N²):** Với `1006` POIs, quét toàn cục cần `505515` cặp; H3 blocking chỉ giữ `31029` cặp ứng viên trong `9046.43 ms`. Calibration F1=`1.0`, Held-out Test F1=`1.0`.
 
 ## 3. Giới hạn & Kết luận Dựa trên Số đo
 

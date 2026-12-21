@@ -10,12 +10,12 @@ from app.api.dependencies import get_db
 from app.api.guards import require_user
 from app.api.permissions import P
 from app.models.admin_geo_entities import (
-    AdministrativeBoundary,
-    AdministrativeUnit,
-    AdminH3Lookup,
     BoundaryManifest,
     BoundaryValidationIssue,
     IndexRebuildJob,
+    M1AdministrativeBoundary,
+    M1AdministrativeUnit,
+    M1AdminH3Lookup,
     POIAdminSnapshot,
 )
 from app.models.entities import POI, User
@@ -118,20 +118,20 @@ def list_units(
     parent_id: str | None = Query(default=None, max_length=36),
     q: str | None = Query(default=None, max_length=120),
 ):
-    query = select(AdministrativeUnit)
+    query = select(M1AdministrativeUnit)
     if version:
-        query = query.where(AdministrativeUnit.version == version)
+        query = query.where(M1AdministrativeUnit.version == version)
     if level:
-        query = query.where(AdministrativeUnit.level == level)
+        query = query.where(M1AdministrativeUnit.level == level)
     if parent_id:
-        query = query.where(AdministrativeUnit.parent_id == parent_id)
+        query = query.where(M1AdministrativeUnit.parent_id == parent_id)
     if q and q.strip():
         needle = f"%{normalize_admin_name(q)}%"
         raw_needle = f"%{q.strip()}%"
         query = query.where(
-            AdministrativeUnit.normalized_name.ilike(needle) | AdministrativeUnit.code.ilike(raw_needle)
+            M1AdministrativeUnit.normalized_name.ilike(needle) | M1AdministrativeUnit.code.ilike(raw_needle)
         )
-    rows = db.scalars(query.order_by(AdministrativeUnit.version.desc(), AdministrativeUnit.code)).all()
+    rows = db.scalars(query.order_by(M1AdministrativeUnit.version.desc(), M1AdministrativeUnit.code)).all()
     return [
         {
             "id": row.id,
@@ -301,13 +301,13 @@ def list_boundary_polygons(
     db: Session = Depends(get_db),
 ):
     query = (
-        select(AdministrativeBoundary, AdministrativeUnit)
-        .join(AdministrativeUnit, AdministrativeUnit.id == AdministrativeBoundary.unit_id)
-        .where(AdministrativeBoundary.version == version)
+        select(M1AdministrativeBoundary, M1AdministrativeUnit)
+        .join(M1AdministrativeUnit, M1AdministrativeUnit.id == M1AdministrativeBoundary.unit_id)
+        .where(M1AdministrativeBoundary.version == version)
     )
     if not include_invalid:
-        query = query.where(AdministrativeBoundary.is_valid_geom.is_(True))
-    rows = db.execute(query.order_by(AdministrativeUnit.code)).all()
+        query = query.where(M1AdministrativeBoundary.is_valid_geom.is_(True))
+    rows = db.execute(query.order_by(M1AdministrativeUnit.code)).all()
     return [
         {
             "id": bnd.id,
@@ -490,19 +490,19 @@ def list_h3_lookup(
     db: Session = Depends(get_db),
 ):
     query = (
-        select(AdminH3Lookup, AdministrativeUnit.code, AdministrativeUnit.name)
-        .join(AdministrativeUnit, AdministrativeUnit.id == AdminH3Lookup.unit_id)
-        .where(AdminH3Lookup.boundary_version == version)
+        select(M1AdminH3Lookup, M1AdministrativeUnit.code, M1AdministrativeUnit.name)
+        .join(M1AdministrativeUnit, M1AdministrativeUnit.id == M1AdminH3Lookup.unit_id)
+        .where(M1AdminH3Lookup.boundary_version == version)
     )
     if res is not None:
-        query = query.where(AdminH3Lookup.res == res)
+        query = query.where(M1AdminH3Lookup.res == res)
     if cell:
-        query = query.where(AdminH3Lookup.cell == cell.strip().lower())
+        query = query.where(M1AdminH3Lookup.cell == cell.strip().lower())
     if unit_id:
-        query = query.where(AdminH3Lookup.unit_id == unit_id)
+        query = query.where(M1AdminH3Lookup.unit_id == unit_id)
     if intersection_type:
-        query = query.where(AdminH3Lookup.intersection_type == intersection_type)
-    rows = db.execute(query.order_by(AdminH3Lookup.res, AdminH3Lookup.cell, AdministrativeUnit.code).offset(offset).limit(limit)).all()
+        query = query.where(M1AdminH3Lookup.intersection_type == intersection_type)
+    rows = db.execute(query.order_by(M1AdminH3Lookup.res, M1AdminH3Lookup.cell, M1AdministrativeUnit.code).offset(offset).limit(limit)).all()
     return [
         {
             "cell": item.cell,

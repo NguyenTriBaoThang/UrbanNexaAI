@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
-import { Activity, BarChart3, Bot, Building2, ClipboardList, CloudRain, FileText, History, KeyRound, Layers, LayoutDashboard, Map, MapPinned, MessageSquare, PlugZap, Settings2, UserCog, Users } from 'lucide-react'
+import { Activity, BarChart3, Bot, Building2, ClipboardList, CloudRain, FileText, Hexagon, History, KeyRound, Layers, LayoutDashboard, Map, MapPinned, MessageSquare, PlugZap, Settings2, UserCog, Users } from 'lucide-react'
 import { FileInput } from 'lucide-react'
 import { BrandLogo } from '../../components/Brand'
 import { MfaCard } from '../../components/MfaCard'
@@ -55,7 +55,8 @@ export function AdminLayout() {
           { title: 'Nội dung', items: [
             { to: '/admin/meshy', label: 'Tạo mô hình 3D · Meshy', icon: Bot, perm: 'admin:models_3d' },
             { to: '/admin/places', label: 'Địa điểm & Danh thắng', icon: MapPinned, perm: 'admin:places' },
-            { to: '/admin/boundaries', label: 'Địa giới & Overlay H3', icon: Map, perm: 'admin:places' },
+            { to: '/admin/geo-catalog', label: 'Bản đồ H3 & Địa giới', icon: Hexagon, perm: 'admin:places' },
+            { to: '/admin/boundaries', label: 'Địa giới & Overlay H3 (M1)', icon: Map, perm: 'admin:places' },
             { to: '/admin/map-tasks', label: 'Gói việc & Staging MapOps', icon: ClipboardList, perm: ['admin:places', 'admin:place_import'] },
             { to: '/admin/quality-kpi', label: 'Chất lượng, Độ phủ & KPI', icon: BarChart3, perm: 'admin:places' },
             { to: '/admin/landmark-stories', label: 'Câu chuyện địa danh 3D', icon: History, perm: 'admin:content' },
@@ -69,7 +70,7 @@ export function AdminLayout() {
             { to: '/admin/site-settings', label: 'Cài đặt website', icon: Settings2, perm: 'admin:system' },
             { to: '/admin/ai-tools', label: 'Công cụ AI', icon: Bot, perm: 'admin:ai_tools' },
             { to: '/admin/flood-risk', label: 'Rủi ro ngập', icon: CloudRain },
-            { to: '/admin/module-hub', label: 'M1–M5 GeoAI Hub', icon: Layers },
+            { to: '/admin/module-hub', label: 'Trung tâm Tính năng GeoAI', icon: Layers },
             { to: '/admin/audit', label: 'Nhật ký hệ thống', icon: History, perm: 'admin:audit' },
             { to: '/admin/account', label: 'Tài khoản', icon: UserCog },
           ] },
