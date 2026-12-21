@@ -29,7 +29,8 @@ def test_m032_release_acceptance_50_feasible_10_infeasible_and_drills(tmp_path):
     artifact_out = tmp_path / "m032_artifact.json"
     report = runner.run_release_acceptance(artifact_path=artifact_out)
 
-    assert report["alembic_head"] == "0033_m3_chat_state"
+    registry = json.loads((REPO_ROOT / "docs/contracts/module_contracts.json").read_text(encoding="utf-8"))
+    assert report["alembic_head"] == registry["schema_head_revision"]
     assert report["e2e_workload"] == {
         "feasible_total": 50,
         "feasible_passed": 50,

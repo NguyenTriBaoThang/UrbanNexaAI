@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { authApi } from '../lib/api'
 import type { AuthUser } from '../lib/types'
 
@@ -49,7 +49,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void refresh()
   }, [refresh])
 
-  useEffect(() => { void refresh() }, [refresh])
+  // StrictMode replays mount effects. Only the initial session check is shared.
+  const initialCheck = useRef<Promise<void> | null>(null)
+  useEffect(() => { initialCheck.current ??= refresh() }, [refresh])
 
   const permissionsPending = !!user && !Array.isArray(user.permissions)
   const can = useCallback((permission: string) => !user || !Array.isArray(user.permissions) || user.permissions.includes(permission), [user])

@@ -3,7 +3,7 @@ from sqlalchemy import event
 from sqlalchemy.orm import sessionmaker
 
 from app.core.config import settings
-from app.models.entities import POI, Experience
+from app.models.entities import POI, Experience, ExperienceSlot
 from scripts.seed_db import seed
 from tests.conftest import add_slot
 
@@ -18,6 +18,27 @@ def test_experiences_returns_seed_shape(client, db_session, sample_experience):
     assert body[0]["poi"]["verification_status"] == "simulated"
     assert body[0]["slots"][0]["available_reported"] == 4
     assert body[0]["slots"][0]["start_at"].endswith("Z") or "+00:00" in body[0]["slots"][0]["start_at"]
+
+
+def test_catalogue_does_not_load_expired_slots_or_hide_the_card(client, db_session, sample_experience):
+    experience_id = sample_experience.id
+    add_slot(db_session, sample_experience, start="2020-01-01T02:00:00+00:00")
+    db_session.expunge_all()
+    loaded_slots = []
+
+    def record_slot(_session, instance):
+        if isinstance(instance, ExperienceSlot):
+            loaded_slots.append(instance.id)
+
+    event.listen(db_session, "loaded_as_persistent", record_slot)
+    try:
+        response = client.get("/api/experiences")
+    finally:
+        event.remove(db_session, "loaded_as_persistent", record_slot)
+
+    assert response.status_code == 200
+    assert [(item["id"], item["slots"]) for item in response.json()] == [(experience_id, [])]
+    assert not loaded_slots
 
 
 def test_seed_populates_simulated_experiences(client, db_session):

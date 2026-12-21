@@ -159,7 +159,17 @@ def test_upgrade_empty_sqlite_to_current_schema(tmp_path: Path):
     with sqlite3.connect(db_file) as db:
         assert db.execute("SELECT version_num FROM alembic_version").fetchone() == (script.get_current_head(),)
         tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-        assert {"users", "pois", "bookings", "operator_orgs", "itinerary_stops"} <= tables
+        assert {
+            "users",
+            "pois",
+            "bookings",
+            "operator_orgs",
+            "itinerary_stops",
+            "chat_conversations",
+            "chat_user_preferences",
+            "landmark_assets",
+            "landmark_transform_versions",
+        } <= tables
 
 
 def test_alembic_single_head_and_migration_on_db_copy(tmp_path: Path):
@@ -167,7 +177,7 @@ def test_alembic_single_head_and_migration_on_db_copy(tmp_path: Path):
     cfg.set_main_option("script_location", str(API_ROOT / "migrations"))
     script = ScriptDirectory.from_config(cfg)
     heads = script.get_heads()
-    assert heads == ["0033_m3_chat_state"]
+    assert heads == ["0034_merge_twin_chat"]
 
     sqlite_seed = API_ROOT / "local_explorer.sqlite3"
     if not sqlite_seed.exists():
@@ -200,7 +210,7 @@ def test_alembic_single_head_and_migration_on_db_copy(tmp_path: Path):
         check=False,
     )
     assert current.returncode == 0, current.stderr
-    assert "0033_m3_chat_state" in current.stdout
+    assert heads[0] in current.stdout
 
     # Verify backup & restore round-trip on the migrated database copy
     backup_file = tmp_path / "urbannexa-copy.sqlite3.bak"
@@ -229,6 +239,8 @@ def test_alembic_single_head_and_migration_on_db_copy(tmp_path: Path):
         "mapops_tasks",
         "landmark_assets",
         "landmark_transform_versions",
+        "chat_conversations",
+        "chat_user_preferences",
         "operator_orgs",
         "quotes",
         "users",
@@ -237,7 +249,7 @@ def test_alembic_single_head_and_migration_on_db_copy(tmp_path: Path):
     assert "operator_org_id" in user_cols
     assert {"stable_key", "h3_r9", "data_version", "admin_unit_id", "ward_code"}.issubset(poi_cols)
     assert {"stop_type", "entrance_id"}.issubset(stop_cols)
-    assert alembic_ver == ("0033_m3_chat_state",)
+    assert alembic_ver == (heads[0],)
 
 
 def test_postgres_backup_and_restore_scripts_contract():

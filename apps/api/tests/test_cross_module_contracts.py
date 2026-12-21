@@ -36,7 +36,7 @@ def test_m1_m5_registry_owners_apis_and_breaking_governance():
     pr_template = PR_TEMPLATE_PATH.read_text(encoding="utf-8")
 
     assert registry["contract_version"] == "1.0.0-m0"
-    assert registry["schema_head_revision"] == "0033_m3_chat_state"
+    assert registry["schema_head_revision"] == "0034_merge_twin_chat"
 
     policy = registry["breaking_change_policy"]
     assert policy["require_adr"] is True

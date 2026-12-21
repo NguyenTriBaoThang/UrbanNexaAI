@@ -1231,3 +1231,6 @@ class MeshyJob(Base):
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
     published: Mapped[bool] = mapped_column(Boolean, default=False)
     previewed_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
+
+from app.models.digital_twin_entities import LandmarkAsset, LandmarkTransformVersion  # noqa: E402, F401

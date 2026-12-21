@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, Navigate, Outlet, useLocation } from 'react-router-dom'
 import { AUTH_EXPIRED_EVENT, getCurrentUser } from './api/client'
 import type { AuthUser } from './types'
@@ -15,7 +15,7 @@ const AuthContext = createContext<AuthContextValue | null>(null)
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null)
   const [loading, setLoading] = useState(true)
-  const refresh = async () => {
+  const refresh = useCallback(async () => {
     try {
       setUser(await getCurrentUser())
     } catch {
@@ -23,15 +23,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } finally {
       setLoading(false)
     }
-  }
-  useEffect(() => { void refresh() }, [])
+  }, [])
+  // StrictMode replays mount effects. Only the initial session check is shared.
+  const initialCheck = useRef<Promise<void> | null>(null)
+  useEffect(() => { initialCheck.current ??= refresh() }, [refresh])
   // The server ended the session (sign-out elsewhere, revoked device, password reset): drop the stale user so guards redirect.
   useEffect(() => {
     const expired = () => setUser(null)
     window.addEventListener(AUTH_EXPIRED_EVENT, expired)
     return () => window.removeEventListener(AUTH_EXPIRED_EVENT, expired)
   }, [])
-  const value = useMemo(() => ({ user, loading, refresh, setUser }), [user, loading])
+  const value = useMemo(() => ({ user, loading, refresh, setUser }), [user, loading, refresh])
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
 

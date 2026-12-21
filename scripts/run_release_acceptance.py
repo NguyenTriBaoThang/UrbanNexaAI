@@ -430,7 +430,8 @@ def run_release_acceptance(artifact_path: Path | None = DEFAULT_ARTIFACT_PATH) -
             alembic_cfg = Config(str(API_DIR / "alembic.ini"))
             alembic_cfg.set_main_option("script_location", str(API_DIR / "migrations"))
             heads = ScriptDirectory.from_config(alembic_cfg).get_heads()
-            assert heads == ["0033_m3_chat_state"], f"Unexpected Alembic heads: {heads}"
+            registry = json.loads((REPO_ROOT / "docs/contracts/module_contracts.json").read_text(encoding="utf-8"))
+            assert heads == [registry["schema_head_revision"]], f"Unexpected Alembic heads: {heads}"
 
             demo = _load_script("scripts/run_milestone_demo.py")
             mock_demo = demo.run_mock_demo()

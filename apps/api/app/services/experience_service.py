@@ -4,7 +4,19 @@ from math import asin, cos, radians, sin, sqrt
 from app.core.enums import SlotStatus
 from app.repositories.experience_repository import ExperienceRepository
 from app.repositories.catalog_capacity import held_seats_by_slot, remaining_seats
-from app.schemas.common import ExperienceRead, POIRead, SlotRead
+from app.schemas.common import ExperienceRead, ORMModel, POIRead, SlotRead
+
+
+def _catalogue_read[Model: ORMModel](schema: type[Model], row: object, **computed: object) -> Model:
+    """Validate the final public fields once, without reading replaced ORM relationships."""
+    missing = object()
+    for name in schema.model_fields:
+        if name in computed:
+            continue
+        value = getattr(row, name, missing)
+        if value is not missing:
+            computed[name] = value
+    return schema.model_validate(computed)
 
 
 def _upcoming(slots):
@@ -40,14 +52,16 @@ class ExperienceService:
             start_at = start_at.astimezone(timezone.utc)
         if end_at:
             end_at = end_at.astimezone(timezone.utc)
+        # The catalogue only offers upcoming slots. Filter before loading their
+        # evidence, while keeping cards with no slots for an unfiltered visit.
+        now = datetime.now(timezone.utc)
         items = self.repository.list_experiences(
             intent=intent,
             max_price=max_price,
             district=district,
-            slot_start_at=start_at,
+            slot_start_at=max(now, start_at) if start_at else now,
             slot_end_at=end_at,
         )
-        now = datetime.now(timezone.utc)
         held = held_seats_by_slot(self.repository.db, (
             slot.id for item in items for slot in item.slots
             if slot.start_at.replace(tzinfo=slot.start_at.tzinfo or timezone.utc) > now
@@ -120,27 +134,31 @@ class ExperienceService:
         return experience
 
     def serialize(self, item, slots, is_real: bool, held: dict[str, int] | None = None) -> ExperienceRead:
-        poi = POIRead.model_validate(item.poi)
-        poi = POIRead.model_validate({
-            **poi.model_dump(),
-            "data_mode": "real" if is_real else "simulated",
-            "source_evidence": self.repository.source_evidence("poi", item.poi.id, item.poi.data_revision) if is_real else [],
-        })
-        experience = ExperienceRead.model_validate({
-            **ExperienceRead.model_validate(item).model_dump(),
-            "poi": poi.model_dump(),
-            "provider_name": item.provider.name if item.provider else None,
-            "provider_slug": item.provider.slug if item.provider else None,
-            "data_mode": "real" if is_real else "simulated",
-            "source_evidence": self.repository.source_evidence("experience", item.id, item.data_revision) if is_real else [],
-        })
-        slot_reads = []
-        for slot in slots:
-            slot_read = SlotRead.model_validate(slot)
-            slot_reads.append(SlotRead.model_validate({
-                **slot_read.model_dump(),
-                "available_remaining": remaining_seats(slot, held or {}),
-                "data_mode": "real" if is_real else "simulated",
-                "source_evidence": self.repository.source_evidence("slot", slot.id, slot.version) if is_real else [],
-            }))
-        return experience.model_copy(update={"slots": slot_reads})
+        mode = "real" if is_real else "simulated"
+        held = held or {}
+        poi = _catalogue_read(
+            POIRead,
+            item.poi,
+            data_mode=mode,
+            source_evidence=self.repository.source_evidence("poi", item.poi.id, item.poi.data_revision) if is_real else [],
+        )
+        slot_reads = [
+            _catalogue_read(
+                SlotRead,
+                slot,
+                data_mode=mode,
+                available_remaining=remaining_seats(slot, held),
+                source_evidence=self.repository.source_evidence("slot", slot.id, slot.version) if is_real else [],
+            )
+            for slot in slots
+        ]
+        return _catalogue_read(
+            ExperienceRead,
+            item,
+            poi=poi,
+            slots=slot_reads,
+            data_mode=mode,
+            provider_name=item.provider.name if item.provider else None,
+            provider_slug=item.provider.slug if item.provider else None,
+            source_evidence=self.repository.source_evidence("experience", item.id, item.data_revision) if is_real else [],
+        )
