@@ -149,4 +149,6 @@ export interface SharedSelectionState {
   selectedPlanId: string | null
   planVersion: number | null
   selectedLegId: string | null
+  cursorTime?: string | null
+  mapMode?: '2d' | '3d'
 }

@@ -1,6 +1,6 @@
 {
   "contract_version": "1.0.0-m0",
-  "schema_head_revision": "0032_geo_catalog_boundaries",
+  "schema_head_revision": "0033_digital_twin_assets",
   "fixtures_file": "docs/contracts/fixtures/m0_contracts.json",
   "breaking_change_policy": {
     "require_adr": true,

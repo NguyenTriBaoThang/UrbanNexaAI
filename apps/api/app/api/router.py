@@ -9,6 +9,7 @@ from fastapi import APIRouter, FastAPI
 from app.api.routes import (
     admin,
     admin_bot,
+    admin_digital_twin,
     admin_geo_catalog,
     ai,
     analytics,
@@ -25,6 +26,7 @@ from app.api.routes import (
     mfa,
     ml,
     models_3d,
+    models_3d_scene,
     operator,
     operator_quotes,
     operator_rate_cards,
@@ -84,6 +86,8 @@ MODULE_ROUTERS: tuple[RouterMount, ...] = (
     RouterMount("M4", landmark_stories.router),
     RouterMount("M4", meshy.router),
     RouterMount("M4", models_3d.router, prefix="/api"),
+    RouterMount("M4", models_3d_scene.router),
+    RouterMount("M4", admin_digital_twin.router),
     # M5 Planner, Bookings, Provider & B2B Quotes
     RouterMount("M5", planner.router),
     RouterMount("M5", trips.router),

@@ -23,6 +23,7 @@ import { AdminOperationsPage } from './pages/admin/AdminOperationsPage'
 import { AdminAiToolsPage } from './pages/admin/AdminAiToolsPage'
 import { AdminFloodRiskPage } from './pages/admin/AdminFloodRiskPage'
 import { AdminGeoCatalogPage } from './pages/admin/AdminGeoCatalogPage'
+import { AdminDigitalTwinPage } from './pages/admin/AdminDigitalTwinPage'
 import { AccountPage } from './pages/AccountPage'
 import { AuditLogPage } from './pages/AuditLogPage'
 import { adminApi, partnerApi } from './lib/api'
@@ -145,7 +146,10 @@ export function App() {
               </Route>
               <Route element={<RequireRole role="admin" />}>
                 <Route path="/admin" element={<AdminLayout />}>
-                  <Route element={<RequirePermission permission="admin:models_3d" />}><Route path="meshy" element={<AdminMeshyPage />} /></Route>
+                  <Route element={<RequirePermission permission="admin:models_3d" />}>
+                    <Route path="meshy" element={<AdminMeshyPage />} />
+                    <Route path="digital-twin" element={<AdminDigitalTwinPage />} />
+                  </Route>
                   <Route element={<RequirePermission permission="admin:dashboard" />}>
                     <Route index element={<AdminOverviewPage />} />
                   </Route>

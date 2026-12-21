@@ -13,6 +13,7 @@ export interface ModelCalibration {
   roll: number
   /** Real-world height of the building in metres (model is normalised to height 1). */
   scale: number
+  poi_id?: string | null
   description?: string
   updated_at?: string | null
 }

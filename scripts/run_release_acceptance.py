@@ -430,7 +430,7 @@ def run_release_acceptance(artifact_path: Path | None = DEFAULT_ARTIFACT_PATH) -
             alembic_cfg = Config(str(API_DIR / "alembic.ini"))
             alembic_cfg.set_main_option("script_location", str(API_DIR / "migrations"))
             heads = ScriptDirectory.from_config(alembic_cfg).get_heads()
-            assert heads == ["0032_geo_catalog_boundaries"], f"Unexpected Alembic heads: {heads}"
+            assert heads == ["0033_digital_twin_assets"], f"Unexpected Alembic heads: {heads}"
 
             demo = _load_script("scripts/run_milestone_demo.py")
             mock_demo = demo.run_mock_demo()
