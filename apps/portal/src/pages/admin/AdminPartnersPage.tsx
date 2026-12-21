@@ -111,7 +111,7 @@ export function AdminPartnersPage() {
           <EmptyState icon={Building2} title={status === 'pending' ? 'Không có hồ sơ chờ duyệt' : 'Không có đối tác'} />
         ) : (
           <>
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto" role="region" tabIndex={0} aria-label="Bảng đối tác">
               <table className="min-w-full text-sm">
                 <thead className="table-head">
                   <tr>

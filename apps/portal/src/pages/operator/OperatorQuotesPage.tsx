@@ -77,7 +77,7 @@ export function OperatorQuotesPage() {
       {tab === 'followup' ? <Card><FollowupList /></Card> : <Card>
         <div className="flex items-center gap-3 border-b border-slate-100 px-5 py-3">
           <span className="text-sm text-slate-500">Trạng thái</span>
-          <Select className="w-48" value={status} onChange={(e) => setStatus(e.target.value)}>
+          <Select aria-label="Trạng thái báo giá" className="w-48" value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="">Tất cả</option>
             {Object.entries(STATUS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </Select>

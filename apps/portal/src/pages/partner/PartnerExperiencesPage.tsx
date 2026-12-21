@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { CalendarPlus, Clock, Compass, EyeOff, MapPin, Pencil, Plus, Search, Users } from 'lucide-react'
 import {
-  Alert, Badge, Button, Card, EmptyState, Field, IconButton, Input, Modal, PageHeader, Select, Spinner, StatusBadge, Tabs, Textarea, Toggle, useToast,
+  Alert, Badge, Button, Card, EmptyState, Field, IconButton, Input, Modal, PageHeader, Pagination, Select, Spinner, StatusBadge, Tabs, Textarea, Toggle, useToast,
 } from '../../components/ui'
 import { errorMessage, partnerApi } from '../../lib/api'
 import { formatDateTime, formatMoney, INTENTS, isoToLocalInput, localInputToIso } from '../../lib/format'
@@ -14,7 +14,15 @@ import {
 
 type SlotFilter = 'upcoming' | 'past' | 'all'
 
+const EXPERIENCE_LIMIT = 6
+const SLOT_LIMIT = 8
+
+function pageStart(offset: number, total: number, limit: number) {
+  return Math.min(offset, Math.floor(Math.max(0, total - 1) / limit) * limit)
+}
+
 export function PartnerExperiencesPage() {
+  const [offset, setOffset] = useState(0)
   const { profile } = usePartner()
   const toast = useToast()
   const [experiences, setExperiences] = useState<Experience[] | null>(null)
@@ -50,6 +58,12 @@ export function PartnerExperiencesPage() {
   }
 
   if (!experiences) return <Spinner />
+  const start = pageStart(offset, visible.length, EXPERIENCE_LIMIT)
+  const pager = <Pagination offset={start} limit={EXPERIENCE_LIMIT} total={visible.length}
+    onChange={next => {
+      setOffset(next)
+      document.getElementById('experience-results')?.scrollIntoView({ block: 'start' })
+    }} />
 
   return (
     <>
@@ -62,7 +76,7 @@ export function PartnerExperiencesPage() {
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <div className="relative w-full max-w-xs">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Tìm trải nghiệm, địa điểm…" className="pl-9" />
+            <Input aria-label="Tìm trải nghiệm, địa điểm" value={query} onChange={(e) => { setQuery(e.target.value); setOffset(0) }} placeholder="Tìm trải nghiệm, địa điểm…" className="pl-9" />
           </div>
           <Tabs value={slotFilter} onChange={setSlotFilter} items={[{ value: 'upcoming', label: 'Sắp tới' }, { value: 'past', label: 'Đã qua' }, { value: 'all', label: 'Tất cả' }]} />
         </div>
@@ -75,11 +89,13 @@ export function PartnerExperiencesPage() {
             action={profile.can_publish && <Button icon={Plus} onClick={() => setEditing('new')}>Tạo trải nghiệm</Button>} />
         </Card>
       ) : (
-        <div className="space-y-5">
-          {visible.map((experience) => (
-            <ExperienceCard key={experience.id} experience={experience} filter={slotFilter} canPublish={profile.can_publish}
+        <div id="experience-results" className="space-y-5 scroll-mt-20">
+          {pager}
+          {visible.slice(start, start + EXPERIENCE_LIMIT).map((experience) => (
+            <ExperienceCard key={experience.id + ':' + slotFilter} experience={experience} filter={slotFilter} canPublish={profile.can_publish}
               onEdit={() => setEditing(experience)} onHide={() => setHiding(experience)} onAddSlot={() => setSlotFor(experience)} onEditSlot={setSlotEdit} />
           ))}
+          {pager}
           {visible.length === 0 && <p className="py-10 text-center text-sm text-slate-500">Không tìm thấy trải nghiệm phù hợp.</p>}
         </div>
       )}
@@ -107,10 +123,12 @@ export function PartnerExperiencesPage() {
 function ExperienceCard({ experience, filter, canPublish, onEdit, onHide, onAddSlot, onEditSlot }: {
   experience: Experience; filter: SlotFilter; canPublish: boolean; onEdit: () => void; onHide: () => void; onAddSlot: () => void; onEditSlot: (slot: Slot) => void
 }) {
+  const [offset, setOffset] = useState(0)
   const now = Date.now()
   const slots = experience.slots
     .filter((slot) => filter === 'all' || (filter === 'upcoming' ? new Date(slot.end_at).getTime() >= now : new Date(slot.end_at).getTime() < now))
     .sort((a, b) => (filter === 'past' ? b.start_at.localeCompare(a.start_at) : a.start_at.localeCompare(b.start_at)))
+  const start = pageStart(offset, slots.length, SLOT_LIMIT)
   const hidden = experience.verification_status === 'hidden'
 
   return (
@@ -137,7 +155,7 @@ function ExperienceCard({ experience, filter, canPublish, onEdit, onHide, onAddS
       {experience.verification_status === 'pending' && (
         <p className="mx-5 mb-4 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">Trải nghiệm đang chờ quản trị viên kiểm duyệt nội dung trước khi hiển thị công khai. Bạn vẫn có thể mở slot trước.</p>
       )}
-      <div className="overflow-x-auto border-t border-slate-100">
+      <div role="region" tabIndex={0} aria-label={"Khung giờ · " + experience.title} className="overflow-x-auto border-t border-slate-100">
         {slots.length === 0 ? (
           <p className="px-5 py-6 text-center text-sm text-slate-500">{filter === 'upcoming' ? 'Chưa có slot sắp tới.' : 'Không có slot.'}</p>
         ) : (
@@ -152,7 +170,7 @@ function ExperienceCard({ experience, filter, canPublish, onEdit, onHide, onAddS
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {slots.map((slot) => {
+              {slots.slice(start, start + SLOT_LIMIT).map((slot) => {
                 const ratio = slot.capacity_total ? Math.max(0, (slot.available_reported ?? 0) / slot.capacity_total) : 0
                 const stale = slot.expires_at && new Date(slot.expires_at).getTime() < now
                 return (
@@ -184,6 +202,7 @@ function ExperienceCard({ experience, filter, canPublish, onEdit, onHide, onAddS
           </table>
         )}
       </div>
+      <Pagination offset={start} limit={SLOT_LIMIT} total={slots.length} onChange={setOffset} />
     </Card>
   )
 }

@@ -66,11 +66,11 @@ export function AdminPlacesPage() {
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Tìm tên, địa chỉ…" className="pl-9" />
         </div>
-        <Select value={category} onChange={(e) => setCategory(e.target.value)} className="w-auto">
+        <Select aria-label="Lọc theo danh mục" value={category} onChange={(e) => setCategory(e.target.value)} className="w-auto">
           <option value="">Mọi loại</option>
           {Object.entries(PLACE_CATEGORIES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
         </Select>
-        <Select value={district} onChange={(e) => setDistrict(e.target.value)} className="w-auto">
+        <Select aria-label="Lọc theo quận" value={district} onChange={(e) => setDistrict(e.target.value)} className="w-auto">
           <option value="">Mọi quận/huyện</option>
           {DISTRICTS.map((item) => <option key={item}>{item}</option>)}
         </Select>
