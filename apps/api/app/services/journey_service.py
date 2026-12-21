@@ -9,6 +9,7 @@ from app.core.config import settings
 from app.core.pilot_area import PILOT_DISTRICT
 from app.models.entities import POI, Evidence
 from app.repositories.experience_repository import ExperienceRepository
+from app.services.catalog.version_sync_service import get_catalog_sync_state
 from app.services.evidence_service import covered_fields, entity_is_operationally_verified, current_verified_evidence
 from app.services.experience_service import ExperienceService
 from app.services.pilot_area import is_pilot_location, normalize_district
@@ -21,8 +22,11 @@ def pilot_status(db: Session) -> dict:
     verified = [item for item in experiences if item.data_mode == "real"]
     ready = [item for item in verified if any(slot.start_at > now and slot.available_reported and slot.available_reported > 0 for slot in item.slots)]
     demo = [item for item in experiences if item.data_mode != "real" and any(slot.start_at > now for slot in item.slots)]
+    sync_state = get_catalog_sync_state(db)
     return {
         "area": PILOT_DISTRICT, "city": "TP. Hồ Chí Minh", "as_of": now,
+        "catalog_version": sync_state["catalog_version"],
+        "active_boundary_version": sync_state["active_boundary_version"],
         "catalog_pois": db.scalar(select(func.count()).select_from(POI)),
         "evidence_records": db.scalar(select(func.count()).select_from(Evidence)),
         "pilot_experiences": len(experiences), "verified_experiences": len(verified),

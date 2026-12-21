@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
-import { Activity, Bot, Building2, CloudRain, FileText, History, KeyRound, Layers, LayoutDashboard, MapPinned, MessageSquare, PlugZap, Settings2, UserCog, Users } from 'lucide-react'
+import { Activity, BarChart3, Bot, Building2, ClipboardList, CloudRain, FileText, History, KeyRound, Layers, LayoutDashboard, Map, MapPinned, MessageSquare, PlugZap, Settings2, UserCog, Users } from 'lucide-react'
 import { FileInput } from 'lucide-react'
 import { BrandLogo } from '../../components/Brand'
 import { MfaCard } from '../../components/MfaCard'
@@ -55,6 +55,9 @@ export function AdminLayout() {
           { title: 'Nội dung', items: [
             { to: '/admin/meshy', label: 'Tạo mô hình 3D · Meshy', icon: Bot, perm: 'admin:models_3d' },
             { to: '/admin/places', label: 'Địa điểm & Danh thắng', icon: MapPinned, perm: 'admin:places' },
+            { to: '/admin/boundaries', label: 'Địa giới & Overlay H3', icon: Map, perm: 'admin:places' },
+            { to: '/admin/map-tasks', label: 'Gói việc & Staging MapOps', icon: ClipboardList, perm: ['admin:places', 'admin:place_import'] },
+            { to: '/admin/quality-kpi', label: 'Chất lượng, Độ phủ & KPI', icon: BarChart3, perm: 'admin:places' },
             { to: '/admin/landmark-stories', label: 'Câu chuyện địa danh 3D', icon: History, perm: 'admin:content' },
             { to: '/admin/reviews', label: 'Đánh giá', icon: MessageSquare, perm: 'admin:reviews' },
             { to: '/admin/content', label: 'Nội dung website', icon: FileText, perm: 'admin:content' },

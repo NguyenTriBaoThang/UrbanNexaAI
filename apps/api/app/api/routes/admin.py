@@ -1,7 +1,5 @@
 import re
-import unicodedata
 from datetime import datetime, timezone
-from difflib import SequenceMatcher
 from typing import Any
 from urllib.parse import urlparse
 from uuid import uuid4
@@ -17,9 +15,11 @@ from geoalchemy2.elements import WKTElement
 from app.adapters.llm.provider import LLMNotConfigured, LLMProviderError
 from app.adapters.routing.provider import RoutingConfigurationError, RoutingProviderError
 from app.api.dependencies import get_db, get_llm_provider
+from app.models.admin_geo_entities import POIRedirect
 from app.models.entities import AuditLog, Booking, Feedback, RecommendationConsent, RecommendationInteraction, Evidence, Experience, ExperienceSlot, Itinerary, ItineraryStop, PlaceImportBatch, PlaceImportCandidate, OperatorOrg, POI, Provider, User
 from app.api.routes.provider import provider_profile_payload
 from app.models.auth_entities import AuthSession
+from app.schemas.catalog_dedup import DedupEvaluateRequest, DedupReviewRequest, DedupScanRequest
 from app.schemas.management import AdminUserUpdateRequest, ModerationRequest, POIMergeRequest, ProviderCreateRequest
 from app.schemas.partner import ProviderDecisionRequest
 from app.services import external_ratings
@@ -27,6 +27,15 @@ from app.services.notifications import enqueue_email
 from app.auth import hash_password
 from app.services.auth_runtime import invalidate_user_state
 from app.services.session_service import bump_token_version
+from app.services.catalog.dedup_service import (
+    DedupConfig,
+    evaluate_labeled_pairs,
+    get_duplicate_candidate_detail,
+    list_duplicate_queue,
+    merge_duplicate_pois_safe,
+    review_duplicate_candidate,
+    scan_duplicate_candidates,
+)
 from app.services.evidence_service import REQUIRED_FIELDS, covered_fields, current_verified_evidence, get_target, is_current_and_unexpired, target_revision, utc_now
 from app.services.integration_config import (
     INTEGRATION_FIELDS,
@@ -74,12 +83,6 @@ class PlaceCandidatePromotion(BaseModel):
         if value.tzinfo is None or value.utcoffset() is None:
             raise ValueError("Evidence timestamps must include a timezone.")
         return value
-
-
-def _normalized_name(value: str) -> str:
-    decomposed = unicodedata.normalize("NFKD", value.casefold().replace("đ", "d"))
-    unaccented = "".join(character for character in decomposed if not unicodedata.combining(character))
-    return re.sub(r"[^a-z0-9]+", "", unaccented)
 
 
 def _audit(db: Session, actor: User, action: str, target_type: str, target_id: str, details: dict | None = None) -> None:
@@ -676,33 +679,139 @@ def entity_is_verified_poi(db: Session, poi_id: str) -> bool:
 
 @router.get("/duplicates/pois")
 def duplicate_pois(actor: User = Depends(require_user(P.ADMIN_DUPLICATES)), db: Session = Depends(get_db)):
-    pois = db.scalars(select(POI).order_by(POI.name)).all()
-    pairs = []
-    for index, left in enumerate(pois):
-        left_name = _normalized_name(left.name)
-        for right in pois[index + 1:]:
-            right_name = _normalized_name(right.name)
-            score = SequenceMatcher(None, left_name, right_name).ratio()
-            if score >= 0.88:
-                pairs.append({"poi_a": {"id": left.id, "name": left.name}, "poi_b": {"id": right.id, "name": right.name}, "name_similarity": round(score, 3)})
-    return pairs
+    rows = scan_duplicate_candidates(db, persist_to_queue=False)
+    return [
+        {
+            "poi_a": item["poi_a"],
+            "poi_b": item["poi_b"],
+            "name_similarity": round(float(item["score_breakdown"]["name_score"]), 3),
+            "score": item["score"],
+            "distance_m": item["distance_m"],
+            "classification": item["classification"],
+            "cross_border": item["cross_border"],
+            "reasons": item["reasons"],
+            "score_breakdown": item["score_breakdown"],
+        }
+        for item in rows
+    ]
+
+
+@router.post("/duplicates/pois/scan")
+def scan_duplicate_pois(
+    payload: DedupScanRequest,
+    actor: User = Depends(require_user(P.ADMIN_DUPLICATES)),
+    db: Session = Depends(get_db),
+):
+    cfg = DedupConfig(
+        search_radius_m=payload.search_radius_m,
+        duplicate_threshold=payload.duplicate_threshold,
+        review_threshold=payload.review_threshold,
+    )
+    items = scan_duplicate_candidates(
+        db,
+        config=cfg,
+        persist_to_queue=payload.persist_to_queue,
+        include_non_duplicates=payload.include_non_duplicates,
+    )
+    if payload.persist_to_queue:
+        db.commit()
+    return {
+        "candidate_count": len(items),
+        "persisted": payload.persist_to_queue,
+        "auto_merged": 0,
+        "items": items,
+    }
+
+
+@router.get("/duplicates/pois/queue")
+def get_duplicate_pois_queue(
+    status: str | None = Query(default="open", pattern="^(open|merged|split_distinct|dismissed)$"),
+    limit: int = Query(default=100, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+    actor: User = Depends(require_user(P.ADMIN_DUPLICATES)),
+    db: Session = Depends(get_db),
+):
+    return list_duplicate_queue(db, status=status, limit=limit, offset=offset)
+
+
+@router.get("/duplicates/pois/queue/{candidate_id}")
+def get_duplicate_poi_detail(
+    candidate_id: str,
+    actor: User = Depends(require_user(P.ADMIN_DUPLICATES)),
+    db: Session = Depends(get_db),
+):
+    return get_duplicate_candidate_detail(db, candidate_id)
+
+
+@router.post("/duplicates/pois/queue/{candidate_id}/review")
+def review_duplicate_poi_item(
+    candidate_id: str,
+    payload: DedupReviewRequest,
+    actor: User = Depends(require_user(P.ADMIN_DUPLICATES)),
+    db: Session = Depends(get_db),
+):
+    result = review_duplicate_candidate(
+        db,
+        candidate_id=candidate_id,
+        action=payload.action,
+        keep_poi_id=payload.keep_poi_id,
+        note=payload.note,
+        actor_id=actor.id,
+    )
+    db.commit()
+    return result
+
+
+@router.post("/duplicates/pois/evaluate")
+def evaluate_duplicate_scoring(
+    payload: DedupEvaluateRequest,
+    actor: User = Depends(require_user(P.ADMIN_DUPLICATES)),
+    db: Session = Depends(get_db),
+):
+    cfg = DedupConfig(
+        search_radius_m=payload.search_radius_m,
+        duplicate_threshold=payload.duplicate_threshold,
+        review_threshold=payload.review_threshold,
+    )
+    return evaluate_labeled_pairs(
+        db,
+        [(p.poi_a_id, p.poi_b_id, p.is_duplicate) for p in payload.pairs],
+        config=cfg,
+    )
+
+
+@router.get("/duplicates/pois/redirects")
+def list_poi_redirects(
+    limit: int = Query(default=100, ge=1, le=500),
+    actor: User = Depends(require_user(P.ADMIN_DUPLICATES)),
+    db: Session = Depends(get_db),
+):
+    rows = db.scalars(select(POIRedirect).order_by(POIRedirect.created_at.desc()).limit(limit)).all()
+    return [
+        {
+            "id": row.id,
+            "source_poi_id": row.source_poi_id,
+            "target_poi_id": row.target_poi_id,
+            "duplicate_candidate_id": row.duplicate_candidate_id,
+            "reason": row.reason,
+            "relinked_counts": row.relinked_counts,
+            "created_at": row.created_at,
+        }
+        for row in rows
+    ]
 
 
 @router.post("/duplicates/pois/merge")
 def merge_duplicate_pois(payload: POIMergeRequest, actor: User = Depends(require_user(P.ADMIN_DUPLICATES)), db: Session = Depends(get_db)):
-    if payload.keep_id == payload.duplicate_id:
-        raise HTTPException(status_code=422, detail={"code": "SAME_POI", "message": "The retained and duplicate POIs must differ."})
-    keep, duplicate = db.get(POI, payload.keep_id), db.get(POI, payload.duplicate_id)
-    if keep is None or duplicate is None:
-        raise HTTPException(status_code=404, detail={"code": "POI_NOT_FOUND", "message": "Both POIs must exist."})
-    experience_count = db.query(Experience).filter(Experience.poi_id == duplicate.id).update({Experience.poi_id: keep.id}, synchronize_session=False)
-    stop_count = db.query(ItineraryStop).filter(ItineraryStop.poi_id == duplicate.id).update({ItineraryStop.poi_id: keep.id}, synchronize_session=False)
-    duplicate.verification_status = "hidden"
-    _audit(db, actor, "poi.merged", "poi", duplicate.id, {"kept_poi_id": keep.id, "reason": payload.reason,
-        "experiences_relinked": experience_count, "stops_relinked": stop_count})
+    result = merge_duplicate_pois_safe(
+        db,
+        keep_id=payload.keep_id,
+        duplicate_id=payload.duplicate_id,
+        reason=payload.reason,
+        actor_id=actor.id,
+    )
     db.commit()
-    return {"kept_poi_id": keep.id, "hidden_duplicate_id": duplicate.id,
-            "experiences_relinked": experience_count, "stops_relinked": stop_count}
+    return result
 
 
 @router.get("/audit")

@@ -95,7 +95,7 @@ async def request_id_middleware(request: Request, call_next):
                 category, limit = "auth", settings.rate_limit_auth_per_minute
             elif request.url.path.startswith(("/api/chat", "/api/ai")):
                 category, limit = "chat", settings.rate_limit_chat_per_minute
-            elif request.url.path.startswith(("/api/geocoding", "/api/ml")):
+            elif request.url.path.startswith(("/api/geocoding", "/api/ml", "/api/admin/place-sources/search")):
                 category, limit = "costly", settings.rate_limit_costly_per_minute  # spends the Goong quota or CPU
             else:
                 category, limit = "general", settings.rate_limit_general_per_minute

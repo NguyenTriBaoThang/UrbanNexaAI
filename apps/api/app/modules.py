@@ -99,6 +99,7 @@ def classify_app_file(rel_path: str) -> str:
             "places_admin",
             "admin_bot",
             "place_import",
+            "place_source",
             "place_review",
             "place_label",
             "evidence_service",

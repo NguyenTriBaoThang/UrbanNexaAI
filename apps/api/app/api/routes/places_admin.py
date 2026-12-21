@@ -11,8 +11,11 @@ from sqlalchemy.orm import Session
 from app.api.dependencies import get_db
 from app.api.guards import require_user
 from app.api.permissions import P
+from app.models.admin_geo_entities import BoundaryManifest
 from app.models.entities import AuditLog, Evidence, Experience, PageView, POI, User
 from app.schemas.portal import PlaceDraft, PlaceStatusRequest
+from app.services.catalog.index_rebuild_service import sync_poi_spatial_fields
+from app.services.catalog.version_sync_service import notify_catalog_version_change
 from app.services.evidence_service import REQUIRED_FIELDS
 
 router = APIRouter(prefix="/api/admin/places", tags=["admin places"])
@@ -44,6 +47,16 @@ def _apply(poi: POI, payload: PlaceDraft) -> None:
     for key, value in payload.model_dump().items():
         setattr(poi, key, value.strip() if isinstance(value, str) else value)
     poi.geom = WKTElement(f"POINT({payload.longitude} {payload.latitude})", srid=4326)
+
+
+def _sync_active_boundary(db: Session, poi: POI) -> None:
+    active_version = poi.boundary_version or db.scalar(
+        select(BoundaryManifest.version)
+        .where(BoundaryManifest.status == "published")
+        .order_by(BoundaryManifest.published_at.desc())
+        .limit(1)
+    )
+    sync_poi_spatial_fields(db, poi, boundary_version=active_version, activate=True, preserve_manual_review=False)
 
 
 def _vouch(db: Session, poi: POI, actor: User) -> None:
@@ -103,6 +116,7 @@ def create_place(payload: PlaceDraft, publish: bool = False, actor: User = Depen
         raise HTTPException(status_code=422, detail={"code": "SOURCE_REQUIRED", "message": "Publishing a place requires an HTTPS source URL."})
     poi = POI(id=str(uuid4()), verification_status="draft", data_revision=1)
     _apply(poi, payload)
+    _sync_active_boundary(db, poi)
     db.add(poi)
     db.flush()
     if publish:
@@ -118,8 +132,11 @@ def update_place(place_id: str, payload: PlaceDraft, actor: User = Depends(requi
     if poi is None:
         raise HTTPException(status_code=404, detail={"code": "PLACE_NOT_FOUND", "message": "Place not found."})
     was_published = poi.verification_status == "verified"
+    coords_before = (poi.latitude, poi.longitude)
     required_before = {field: getattr(poi, field) for field in REQUIRED_FIELDS["poi"]}
     _apply(poi, payload)
+    if (poi.latitude, poi.longitude) != coords_before or not poi.h3_r9:
+        _sync_active_boundary(db, poi)
     required_changed = any(getattr(poi, field) != value for field, value in required_before.items())
     if required_changed:
         poi.data_revision += 1  # previous evidence no longer describes this place
@@ -128,6 +145,14 @@ def update_place(place_id: str, payload: PlaceDraft, actor: User = Depends(requi
                 _vouch(db, poi, actor)  # the editing administrator re-confirms against the cited source
             else:
                 poi.verification_status = "draft"
+    if (poi.latitude, poi.longitude) != coords_before or required_changed:
+        notify_catalog_version_change(
+            db,
+            reason="poi_updated",
+            boundary_version=poi.boundary_version,
+            changed_poi_ids=[poi.id],
+            actor_id=actor.id,
+        )
     _audit(db, actor, "place.updated", poi.id, {"data_revision": poi.data_revision, "required_fields_changed": required_changed})
     db.commit()
     return _view(poi)

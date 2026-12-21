@@ -12,8 +12,11 @@ import { AdminOverviewPage } from './pages/admin/AdminOverviewPage'
 import { AdminPartnersPage } from './pages/admin/AdminPartnersPage'
 import { AdminUsersPage } from './pages/admin/AdminUsersPage'
 import { AdminContentPage } from './pages/admin/AdminContentPage'
+import { AdminBoundariesPage } from './pages/admin/AdminBoundariesPage'
+import { AdminMapTasksPage } from './pages/admin/AdminMapTasksPage'
 import { AdminPlaceEditorPage } from './pages/admin/AdminPlaceEditorPage'
 import { AdminPlacesPage } from './pages/admin/AdminPlacesPage'
+import { AdminQualityDashboardPage } from './pages/admin/AdminQualityDashboardPage'
 import { AdminReviewsPage } from './pages/admin/AdminReviewsPage'
 import { AdminSiteSettingsPage } from './pages/admin/AdminSiteSettingsPage'
 import { AdminRbacPage } from './pages/admin/AdminRbacPage'
@@ -159,6 +162,11 @@ export function App() {
                   </Route>
                   <Route element={<RequirePermission permission="admin:places" />}>
                     <Route path="places" element={<AdminPlacesPage />} />
+                    <Route path="boundaries" element={<AdminBoundariesPage />} />
+                    <Route path="quality-kpi" element={<AdminQualityDashboardPage />} />
+                  </Route>
+                  <Route element={<RequirePermission anyOf={['admin:places', 'admin:place_import']} />}>
+                    <Route path="map-tasks" element={<AdminMapTasksPage />} />
                   </Route>
                   <Route element={<RequirePermission permission="admin:places" />}>
                     <Route path="places/:placeId" element={<AdminPlaceEditorPage />} />

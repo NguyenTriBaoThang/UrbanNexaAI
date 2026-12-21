@@ -9,7 +9,10 @@ from app.core.pilot_area import PILOT_DISTRICT
 from app.db.session import get_db
 from app.repositories.experience_repository import ExperienceRepository
 from app.models.entities import Experience, ExperienceReview, Provider
+from app.schemas.catalog_hybrid import CorridorQueryRequest, HybridPOIResponse
 from app.schemas.common import ExperienceRead, PartnerRead, PartnerSummary, POIDetailRead, POIRead, SlotRead
+from app.services.catalog.dedup_service import resolve_poi_redirect
+from app.services.catalog.hybrid_query_service import query_hybrid_pois, query_pois_along_corridor
 from app.services.e5_search_service import (
     E5NotConfigured,
     E5ProviderError,
@@ -22,9 +25,42 @@ from app.services.pilot_area import is_pilot_location
 router = APIRouter(prefix="/api", tags=["catalog"])
 
 
+def _parse_bbox(bbox: str | None) -> tuple[float, float, float, float] | None:
+    if bbox is None or not bbox.strip():
+        return None
+    parts = [p.strip() for p in bbox.split(",")]
+    if len(parts) != 4:
+        raise HTTPException(status_code=422, detail={"code": "INVALID_BBOX", "message": "bbox must be min_lon,min_lat,max_lon,max_lat."})
+    try:
+        min_lon, min_lat, max_lon, max_lat = (float(x) for x in parts)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail={"code": "INVALID_BBOX", "message": "bbox coordinates must be numeric."}) from exc
+    if not (-180.0 <= min_lon <= max_lon <= 180.0 and -90.0 <= min_lat <= max_lat <= 90.0):
+        raise HTTPException(status_code=422, detail={"code": "INVALID_BBOX", "message": "bbox coordinates out of WGS84 bounds."})
+    return (min_lon, min_lat, max_lon, max_lat)
+
+
 @router.get("/pois", response_model=list[POIRead], dependencies=[Depends(public('public catalogue'))])
-def list_pois(scope: str = Query(default="pilot", pattern="^(pilot|citywide)$"), verified_only: bool = False, db: Session = Depends(get_db)):
+def list_pois(
+    scope: str = Query(default="pilot", pattern="^(pilot|citywide)$"),
+    verified_only: bool = False,
+    admin_unit_id: str | None = None,
+    boundary_version: str | None = None,
+    db: Session = Depends(get_db),
+):
     repository = ExperienceRepository(db)
+    if admin_unit_id is not None:
+        hybrid = query_hybrid_pois(
+            db,
+            admin_unit_id=admin_unit_id,
+            boundary_version=boundary_version,
+            verified_only=verified_only,
+            limit=500,
+            offset=0,
+        )
+        poi_ids = [item["id"] for item in hybrid["items"]]
+        poi_by_id = {p.id: p for p in repository.list_pois()}
+        return [read_poi(repository, poi_by_id[pid]) for pid in poi_ids if pid in poi_by_id]
     if scope == "citywide":
         # Citywide directory includes public catalog rows and the explicitly
         # source-tagged local HCMC candidates; fictional seed fixtures stay out.
@@ -37,6 +73,59 @@ def list_pois(scope: str = Query(default="pilot", pattern="^(pilot|citywide)$"),
     return [read_poi(repository, item) for item in items if not verified_only or item.verification_status == "verified"]
 
 
+@router.get("/pois/hybrid", response_model=HybridPOIResponse, dependencies=[Depends(public('hybrid spatial catalogue'))])
+def list_hybrid_pois(
+    admin_unit_id: str | None = None,
+    boundary_version: str | None = None,
+    res: int = Query(default=9, ge=7, le=11),
+    bbox: str | None = None,
+    center_latitude: float | None = Query(default=None, ge=-90, le=90),
+    center_longitude: float | None = Query(default=None, ge=-180, le=180),
+    radius_m: float | None = Query(default=None, gt=0, le=200_000),
+    verified_only: bool = False,
+    category: str | None = Query(default=None, max_length=40),
+    q: str | None = Query(default=None, max_length=200),
+    limit: int = Query(default=50, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+    force_spatial_fallback: bool = False,
+    db: Session = Depends(get_db),
+):
+    return query_hybrid_pois(
+        db,
+        admin_unit_id=admin_unit_id,
+        boundary_version=boundary_version,
+        res=res,
+        bbox=_parse_bbox(bbox),
+        center_latitude=center_latitude,
+        center_longitude=center_longitude,
+        radius_m=radius_m,
+        verified_only=verified_only,
+        category=category,
+        q=q,
+        limit=limit,
+        offset=offset,
+        force_spatial_fallback=force_spatial_fallback,
+    )
+
+
+@router.post("/pois/corridor", response_model=HybridPOIResponse, dependencies=[Depends(public('corridor spatial catalogue'))])
+def search_corridor_pois(payload: CorridorQueryRequest, db: Session = Depends(get_db)):
+    return query_pois_along_corridor(
+        db,
+        polyline=payload.polyline,
+        buffer_m=payload.buffer_m,
+        res=payload.res,
+        boundary_version=payload.boundary_version,
+        admin_unit_id=payload.admin_unit_id,
+        mandatory_poi_ids=payload.mandatory_poi_ids,
+        verified_only=payload.verified_only,
+        category=payload.category,
+        q=payload.q,
+        limit=payload.limit,
+        offset=payload.offset,
+    )
+
+
 @router.get("/pois/{poi_id}", response_model=POIDetailRead, dependencies=[Depends(public('public catalogue'))])
 def get_poi(
     poi_id: str,
@@ -44,7 +133,8 @@ def get_poi(
     db: Session = Depends(get_db),
 ):
     repository = ExperienceRepository(db)
-    poi = repository.get_poi(poi_id)
+    resolved_id, chain = resolve_poi_redirect(db, poi_id)
+    poi = repository.get_poi(resolved_id)
     if poi and scope == "pilot" and not is_pilot_location(poi.latitude, poi.longitude):
         raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "POI not found"})
     # Every public citywide listing must have a reachable detail page.
@@ -57,6 +147,7 @@ def get_poi(
     ).all()
     experience_service = ExperienceService(repository)
     place_payload = place.model_dump()
+    place_payload["redirected_from_poi_id"] = poi_id if chain else None
     place_payload["experiences"] = [
         serialized.model_dump()
         for item in experiences

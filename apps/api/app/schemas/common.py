@@ -176,6 +176,7 @@ class ExperienceRead(ORMModel):
 
 
 class POIDetailRead(POIRead):
+    redirected_from_poi_id: str | None = None
     experiences: list[ExperienceRead] = Field(default_factory=list)
 
 

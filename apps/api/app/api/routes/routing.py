@@ -6,6 +6,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 from app.api.guards import require_user
 from app.api.permissions import P
+from app.core.catalog_sync import get_catalog_sync_state
 from app.models.entities import User
 from app.services.routing_service import make_routing_provider
 
@@ -63,6 +64,7 @@ def routing_capabilities(db: Session = Depends(get_db)):
         "goong": ["motorcycle", "car"],
     }.get(routing_provider, [])
     mock_allowed = not settings.real_data_only
+    sync_state = get_catalog_sync_state(db)
     return {
         "provider": routing_provider,
         "configured": (routing_provider == "mock" and mock_allowed) or (routing_provider == "goong" and bool(goong_api_key)),
@@ -72,6 +74,8 @@ def routing_capabilities(db: Session = Depends(get_db)):
         "geocoding_configured": geocoding_provider == "goong" and bool(goong_api_key),
         "mock_allowed": mock_allowed,
         "data_mode": "real" if settings.real_data_only else "mixed",
+        "catalog_version": sync_state["catalog_version"],
+        "active_boundary_version": sync_state["active_boundary_version"],
     }
 
 

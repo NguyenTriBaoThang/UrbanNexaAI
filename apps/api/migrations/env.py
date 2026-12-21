@@ -5,7 +5,7 @@ from sqlalchemy import engine_from_config, pool, text
 
 from app.core.config import settings
 from app.db.base import Base
-from app.models import entities, trip_entities  # noqa: F401
+from app.models import admin_geo_entities, entities, trip_entities  # noqa: F401
 
 config = context.config
 config.set_main_option("sqlalchemy.url", settings.database_url)

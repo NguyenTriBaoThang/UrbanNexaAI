@@ -119,6 +119,9 @@ class PlanResponse(BaseModel):
     request_id: str
     itinerary_id: str
     data_mode: str = "simulated"
+    data_version: str | None = None
+    boundary_version: str | None = None
+    route_stale: bool = False
     data_as_of: datetime
     feasibility_status: str
     estimated_cost_vnd: int
@@ -184,6 +187,9 @@ class PlanPreviewResponse(BaseModel):
     preview_id: str
     confirmation_token: str
     data_mode: str = "simulated"
+    data_version: str | None = None
+    boundary_version: str | None = None
+    route_stale: bool = False
     data_as_of: datetime
     feasibility_status: str
     estimated_cost_vnd: int

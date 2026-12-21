@@ -29,7 +29,9 @@ from app.api.routes import (
     operator_reconcile,
     ops,
     place_reviews,
+    place_sources,
     places_admin,
+    places_admin_boundaries,
     planner,
     provider,
     public_quotes,
@@ -63,6 +65,8 @@ MODULE_ROUTERS: tuple[RouterMount, ...] = (
     # M1 POI Data & Admin QA
     RouterMount("M1", catalog.router),
     RouterMount("M1", places_admin.router),
+    RouterMount("M1", places_admin_boundaries.router),
+    RouterMount("M1", place_sources.router),
     RouterMount("M1", admin.router),
     RouterMount("M1", admin_bot.router),
     RouterMount("M1", place_reviews.router),

@@ -5,6 +5,7 @@ from app.api.dependencies import get_db, get_llm_provider
 from app.core.config import settings
 from app.prompts.registry import catalog
 from app.schemas.ai import ChatMessage, ChatReply
+from app.services.catalog.version_sync_service import get_catalog_sync_state
 from app.services.chat_response_service import route_chat_message
 from app.services.journey_service import landmark_context
 from app.services.integration_config import IntegrationSecretConfigurationError, resolve_integration_value
@@ -49,9 +50,12 @@ def chat_status(provider: StructuredOutputProvider = Depends(get_llm_provider), 
         selected = resolve_integration_value(db, "ai", "provider") or settings.llm_provider
     except IntegrationSecretConfigurationError:
         selected = settings.llm_provider
+    sync_state = get_catalog_sync_state(db)
     return {
         "assistant_mode": f"{selected}_compatible" if configured else ("local_fallback" if settings.llm_fallback_enabled else "unavailable"),
         "llm_configured": configured,
         "fallback_available": settings.llm_fallback_enabled,
         "fallback_version": "1.0.0" if settings.llm_fallback_enabled else None,
+        "catalog_version": sync_state["catalog_version"],
+        "active_boundary_version": sync_state["active_boundary_version"],
     }

@@ -312,7 +312,11 @@ class User(Base):
 
 class POI(Base):
     __tablename__ = "pois"
-    __table_args__ = (Index("ix_pois_geom", "geom", postgresql_using="gist"),)
+    __table_args__ = (
+        Index("ix_pois_geom", "geom", postgresql_using="gist"),
+        Index("ix_pois_h3_r9_status", "h3_r9", "verification_status"),
+        Index("ix_pois_boundary_unit_status", "boundary_version", "admin_unit_id", "verification_status"),
+    )
 
     # String IDs support both existing UUID values and the team's readable IDs.
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
@@ -324,6 +328,13 @@ class POI(Base):
     longitude: Mapped[float]
     geom: Mapped[object] = mapped_column(PointGeometry(), nullable=False)
     h3_r9: Mapped[str | None] = mapped_column(String(15), nullable=True, index=True)
+    admin_unit_id: Mapped[str | None] = mapped_column(
+        ForeignKey("administrative_units.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    boundary_version: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    admin_assignment_status: Mapped[str] = mapped_column(
+        String(24), default="unassigned", server_default="unassigned", nullable=False
+    )
     category: Mapped[str] = mapped_column(String(40), index=True)
     address: Mapped[str] = mapped_column(String(300), default="")
     source_attribution: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -941,9 +952,43 @@ class PlaceImportCandidate(Base):
     raw_payload: Mapped[dict] = mapped_column(JSON_DOCUMENT, default=dict)
     quality_flags: Mapped[list[str]] = mapped_column(JSON_DOCUMENT, default=list)
     review_status: Mapped[str] = mapped_column(String(32), default="needs_enrichment", index=True)
+    review_version: Mapped[int] = mapped_column(Integer, default=1, server_default="1", nullable=False)
     target_poi_id: Mapped[str | None] = mapped_column(ForeignKey("pois.id", ondelete="SET NULL"), nullable=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     batch: Mapped[PlaceImportBatch] = relationship(back_populates="candidates")
+
+
+class PlaceSourceEvidence(Base):
+    """Immutable source claims; review decisions never change the captured values."""
+
+    __tablename__ = "place_source_evidence"
+    __table_args__ = (
+        UniqueConstraint("provider", "external_id", "content_sha256", name="uq_place_source_snapshot"),
+        CheckConstraint("status IN ('pending', 'verified', 'rejected')", name="ck_place_source_status"),
+        CheckConstraint("usage_policy IN ('unknown', 'reference_only', 'redistributable')", name="ck_place_source_usage"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    candidate_id: Mapped[str] = mapped_column(ForeignKey("place_import_candidates.id", ondelete="RESTRICT"), index=True)
+    provider: Mapped[str] = mapped_column(String(24), nullable=False)
+    external_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    content_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    source_uri: Mapped[str] = mapped_column(String(1000), nullable=False)
+    source_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    source_label: Mapped[str] = mapped_column(String(180), nullable=False)
+    license: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    usage_policy: Mapped[str] = mapped_column(String(24), default="unknown", nullable=False)
+    field_values: Mapped[dict] = mapped_column(JSON_DOCUMENT, default=dict, nullable=False)
+    excerpt: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    raw_snapshot: Mapped[dict] = mapped_column(JSON_DOCUMENT, default=dict, nullable=False)
+    observed_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
+    expires_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    status: Mapped[str] = mapped_column(String(24), default="pending", nullable=False, index=True)
+    submitted_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    reviewed_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    reviewed_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    review_note: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, nullable=False)
 
 
 class AuditLog(Base):
@@ -1072,6 +1117,7 @@ class ExternalApiUsage(Base):
 
 from app.models import auth_entities  # noqa: E402,F401
 from app.models import trip_entities  # noqa: E402,F401
+from app.models import admin_geo_entities  # noqa: E402,F401
 
 
 class SiteBanner(Base):

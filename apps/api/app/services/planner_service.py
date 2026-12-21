@@ -16,6 +16,7 @@ from app.schemas.planner import PlanRequest
 from app.services.explanation_service import ExplanationService
 from app.services.evidence_service import entity_is_operationally_verified
 from app.services.availability_service import AvailabilityService
+from app.services.catalog.version_sync_service import get_catalog_sync_state
 from app.services.ml_ranker_service import MLRankerUnavailable, ranker_service
 from app.services.planner_engine import HeuristicPlanner, PlannerEngine, SuggestionPlanner
 from app.services.recommendation_service import RecommendationService
@@ -596,9 +597,11 @@ class PlannerService:
             for item in chosen
         }
         itinerary_data_mode = next(iter(data_statuses)) if len(data_statuses) == 1 else "mixed"
+        sync_state = get_catalog_sync_state(self.db)
         itinerary = Itinerary(
             id=str(uuid4()), user_id=user_id, group_size=request.group_size, budget_vnd=request.budget_vnd,
             start_at=start_at, end_at=end_at, status=status,
+            data_version=sync_state["catalog_version"],
             planned_date=start_at.date(), start_time=start_at, return_deadline=end_at,
             travel_mode=request.transport_mode, target_intents=request.intent_weights, current_version=1,
             origin_latitude=request.origin_latitude, origin_longitude=request.origin_longitude,
@@ -610,6 +613,7 @@ class PlannerService:
                          "origin_latitude": request.origin_latitude, "origin_longitude": request.origin_longitude,
                          "destination_latitude": request.destination_latitude, "destination_longitude": request.destination_longitude,
                          "origin_label": request.origin_label, "destination_label": request.destination_label,
+                         "boundary_version": sync_state["active_boundary_version"],
                          "ranking_source": ranking_source, "ranking_model_version": ranking_model_version if ranking_source else None,
                          "weather_forecast": weather_forecast,
                          "reason_codes": sorted(reason_codes),
@@ -674,6 +678,9 @@ class PlannerService:
             "request_id": itinerary.id,
             "itinerary_id": itinerary.id if persist else None,
             "data_mode": "real" if itinerary_data_mode == "verified" else "simulated" if itinerary_data_mode == "simulated" else "mixed",
+            "data_version": sync_state["catalog_version"],
+            "boundary_version": sync_state["active_boundary_version"],
+            "route_stale": False,
             "data_as_of": datetime.now(timezone.utc),
             "feasibility_status": status,
             "estimated_cost_vnd": total_cost,
@@ -841,6 +848,9 @@ class PlannerService:
         return {
             "request_id": itinerary.id, "itinerary_id": itinerary.id,
             "data_mode": current_data_mode,
+            "data_version": itinerary.data_version,
+            "boundary_version": itinerary.constraints.get("boundary_version"),
+            "route_stale": bool(itinerary.constraints.get("route_stale")),
             "data_as_of": itinerary.created_at, "feasibility_status": itinerary.status,
             "estimated_cost_vnd": itinerary.estimated_cost_vnd, "total_travel_min": travel,
             "group_size": itinerary.group_size, "budget_vnd": itinerary.budget_vnd,

@@ -27,7 +27,7 @@ PUBLIC_ROUTES = {
     ("bookings", "GET", "/api/payments/momo/return"), ("bookings", "GET", "/api/payments/status"), ("bookings", "GET", "/api/payments/vnpay/ipn"),
     ("bookings", "GET", "/api/payments/vnpay/return"), ("bookings", "POST", "/api/payments/momo/ipn"),
     ("catalog", "GET", "/api/experience-search"), ("catalog", "GET", "/api/experiences"), ("catalog", "GET", "/api/experiences/{experience_id}"),
-    ("catalog", "GET", "/api/experiences/{experience_id}/slots"), ("catalog", "GET", "/api/pois"), ("catalog", "GET", "/api/pois/{poi_id}"), ("catalog", "GET", "/api/partners"), ("catalog", "GET", "/api/partners/{slug}"), ("place_reviews", "GET", "/api/pois/{poi_id}/reviews"),
+    ("catalog", "GET", "/api/experiences/{experience_id}/slots"), ("catalog", "GET", "/api/pois"), ("catalog", "GET", "/api/pois/hybrid"), ("catalog", "POST", "/api/pois/corridor"), ("catalog", "GET", "/api/pois/{poi_id}"), ("catalog", "GET", "/api/partners"), ("catalog", "GET", "/api/partners/{slug}"), ("place_reviews", "GET", "/api/pois/{poi_id}/reviews"),
     ("chat", "GET", "/api/chat/status"),
     # Journey reads public catalog readiness and model-to-place links, without account data.
     ("journey", "GET", "/api/journey/pilot"), ("journey", "GET", "/api/journey/landmarks/{model_id}"),
