@@ -9,7 +9,7 @@ from app.services.trip.agent import (MAX_INVALID, MAX_STEPS, PLAN_TOOLS, _trip_t
                                      trip_brief)
 from app.services.trip.domain import INTENT_LABELS, WEEKDAYS, Draft, DraftDay, DraftStop, Hub, Itinerary, Place, Trip
 from app.services.trip.replan import to_draft
-from app.services.trip.rules import InvalidDraft, build_itinerary, cost_breakdown, vnd
+from app.services.trip.rules import BudgetExceeded, InvalidDraft, budget_problem, build_itinerary, cost_breakdown, vnd
 
 ANSWER_TOOL = {"type": "function", "function": {
     "name": "answer", "description": "Trả lời người dùng, KHÔNG đổi lịch trình.",
@@ -219,9 +219,10 @@ def review_group_feedback(
                 raise InvalidEdit("unresolved_feedback phải là danh sách chuỗi")
             draft, changed = apply_ops(base, args["ops"], set(seen))
             draft.summary = args["summary"]
-            candidate = itinerary_event(build_itinerary(trip, draft, seen, rain, hub,
-                                                        weather_forecasts=weather_forecasts), seen, rankings,
-                                        trip, feedback)
+            new = build_itinerary(trip, draft, seen, rain, hub, weather_forecasts=weather_forecasts)
+            if problem := budget_problem(new.total_cost, trip.budget):
+                raise BudgetExceeded(problem)
+            candidate = itinerary_event(new, seen, rankings, trip, feedback)
             yield {"type": "group_review_candidate", "candidate": {
                 "summary": draft.summary,
                 "unresolved_feedback": unresolved,
@@ -285,10 +286,13 @@ def followup(db, client, model: str, trip: Trip, itin: Itinerary, places: dict[i
                     draft.summary = str(args.get("summary") or itin.summary)
                     new = build_itinerary(trip, draft, seen, rain, hub,
                                           weather_forecasts=weather_forecasts)
+                    if problem := budget_problem(new.total_cost, trip.budget):
+                        raise BudgetExceeded(problem)
                 except (InvalidEdit, InvalidDraft) as e:
                     invalid += 1
                     if invalid > MAX_INVALID:
-                        yield {"type": "error", "message": "AI chưa sửa được lịch trình, bạn nói rõ hơn nhé."}
+                        error = str(e) if isinstance(e, BudgetExceeded) else "AI chưa sửa được lịch trình, bạn nói rõ hơn nhé."
+                        yield {"type": "error", "message": error}
                         return
                     result = f"Lỗi: {e}. Gọi lại edit_itinerary với thao tác đúng."
                 else:

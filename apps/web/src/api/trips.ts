@@ -132,7 +132,7 @@ export const streamTrip = (message: string, tripId: number | null, onEvent: (e: 
 export const streamPlan = (tripId: number, answers: Answers, onEvent: (e: AgentEvent) => void) =>
   streamSSE(`/trips/${tripId}/plan`, answers, onEvent)
 
-export const streamReplan = (c: ConfirmReplan, onEvent: (e: AgentEvent) => void) =>
+export const streamReplan = (c: Omit<ConfirmReplan, 'text'>, onEvent: (e: AgentEvent) => void) =>
   streamSSE(`/trips/${c.tripId}/replan`, { changes: c.changes, message: c.message }, onEvent)
 
 export const streamGroupReview = (tripId: number, sourceVersion: number, feedback: string,

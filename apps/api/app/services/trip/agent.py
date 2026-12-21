@@ -5,15 +5,17 @@ import unicodedata
 from collections.abc import Iterator
 from typing import get_args
 
+import openai
 from pydantic import ValidationError
 
+from app.core.config import settings
 from app.prompts.registry import catalog
 from app.services.ml_ranker_service import ranker_service
 from app.services.ranker_features import intent_families
 from app.services.trip.domain import (DEFAULT_TRAVEL_MODE, HHMM, KINDS, PACE_HOURS, PACE_STOPS, TAGS, ArrivalMode, Draft,
                                       Hub, Itinerary, Place, TravelMode, Trip, TripAnswers)
 from app.services.trip.places import search_places
-from app.services.trip.rules import ARRIVAL_BUFFER_MIN, DEPARTURE_BUFFER_MIN, InvalidDraft, build_itinerary, vnd
+from app.services.trip.rules import ARRIVAL_BUFFER_MIN, DEPARTURE_BUFFER_MIN, InvalidDraft, budget_problem, build_itinerary, stay_cost, vnd
 
 
 class UnsupportedDestination(Exception):
@@ -62,6 +64,22 @@ def _mentions_ho_chi_minh(message: str) -> bool:
     ))
 
 
+def _first_message(response):
+    choices = getattr(response, "choices", None)
+    if isinstance(choices, (list, tuple)) and choices:
+        return getattr(choices[0], "message", None)
+    return None
+
+
+def _first_tool(response, name: str):
+    calls = getattr(_first_message(response), "tool_calls", None)
+    if isinstance(calls, (list, tuple)) and calls:
+        fn = getattr(calls[0], "function", None)
+        if getattr(fn, "name", None) == name:
+            return fn
+    return None
+
+
 def parse_trip(client, model: str, message: str, destinations: dict[str, str], today: dt.date) -> Trip:
     if not destinations:
         raise TripParseError("Danh mục địa điểm lập lịch trình chưa được nạp. Vui lòng thử lại sau.")
@@ -73,12 +91,14 @@ def parse_trip(client, model: str, message: str, destinations: dict[str, str], t
         tools=[_trip_tool(list(destinations))],
         tool_choice="required",
     )
-    calls = r.choices[0].message.tool_calls or []
-    if not calls:
+    fn = _first_tool(r, "record_trip")
+    if fn is None:
         raise TripParseError("AI chưa hiểu yêu cầu, bạn nói rõ hơn điểm đến, số ngày và ngân sách nhé.")
     try:
-        args = json.loads(calls[0].function.arguments)
-    except json.JSONDecodeError as e:
+        args = json.loads(getattr(fn, "arguments", None))
+        if not isinstance(args, dict) or not isinstance(args.get("destination", ""), str):
+            raise TypeError
+    except (json.JSONDecodeError, TypeError) as e:
         raise TripParseError("AI trả về dữ liệu hỏng, thử lại nhé.") from e
     for k in ("arrival_time", "departure_time", "last_day_end"):
         if not re.fullmatch(HHMM, str(args.get(k) or "")):
@@ -179,7 +199,7 @@ def trip_brief(trip: Trip, rain: list[int | None] | None, hub: Hub | None = None
         f"Destination: {trip.destination}",
         f"Số ngày: {trip.days}{when}",
         f"Số người: {trip.travelers}",
-        f"Budget: {vnd(trip.budget)}",
+        f"Budget: tổng cho cả nhóm phải dưới {vnd(trip.budget)}, gồm lưu trú, ăn uống, vé và di chuyển.",
         f"Pace: {lo}-{hi} Stop/ngày, từ {start} đến {end}",
         f"Travel Mode: {trip.travel_mode or DEFAULT_TRAVEL_MODE}",
         f"Tag bắt buộc: {', '.join(trip.required_tags) or 'không'}",
@@ -248,6 +268,14 @@ def _ranker_tags(tags: list[str]) -> list[str]:
     return list(dict.fromkeys(expanded))
 
 
+def _rank_price(trip: Trip, place: Place) -> int:
+    # The ranker multiplies prices by group size. Hotels quote per room per night.
+    if place.kind != "cho-o" or trip.days == 1:
+        return place.price
+    total = stay_cost(trip, place)
+    return (total + trip.travelers - 1) // trip.travelers
+
+
 def _rank_search(trip: Trip, query: str, found: list[Place]) -> tuple[list[Place], list[Place]]:
     if not found:
         return [], []
@@ -263,7 +291,7 @@ def _rank_search(trip: Trip, query: str, found: list[Place]) -> tuple[list[Place
         "candidate_experience_id": str(place.id),
         "candidate_name": place.name,
         "candidate_tags": _ranker_tags(place.tags),
-        "price_vnd_per_person": place.price,
+        "price_vnd_per_person": _rank_price(trip, place),
         "is_indoor": not place.outdoor,
     } for place in found]
     try:
@@ -292,7 +320,7 @@ def _rank_search(trip: Trip, query: str, found: list[Place]) -> tuple[list[Place
             "rank_matched_tags": sorted(
                 intent_families(set(rank_query_tags)) & intent_families(set(_ranker_tags(place.tags)))
             ),
-            "rank_price_per_person_vnd": place.price,
+            "rank_price_per_person_vnd": _rank_price(trip, place),
         }))
     rejected = [by_id[int(place_id)] for place_id in rejected_ids if place_id.isdigit() and int(place_id) in by_id]
     return ranked_places, rejected
@@ -302,11 +330,18 @@ def run_search(db, trip: Trip, embed_fn, args: dict, seen: dict[int, Place],
                rankings: dict[int, Place] | None = None) -> tuple[dict, str]:
     """Tool search_places: thêm kết quả vào `seen`, trả (event tool_call, kết quả cho LLM)."""
     query = str(args.get("query", ""))
+    kind = args.get("kind")
+    if not isinstance(kind, str) or kind not in KINDS:
+        kind = None
+    tags = args.get("must_have_tags")
     found = search_places(
-        db, trip.destination, query, embed_fn,
-        kind=args.get("kind") if args.get("kind") in KINDS else None,
-        required_tags=[t for t in (args.get("must_have_tags") or []) if t in TAGS],
-        avoided_tags=trip.avoided_tags)
+        db, trip.destination, query, embed_fn, kind=kind,
+        required_tags=[t for t in tags if isinstance(t, str) and t in TAGS] if isinstance(tags, list) else [],
+        avoided_tags=trip.avoided_tags, limit=None if kind == "cho-o" else 8)
+    if kind == "cho-o" and len(found) > 8:
+        # Keep the most relevant matches and reserve a spot for the cheapest room.
+        cheapest = min(found, key=lambda p: p.price)
+        found = found[:8] if cheapest in found[:8] else [*found[:7], cheapest]
     ranked, over_budget = _rank_search(trip, query, found)
     # Keep all search hits valid for itinerary validation, but expose budget-feasible results first.
     seen.update({p.id: p for p in found})
@@ -364,26 +399,77 @@ def previous_brief(itin: Itinerary, places: dict[int, Place]) -> str:
     return "\n".join(lines)
 
 
+def _personalize(client, model: str, brief: str, itinerary: Itinerary, places: dict[int, Place]) -> Itinerary:
+    """Only accept prose for the checked schedule, never replace its route or costs."""
+    if client is None:
+        return itinerary
+    schedule = {
+        "stay_place_id": itinerary.stay_place_id,
+        "days": [{"stops": [
+            {"place_id": s.place_id, "name": places[s.place_id].name, "start_time": s.start_time,
+             "duration_min": s.duration_min} for s in day.stops
+        ]} for day in itinerary.days],
+    }
+    messages = [
+        {"role": "system", "content": (
+            "Dùng submit_itinerary đúng một lần. Giữ nguyên ngày, giờ, thời lượng và place_id của lịch đã "
+            "kiểm tra. Viết tóm tắt và lý do ngắn cho mỗi điểm theo sở thích của khách. Không tự thêm giá."
+        )},
+        {"role": "user", "content": brief + "\n" + json.dumps(schedule, ensure_ascii=False)},
+    ]
+    try:
+        response = client.with_options(timeout=min(15, settings.trip_ai_timeout_seconds)).chat.completions.create(
+            model=model, messages=messages, tools=PLAN_TOOLS[1:], tool_choice="required")
+        fn = _first_tool(response, "submit_itinerary")
+        if fn is None:
+            return itinerary
+        draft = Draft.model_validate_json(getattr(fn, "arguments", None))
+    except (openai.OpenAIError, ValidationError, json.JSONDecodeError, TypeError):
+        return itinerary
+
+    def slots(days):
+        return [[(s.place_id, s.start_time, s.duration_min) for s in d.stops] for d in days]
+
+    if draft.stay_place_id != itinerary.stay_place_id or slots(draft.days) != slots(itinerary.days):
+        return itinerary
+    result = itinerary.model_copy(deep=True)
+    result.summary = draft.summary.strip() or result.summary
+    for day, source in zip(result.days, draft.days, strict=True):
+        for stop, proposed in zip(day.stops, source.stops, strict=True):
+            stop.reason = proposed.reason.strip() or stop.reason
+    return result
+
+
 def plan(db, client, model: str, trip: Trip, embed_fn, rain: list[int | None] | None,
          hub: Hub | None = None, user_messages: list[str] = (), previous: tuple[Itinerary, dict[int, Place]] | None = None,
          weather_forecasts: list[dict | None] | None = None,
+         option: tuple[Itinerary, dict[int, Place]] | None = None,
          ) -> Iterator[dict]:
+    brief = trip_brief(trip, rain, hub, user_messages, weather_forecasts)
+    if option and not budget_problem(option[0].total_cost, trip.budget):
+        itinerary = _personalize(client, model, brief, *option)
+        yield itinerary_event(itinerary, option[1], trip=trip, rank_query=" ".join(user_messages))
+        return
     # chỉ Place AI đã nhận từ search_places hoặc có trong lịch cũ mới hợp lệ
     seen: dict[int, Place] = dict(previous[1]) if previous else {}
     rankings: dict[int, Place] = {p.id: p for p in seen.values() if p.rank_score is not None}
     pinned = {s.place_id for d in previous[0].days for s in d.stops if s.pinned} if previous else set()
-    brief = trip_brief(trip, rain, hub, user_messages, weather_forecasts)
     if previous:
         brief += "\n\n" + previous_brief(*previous)
     messages = [{"role": "system", "content": catalog.get("TRIP_PLANNER").system_prompt}, {"role": "user", "content": brief}]
     submits = invalid = 0
     last: Itinerary | None = None
+    budget_error = None
 
     for _ in range(MAX_STEPS):
         r = client.chat.completions.create(model=model, messages=messages, tools=PLAN_TOOLS,
                                            tool_choice="required")
-        msg = r.choices[0].message
-        calls = msg.tool_calls or []
+        msg = _first_message(r)
+        if msg is None:
+            break
+        calls = getattr(msg, "tool_calls", None) or []
+        if not isinstance(calls, list) or not hasattr(msg, "model_dump"):
+            break
         if msg.content:
             yield {"type": "thinking", "text": msg.content}
         # gửi lại nguyên message: Gemini 3 cần extra_content.thought_signature trong tool_calls
@@ -392,8 +478,8 @@ def plan(db, client, model: str, trip: Trip, embed_fn, rain: list[int | None] | 
         final = None
         for c in calls:
             try:
-                args = json.loads(c.function.arguments or "{}")
-            except json.JSONDecodeError:
+                args = json.loads(getattr(getattr(c, "function", None), "arguments", None))
+            except (json.JSONDecodeError, TypeError):
                 args = None
 
             if not isinstance(args, dict):
@@ -411,16 +497,26 @@ def plan(db, client, model: str, trip: Trip, embed_fn, rain: list[int | None] | 
                         if last:  # đã có phương án hợp lệ trước đó → trả phương án đó thay vì báo lỗi
                             yield itinerary_event(last, seen, rankings, trip, " ".join(user_messages))
                         else:
-                            yield {"type": "error", "message": "AI chưa lập được lịch trình hợp lệ, bạn thử lại nhé."}
+                            yield {"type": "error", "message": budget_error or "AI chưa lập được lịch trình hợp lệ, bạn thử lại nhé."}
                         return
                     result = f"Lỗi: {e}. Chỉ dùng place_id đã nhận từ search_places."
                 else:
                     submits += 1
-                    last = itin
-                    if not itin.conflicts or submits >= 2:
-                        final = itin
-                    result = ("Conflict: " + "; ".join(x.message for x in itin.conflicts)
-                              + ". Sửa nếu có thể rồi submit lại; nếu không thể thì submit lại y nguyên.")
+                    if problem := budget_problem(itin.total_cost, trip.budget):
+                        # Never use an unaffordable draft as the best-effort fallback.
+                        budget_error = f"Chưa tìm được lịch phù hợp. {problem} Bạn có thể giảm số điểm hoặc đổi phương tiện."
+                        result = f"{problem} Hãy chọn chỗ ở hoặc điểm ghé rẻ hơn và nộp lại lịch."
+                        if submits >= 2:
+                            if last is None:
+                                yield {"type": "error", "message": budget_error}
+                                return
+                            final = last
+                    else:
+                        last = itin
+                        if not itin.conflicts or submits >= 2:
+                            final = itin
+                        result = ("Conflict: " + "; ".join(x.message for x in itin.conflicts)
+                                  + ". Sửa nếu có thể rồi submit lại trong ngân sách.")
             else:
                 result = f"Lỗi: không có tool {c.function.name}."
             messages.append({"role": "tool", "tool_call_id": c.id, "content": result})
@@ -432,4 +528,4 @@ def plan(db, client, model: str, trip: Trip, embed_fn, rain: list[int | None] | 
     if last:  # hết lượt nhưng đã có phương án → trả phương án tốt nhất (best-effort)
         yield itinerary_event(last, seen, rankings, trip, " ".join(user_messages))
     else:
-        yield {"type": "error", "message": "AI chưa hoàn thành lịch trình, bạn thử lại nhé."}
+        yield {"type": "error", "message": budget_error or "AI chưa hoàn thành lịch trình, bạn thử lại nhé."}

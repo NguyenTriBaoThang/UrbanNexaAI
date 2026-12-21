@@ -28,6 +28,18 @@ def vnd(n: int) -> str:
     return f"{n:,}".replace(",", ".") + "đ"
 
 
+class BudgetExceeded(InvalidDraft):
+    pass
+
+
+def budget_problem(total: int, budget: int) -> str | None:
+    """The budget is an exclusive limit for the whole group, including travel and lodging."""
+    if total < budget:
+        return None
+    difference = f"vượt {vnd(total - budget)}" if total > budget else "bằng ngân sách"
+    return f"Tổng dự kiến {vnd(total)} {difference}. Lịch trình phải dưới {vnd(budget)} cho cả nhóm."
+
+
 def haversine_km(a: Place | Hub, b: Place | Hub) -> float:
     la1, lo1, la2, lo2 = map(math.radians, (a.lat, a.lon, b.lat, b.lon))
     h = math.sin((la2 - la1) / 2) ** 2 + math.cos(la1) * math.cos(la2) * math.sin((lo2 - lo1) / 2) ** 2
@@ -89,6 +101,11 @@ def _check_draft(trip: Trip, draft: Draft, places: dict[int, Place], pinned=froz
         raise InvalidDraft("stay_place_id phải là Place kind cho-o")
 
 
+def stay_cost(trip: Trip, stay: Place) -> int:
+    """One room per pair of guests, charged for each night of the trip."""
+    return stay.price * math.ceil(trip.travelers / 2) * (trip.days - 1)
+
+
 def build_itinerary(trip: Trip, draft: Draft, places: dict[int, Place],
                     rain: list[int | None] | None = None, hub: Hub | None = None, pinned=frozenset(),
                     weather_forecasts: list[dict | None] | None = None) -> Itinerary:
@@ -96,7 +113,7 @@ def build_itinerary(trip: Trip, draft: Draft, places: dict[int, Place],
     stay = places.get(draft.stay_place_id) if draft.stay_place_id is not None else None
     mode = trip.travel_mode or DEFAULT_TRAVEL_MODE
     pairs = math.ceil(trip.travelers / 2)  # 2 người/phòng, 2 người/xe
-    total = stay.price * pairs * (trip.days - 1) if stay else 0
+    total = stay_cost(trip, stay) if stay else 0
     if mode == "xe-may":
         total += MOTO_RENT_PER_DAY * pairs * trip.days
     elif mode == "o-to-rieng":
@@ -135,8 +152,8 @@ def last_day_limit(trip: Trip) -> int | None:
 
 def find_conflicts(trip: Trip, itin: Itinerary, places: dict[int, Place]) -> list[Conflict]:
     out = []
-    if itin.total_cost > trip.budget:
-        out.append(Conflict(kind="over_budget", message=f"Vượt Budget {vnd(itin.total_cost - trip.budget)}"))
+    if problem := budget_problem(itin.total_cost, trip.budget):
+        out.append(Conflict(kind="over_budget", message=problem))
     last = len(itin.days) - 1
     for i, day in enumerate(itin.days):
         # Không có ngày đi → chỉ báo đóng cửa khi Place không mở vào khung giờ đó ở bất kỳ thứ nào
@@ -197,7 +214,6 @@ def cost_breakdown(trip: Trip, itin: Itinerary, places: dict[int, Place]) -> dic
     """Chia total_cost theo nhóm; di_chuyen = Leg + tiền thuê xe/gửi xe (phần còn lại)."""
     food = sum(s.est_cost for d in itin.days for s in d.stops if places[s.place_id].kind in ("an-uong", "cafe"))
     stops = sum(s.est_cost for d in itin.days for s in d.stops)
-    stay = places[itin.stay_place_id].price * math.ceil(trip.travelers / 2) * (trip.days - 1) \
-        if itin.stay_place_id is not None else 0
+    stay = stay_cost(trip, places[itin.stay_place_id]) if itin.stay_place_id is not None else 0
     return {"an_uong": food, "tham_quan": stops - food, "cho_o": stay,
             "di_chuyen": itin.total_cost - stops - stay}

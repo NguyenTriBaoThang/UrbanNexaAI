@@ -476,8 +476,59 @@ def test_guarded_turns_exception_into_error_event(db_session):
 
 def test_save_itinerary_numbers_versions_per_trip(db_session):
     user = make_user(db_session, "traveler")
-    a, b = TripRow(user_id=user.id, spec={}), TripRow(user_id=user.id, spec={})
+    a, b = TripRow(user_id=user.id, spec=RECORD), TripRow(user_id=user.id, spec=RECORD)
     db_session.add_all([a, b])
     db_session.commit()
-    assert [store.save_itinerary(db_session, a.id, {}, {}) for _ in range(2)] == [1, 2]
-    assert store.save_itinerary(db_session, b.id, {}, {}) == 1
+    assert [store.save_itinerary(db_session, a.id, {"total_cost": 1000}, {}) for _ in range(2)] == [1, 2]
+    assert store.save_itinerary(db_session, b.id, {"total_cost": 1000}, {}) == 1
+
+
+@pytest.mark.parametrize("cost", [3_000_000, 3_833_080])
+def test_budget_guard_blocks_new_versions(db_session, cost):
+    user = make_user(db_session, "traveler")
+    row = TripRow(user_id=user.id, spec={**RECORD, "budget": 3_000_000})
+    db_session.add(row)
+    db_session.commit()
+    with pytest.raises(rules.BudgetExceeded, match="dưới 3.000.000đ"):
+        store.save_itinerary(db_session, row.id, {"total_cost": cost}, {})
+    assert store.versions(db_session, row.id) == []
+    assert store.save_itinerary(db_session, row.id, {"total_cost": 2_999_999}, {}) == 1
+
+
+def test_failed_budget_change_preserves_prior_version_and_spec(client, db_session, trip_places, monkeypatch):
+    headers, trip_id, pid = trip_with_itinerary(client, db_session, monkeypatch, trip_places)
+    url = f"/api/trips/{trip_id}"
+    old = client.get(url, headers=headers).json()
+    expensive = {"days": [{"stops": [{"place_id": pid, "start_time": "10:00", "duration_min": 60}]}]}
+    use_llm(monkeypatch, [reply(("submit_itinerary", expensive)) for _ in range(2)])
+    events = events_of(client, url + "/replan", {"changes": {"budget": 1_000}, "message": "giảm tiền"}, headers)
+    assert events[-1]["type"] == "error"
+    assert not any(event["type"] in ("trip", "itinerary") for event in events)
+    saved = client.get(url, headers=headers).json()
+    assert saved["trip"] == old["trip"]
+    assert saved["versions"] == old["versions"]
+    assert saved["itinerary"] == old["itinerary"]
+
+
+@pytest.mark.parametrize("group_review", [False, True])
+def test_edit_at_budget_limit_cannot_be_saved_or_previewed(
+    client, db_session, trip_places, monkeypatch, group_review,
+):
+    headers, trip_id, _ = trip_with_itinerary(client, db_session, monkeypatch, trip_places)
+    other = trip_places["cf-2"]
+    other.price = RECORD["budget"]
+    db_session.commit()
+    edit = {"summary": "Đổi quán", "unresolved_feedback": [], "ops": [
+        {"op": "replace_stop", "day": 1, "stop": 1, "place_id": other.id, "reason": "Đổi quán"},
+    ]}
+    search = reply(("search_places", {"query": "cafe", "kind": "cafe"}))
+    if group_review:
+        use_llm(monkeypatch, [search, reply(("review_group_feedback", edit))])
+        events = events_of(client, f"/api/trips/{trip_id}/group-reviews",
+                           {"source_version": 1, "feedback": "Đổi quán"}, headers)
+    else:
+        use_llm(monkeypatch, [search, reply(("edit_itinerary", edit)), reply(("edit_itinerary", edit))])
+        events = events_of(client, "/api/trips", {"message": "Đổi quán", "trip_id": trip_id}, headers)
+    assert events[-1]["type"] == "error" and "bằng ngân sách" in events[-1]["message"]
+    assert not any(e["type"] in ("itinerary", "group_review_preview") for e in events)
+    assert store.versions(db_session, trip_id) == [1]

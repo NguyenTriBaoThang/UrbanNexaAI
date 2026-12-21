@@ -21,7 +21,7 @@ def _place(row: TripPlace) -> Place:
 
 
 def search_places(db: Session, destination: str, query: str, embed_fn: EmbedFn, kind: str | None = None,
-                  required_tags=(), avoided_tags=(), limit: int = 8) -> list[Place]:
+                  required_tags=(), avoided_tags=(), limit: int | None = 8) -> list[Place]:
     # ponytail: whole destination is loaded and scored in Python; fine for ~200 places, needs pgvector beyond ~10k
     stmt = select(TripPlace).where(TripPlace.destination == destination).order_by(TripPlace.id)
     if kind:

@@ -18,7 +18,7 @@ from app.services.trip.domain import Disruption
 from app.services.trip.followup import changed_trip
 from app.services.trip.places import get_places, list_destinations, similar_places
 from app.services.trip.replan import InvalidDisruption, NoFeasible, propose, to_draft
-from app.services.trip.rules import InvalidDraft, build_itinerary
+from app.services.trip.rules import BudgetExceeded, InvalidDraft, build_itinerary
 
 router = APIRouter(prefix="/api", tags=["trips"])
 
@@ -151,6 +151,14 @@ def get_trip(trip_id: int, version: int | None = None, db: Session = Depends(get
             "pinned_place_ids": row.pinned_place_ids}
 
 
+def _save_version(db: Session, trip_id: int, candidate: dict) -> int:
+    try:
+        return store.save_itinerary(db, trip_id, candidate["itinerary"], candidate["places"], commit=False)
+    except BudgetExceeded as exc:
+        db.rollback()
+        raise HTTPException(422, str(exc)) from None
+
+
 def _stop_ids(itin) -> set[int]:
     return {s.place_id for d in itin.days for s in d.stops}
 
@@ -196,7 +204,7 @@ def restore(trip_id: int, version: int, db: Session = Depends(get_db),
         raise HTTPException(422, f"Không quay lại được bản {version}: {e}") from None
     ev = itinerary_event(new, places)
     row.pinned_place_ids = pins
-    n = store.save_itinerary(db, trip_id, ev["itinerary"], ev["places"], commit=False)
+    n = _save_version(db, trip_id, ev)
     text = f"Đã quay lại bản {version} (thành bản {n})."
     if dropped:
         text += " Bỏ ghim: " + ", ".join(p.name for p in dropped.values()) + "."
@@ -262,7 +270,7 @@ def apply_proposal(trip_id: int, proposal_id: int, body: ApplyIn, db: Session = 
         opt = p.options[body.option]
         if set(row.pinned_place_ids or []) - {st["place_id"] for d in opt["itinerary"]["days"] for st in d["stops"]}:
             raise HTTPException(409, "Stop này vừa được ghim — bỏ ghim rồi báo sự cố lại nếu vẫn muốn đổi.")
-        version = store.save_itinerary(db, trip_id, opt["itinerary"], opt["places"], commit=False)
+        version = _save_version(db, trip_id, opt)
         p.chosen_index, p.applied_version = body.option, version
         store.log_message(db, trip_id, "ai", f"Đã áp dụng phương án — lịch trình bản {version}.", version)
     opt = p.options[body.option]
@@ -296,7 +304,7 @@ def apply_group_review(trip_id: int, review_id: int, db: Session = Depends(get_d
         if review.base_version != store.versions(db, trip_id)[-1]:
             raise HTTPException(409, STALE)
         try:
-            version = store.save_itinerary(db, trip_id, candidate["itinerary"], candidate["places"], commit=False)
+            version = _save_version(db, trip_id, candidate)
             review.status, review.applied_version = "applied", version
             store.log_message(db, trip_id, "ai", candidate["summary"], version)  # commits all three together
         except IntegrityError:

@@ -257,11 +257,13 @@ def _variant(trip: Trip, itin: Itinerary, places: dict[int, Place], d: Disruptio
     new = build_itinerary(trip, draft, places | {c.id: c for c in pick.values()},
                           [x.rain_chance for x in itin.days], hub,
                           weather_forecasts=[x.weather_forecast for x in itin.days])
+    if any(c.kind == "over_budget" for c in new.conflicts):
+        return "OVER_BUDGET"  # also reject if the previous version was already over budget
     pinned = {s.place_id for x in itin.days for s in x.stops if s.pinned}
     # Conflict trên Stop ghim không do engine gây ra (engine không đổi Stop ghim) → không loại phương án
     extra = {x for x in _hard(new) - _hard(itin) if x[2] is None or x[2] not in pinned}
     if extra:
-        return "OVER_BUDGET" if any(k == "over_budget" for k, _, _ in extra) else "NEW_CONFLICT"
+        return "NEW_CONFLICT"
 
     dropped = [h.lost for h in aff.hits if h not in pick]
     # Conflict mềm mới (vd thiếu bữa vì bỏ Stop) và Conflict trên Stop ghim không loại phương án → phải nói ra

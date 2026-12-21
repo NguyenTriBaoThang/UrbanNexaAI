@@ -60,13 +60,14 @@ function FloodRouteNotice({ day, places }: { day: Day; places: Record<string, Pl
 }
 
 export default function Timeline({ itinerary, places, budget, busy = false, changed = [], onDisrupt,
-  versions = [], version = null, latest = null, pins = [], onView, onRestore, onPin, onExportPdf,
+  versions = [], version = null, latest = null, pins = [], onView, onRestore, onPin, onExportPdf, onReplanUnderBudget,
   onOpenPlanner, selected = null, onSelect, children }: {
   itinerary: Itinerary | null; places: Record<string, Place>; budget: number | null; changed?: [number, number][]
   busy?: boolean; onDisrupt?: (d: DisruptionReq) => void
   versions?: number[]; version?: number | null; latest?: number | null; pins?: number[]
   onView?: (v: number) => void; onRestore?: () => void; onPin?: (placeId: number, pinned: boolean) => void
   onExportPdf?: () => void
+  onReplanUnderBudget?: () => void
   onOpenPlanner?: () => void
   selected?: Selected; onSelect?: (s: Selected) => void
   children?: ReactNode
@@ -79,6 +80,9 @@ export default function Timeline({ itinerary, places, budget, busy = false, chan
   if (!itinerary) return null
   const stay = itinerary.stay_place_id != null ? places[itinerary.stay_place_id] : undefined
   const old = viewingOld(version, latest)
+  const remaining = budget == null ? null : budget - itinerary.total_cost
+  // Historical versions may contain an outdated budget warning.
+  const conflicts = itinerary.conflicts.filter(c => remaining == null || c.kind !== 'over_budget')
 
   const getWeatherLabel = (code: number | null | undefined) => {
     if (code == null) return t('weather.conditionSky')
@@ -130,6 +134,21 @@ export default function Timeline({ itinerary, places, budget, busy = false, chan
         <div className="text-sm text-[var(--text-muted)]">{t('chat.estTotalCost')}</div>
         <div className="text-2xl font-semibold">{formatCurrency(itinerary.total_cost)}</div>
         {budget != null && <div className="text-xs text-[var(--text-muted)]">{t('tripChat.budget', { amount: formatCurrency(budget) })} · {locale === 'en' ? 'excludes city transit' : 'chưa gồm vé đến/rời thành phố'}</div>}
+        {remaining != null && (remaining > 0 ? (
+          <p className="mt-1 text-sm font-medium text-emerald-700">
+            {t('tripChat.budgetLeft', { amount: formatCurrency(remaining) })}
+          </p>
+        ) : (
+          <div role="status" className="mt-2 rounded-lg bg-amber-50 p-2 text-sm text-amber-950">
+            <p>{remaining < 0 ? t('tripChat.budgetExceeded', { amount: formatCurrency(-remaining) }) : t('tripChat.budgetReached')}</p>
+            {!old && onReplanUnderBudget && (
+              <button type="button" disabled={busy} onClick={onReplanUnderBudget}
+                className="mt-2 rounded-lg bg-emerald-700 px-3 py-1.5 text-white disabled:opacity-50">
+                {t('tripChat.replanUnderBudget')}
+              </button>
+            )}
+          </div>
+        ))}
         {stay && (
           <button type="button" onClick={() => onSelect?.('stay')}
             className={`mt-1 block text-left text-xs hover:underline ${selected === 'stay' ? 'font-semibold text-[var(--text-main)]' : ''}`}>
@@ -156,9 +175,9 @@ export default function Timeline({ itinerary, places, budget, busy = false, chan
           </button>
         )}
       </div>
-      {itinerary.conflicts.length > 0 && (
+      {conflicts.length > 0 && (
         <ul className="mb-3 space-y-1 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-          {itinerary.conflicts.map((c, i) => <li key={i}>{c.message}</li>)}
+          {conflicts.map((c, i) => <li key={i}>{c.message}</li>)}
         </ul>
       )}
       {itinerary.days.map((day, i) => (

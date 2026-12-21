@@ -18,10 +18,11 @@ from app.services.prompt_service import PromptRunner
 from app.services.trip import forecast, llm, store
 from app.services.trip.agent import (TripParseError, UnsupportedDestination, apply_answers, merge_trip, missing_questions,
                                      parse_trip, plan)
+from app.services.trip.catalog_plan import catalogue_option, short_trip
 from app.services.trip.domain import Trip, TripAnswers
 from app.services.trip.followup import InvalidEdit, changed_trip, followup, review_group_feedback
 from app.services.trip.places import list_destinations, search_places
-from app.services.trip.rules import InvalidDraft
+from app.services.trip.rules import BudgetExceeded, InvalidDraft, budget_problem
 
 logger = logging.getLogger(__name__)
 VN_TZ = ZoneInfo("Asia/Ho_Chi_Minh")
@@ -42,6 +43,9 @@ def guarded(db: Session, events):
     """Chạy generator chuỗi SSE của một việc; lỗi → event error tiếng Việt."""
     try:
         yield from events
+    except BudgetExceeded as exc:
+        db.rollback()
+        yield sse({"type": "error", "message": str(exc)})
     except openai.APITimeoutError:
         db.rollback()
         yield sse({"type": "error", "message": "AI mất quá nhiều thời gian lập lịch trình. Bạn thử lại hoặc giảm số ngày nhé."})
@@ -77,16 +81,26 @@ def _trip_event(trip_id: int, trip: Trip, dest: dict) -> str:
                 "center": [dest["lon"], dest["lat"]]})
 
 
-def _plan_and_save(db, client, model, trip_id: int, trip: Trip, dest: dict, user_messages: list[str], previous=None):
+def _plan_and_save(db, client, model, trip_id: int, trip: Trip, dest: dict, user_messages: list[str], previous=None,
+                   option=None, replan_row: TripRow | None = None):
     weather_forecasts = forecast.get_daily_forecasts(dest["lat"], dest["lon"], trip.start_date, trip.days,
                                                      today=_today(), location_name=dest["name"])
     rain = ([item.get("precipitation_probability_pct") if item else None for item in weather_forecasts]
             if weather_forecasts is not None else None)
     for ev in plan(db, client, model, trip, lambda texts: llm.embed(db, texts), rain, store.hub_for(dest, trip),
-                   user_messages, previous, weather_forecasts):
+                   user_messages, previous, weather_forecasts, option=option):
         if ev["type"] == "itinerary":
+            # Commit changed constraints together with a valid new version. A failed
+            # replan must leave both the previous budget and itinerary untouched.
+            if replan_row is not None:
+                replan_row.spec = trip.model_dump(mode="json")
+                replan_row.user_messages = user_messages
+                replan_row.pending_replan = None
+                db.flush()
             version = store.save_itinerary(db, trip_id, ev["itinerary"], ev["places"])
             store.log_message(db, trip_id, "ai", ev["itinerary"]["summary"], version)
+            if replan_row is not None:
+                yield _trip_event(trip_id, trip, dest)
             ev = {**ev, "trip_id": trip_id, "version": version}
         yield sse(ev)
 
@@ -104,16 +118,20 @@ def _replan(db, client, model, trip_id: int, trip: Trip, user_messages: list[str
     except ValidationError as e:
         yield sse({"type": "error", "message": e.errors()[0]["msg"].removeprefix("Value error, ")})
         return
-    user_messages = [*user_messages, message]
     row = db.get(TripRow, trip_id)
-    row.spec, row.user_messages, row.pending_replan = trip.model_dump(mode="json"), user_messages, None
-    db.commit()
     dest = _dest(db, trip.destination)
-    latest = store.latest_itinerary(db, trip_id)
-    loaded = store.load_itinerary(db, trip_id) if latest else None
-    previous = (latest[1], store.itinerary_places(db, latest[1], loaded[2] if loaded else None)) if latest else None
-    yield _trip_event(trip_id, trip, dest)
-    yield from _plan_and_save(db, client, model, trip_id, trip, dest, user_messages, previous)
+    loaded = store.load_itinerary(db, trip_id)
+    previous = (loaded[1], store.itinerary_places(db, loaded[1], loaded[2])) if loaded else None
+    option = None
+    if (previous and budget_problem(previous[0].total_cost, trip.budget)
+            and not changes and not row.pinned_place_ids
+            and len(user_messages) == 1 and short_trip(user_messages[0])):
+        yield sse({"type": "thinking", "text": "Đang tìm chỗ ở và điểm ghé có tổng chi phí dưới ngân sách…"})
+        option = catalogue_option(db, trip)
+    if client is None and option is None:
+        raise LLMNotConfigured(NO_AI)
+    yield from _plan_and_save(db, client, model, trip_id, trip, dest, [*user_messages, message], previous,
+                              option=option, replan_row=row)
 
 
 def _follow_up(db, client, model, prev: TripRow, itin, dest: dict, message: str):
@@ -148,9 +166,13 @@ def _follow_up(db, client, model, prev: TripRow, itin, dest: dict, message: str)
         yield sse(ev)
 
 
-def _run(db: Session, user: User, message: str, prev: TripRow | None = None):
+def _run(db: Session, user: User, message: str, prev: TripRow | None = None, parsed: Trip | None = None):
     dests = {d["slug"]: d for d in list_destinations(db)}
-    client, model = _ai(db)
+    if parsed and parsed.destination not in dests:
+        yield sse({"type": "error", "message": "Danh mục địa điểm lập lịch trình chưa được nạp. Vui lòng thử lại sau."})
+        return
+    # A complete short brief needs only the transport question, not two model calls.
+    client, model = (None, "") if parsed else _ai(db)
     user_messages = [*(prev.user_messages if prev else []), message]
     yield sse({"type": "thinking", "text": "Đang đọc yêu cầu của bạn…"})
     latest = store.latest_itinerary(db, prev.id) if prev else None
@@ -159,8 +181,8 @@ def _run(db: Session, user: User, message: str, prev: TripRow | None = None):
         yield from _follow_up(db, client, model, prev, latest[1], dests[prev.spec["destination"]], message)
         return
     try:
-        trip = parse_trip(client, model, _parse_input(user_messages), {slug: d["name"] for slug, d in dests.items()},
-                          _today())
+        trip = parsed or parse_trip(client, model, _parse_input(user_messages),
+                                    {slug: d["name"] for slug, d in dests.items()}, _today())
         if prev:  # tin nhắn tiếp theo: giữ câu trả lời cũ, không hỏi lại lần 2 (spec §3)
             trip = apply_answers(merge_trip(Trip.model_validate(prev.spec), trip), TripAnswers())
     except (UnsupportedDestination, TripParseError) as e:
@@ -206,6 +228,18 @@ def _message(db: Session, user: User, message: str, trip_id: int | None, provide
     if trip_id is not None and not prev:
         yield sse({"type": "error", "message": "Không tìm thấy chuyến đi"})
         return
+    if parsed := short_trip(message):
+        if not prev:
+            yield from _run(db, user, message, parsed=parsed)
+            return
+        if prev.user_messages == [message]:
+            latest = store.latest_itinerary(db, prev.id)
+            if not latest:
+                yield from _plan(db, user, prev.id, TripAnswers())
+                return
+            if budget_problem(latest[1].total_cost, prev.spec["budget"]):
+                yield from _replan_job(db, user, prev.id, {}, message)
+                return
     trip = Trip.model_validate(prev.spec) if prev else None
     intent, topic, reason = chat_response_service.classify_chat_intent(message, prev is not None, provider)
     if reason is not None and topic != "weather":
@@ -241,10 +275,14 @@ def _plan(db: Session, user: User, trip_id: int, answers: TripAnswers):
     trip = apply_answers(Trip.model_validate(row.spec), answers)
     row.spec = trip.model_dump(mode="json")
     db.commit()
-    client, model = _ai(db)
     dest = _dest(db, trip.destination)
     yield _trip_event(trip_id, trip, dest)
-    yield from _plan_and_save(db, client, model, trip_id, trip, dest, row.user_messages)
+    option = None
+    if len(row.user_messages) == 1 and short_trip(row.user_messages[0]):
+        yield sse({"type": "thinking", "text": "Đang kiểm tra giờ mở cửa, chi phí và quãng đường…"})
+        option = catalogue_option(db, trip)
+    client, model = (llm.chat_client(db) or (None, "")) if option else _ai(db)
+    yield from _plan_and_save(db, client, model, trip_id, trip, dest, row.user_messages, option=option)
 
 
 def run_plan(db: Session, user: User, trip_id: int, answers: TripAnswers) -> Iterator[str]:
@@ -253,7 +291,7 @@ def run_plan(db: Session, user: User, trip_id: int, answers: TripAnswers) -> Ite
 
 def _replan_job(db: Session, user: User, trip_id: int, changes: dict, message: str):
     row = store.trip_row(db, user.id, trip_id)
-    client, model = _ai(db)
+    client, model = llm.chat_client(db) or (None, "")
     yield from _replan(db, client, model, trip_id, Trip.model_validate(row.spec), row.user_messages, changes, message)
 
 

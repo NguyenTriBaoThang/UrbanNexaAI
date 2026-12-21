@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from app.models.trip_entities import Trip as TripRow, TripGroupReview, TripItinerary, TripMessage, TripProposal
 from app.services.trip.domain import Hub, Itinerary, Trip
 from app.services.trip.places import get_places, list_destinations
+from app.services.trip.rules import BudgetExceeded, budget_problem
 
 
 def trip_row(db: Session, user_id: str, trip_id: int) -> TripRow | None:
@@ -19,7 +20,9 @@ def hub_for(dest: dict, trip: Trip) -> Hub | None:
 def save_itinerary(db: Session, trip_id: int, itinerary: dict, places: dict, commit: bool = True) -> int:
     """Lưu một version Itinerary mới (bất biến) và trả số version."""
     # Row lock serialises concurrent saves on Postgres; SQLite ignores FOR UPDATE (it locks the whole file).
-    db.execute(select(TripRow.id).where(TripRow.id == trip_id).with_for_update())
+    spec = db.execute(select(TripRow.spec).where(TripRow.id == trip_id).with_for_update()).scalar_one()
+    if problem := budget_problem(itinerary["total_cost"], spec["budget"]):
+        raise BudgetExceeded(problem)
     version = (db.scalar(select(func.max(TripItinerary.version)).where(TripItinerary.trip_id == trip_id)) or 0) + 1
     db.add(TripItinerary(trip_id=trip_id, version=version, data={"itinerary": itinerary, "places": places}))
     db.commit() if commit else db.flush()

@@ -392,6 +392,8 @@ function TripWorkspace() {
         {itinerary && (
           <FloatingPanel side="right" title={t('tripChat.itineraryPanel')} open={panels.timeline} onToggle={() => openPanel('timeline', !panels.timeline)}>
             <Timeline itinerary={itinerary} places={places} budget={budget} busy={busy} changed={changed}
+              onReplanUnderBudget={tripId != null && version != null && !proposal ? () => run((on) =>
+                streamReplan({ tripId, changes: {}, message: t('tripChat.replanUnderBudget') }, on)) : undefined}
               onDisrupt={tripId != null && version != null ? disrupt : undefined}
               versions={versions} version={version} latest={latest} pins={pins}
               onView={viewVersion} onRestore={restore} onPin={tripId != null && version != null && !proposal ? pin : undefined}

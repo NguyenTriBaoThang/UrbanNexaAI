@@ -77,13 +77,25 @@ def test_malformed_arguments_do_not_crash(db_session, trip_places):
     assert any("JSON" in m for m in tool_messages(client))
 
 
-def test_conflict_gets_one_resubmit_then_accepted(db_session, trip_places):
+@pytest.mark.parametrize("budget", [44_999, 45_000])
+def test_draft_at_or_above_limit_is_never_published(db_session, trip_places, budget):
     a = trip_places["cf-1"].id
     client, events = run(db_session, [reply(("search_places", {"query": "x"})),
                                       reply(("submit_itinerary", stops(a))),
-                                      reply(("submit_itinerary", stops(a)))], budget=1_000)
-    assert [c["kind"] for c in events[-1]["itinerary"]["conflicts"] if c["kind"] != "missing_meal"] == ["over_budget"]
-    assert any(m.startswith("Conflict") for m in tool_messages(client))
+                                      reply(("submit_itinerary", stops(a)))], budget=budget)
+    assert events[-1]["type"] == "error" and "dưới" in events[-1]["message"]
+    assert all(e["type"] != "itinerary" for e in events)
+    assert any("chỗ ở hoặc điểm ghé rẻ hơn" in m for m in tool_messages(client))
+
+
+def test_cheaper_resubmission_one_dong_below_limit_accepted(db_session, trip_places):
+    _, events = run(db_session, [
+        reply(("search_places", {"query": "x"})),
+        reply(("submit_itinerary", stops(trip_places["cf-2"].id))),
+        reply(("submit_itinerary", stops(trip_places["cf-1"].id))),
+    ], budget=45_001)
+    assert events[-1]["type"] == "itinerary"
+    assert events[-1]["itinerary"]["total_cost"] == 45_000
 
 
 def test_thinking_text_is_streamed(db_session, trip_places):
@@ -100,14 +112,14 @@ def test_null_must_have_tags_does_not_crash(db_session, trip_places):
     assert events[-1]["type"] == "itinerary"
 
 
-def test_valid_itinerary_kept_after_two_invalid_resubmits(db_session, trip_places):
+def test_expensive_draft_discarded_after_invalid_resubmits(db_session, trip_places):
     a = trip_places["cf-1"].id
     _, events = run(db_session, [reply(("search_places", {"query": "x"})),
                                  reply(("submit_itinerary", stops(a))),
                                  reply(("submit_itinerary", stops(999))),
                                  reply(("submit_itinerary", stops(998)))], budget=1_000)
-    assert events[-1]["type"] == "itinerary"
-    assert [c["kind"] for c in events[-1]["itinerary"]["conflicts"] if c["kind"] != "missing_meal"] == ["over_budget"]
+    assert events[-1]["type"] == "error" and "dưới" in events[-1]["message"]
+    assert all(e["type"] != "itinerary" for e in events)
 
 
 def test_max_steps_exhausted_with_no_submit_is_error(db_session, trip_places):
@@ -116,14 +128,14 @@ def test_max_steps_exhausted_with_no_submit_is_error(db_session, trip_places):
     assert events[-1]["type"] == "error"
 
 
-def test_max_steps_exhausted_after_conflict_submit_keeps_best_effort(db_session, trip_places):
+def test_max_steps_exhausted_never_returns_expensive_draft(db_session, trip_places):
     a = trip_places["cf-1"].id
     responses = [reply(("search_places", {"query": "x"})),
                  reply(("submit_itinerary", stops(a)))]
     responses += [reply(("search_places", {"query": "x"})) for _ in range(MAX_STEPS - len(responses))]
     _, events = run(db_session, responses, budget=1_000)
-    assert events[-1]["type"] == "itinerary"
-    assert [c["kind"] for c in events[-1]["itinerary"]["conflicts"] if c["kind"] != "missing_meal"] == ["over_budget"]
+    assert events[-1]["type"] == "error" and "dưới" in events[-1]["message"]
+    assert all(e["type"] != "itinerary" for e in events)
 
 
 def test_brief_mentions_times_and_hub():
