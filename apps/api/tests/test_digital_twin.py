@@ -85,9 +85,7 @@ def test_binary_glb_validator_detects_real_valid_missing_and_corrupt_headers(tmp
     total_len = 12 + 8 + len(good_json)
     good_glb = fake_public / "models_3d" / "valid_sample.glb"
     good_glb.write_bytes(
-        struct.pack("<4sII", b"glTF", 2, total_len)
-        + struct.pack("<II", len(good_json), 0x4E4F534A)
-        + good_json
+        struct.pack("<4sII", b"glTF", 2, total_len) + struct.pack("<II", len(good_json), 0x4E4F534A) + good_json
     )
 
     import app.services.models_3d_registry as reg
@@ -172,7 +170,9 @@ def test_public_scene_filters_draft_assets_flags_estimated_heights_and_enforces_
     create_poi_entrance(
         db_session,
         poi.id,
-        EntranceInput(label="Cổng Nam Kỳ Khởi Nghĩa", access_type="ticket_gate", latitude=10.77785, longitude=106.69632),
+        EntranceInput(
+            label="Cổng Nam Kỳ Khởi Nghĩa", access_type="ticket_gate", latitude=10.77785, longitude=106.69632
+        ),
     )
     db_session.add(
         POIFootprint(

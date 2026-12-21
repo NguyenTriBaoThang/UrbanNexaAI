@@ -55,7 +55,9 @@ def upgrade() -> None:
             sa.Column("source_url", sa.String(length=500), nullable=True),
             sa.Column("review_status", sa.String(length=24), nullable=False, server_default="draft"),
             sa.Column("description", sa.Text(), nullable=False, server_default=""),
-            sa.Column("updated_by", sa.String(length=36), sa.ForeignKey("users.id", ondelete="SET NULL"), nullable=True),
+            sa.Column(
+                "updated_by", sa.String(length=36), sa.ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+            ),
             sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
             sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
             sa.CheckConstraint(
@@ -94,11 +96,15 @@ def upgrade() -> None:
             sa.Column("roll_deg", sa.Float(), nullable=False, server_default="0.0"),
             sa.Column("scale_m", sa.Float(), nullable=False),
             sa.Column("reason", sa.Text(), nullable=False, server_default=""),
-            sa.Column("created_by", sa.String(length=36), sa.ForeignKey("users.id", ondelete="SET NULL"), nullable=True),
+            sa.Column(
+                "created_by", sa.String(length=36), sa.ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+            ),
             sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
             sa.UniqueConstraint("glb_id", "version_number", name="uq_landmark_transform_glb_ver"),
         )
-        op.create_index("ix_landmark_transform_versions_glb_id", "landmark_transform_versions", ["glb_id"], unique=False)
+        op.create_index(
+            "ix_landmark_transform_versions_glb_id", "landmark_transform_versions", ["glb_id"], unique=False
+        )
         op.create_index(
             "ix_landmark_transform_glb_created",
             "landmark_transform_versions",

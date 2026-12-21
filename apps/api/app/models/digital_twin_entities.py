@@ -48,9 +48,7 @@ class LandmarkAsset(Base):
 
     glb_id: Mapped[str] = mapped_column(String(64), primary_key=True)
     display_name: Mapped[str] = mapped_column(String(180), nullable=False)
-    poi_id: Mapped[str | None] = mapped_column(
-        ForeignKey("pois.id", ondelete="SET NULL"), nullable=True, index=True
-    )
+    poi_id: Mapped[str | None] = mapped_column(ForeignKey("pois.id", ondelete="SET NULL"), nullable=True, index=True)
     footprint_id: Mapped[str | None] = mapped_column(
         ForeignKey("poi_footprints.id", ondelete="SET NULL"), nullable=True, index=True
     )
@@ -74,9 +72,7 @@ class LandmarkAsset(Base):
         String(24), default="draft", server_default="draft", index=True, nullable=False
     )
     description: Mapped[str] = mapped_column(Text, default="", nullable=False)
-    updated_by: Mapped[str | None] = mapped_column(
-        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
-    )
+    updated_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_utcnow, onupdate=_utcnow, nullable=False)
 
@@ -103,7 +99,5 @@ class LandmarkTransformVersion(Base):
     roll_deg: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
     scale_m: Mapped[float] = mapped_column(Float, nullable=False)
     reason: Mapped[str] = mapped_column(Text, default="", nullable=False)
-    created_by: Mapped[str | None] = mapped_column(
-        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
-    )
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_utcnow, nullable=False)

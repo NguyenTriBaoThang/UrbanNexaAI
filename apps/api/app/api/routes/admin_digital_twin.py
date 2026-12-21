@@ -236,9 +236,7 @@ def api_admin_before_after_overlay(
 ):
     """Render-only before/after visual overlay of old/new gate, footprint, route polyline, ETA diff & H3 cells."""
     poi = db.scalars(
-        select(POI)
-        .options(selectinload(POI.entrances), selectinload(POI.footprints))
-        .where(POI.id == poi_id)
+        select(POI).options(selectinload(POI.entrances), selectinload(POI.footprints)).where(POI.id == poi_id)
     ).first()
     if poi is None:
         raise HTTPException(status_code=404, detail=f"POI not found: {poi_id}")

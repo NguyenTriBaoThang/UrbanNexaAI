@@ -489,11 +489,7 @@ def ensure_digital_twin_assets_seeded(db: Session) -> dict:
                     )
                     seeded_entrances += 1
 
-        status = (
-            "approved"
-            if bin_info["valid"]
-            else ("missing" if not bin_info["exists"] else "invalid")
-        )
+        status = "approved" if bin_info["valid"] else ("missing" if not bin_info["exists"] else "invalid")
         asset = db.get(LandmarkAsset, glb_id)
         if asset is None:
             asset = LandmarkAsset(
@@ -557,7 +553,9 @@ def ensure_digital_twin_assets_seeded(db: Session) -> dict:
 
 
 def serialize_landmark_asset(asset: LandmarkAsset, *, zoom: float = 16.0) -> LandmarkAssetView:
-    lod_mode = "glb" if (zoom >= asset.lod_min_zoom and asset.glb_valid and asset.review_status == "approved") else "extrusion"
+    lod_mode = (
+        "glb" if (zoom >= asset.lod_min_zoom and asset.glb_valid and asset.review_status == "approved") else "extrusion"
+    )
     fallback = not asset.glb_valid or asset.review_status in {"missing", "invalid"}
     return LandmarkAssetView(
         glb_id=asset.glb_id,
@@ -850,7 +848,9 @@ def update_landmark_transform(
     validate_lat_lon(req.anchor_lat, req.anchor_lon)
 
     max_ver = (
-        db.scalar(select(func.max(LandmarkTransformVersion.version_number)).where(LandmarkTransformVersion.glb_id == glb_id))
+        db.scalar(
+            select(func.max(LandmarkTransformVersion.version_number)).where(LandmarkTransformVersion.glb_id == glb_id)
+        )
         or asset.version
         or 1
     )
@@ -889,7 +889,12 @@ def update_landmark_transform(
             action="digital_twin.transform.updated",
             target_type="landmark_asset",
             target_id=glb_id[:36],
-            details={"version_number": next_ver, "scale_m": req.scale_m, "heading_deg": req.heading_deg, "reason": req.reason},
+            details={
+                "version_number": next_ver,
+                "scale_m": req.scale_m,
+                "heading_deg": req.heading_deg,
+                "reason": req.reason,
+            },
         )
     )
     db.commit()
@@ -919,7 +924,9 @@ def rollback_landmark_transform(
         raise LookupError(f"Transform version {req.target_version_number} not found for {glb_id}")
 
     max_ver = (
-        db.scalar(select(func.max(LandmarkTransformVersion.version_number)).where(LandmarkTransformVersion.glb_id == glb_id))
+        db.scalar(
+            select(func.max(LandmarkTransformVersion.version_number)).where(LandmarkTransformVersion.glb_id == glb_id)
+        )
         or asset.version
     )
     new_ver = max_ver + 1
@@ -1063,11 +1070,7 @@ def evaluate_all_footprints_qc(db: Session) -> list[dict]:
     if db.scalars(select(LandmarkAsset.glb_id).limit(1)).first() is None:
         ensure_digital_twin_assets_seeded(db)
 
-    rows = db.execute(
-        select(POIFootprint, POI)
-        .join(POI, POI.id == POIFootprint.poi_id)
-        .order_by(POI.name.asc())
-    ).all()
+    rows = db.execute(select(POIFootprint, POI).join(POI, POI.id == POIFootprint.poi_id).order_by(POI.name.asc())).all()
 
     report: list[dict] = []
     for fp, poi in rows:
