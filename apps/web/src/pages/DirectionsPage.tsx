@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { MapContainer, Marker, Polyline, Popup, TileLayer, useMap } from 'react-leaflet'
+import { MapContainer, Marker, Polyline, Popup, useMap } from 'react-leaflet'
+import { GoongTileLayer } from '../components/map/GoongTileLayer'
 import L from 'leaflet'
 import {
   AlertTriangle,
@@ -562,10 +563,7 @@ export function DirectionsPage() {
         <div style={{ display: 'grid', gap: 18 }}>
           <div className="travel-map-card-3d">
             <MapContainer center={mapCenter} zoom={13} style={{ width: '100%', height: '100%' }}>
-              <TileLayer
-                url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                attribution="&copy; OpenStreetMap contributors"
-              />
+              <GoongTileLayer styleKey="streets" />
               <FitBounds positions={fitPoints} />
               {originPoi && !gpsCoords && (
                 <Marker position={[originPoi.latitude, originPoi.longitude]}>
