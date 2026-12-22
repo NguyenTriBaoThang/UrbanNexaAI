@@ -24,10 +24,21 @@
     <meta property="og:title" content="UrbanNexaAI: Intelligent GeoAI Platform" />
     <meta property="og:description" content="An Intelligent GeoAI Platform for Urban Discovery, Context-Aware Recommendations, and Slot-Aware Itinerary Optimization." />
     <meta property="og:image" content="/banner.jpg" />
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <title>UrbanNexaAI: Intelligent GeoAI Platform</title>
+
+
+
+<title>UrbanNexaAI: Intelligent GeoAI Platform</title>
+      <link rel="preload" href="/fonts/manrope-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/manrope-vietnamese-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <script>
+      if (location.pathname === '/') {
+        const cover = document.createElement('link')
+        cover.rel = 'preload'
+        cover.as = 'image'
+        cover.href = matchMedia('(max-width: 760px)').matches ? '/cinema/saigon-sm.webp' : '/cinema/saigon.webp'
+        document.head.append(cover)
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

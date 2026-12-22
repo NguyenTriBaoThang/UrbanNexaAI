@@ -1,0 +1,77 @@
+/* Compact tools use the same palette as the atlas, without camera motion. */
+html[data-theme] body {font-variant-numeric:tabular-nums;line-height:1.55}
+body #root {min-height:100svh;background:var(--nx-paper);color:var(--nx-ink)}
+body .portal-frame>aside {border:0}
+body .portal-rail {
+  background:#102d29;color:#fffdf4;
+  --nx-accent:#f5cf95;--nx-sheet:#122924;
+}
+.portal-rail>div {border-color:#ffffff23}
+body .portal-rail nav p {color:#c0cec3;letter-spacing:.14em;font-size:10px}
+.portal-rail nav {scrollbar-color:#5f8077 #102d29;scrollbar-width:thin}
+body .portal-rail nav a {color:#dae7df;font-weight:500;border-radius:5px;min-height:40px;box-shadow:none;line-height:1.42}
+body .portal-rail nav a svg {color:#a9c6bd}
+body .portal-rail nav a:hover {color:white;background:#21463f}
+body .portal-rail nav [aria-current="page"] {background:#f1e4cb;color:#0f352d;font-weight:750}
+body .portal-rail nav [aria-current="page"] svg {color:inherit}
+body .portal-frame>div>header {
+  border-color:var(--nx-line);color:var(--nx-ink);background:var(--nx-sheet);backdrop-filter:none;
+}
+body .portal-area {font:500 22px/1.2 var(--nx-serif);letter-spacing:-.03em}
+body .portal-theme {width:36px;height:36px;display:grid;place-items:center;border-radius:50%;color:var(--nx-ink);flex:none}
+body .portal-theme:hover {background:var(--nx-paper)}
+body #portal-main {min-width:0;overflow-wrap:anywhere}
+body #portal-main h1,body .portal-auth h1 {font:500 clamp(30px,3vw,45px)/1.15 var(--nx-serif);letter-spacing:-.035em;color:var(--nx-ink);text-wrap:balance}
+body #portal-main h2 {font-weight:720;letter-spacing:-.015em}
+body #portal-main :is(.rounded-2xl,.rounded-xl) {border-radius:9px}
+body #portal-main :is(.shadow-sm,.shadow-card) {box-shadow:0 2px 6px #0a241909}
+body #portal-main :is(.border-slate-200,.border-slate-100,.border-slate-300) {border-color:var(--nx-line)}
+body #portal-main :is(.grid>*,.flex>*) {min-width:0}
+body #portal-main table {font-size:13px;overflow-wrap:normal}
+body #portal-main th {background:var(--nx-paper);font-size:11px;letter-spacing:.045em;color:var(--nx-muted);font-weight:750}
+body #portal-main td {vertical-align:middle}
+body #portal-main td :is(button,a) {min-height:30px}
+body #portal-main tr:focus-within {box-shadow:inset 3px 0 var(--nx-accent)}
+body :is(.portal-frame,.portal-auth) :is(input,textarea,select) {border-radius:6px}
+body #root :is(.bg-brand-600,.bg-brand-700) {background:#155d4e;color:white}
+body #root :is(button,a):is(.bg-brand-600,.bg-brand-700):hover {background:#0d483b}
+body #root :is(button,a).bg-rose-600 {background:#b8193b}
+body #root button.bg-emerald-600 {background:#126245}
+body .portal-auth>div:first-child {background:#102d29}
+body .portal-auth h2 {font:500 clamp(36px,3.1vw,52px)/1.1 var(--nx-serif);letter-spacing:-.035em}
+body .portal-auth h2 span {color:#efcb91;background:none}
+body #root :where(#portal-main,header,.portal-auth) :is(.text-slate-400,.text-slate-500,.text-slate-600) {color:var(--nx-muted)}
+html[data-theme=light] #root :is(.text-brand-600,.text-brand-700,.text-emerald-600) {color:#135a49}
+html[data-theme=dark] #root :is(.bg-white,.bg-white\/90,.bg-white\/80,.bg-white\/95) {background-color:var(--nx-sheet)}
+html[data-theme=dark] #root :is(.bg-slate-50,.bg-slate-100,.bg-gray-50,.bg-slate-50\/70,.bg-slate-50\/50,.bg-slate-100\/50,.bg-gray-100) {background-color:#1d3432}
+html[data-theme=dark] #root :is(.text-ink,.text-slate-700,.text-slate-800,.text-slate-900,.text-gray-800,.text-gray-900) {color:var(--nx-ink)}
+html[data-theme=dark] #root :is(.text-brand-500,.text-brand-600,.text-brand-700,.text-brand-800,.text-emerald-600,.text-emerald-700) {color:var(--nx-accent)}
+html[data-theme=dark] #root :is(input,textarea,select) {background-color:#0e201e;color:var(--nx-ink);border-color:#5e776f}
+html[data-theme=dark] #root :is(.divide-slate-100,.divide-slate-200)>* {border-color:var(--nx-line)}
+html[data-theme=dark] #root :is(.bg-brand-50,.bg-emerald-50,.bg-green-50,.bg-emerald-100,.bg-brand-100) {background-color:#164236;color:#b9f5d6}
+html[data-theme=dark] #root :is(.bg-amber-50,.bg-amber-100,.bg-yellow-50) {background-color:#483118;color:#ffdfa6}
+html[data-theme=dark] #root :is(.bg-rose-50,.bg-rose-100,.bg-red-50) {background-color:#4e2229;color:#ffcacc}
+html[data-theme=dark] #root :is(.bg-sky-50,.bg-blue-50,.bg-indigo-50,.bg-violet-50) {background-color:#163850;color:#c5e7fb}
+html[data-theme=dark] #root :is(.hover\:bg-slate-50,.hover\:bg-slate-100,.hover\:bg-slate-50\/70,.hover\:bg-slate-50\/60):hover {background-color:#25413a}
+html[data-theme=dark] #root :is(.text-amber-700,.text-amber-800,.text-amber-900,.text-amber-600) {color:#ffda9e}
+html[data-theme=dark] #root :is(.text-rose-600,.text-rose-700,.text-rose-800,.text-red-600) {color:#ffbabe}
+html[data-theme=dark] #root :is(.text-sky-700,.text-sky-800,.text-blue-700,.text-indigo-700) {color:#b7e1ff}
+html[data-theme] #root .portal-rail nav [aria-current=page] {background:#f1e4cb;color:#0f352d}
+html[data-theme] #root .portal-rail nav [aria-current=page] svg {color:inherit}
+html[data-theme] #root .portal-rail>div :is(.text-slate-400,.text-slate-500) {color:#ccdad5}
+html[data-theme] #root .portal-frame aside>button {color:#fcf4e5;background:#204539}
+@media(max-width:767px) {
+  body .portal-frame>div>header {gap:6px;padding-inline:10px}
+  body .portal-frame>div>header>button {min-width:38px;min-height:38px}
+  body .portal-area {font:700 12px/1.25 var(--nx-sans);max-width:92px;letter-spacing:0}
+  body #portal-main {padding:20px 14px}
+  body #portal-main :is(input,textarea,select) {font-size:16px}
+  body #portal-main .overflow-x-auto {max-width:100%;overscroll-behavior-inline:contain}
+  body #portal-main .flex.justify-between:not(tr) {flex-wrap:wrap;row-gap:10px}
+}
+
+html[data-theme=dark] #root .bg-brand-50\/70 {background-color:#164236}
+html[data-theme=dark] #root :is(.text-violet-950,.text-violet-800) {color:#e0d7ff}
+html[data-theme=dark] #root .bg-violet-100 {background-color:#332e4a}
+html[data-theme=dark] #root :is(.text-violet-700,.bg-violet-100) {background-color:#332e4a;color:#edebff}
+html[data-theme=dark] #root .rounded-full.shrink-0.font-semibold {color:#f7f3e8;background-color:#19483e}

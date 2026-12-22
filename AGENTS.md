@@ -1,0 +1,8 @@
+# UrbanNexaAI
+
+- Đọc README.md, ARCHITECTURE.md và hướng dẫn trong từng app trước khi thay đổi luồng dữ liệu. Xem PAGE_INVENTORY.md để xác định router, vai trò và những đường dẫn dùng chung.
+- Web du khách ở apps/web. Portal đối tác, điều hành tour và quản trị ở apps/portal. API FastAPI ở apps/api. Hợp đồng và CSS nền ở packages/shared.
+- Khi thay đổi giao diện, kiểm tra cả tiếng Việt và tiếng Anh, bàn phím, màn hình hẹp, sáng và tối, giảm chuyển động. Giữ đường vào bản đồ và lịch trình khi WebGL không khả dụng.
+- Dữ liệu giá, lịch, sức chứa và quyền đến từ API. Không thay giá trị thiếu bằng 0 để hiển thị. Dùng tài khoản thử trên dữ liệu tách biệt cho thao tác tạo hoặc sửa. Không đưa token, khóa API, email thật hoặc dữ liệu thanh toán vào bằng chứng QA.
+- Kiểm tra TypeScript và build ở từng app. Chạy npm test trong apps/web và pytest phù hợp trong môi trường apps/api khi liên quan đến hợp đồng hoặc nghiệp vụ. Xem VISUAL_QA_REPORT.md để tái hiện kiểm tra trình duyệt.
+- Khi sửa token, đối chiếu DESIGN_TOKENS.json với packages/shared/src/design.css. Khi đổi ảnh hoặc mô hình, cập nhật ghi công và phương án tải nhẹ.

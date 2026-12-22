@@ -22,9 +22,14 @@ export function RequireRole({ role }: { role: Role }) {
 
 export function GuestOnly() {
   const { user, loading } = useAuth()
+  const { pathname, state } = useLocation()
   if (loading) return <div className="min-h-screen"><Spinner /></div>
-  if (user) return <Navigate to="/" replace />
-  return <Outlet />
+  if (!user) return <Outlet />
+  // Own the redirect here so a lazy page cannot race a second navigation to "/".
+  const from = pathname === '/login' ? state?.from : undefined
+  const destination = typeof from === 'string' && /^\/(partner|operator|admin|account)(\/|$)/.test(from)
+    ? from : '/'
+  return <Navigate to={destination} replace />
 }
 
 /**

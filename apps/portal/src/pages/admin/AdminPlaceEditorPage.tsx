@@ -72,7 +72,7 @@ export function AdminPlaceEditorPage() {
     <form onSubmit={submit}>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <Link to="/admin/places" className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"><ArrowLeft className="h-5 w-5" /></Link>
+          <Link to="/admin/places" aria-label="Về danh sách địa điểm" className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"><ArrowLeft className="h-5 w-5" /></Link>
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-2xl font-semibold tracking-tight text-slate-900">{isNew ? 'Thêm địa điểm' : place?.name}</h1>

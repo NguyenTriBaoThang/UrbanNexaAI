@@ -13,17 +13,28 @@ type AuthContextValue = {
 const AuthContext = createContext<AuthContextValue | null>(null)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<AuthUser | null>(null)
+  const [user, setUserState] = useState<AuthUser | null>(null)
   const [loading, setLoading] = useState(true)
+  // A delayed /me response must not restore an account after login or logout.
+  const generation = useRef(0)
   const refresh = useCallback(async () => {
+    const current = ++generation.current
     try {
-      setUser(await getCurrentUser())
+      const account = await getCurrentUser()
+      if (current === generation.current) setUserState(account)
     } catch {
-      setUser(null)
+      if (current === generation.current) setUserState(null)
     } finally {
-      setLoading(false)
+      if (current === generation.current) setLoading(false)
     }
   }, [])
+
+  const setUser = useCallback((next: AuthUser | null) => {
+    generation.current++
+    setUserState(next)
+    setLoading(false)
+  }, [])
+
   // StrictMode replays mount effects. Only the initial session check is shared.
   const initialCheck = useRef<Promise<void> | null>(null)
   useEffect(() => { initialCheck.current ??= refresh() }, [refresh])
@@ -32,8 +43,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const expired = () => setUser(null)
     window.addEventListener(AUTH_EXPIRED_EVENT, expired)
     return () => window.removeEventListener(AUTH_EXPIRED_EVENT, expired)
-  }, [])
-  const value = useMemo(() => ({ user, loading, refresh, setUser }), [user, loading, refresh])
+  }, [setUser])
+  const value = useMemo(() => ({ user, loading, refresh, setUser }), [user, loading, refresh, setUser])
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
 

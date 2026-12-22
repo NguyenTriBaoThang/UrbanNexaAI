@@ -45,10 +45,10 @@ export default function ChatPanel({ items, busy, onSend, children, versions = []
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="journal-chat flex min-h-0 flex-1 flex-col">
       <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-4" aria-live="polite">
         {items.length === 0 && !groupMode && (
-          <div className="grid gap-3 py-2">
+          <div className="journal-start grid gap-3 py-2">
             <h3 className="text-2xl font-extrabold leading-tight tracking-tight text-[var(--text-main)]">
               {t('tripChat.headerTitle')}
             </h3>

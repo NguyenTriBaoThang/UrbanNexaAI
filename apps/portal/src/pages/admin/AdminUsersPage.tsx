@@ -52,11 +52,11 @@ export function AdminUsersPage() {
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Tìm tên hoặc email…" className="pl-9" />
         </div>
-        <Select value={role} onChange={(e) => setRole(e.target.value as Role | '')} className="w-auto">
+        <Select aria-label="Lọc theo vai trò" value={role} onChange={(e) => setRole(e.target.value as Role | '')} className="w-auto">
           <option value="">Mọi vai trò</option>
           {Object.entries(ROLES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
         </Select>
-        <Select value={active} onChange={(e) => setActive(e.target.value as '' | 'true' | 'false')} className="w-auto">
+        <Select aria-label="Trạng thái tài khoản" value={active} onChange={(e) => setActive(e.target.value as '' | 'true' | 'false')} className="w-auto">
           <option value="">Mọi trạng thái</option>
           <option value="true">Đang hoạt động</option>
           <option value="false">Đã khóa</option>
@@ -67,7 +67,7 @@ export function AdminUsersPage() {
       <Card className="overflow-hidden">
         {!page ? <Spinner /> : page.items.length === 0 ? <EmptyState icon={Users} title="Không tìm thấy người dùng" /> : (
           <>
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto" role="region" tabIndex={0} aria-label="Bảng người dùng">
               <table className="min-w-full text-sm">
                 <thead className="table-head">
                   <tr>

@@ -12,7 +12,7 @@ from urllib.parse import urlsplit
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
 from sqlalchemy.orm import Session
 
-from app.api.auth_cookies import ACCESS_NAMES
+from app.api.auth_cookies import ACCESS_NAMES, read_cookie
 from app.api.authn import authenticate_principal
 from app.api.guards import public, require_user
 from app.api.permissions import P
@@ -129,8 +129,7 @@ def _origin_allowed(websocket: WebSocket) -> bool:
 
 
 def _websocket_user(websocket: WebSocket, db: Session) -> User | None:
-    secure = websocket.url.scheme in {"wss", "https"} or settings.app_env.lower() not in {"development", "test"}
-    access_token = websocket.cookies.get(ACCESS_NAMES[0] if secure else ACCESS_NAMES[1])
+    access_token = read_cookie(websocket, ACCESS_NAMES)
     if not access_token:
         return None
     try:

@@ -1,57 +1,10 @@
-import { AdminMeshyPage } from './pages/admin/AdminMeshyPage'
-import { AdminModuleHubPage } from './pages/admin/AdminModuleHubPage'
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { webOrigin } from './lib/webOrigin'
-import { AdminLandmarkStoriesPage } from './pages/admin/AdminLandmarkStoriesPage'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './auth/AuthContext'
 import { GuestOnly, RequireAuth, RequirePermission, RequireRole } from './auth/guards'
 import { ToastProvider } from './components/ui'
-import { AdminLayout } from './pages/admin/AdminLayout'
-import { AdminOverviewPage } from './pages/admin/AdminOverviewPage'
-import { AdminPartnersPage } from './pages/admin/AdminPartnersPage'
-import { AdminUsersPage } from './pages/admin/AdminUsersPage'
-import { AdminContentPage } from './pages/admin/AdminContentPage'
-import { AdminPlaceEditorPage } from './pages/admin/AdminPlaceEditorPage'
-import { AdminPlacesPage } from './pages/admin/AdminPlacesPage'
-import { AdminReviewsPage } from './pages/admin/AdminReviewsPage'
-import { AdminSiteSettingsPage } from './pages/admin/AdminSiteSettingsPage'
-import { AdminRbacPage } from './pages/admin/AdminRbacPage'
-import { AdminImportsPage } from './pages/admin/AdminImportsPage'
-import { AdminIntegrationsPage } from './pages/admin/AdminIntegrationsPage'
-import { AdminOperationsPage } from './pages/admin/AdminOperationsPage'
-import { AdminAiToolsPage } from './pages/admin/AdminAiToolsPage'
-import { AdminFloodRiskPage } from './pages/admin/AdminFloodRiskPage'
-import { AdminGeoCatalogPage } from './pages/admin/AdminGeoCatalogPage'
-import { AdminDigitalTwinPage } from './pages/admin/AdminDigitalTwinPage'
-import { AccountPage } from './pages/AccountPage'
-import { AuditLogPage } from './pages/AuditLogPage'
 import { adminApi, partnerApi } from './lib/api'
-import { OperatorLayout } from './pages/operator/OperatorLayout'
-import { OperatorOverviewPage } from './pages/operator/OperatorOverviewPage'
-import { OperatorSettingsPage } from './pages/operator/OperatorSettingsPage'
-import { OperatorReconcilePage } from './pages/operator/OperatorReconcilePage'
-import { OperatorMarginPage } from './pages/operator/OperatorMarginPage'
-import { OperatorRoiPage } from './pages/operator/OperatorRoiPage'
-import { OperatorRateCardsPage } from './pages/operator/OperatorRateCardsPage'
-import { OperatorQuotesPage } from './pages/operator/OperatorQuotesPage'
-import { OperatorQuoteNewPage } from './pages/operator/OperatorQuoteNewPage'
-import { OperatorQuoteDetailPage } from './pages/operator/OperatorQuoteDetailPage'
-import { PartnerAnalyticsPage } from './pages/partner/PartnerAnalyticsPage'
-import { PartnerCalendarPage } from './pages/partner/PartnerCalendarPage'
-import { PartnerPlacesPage } from './pages/partner/PartnerPlacesPage'
-import { PartnerReviewsPage } from './pages/partner/PartnerReviewsPage'
-import { PartnerSlotAssistantPage } from './pages/partner/PartnerSlotAssistantPage'
-import { PartnerEvidencePage } from './pages/partner/PartnerEvidencePage'
-import { ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage } from './pages/auth/AccountPages'
-import { LoginPage } from './pages/auth/LoginPage'
-import { RegisterPage } from './pages/auth/RegisterPage'
-import { HomePage } from './pages/HomePage'
-import { PartnerBookingsPage } from './pages/partner/PartnerBookingsPage'
-import { PartnerExperiencesPage } from './pages/partner/PartnerExperiencesPage'
-import { PartnerLayout } from './pages/partner/PartnerLayout'
-import { PartnerOverviewPage } from './pages/partner/PartnerOverviewPage'
-import { PartnerProfilePage } from './pages/partner/PartnerProfilePage'
 
 // Stable references so the audit page does not refetch on every render.
 const loadPartnerAudit = () => partnerApi.audit()
@@ -65,11 +18,62 @@ function MapPreviewRedirect() {
   return <p>Đang mở bản đồ 3D… <a href={target}>Mở bản đồ</a></p>
 }
 
+const AdminMeshyPage = lazy(() => import('./pages/admin/AdminMeshyPage').then(m => ({ default: m.AdminMeshyPage })))
+const AdminModuleHubPage = lazy(() => import('./pages/admin/AdminModuleHubPage').then(m => ({ default: m.AdminModuleHubPage })))
+const AdminLandmarkStoriesPage = lazy(() => import('./pages/admin/AdminLandmarkStoriesPage').then(m => ({ default: m.AdminLandmarkStoriesPage })))
+const AdminLayout = lazy(() => import('./pages/admin/AdminLayout').then(m => ({ default: m.AdminLayout })))
+const AdminOverviewPage = lazy(() => import('./pages/admin/AdminOverviewPage').then(m => ({ default: m.AdminOverviewPage })))
+const AdminPartnersPage = lazy(() => import('./pages/admin/AdminPartnersPage').then(m => ({ default: m.AdminPartnersPage })))
+const AdminUsersPage = lazy(() => import('./pages/admin/AdminUsersPage').then(m => ({ default: m.AdminUsersPage })))
+const AdminContentPage = lazy(() => import('./pages/admin/AdminContentPage').then(m => ({ default: m.AdminContentPage })))
+const AdminPlaceEditorPage = lazy(() => import('./pages/admin/AdminPlaceEditorPage').then(m => ({ default: m.AdminPlaceEditorPage })))
+const AdminPlacesPage = lazy(() => import('./pages/admin/AdminPlacesPage').then(m => ({ default: m.AdminPlacesPage })))
+const AdminReviewsPage = lazy(() => import('./pages/admin/AdminReviewsPage').then(m => ({ default: m.AdminReviewsPage })))
+const AdminSiteSettingsPage = lazy(() => import('./pages/admin/AdminSiteSettingsPage').then(m => ({ default: m.AdminSiteSettingsPage })))
+const AdminRbacPage = lazy(() => import('./pages/admin/AdminRbacPage').then(m => ({ default: m.AdminRbacPage })))
+const AdminImportsPage = lazy(() => import('./pages/admin/AdminImportsPage').then(m => ({ default: m.AdminImportsPage })))
+const AdminIntegrationsPage = lazy(() => import('./pages/admin/AdminIntegrationsPage').then(m => ({ default: m.AdminIntegrationsPage })))
+const AdminOperationsPage = lazy(() => import('./pages/admin/AdminOperationsPage').then(m => ({ default: m.AdminOperationsPage })))
+const AdminAiToolsPage = lazy(() => import('./pages/admin/AdminAiToolsPage').then(m => ({ default: m.AdminAiToolsPage })))
+const AdminFloodRiskPage = lazy(() => import('./pages/admin/AdminFloodRiskPage').then(m => ({ default: m.AdminFloodRiskPage })))
+const AdminGeoCatalogPage = lazy(() => import('./pages/admin/AdminGeoCatalogPage').then(m => ({ default: m.AdminGeoCatalogPage })))
+const AdminDigitalTwinPage = lazy(() => import('./pages/admin/AdminDigitalTwinPage').then(m => ({ default: m.AdminDigitalTwinPage })))
+const AccountPage = lazy(() => import('./pages/AccountPage').then(m => ({ default: m.AccountPage })))
+const AuditLogPage = lazy(() => import('./pages/AuditLogPage').then(m => ({ default: m.AuditLogPage })))
+const OperatorLayout = lazy(() => import('./pages/operator/OperatorLayout').then(m => ({ default: m.OperatorLayout })))
+const OperatorOverviewPage = lazy(() => import('./pages/operator/OperatorOverviewPage').then(m => ({ default: m.OperatorOverviewPage })))
+const OperatorSettingsPage = lazy(() => import('./pages/operator/OperatorSettingsPage').then(m => ({ default: m.OperatorSettingsPage })))
+const OperatorReconcilePage = lazy(() => import('./pages/operator/OperatorReconcilePage').then(m => ({ default: m.OperatorReconcilePage })))
+const OperatorMarginPage = lazy(() => import('./pages/operator/OperatorMarginPage').then(m => ({ default: m.OperatorMarginPage })))
+const OperatorRoiPage = lazy(() => import('./pages/operator/OperatorRoiPage').then(m => ({ default: m.OperatorRoiPage })))
+const OperatorRateCardsPage = lazy(() => import('./pages/operator/OperatorRateCardsPage').then(m => ({ default: m.OperatorRateCardsPage })))
+const OperatorQuotesPage = lazy(() => import('./pages/operator/OperatorQuotesPage').then(m => ({ default: m.OperatorQuotesPage })))
+const OperatorQuoteNewPage = lazy(() => import('./pages/operator/OperatorQuoteNewPage').then(m => ({ default: m.OperatorQuoteNewPage })))
+const OperatorQuoteDetailPage = lazy(() => import('./pages/operator/OperatorQuoteDetailPage').then(m => ({ default: m.OperatorQuoteDetailPage })))
+const PartnerAnalyticsPage = lazy(() => import('./pages/partner/PartnerAnalyticsPage').then(m => ({ default: m.PartnerAnalyticsPage })))
+const PartnerCalendarPage = lazy(() => import('./pages/partner/PartnerCalendarPage').then(m => ({ default: m.PartnerCalendarPage })))
+const PartnerPlacesPage = lazy(() => import('./pages/partner/PartnerPlacesPage').then(m => ({ default: m.PartnerPlacesPage })))
+const PartnerReviewsPage = lazy(() => import('./pages/partner/PartnerReviewsPage').then(m => ({ default: m.PartnerReviewsPage })))
+const PartnerSlotAssistantPage = lazy(() => import('./pages/partner/PartnerSlotAssistantPage').then(m => ({ default: m.PartnerSlotAssistantPage })))
+const PartnerEvidencePage = lazy(() => import('./pages/partner/PartnerEvidencePage').then(m => ({ default: m.PartnerEvidencePage })))
+const ForgotPasswordPage = lazy(() => import('./pages/auth/AccountPages').then(m => ({ default: m.ForgotPasswordPage })))
+const ResetPasswordPage = lazy(() => import('./pages/auth/AccountPages').then(m => ({ default: m.ResetPasswordPage })))
+const VerifyEmailPage = lazy(() => import('./pages/auth/AccountPages').then(m => ({ default: m.VerifyEmailPage })))
+const LoginPage = lazy(() => import('./pages/auth/LoginPage').then(m => ({ default: m.LoginPage })))
+const RegisterPage = lazy(() => import('./pages/auth/RegisterPage').then(m => ({ default: m.RegisterPage })))
+const HomePage = lazy(() => import('./pages/HomePage').then(m => ({ default: m.HomePage })))
+const PartnerBookingsPage = lazy(() => import('./pages/partner/PartnerBookingsPage').then(m => ({ default: m.PartnerBookingsPage })))
+const PartnerExperiencesPage = lazy(() => import('./pages/partner/PartnerExperiencesPage').then(m => ({ default: m.PartnerExperiencesPage })))
+const PartnerLayout = lazy(() => import('./pages/partner/PartnerLayout').then(m => ({ default: m.PartnerLayout })))
+const PartnerOverviewPage = lazy(() => import('./pages/partner/PartnerOverviewPage').then(m => ({ default: m.PartnerOverviewPage })))
+const PartnerProfilePage = lazy(() => import('./pages/partner/PartnerProfilePage').then(m => ({ default: m.PartnerProfilePage })))
+
 export function App() {
   return (
     <BrowserRouter>
       <ToastProvider>
         <AuthProvider>
+          <Suspense fallback={<div role="status" className="portal-pending">UrbanNexaAI…</div>}>
           <Routes>
             <Route path="/map-3d" element={<MapPreviewRedirect />} />
             <Route element={<GuestOnly />}>
@@ -202,6 +206,7 @@ export function App() {
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          </Suspense>
         </AuthProvider>
       </ToastProvider>
     </BrowserRouter>

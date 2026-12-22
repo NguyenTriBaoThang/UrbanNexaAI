@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useMap } from 'react-leaflet'
+import { useTranslation } from '../../i18n'
 import goongjs from '@goongmaps/goong-js'
 import '@goongmaps/goong-js/dist/goong-js.css'
 import { loadSiteConfig } from '../../api/siteConfig'
@@ -25,6 +26,8 @@ interface GoongTileLayerProps {
  */
 export function GoongTileLayer({ styleUrl, styleKey = 'streets' }: GoongTileLayerProps) {
   const map = useMap()
+  const { locale } = useTranslation()
+  const [offline, setOffline] = useState(false)
   const [mapKey, setMapKey] = useState<string>(GOONG_MAPTILES_KEY)
   const glMapRef = useRef<any>(null)
   const resolvedStyle = styleUrl || GOONG_STYLES[styleKey] || GOONG_STYLES.streets
@@ -43,7 +46,8 @@ export function GoongTileLayer({ styleUrl, styleKey = 'streets' }: GoongTileLaye
 
   useEffect(() => {
     const parent = map.getContainer()
-    if (!parent || !mapKey) return
+    if (!parent || !mapKey) { setOffline(true); return }
+    setOffline(false)
 
     const container = document.createElement('div')
     container.className = 'leaflet-goong-gl-basemap'
@@ -57,15 +61,23 @@ export function GoongTileLayer({ styleUrl, styleKey = 'streets' }: GoongTileLaye
     const initialCenter = map.getCenter()
     const initialZoom = Math.max(0, map.getZoom() - 1)
 
-    const glMap = new goongjs.Map({
-      container,
-      style: resolvedStyle,
-      center: [initialCenter.lng, initialCenter.lat],
-      zoom: initialZoom,
-      interactive: false,
-      attributionControl: false,
-      fadeDuration: 0,
-    })
+    let glMap: InstanceType<typeof goongjs.Map>
+    try {
+      glMap = new goongjs.Map({
+        container,
+        style: resolvedStyle,
+        center: [initialCenter.lng, initialCenter.lat],
+        zoom: initialZoom,
+        interactive: false,
+        attributionControl: false,
+        fadeDuration: 0,
+      })
+    } catch {
+      container.remove()
+      setOffline(true)
+      return
+    }
+    const timeout = window.setTimeout(() => setOffline(true), 12000)
     glMapRef.current = glMap
 
     const attribution = '&copy; <a href="https://goong.io" target="_blank" rel="noreferrer">Goong Maps</a>'
@@ -97,10 +109,14 @@ export function GoongTileLayer({ styleUrl, styleKey = 'streets' }: GoongTileLaye
     map.on('resize', handleResize)
 
     glMap.on('load', () => {
+      if (glMapRef.current !== glMap) return
+      window.clearTimeout(timeout)
+      setOffline(false)
       handleResize()
     })
 
     return () => {
+      window.clearTimeout(timeout)
       map.off('move', syncView)
       map.off('zoom', syncView)
       map.off('moveend', syncView)
@@ -128,5 +144,7 @@ export function GoongTileLayer({ styleUrl, styleKey = 'streets' }: GoongTileLaye
     }
   }, [resolvedStyle])
 
-  return null
+  return offline ? <span className="nx-no-basemap" role="status">
+    {locale === 'vi' ? 'Chưa tải được bản đồ nền' : 'Basemap unavailable'}
+  </span> : null
 }

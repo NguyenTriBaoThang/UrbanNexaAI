@@ -482,6 +482,7 @@ models_3d/*.glb
 !models_3d/**/*.glb
 apps/web/public/models_3d/*.glb
 !apps/web/public/models_3d/*.glb
+!apps/web/public/cinema/models/*.glb
 
 
 # Local AI handoff notes (contain secrets)

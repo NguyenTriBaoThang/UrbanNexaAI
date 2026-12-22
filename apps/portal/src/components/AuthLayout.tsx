@@ -10,7 +10,7 @@ const HIGHLIGHTS = [
 
 export function AuthLayout({ title, subtitle, children, wide }: { title: string; subtitle?: ReactNode; children: ReactNode; wide?: boolean }) {
   return (
-    <div className="grid min-h-screen bg-white lg:grid-cols-[minmax(0,1.08fr)_minmax(0,1fr)]">
+    <div className="portal-auth grid min-h-screen bg-white lg:grid-cols-[minmax(0,1.08fr)_minmax(0,1fr)]">
       <section className="relative hidden overflow-hidden bg-[#06101E] text-white lg:flex lg:flex-col">
         <div className="pointer-events-none absolute -left-24 top-24 h-80 w-80 rounded-full bg-emerald-500/20 blur-3xl" />
         <div className="pointer-events-none absolute -right-20 bottom-40 h-72 w-72 rounded-full bg-cyan-500/20 blur-3xl" />

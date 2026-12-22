@@ -22,7 +22,8 @@ import {
   Sparkles,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { api } from '../../api/client'
+import { api, getRoutingContext } from '../../api/client'
+import { useTranslation } from '../../i18n'
 import { useSharedSelection } from '../../lib/sharedState'
 import {
   comparePlanAgainstBaseline,
@@ -68,13 +69,11 @@ interface PublicH3Cell {
 }
 
 interface RoutingContextPayload {
-  weather_summary?: string
-  rain_mm?: number | null
-  flood_risk_level?: string
-  traffic_profile?: string
-  source?: string
-  observed_at?: string
-  is_stale?: boolean
+  status?: 'ok' | 'unknown' | 'stale'
+  weather?: { temperature_c?: number | null; precipitation_mm?: number | null } | null
+  flood?: { status?: string; risk_state?: string }
+  source?: string | null
+  observed_at?: string | null
 }
 
 const DEFAULT_BBOX = {
@@ -525,6 +524,15 @@ export function DigitalTwinWorkspace({
   const [h3Opacity, setH3Opacity] = useState(0.26)
   const [showContextLayer, setShowContextLayer] = useState(true)
   const [routingContext, setRoutingContext] = useState<RoutingContextPayload | null>(null)
+  const { locale } = useTranslation()
+  const vi = locale === 'vi'
+  const weather = routingContext?.weather
+  const weatherLabel = [
+    typeof weather?.temperature_c === 'number' && weather.temperature_c + ' °C',
+    typeof weather?.precipitation_mm === 'number' && (vi ? 'Mưa ' : 'Rain ') + weather.precipitation_mm + ' mm',
+  ].filter(Boolean).join(' · ')
+  const flood = routingContext?.flood
+
   const [searchText, setSearchText] = useState('')
 
   // Consent-gated GPS
@@ -580,16 +588,11 @@ export function DigitalTwinWorkspace({
 
   useEffect(() => {
     if (!showContextLayer) return
-    api
-      .get<RoutingContextPayload>('/routing/context', { params: { lat: 10.7769, lon: 106.7009 } })
-      .then(({ data }) => setRoutingContext(data))
-      .catch(() =>
-        setRoutingContext({
-          weather_summary: 'Chưa kết nối nguồn thời tiết trực tuyến',
-          is_stale: true,
-          source: 'offline_fallback',
-        }),
-      )
+    let current = true
+    void getRoutingContext(10.7769, 106.7009)
+      .then(data => { if (current) setRoutingContext(data) })
+      .catch(() => { if (current) setRoutingContext({ status: 'unknown' }) })
+    return () => { current = false }
   }, [showContextLayer])
 
   // Sync sliderMinutes -> sharedSelectionStore.cursorTime without feedback loops
@@ -675,7 +678,11 @@ export function DigitalTwinWorkspace({
   const isCatalogStale = staleSimulated || catalogVersion !== loadedVersion || Boolean(activePlan.catalog_stale)
 
   return (
-    <div className="flex flex-col bg-slate-950 text-slate-100">
+    <div className="twin-explorer flex flex-col bg-slate-950 text-slate-100">
+      <p className="twin-note">
+        {vi ? '5 hành trình mô phỏng để thử bản đồ. Giờ và chi phí chỉ minh họa.' : 'The five sample routes illustrate map controls. Times and costs are illustrative.'}
+        {' '}<Link to="/planner">{vi ? 'Lập lịch theo dữ liệu hiện có' : 'Plan with available data'}</Link>
+      </p>
       {/* Stale Catalog / Route Invalidation Banner */}
       {isCatalogStale && (
         <div
@@ -768,7 +775,7 @@ export function DigitalTwinWorkspace({
             aria-pressed={showContextLayer}
             onClick={() => setShowContextLayer((v) => !v)}
             className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 ${
-              showContextLayer ? 'border-sky-500/60 bg-sky-950/60 text-sky-300' : 'border-slate-700 text-slate-400'
+              showContextLayer ? 'twin-layer border-sky-500/60 bg-sky-950/60 text-sky-300' : 'border-slate-700 text-slate-400'
             }`}
           >
             <CloudRain className="h-3.5 w-3.5" /> Thời tiết & Giao thông
@@ -830,23 +837,17 @@ export function DigitalTwinWorkspace({
           <div className="flex flex-wrap items-center gap-3">
             <span className="inline-flex items-center gap-1 font-semibold text-sky-300">
               <CloudRain className="h-3.5 w-3.5" />
-              {sanitizeMapText(routingContext.weather_summary || ' Thời tiết khu vực trung tâm Sài Gòn ổn định')}
+              {weatherLabel || (vi ? 'Chưa có dữ liệu thời tiết' : 'Weather unavailable')}
             </span>
-            {routingContext.flood_risk_level && (
-              <span>Mức ngập dự báo: <strong>{sanitizeMapText(routingContext.flood_risk_level)}</strong></span>
+            {flood?.status === 'ok' && flood.risk_state && flood.risk_state !== 'unknown' && (
+              <span>{vi ? 'Mức ngập dự báo' : 'Flood risk'} <strong>{sanitizeMapText(flood.risk_state)}</strong></span>
             )}
             {gpsNote && <span className="text-emerald-300">{sanitizeMapText(gpsNote)}</span>}
           </div>
           <div className="flex items-center gap-2 text-slate-400">
-            <span>Nguồn: {sanitizeMapText(routingContext.source || 'Open-Meteo / Bộ ngữ cảnh định tuyến')}</span>
-            {routingContext.observed_at && <span>· Cập nhật: {sanitizeMapText(routingContext.observed_at)}</span>}
-            <span
-              className={`rounded-full px-2 py-0.5 font-semibold ${
-                routingContext.is_stale ? 'bg-amber-500/20 text-amber-300' : 'bg-emerald-500/20 text-emerald-300'
-              }`}
-            >
-              {routingContext.is_stale ? 'Dữ liệu trễ / ước tính' : 'Còn hiệu lực'}
-            </span>
+            {routingContext.source && <span>{vi ? 'Nguồn' : 'Source'} · {sanitizeMapText(routingContext.source)}</span>}
+            {routingContext.observed_at && <span>{vi ? 'Cập nhật' : 'Observed'} · {sanitizeMapText(routingContext.observed_at)}</span>}
+            {routingContext.status === 'stale' && <span className="text-amber-300">{vi ? 'Dữ liệu đã cũ' : 'Outdated data'}</span>}
           </div>
         </div>
       )}
@@ -897,7 +898,7 @@ export function DigitalTwinWorkspace({
               {render3DCanvas()}
 
               {/* Floating Live Cursor Status Overlay on 3D Canvas */}
-              <div className="pointer-events-auto absolute bottom-4 left-4 z-20 max-w-md rounded-2xl border border-slate-700/80 bg-slate-900/90 p-3.5 text-xs shadow-xl backdrop-blur">
+              <div className="twin-cursor pointer-events-auto absolute left-4 z-20 max-w-md rounded-2xl border border-slate-700/80 bg-slate-900/90 p-3.5 text-xs shadow-xl backdrop-blur">
                 <div className="flex items-center justify-between gap-3">
                   <span className="inline-flex items-center gap-1.5 font-bold text-emerald-400">
                     <Compass className="h-4 w-4" /> Mốc thời gian {formatClock(cursorIso)}
@@ -1105,7 +1106,7 @@ export function DigitalTwinWorkspace({
           <div className="mb-4">
             <div className="mb-2 flex items-center justify-between">
               <h2 className="text-xs font-bold uppercase tracking-wider text-slate-300">
-                So sánh Top 5 Phương án Hành trình
+                {vi ? 'So sánh 5 hành trình mô phỏng' : 'Compare five sample routes'}
               </h2>
               <span className="text-[11px] text-emerald-400">
                 {activePlan.estimated_cost_vnd.toLocaleString('vi-VN')} đ
@@ -1210,7 +1211,7 @@ export function DigitalTwinWorkspace({
                 <button
                   type="button"
                   onClick={() => setProposedReplanId('plan-rain-indoor-04')}
-                  className="inline-flex items-center gap-1 rounded-lg border border-violet-500/50 bg-violet-950/60 px-2.5 py-1 text-[11px] font-semibold text-violet-200 hover:bg-violet-900/60"
+                  className="twin-layer inline-flex items-center gap-1 rounded-lg border border-violet-500/50 bg-violet-950/60 px-2.5 py-1 text-[11px] font-semibold text-violet-200 hover:bg-violet-900/60"
                 >
                   <Sparkles className="h-3 w-3" /> Đề xuất đổi lịch tránh mưa
                 </button>
@@ -1273,11 +1274,11 @@ export function DigitalTwinWorkspace({
                   <button
                     type="button"
                     onClick={() => selectPOI(stop.poi_id, stop.entrance_id)}
-                    className={`w-full rounded-xl border p-3 text-left text-xs transition ${
+                    className={`twin-stop w-full rounded-xl border p-3 text-left text-xs transition ${
                       isCurrent
                         ? 'border-amber-400 bg-amber-500/15'
                         : isDone
-                          ? 'border-slate-800 bg-slate-900/50 opacity-65'
+                          ? 'border-slate-800 bg-slate-900/50'
                           : 'border-slate-800 bg-slate-800/60 hover:border-slate-700'
                     }`}
                   >

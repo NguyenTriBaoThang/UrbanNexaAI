@@ -37,14 +37,14 @@ export function AuditLogPage({ title, description, load }: { title: string; desc
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Tìm người, hành động, ID…" className="pl-9" />
         </div>
-        <Select value={target} onChange={(e) => setTarget(e.target.value)} className="w-auto">
+        <Select aria-label="Lọc theo đối tượng" value={target} onChange={(e) => setTarget(e.target.value)} className="w-auto">
           <option value="">Mọi đối tượng</option>
           {targets.map((item) => <option key={item} value={item}>{TARGETS[item] ?? item}</option>)}
         </Select>
       </div>
       <Card className="overflow-hidden">
         {!rows ? <Spinner /> : visible.length === 0 ? <EmptyState icon={History} title="Chưa có hoạt động" description={error || undefined} /> : (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={title}>
             <table className="min-w-full text-sm">
               <thead className="table-head"><tr><th className="px-5 py-3 font-medium">Thời gian</th><th className="px-5 py-3 font-medium">Người thực hiện</th><th className="px-5 py-3 font-medium">Hành động</th><th className="px-5 py-3 font-medium">Đối tượng</th><th className="px-5 py-3 font-medium">Chi tiết</th></tr></thead>
               <tbody className="divide-y divide-slate-100">

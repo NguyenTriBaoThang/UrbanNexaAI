@@ -62,13 +62,13 @@ def get_or_create_conversation(
                 )
             if _aware(row.expires_at) <= check_now:
                 db.delete(row)
-                db.flush()
             else:
-                row.expires_at = check_now + timedelta(hours=CONVERSATION_TTL_HOURS)
                 return row
 
     # Always mint an unguessable server-generated ID (never accept attacker-chosen session IDs!)
-    conv = ChatConversation(
+    # The ID is generated here. Keep a new conversation transient while the
+    # LLM, route and POI tools run so SQLite remains writable for auth requests.
+    return ChatConversation(
         id=f"conv-{secrets.token_urlsafe(18)}",
         user_id=user.id if user else None,
         request_revision=1,
@@ -82,9 +82,6 @@ def get_or_create_conversation(
         created_at=check_now,
         updated_at=check_now,
     )
-    db.add(conv)
-    db.flush()
-    return conv
 
 
 def get_owned_conversation(
@@ -158,6 +155,8 @@ def update_conversation_state(
     turns.append({"role": "assistant", "text": assistant_reply[:800], "revision": conv.request_revision, "at": now_iso})
     conv.turns = turns[-40:]
     conv.updated_at = _now()
+    conv.expires_at = conv.updated_at + timedelta(hours=CONVERSATION_TTL_HOURS)
+    db.add(conv)
     db.commit()
     return conv.request_revision
 

@@ -1,5 +1,5 @@
 import { EmailVerificationBanner } from '../components/account/EmailVerificationBanner'
-import { useState, useRef, useEffect } from 'react'
+import { Suspense, useState, useRef, useEffect } from 'react'
 import {
   Sparkles,
   Menu,
@@ -27,6 +27,7 @@ import { usePageViewTracking } from '../analytics'
 export function AppLayout() {
   const [open, setOpen] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
+  const [logoutState, setLogoutState] = useState<'idle' | 'pending' | 'error'>('idle')
   const [userDropdown, setUserDropdown] = useState(false)
   const [isOnline, setIsOnline] = useState(() => typeof navigator === 'undefined' || navigator.onLine)
   const { user, loading, setUser } = useAuth()
@@ -71,6 +72,8 @@ export function AppLayout() {
   useEffect(() => {
     setMoreOpen(false)
     setOpen(false)
+    setUserDropdown(false)
+    if (!location.hash && window.scrollY > 0) window.scrollTo({ top: 0, behavior: 'instant' })
   }, [location.pathname])
 
   // Close dropdowns on click outside or Escape
@@ -85,6 +88,7 @@ export function AppLayout() {
     }
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
+        setOpen(false)
         setMoreOpen(false)
         setUserDropdown(false)
       }
@@ -98,15 +102,17 @@ export function AppLayout() {
   }, [])
 
   const handleLogout = async () => {
+    if (logoutState === 'pending') return
+    setLogoutState('pending')
     setUserDropdown(false)
     setOpen(false)
     try {
       await logout()
+      setLogoutState('idle')
       setUser(null)
-      navigate('/')
+      navigate('/', { replace: true })
     } catch {
-      setUser(null)
-      navigate('/')
+      setLogoutState('error')
     }
   }
 
@@ -121,10 +127,18 @@ export function AppLayout() {
     .toUpperCase()
 
   return (
-    <div className="app-frame-3d" data-page={location.pathname === '/' ? 'home' : undefined}>
+    <div className="app-frame-3d" data-page={location.pathname === '/' ? 'home' : location.pathname.split('/')[1]}>
       <a href="#main-content" className="skip-to-content">
         {t('common.skipToContent')}
       </a>
+      {user && logoutState === 'error' && (
+        <div role="alert" style={{ position: 'fixed', top: 12, left: '50%', transform: 'translateX(-50%)', zIndex: 2100, padding: '10px 16px', background: '#fff4d6', color: '#654a00', borderRadius: 8 }}>
+          {locale === 'vi' ? 'Chưa thể đăng xuất.' : 'Could not sign out.'}{' '}
+          <button type="button" style={{ textDecoration: 'underline', color: 'inherit' }} onClick={handleLogout}>
+            {locale === 'vi' ? 'Thử lại' : 'Retry'}
+          </button>
+        </div>
+      )}
       {!isOnline && <div role="status" aria-live="polite" style={{ position: 'sticky', top: 0, zIndex: 2000, padding: '8px 16px', textAlign: 'center', background: '#fff4d6', color: '#654a00', fontSize: 13 }}>
         {t('common.offlineBanner')}
       </div>}
@@ -132,9 +146,12 @@ export function AppLayout() {
       <div className="header-outer-sticky">
         <header className="site-header-3d">
         <div className="header-inner">
-          <NavLink to="/" className="brand-3d" onClick={() => setOpen(false)}>
+          <NavLink to="/" className="brand-3d" aria-label={locale === "vi" ? "UrbanNexaAI · Trang chủ" : "UrbanNexaAI · Home"} onClick={() => setOpen(false)}>
             <div className="brand-gem-3d">
-              <img src="/logo-icon.png" alt="UrbanNexaAI" className="brand-logo-img" />
+              <svg viewBox="0 0 44 44" width="40" height="40" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
+                <path d="M22 2 40 12.5v19L22 42 4 31.5v-19Z" />
+                <path d="M10 28V16l7 4v12l5 3V10l6 4v13l6-3v-8M28 31l6-3" />
+              </svg>
             </div>
             <div className="brand-text">
               <span className="brand-title">
@@ -144,7 +161,7 @@ export function AppLayout() {
           </NavLink>
 
           {/* Desktop Navigation: 4 primary items + "Thêm" dropdown */}
-          <nav className="desktop-nav-3d" aria-label="Main navigation">
+          <nav className="desktop-nav-3d" aria-label={locale === 'vi' ? 'Điều hướng chính' : 'Main navigation'}>
             {primaryLinks.map((link) => (
               <NavLink
                 key={link.to}
@@ -202,7 +219,7 @@ export function AppLayout() {
             )}
 
             {/* Language Switcher (VN / EN) */}
-            <LanguageSwitcher compact className="header-lang-desktop" />
+            <LanguageSwitcher className="header-lang-desktop" />
 
             {/* User Account Menu */}
             {user ? (
@@ -290,6 +307,7 @@ export function AppLayout() {
                       <button
                         type="button"
                         className="dropdown-menu-item item-logout"
+                        disabled={logoutState === 'pending'}
                         onClick={handleLogout}
                       >
                         <LogOut size={16} />
@@ -321,7 +339,7 @@ export function AppLayout() {
 
             {/* Mobile Burger Toggle */}
             <button
-              className="menu-toggle-3d"
+              className="menu-toggle-3d" aria-expanded={open}
               onClick={() => setOpen(!open)}
               aria-label={open ? t('nav.close') : t('nav.menu')}
             >
@@ -418,6 +436,7 @@ export function AppLayout() {
                   <button
                     type="button"
                     className="mobile-nav-item text-rose"
+                    disabled={logoutState === 'pending'}
                     onClick={handleLogout}
                   >
                     <LogOut size={16} />
@@ -450,9 +469,10 @@ export function AppLayout() {
 
       {/* Main Content Area */}
       <main id="main-content" className="main-content-3d">
-        <SiteNotice />
-        <EmailVerificationBanner />
-        <Outlet />
+        {location.pathname !== '/' && <><SiteNotice /><EmailVerificationBanner /></>}
+        <Suspense fallback={<div className="nx-skeleton nx-route-load" role="status" aria-label={locale === 'vi' ? 'Đang tải' : 'Loading'} />}>
+          <Outlet />
+        </Suspense>
       </main>
 
       {/* Modern Footer */}

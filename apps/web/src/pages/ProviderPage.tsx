@@ -50,6 +50,7 @@ export function ProviderPage() {
           <strong>{vi ? 'Bạn điều hành một cơ sở hoặc tour?' : 'Run a venue or tour?'}</strong>
           <span>{vi ? 'Hồ sơ được quản trị viên xem xét trước khi hiển thị.' : 'Your profile is reviewed by an admin before it appears.'}</span>
           <a className="pd-btn pd-btn-primary" href={`${PORTAL_URL}/register`}>{vi ? 'Đăng ký trở thành đối tác' : 'Become a partner'}</a>
+          <a className="pd-btn" href={`${PORTAL_URL}/partner`}>{vi ? 'Vào cổng đối tác' : 'Open partner portal'}</a>
         </aside>
       </section>
 

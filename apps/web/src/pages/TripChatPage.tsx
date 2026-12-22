@@ -332,7 +332,7 @@ function TripWorkspace() {
     resumeLast.current = false
     if (initialPrompt) {
       setInitialPrompt('')
-      navigate('/chat', { replace: true })
+      navigate('/chat?mode=workspace', { replace: true })
     }
     if (viewingOld(version, latest)) await viewVersion(latest!)
     add({ role: 'user', text: message })
@@ -418,30 +418,30 @@ export default function TripChatPage() {
   const { t, locale } = useTranslation()
   const [searchParams] = useSearchParams()
   const [chatMode, setChatMode] = useState<'concierge' | 'workspace'>(() =>
-    searchParams.get('mode') === 'workspace' ? 'workspace' : 'concierge',
+    searchParams.get('mode') === 'workspace' || searchParams.has('prompt') || searchParams.has('q') ? 'workspace' : 'concierge',
   )
   if (loading) return <p className="page-wrap">{t('common.authChecking')}</p>
-  if (!user) return <section className="page-wrap"><h1>{t('tripChat.loginRequired')}</h1><Link className="btn-primary-3d" to="/login?next=/chat" state={{ from: location.pathname + location.search }}>{t('auth.loginTitle')}</Link></section>
+  if (!user) return <section className="page-wrap concierge-login"><h1>{t('tripChat.loginRequired')}</h1><Link className="btn-primary-3d" to="/login?next=/chat" state={{ from: location.pathname + location.search }}>{t('auth.loginTitle')}</Link></section>
   if (user.role !== 'traveler') return <section className="page-wrap">{t('tripChat.travelerOnly')}</section>
   if (location.state?.editItinerary) {
     return <Suspense fallback={<p className="page-wrap">{t('common.authChecking')}</p>}><SavedItineraryChat /></Suspense>
   }
   return (
     <div className="flex flex-col">
-      <div className="flex items-center justify-end gap-2 border-b border-[var(--border)] bg-[var(--bg-surface)] px-4 py-2 text-xs">
+      <div className="concierge-tabs flex items-center justify-end gap-2 border-b border-[var(--border)] bg-[var(--bg-surface)] px-4 py-2 text-xs">
         <button
           type="button"
-          onClick={() => setChatMode('concierge')}
+          aria-pressed={chatMode === 'concierge'} onClick={() => setChatMode('concierge')}
           className={`rounded-full px-3 py-1 font-semibold ${chatMode === 'concierge' ? 'bg-emerald-700 text-white' : 'border border-[var(--border)] text-[var(--text-main)]'}`}
         >
-          {locale === 'en' ? 'M3 Concierge (M1/M2/M5)' : 'Trợ lý M3 (M1/M2/M5)'}
+          {locale === 'en' ? 'Travel concierge' : 'Trợ lý du lịch'}
         </button>
         <button
           type="button"
-          onClick={() => setChatMode('workspace')}
+          aria-pressed={chatMode === 'workspace'} onClick={() => setChatMode('workspace')}
           className={`rounded-full px-3 py-1 font-semibold ${chatMode === 'workspace' ? 'bg-emerald-700 text-white' : 'border border-[var(--border)] text-[var(--text-main)]'}`}
         >
-          {locale === 'en' ? 'Multi-day Trip Map' : 'Bản đồ Trip nhiều ngày'}
+          {locale === 'en' ? 'Multi-day Trip Map' : 'Lịch trình nhiều ngày'}
         </button>
       </div>
       {chatMode === 'concierge' ? (

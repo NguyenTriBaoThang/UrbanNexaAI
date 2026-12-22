@@ -95,6 +95,12 @@ python -m scripts.sync_rbac
 uvicorn app.main:app --reload --host 127.0.0.1 --port 8000 --ws-max-size 65536
 ```
 
+### Local Web and Portal sessions
+
+Open Web at [localhost:8080](http://localhost:8080/login) and the [partner dashboard](http://localhost:8081/partner) in the same browser. You can also use `127.0.0.1` for both. Stick to one hostname so reloads use the same cookies. In development the API uses the port in `PORTAL_APP_URL` (default `8081`) to select separate Portal cookies. Local proxies must preserve the original Host header including the port. Signing out of one app leaves the other session active. Signing out of **all devices** still revokes all sessions for that account.
+
+To provision a local partner, set `DEMO_PROVIDER_EMAIL` and a unique `DEMO_PROVIDER_PASSWORD` (12–128 characters) in your ignored local `.env`. After migrations and RBAC sync, run `python -m scripts.create_demo_provider` from `apps/api` with the API environment active. This development-only command creates a standalone demo profile and login. It leaves existing accounts and travel data untouched. Running it again with matching credentials is safe.
+
 ### Running Lint & Tests
 ```powershell
 cd apps/api

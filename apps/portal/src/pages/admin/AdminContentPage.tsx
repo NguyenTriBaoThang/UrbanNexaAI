@@ -61,7 +61,7 @@ function ReviewQueue() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-3">
-        <Select value={status} onChange={(e) => setStatus(e.target.value)} className="w-auto">
+        <Select aria-label="Trạng thái nội dung" value={status} onChange={(e) => setStatus(e.target.value)} className="w-auto">
           <option value="pending">Chờ duyệt</option><option value="verified">Đã duyệt</option><option value="rejected">Từ chối</option><option value="hidden">Đã ẩn</option>
         </Select>
         <p className="text-sm text-slate-500">Duyệt trải nghiệm/địa điểm cần có minh chứng hợp lệ còn hiệu lực cho mọi trường bắt buộc.</p>

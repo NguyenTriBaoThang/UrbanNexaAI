@@ -23,7 +23,7 @@ export function SiteNotice() {
     loadSiteConfig().then(setConfig)
   }, [])
 
-  if (!config) return null
+  if (!config) return <div className="nx-notice-pending" aria-hidden="true" />
   const announcement = normalizeAnnouncement(config.site_announcement)
   const showAnnouncement = Boolean(announcement && !dismissed)
   if (!showAnnouncement && !config.maintenance_mode) return null

@@ -8,7 +8,11 @@ export default defineConfig({
     port: 8081,
     allowedHosts: true,
     proxy: {
-      '/api': process.env.API_PROXY_TARGET ?? 'http://127.0.0.1:8000',
+      '/api': {
+        target: process.env.API_PROXY_TARGET ?? 'http://127.0.0.1:8000',
+        // Keep the browser Host so the API can validate same-origin writes.
+        changeOrigin: false,
+      },
       // Imported catalog photos are shared with the web app.
       '/images/places/': process.env.WEB_PROXY_TARGET ?? 'http://127.0.0.1:8080',
     },

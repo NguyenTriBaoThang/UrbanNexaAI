@@ -82,7 +82,7 @@ export function AdminOverviewPage() {
 
           <Card className="mt-6">
             <CardHeader title="Đặt chỗ theo thứ và giờ" description={`Số booking được tạo trong ${range} ngày gần nhất · giờ Việt Nam (UTC+7)`} />
-            <div className="overflow-x-auto px-5 pb-5">
+            <div className="overflow-x-auto px-5 pb-5" role="region" tabIndex={0} aria-label="Đặt chỗ theo thứ và giờ">
               <div className="min-w-[650px]">
                 <div className="grid gap-1" style={{ gridTemplateColumns: '42px repeat(24, minmax(18px, 1fr))' }}>
                   <span aria-hidden="true" />
@@ -91,7 +91,7 @@ export function AdminOverviewPage() {
                     <span className="flex items-center text-xs font-medium text-slate-500">{WEEKDAYS[weekday]}</span>
                     {hours.map((count, hour) => {
                       const intensity = analytics.booking_heatmap_max ? count / analytics.booking_heatmap_max : 0
-                      return <span key={`${weekday}-${hour}`} title={`${WEEKDAYS[weekday]} ${String(hour).padStart(2, '0')}:00 · ${number.format(count)} booking`} aria-label={`${WEEKDAYS[weekday]} ${hour}:00, ${count} booking`}
+                      return <span role="img" key={`${weekday}-${hour}`} title={`${WEEKDAYS[weekday]} ${String(hour).padStart(2, '0')}:00 · ${number.format(count)} booking`} aria-label={`${WEEKDAYS[weekday]} ${hour}:00, ${count} booking`}
                         className="h-6 rounded-sm border border-white/5"
                         style={{ backgroundColor: count === 0 ? 'rgba(148, 163, 184, 0.08)' : `rgba(16, 185, 129, ${0.2 + intensity * 0.75})` }} />
                     })}
