@@ -8,8 +8,10 @@ from __future__ import annotations
 
 import time
 from datetime import datetime, timezone
+from urllib.parse import urlsplit
 
 from fastapi import Request, Response
+from starlette.requests import HTTPConnection
 
 from app.core.config import settings
 
@@ -18,23 +20,30 @@ REFRESH_NAMES = ("__Secure-le_rt", "le_rt")
 REFRESH_PATH = "/api"
 
 
-def is_secure(request: Request) -> bool:
-    return request.url.scheme == "https" or settings.app_env.lower() not in {"development", "test"}
+def is_secure(request: HTTPConnection) -> bool:
+    return request.url.scheme in {"https", "wss"} or settings.app_env.lower() not in {"development", "test"}
 
 
-def _names(secure: bool) -> tuple[str, str]:
-    return (ACCESS_NAMES[0], REFRESH_NAMES[0]) if secure else (ACCESS_NAMES[1], REFRESH_NAMES[1])
+def cookie_name(request: HTTPConnection, names: tuple[str, str]) -> str:
+    # Browsers share cookies across localhost ports. Both local proxies preserve
+    # Host, including the port, even on reloads and GETs without an Origin.
+    name = names[0] if is_secure(request) else names[1]
+    if settings.app_env.lower() in {"development", "test"}:
+        portal_port = urlsplit(settings.portal_app_url).port or 8081
+        if request.headers.get("host", "").endswith(f":{portal_port}"):
+            return name.replace("le_", "le_portal_", 1)
+    return name
 
 
-def read_cookie(request: Request, names: tuple[str, ...]) -> str | None:
-    """Read the cookie for this transport only. Where the prefixed name is in force the bare name is ignored, otherwise a
-    cookie planted by a sibling subdomain or over plain HTTP could stand in for the protected one."""
-    return request.cookies.get(names[0] if is_secure(request) else names[1]) or None
+def read_cookie(request: HTTPConnection, names: tuple[str, str]) -> str | None:
+    """Never fall back to another app's cookie or to the unprefixed name over TLS."""
+    return request.cookies.get(cookie_name(request, names)) or None
 
 
 def set_auth_cookies(response: Response, request: Request, issued) -> None:
     secure = is_secure(request)
-    access_name, refresh_name = _names(secure)
+    access_name = cookie_name(request, ACCESS_NAMES)
+    refresh_name = cookie_name(request, REFRESH_NAMES)
     common = {"httponly": True, "secure": secure, "samesite": "lax"}
     response.set_cookie(access_name, issued.access_token, max_age=max(1, int(issued.access_expires_at - time.time())), path="/", **common)
     if issued.refresh_token and issued.refresh_expires_at:
@@ -45,6 +54,7 @@ def set_auth_cookies(response: Response, request: Request, issued) -> None:
 def clear_auth_cookies(response: Response, request: Request) -> None:
     secure = is_secure(request)
     common = {"httponly": True, "secure": secure, "samesite": "lax"}
-    access_name, refresh_name = _names(secure)
+    access_name = cookie_name(request, ACCESS_NAMES)
+    refresh_name = cookie_name(request, REFRESH_NAMES)
     response.delete_cookie(access_name, path="/", **common)
     response.delete_cookie(refresh_name, path=REFRESH_PATH, **common)

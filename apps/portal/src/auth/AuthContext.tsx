@@ -20,27 +20,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUserState] = useState<AuthUser | null>(null)
   const [loading, setLoading] = useState(true)
 
+  // A delayed /me response must not restore an account after login or logout.
+  const generation = useRef(0)
   const refresh = useCallback(async () => {
+    const current = ++generation.current
     try {
-      setUserState(await authApi.me())
+      const account = await authApi.me()
+      if (current === generation.current) setUserState(account)
     } catch {
-      setUserState(null)
+      if (current === generation.current) setUserState(null)
     } finally {
-      setLoading(false)
-    }
-  }, [])
-
-  const signOut = useCallback(async () => {
-    try {
-      await authApi.logout()
-    } finally {
-      setUserState(null)
+      if (current === generation.current) setLoading(false)
     }
   }, [])
 
   // Only /auth/me carries authoritative permissions. Mutation responses include a
   // default empty array, which must not be mistaken for the user's actual grants.
   const setUser = useCallback((next: AuthUser | null) => {
+    generation.current++
+    setLoading(false)
     if (!next) { setUserState(null); return }
     setUserState((prev) => {
       if (prev && prev.id === next.id && prev.role === next.role && Array.isArray(prev.permissions)) return { ...next, permissions: prev.permissions }
@@ -48,6 +46,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     })
     void refresh()
   }, [refresh])
+
+  const signOut = useCallback(async () => {
+    await authApi.logout()
+    setUser(null)
+  }, [setUser])
 
   // StrictMode replays mount effects. Only the initial session check is shared.
   const initialCheck = useRef<Promise<void> | null>(null)

@@ -3,11 +3,13 @@ import { useNavigate } from 'react-router-dom'
 import { ChevronDown, LayoutGrid, LogOut } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
 import { ROLES } from '../lib/format'
-import { Avatar } from './ui'
+import { Avatar, useToast } from './ui'
 
 export function UserMenu() {
   const { user, signOut } = useAuth()
   const navigate = useNavigate()
+  const toast = useToast()
+  const [signingOut, setSigningOut] = useState(false)
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
 
@@ -16,6 +18,18 @@ export function UserMenu() {
     document.addEventListener('mousedown', close)
     return () => document.removeEventListener('mousedown', close)
   }, [])
+
+  async function handleLogout() {
+    setSigningOut(true)
+    try {
+      await signOut()
+      navigate('/login', { replace: true })
+    } catch {
+      toast.error('Chưa thể đăng xuất. Vui lòng thử lại.')
+    } finally {
+      setSigningOut(false)
+    }
+  }
 
   if (!user) return null
   const name = user.display_name || user.email
@@ -39,7 +53,7 @@ export function UserMenu() {
           <button type="button" onClick={() => { setOpen(false); navigate('/') }} className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50">
             <LayoutGrid className="h-4 w-4 text-slate-400" /> Chọn portal
           </button>
-          <button type="button" onClick={async () => { await signOut(); navigate('/login') }} className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-rose-600 hover:bg-rose-50">
+          <button type="button" disabled={signingOut} onClick={handleLogout} className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-rose-600 hover:bg-rose-50">
             <LogOut className="h-4 w-4" /> Đăng xuất
           </button>
         </div>

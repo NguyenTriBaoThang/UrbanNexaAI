@@ -162,6 +162,8 @@ class Settings(BaseSettings):
     demo_admin_password: str | None = None
     demo_traveler_email: str = "baothang@gmail.com"
     demo_traveler_password: str | None = None
+    demo_provider_email: str = "partner.demo@urbannexa.ai"
+    demo_provider_password: str | None = None
     e5_model_path: str | None = None
     ranker_model_dir: str | None = Field(default_factory=_default_ranker_model_dir)
     enable_bootstrap_ranker: bool = False

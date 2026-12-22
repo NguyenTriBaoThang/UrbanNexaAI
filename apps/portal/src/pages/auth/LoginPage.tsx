@@ -1,16 +1,13 @@
 import { useState, type FormEvent } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { ArrowLeft, Eye, EyeOff, ShieldCheck } from 'lucide-react'
 import { useAuth } from '../../auth/AuthContext'
 import { AuthLayout } from '../../components/AuthLayout'
 import { Alert, Button, Field, Input } from '../../components/ui'
 import { authApi, errorMessage } from '../../lib/api'
-import type { AuthUser } from '../../lib/types'
 
 export function LoginPage() {
   const { setUser } = useAuth()
-  const navigate = useNavigate()
-  const location = useLocation()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -18,11 +15,6 @@ export function LoginPage() {
   const [error, setError] = useState('')
   const [mfaTicket, setMfaTicket] = useState<string | null>(null)
   const [code, setCode] = useState('')
-
-  const finish = (user: AuthUser) => {
-    setUser(user)
-    navigate((location.state as { from?: string } | null)?.from ?? '/', { replace: true })
-  }
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
@@ -34,7 +26,7 @@ export function LoginPage() {
         setMfaTicket(result.mfa_ticket)  // password accepted; the session starts after the second factor
         setPassword('')
       } else {
-        finish(result)
+        setUser(result)
       }
     } catch (err) {
       setError(errorMessage(err))
@@ -49,7 +41,7 @@ export function LoginPage() {
     setBusy(true)
     setError('')
     try {
-      finish(await authApi.loginMfa(mfaTicket, code.trim()))
+      setUser(await authApi.loginMfa(mfaTicket, code.trim()))
     } catch (err) {
       setError(errorMessage(err))
     } finally {

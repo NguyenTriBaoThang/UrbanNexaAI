@@ -27,6 +27,7 @@ import { usePageViewTracking } from '../analytics'
 export function AppLayout() {
   const [open, setOpen] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
+  const [logoutState, setLogoutState] = useState<'idle' | 'pending' | 'error'>('idle')
   const [userDropdown, setUserDropdown] = useState(false)
   const [isOnline, setIsOnline] = useState(() => typeof navigator === 'undefined' || navigator.onLine)
   const { user, loading, setUser } = useAuth()
@@ -101,15 +102,17 @@ export function AppLayout() {
   }, [])
 
   const handleLogout = async () => {
+    if (logoutState === 'pending') return
+    setLogoutState('pending')
     setUserDropdown(false)
     setOpen(false)
     try {
       await logout()
+      setLogoutState('idle')
       setUser(null)
-      navigate('/')
+      navigate('/', { replace: true })
     } catch {
-      setUser(null)
-      navigate('/')
+      setLogoutState('error')
     }
   }
 
@@ -128,6 +131,14 @@ export function AppLayout() {
       <a href="#main-content" className="skip-to-content">
         {t('common.skipToContent')}
       </a>
+      {user && logoutState === 'error' && (
+        <div role="alert" style={{ position: 'fixed', top: 12, left: '50%', transform: 'translateX(-50%)', zIndex: 2100, padding: '10px 16px', background: '#fff4d6', color: '#654a00', borderRadius: 8 }}>
+          {locale === 'vi' ? 'Chưa thể đăng xuất.' : 'Could not sign out.'}{' '}
+          <button type="button" style={{ textDecoration: 'underline', color: 'inherit' }} onClick={handleLogout}>
+            {locale === 'vi' ? 'Thử lại' : 'Retry'}
+          </button>
+        </div>
+      )}
       {!isOnline && <div role="status" aria-live="polite" style={{ position: 'sticky', top: 0, zIndex: 2000, padding: '8px 16px', textAlign: 'center', background: '#fff4d6', color: '#654a00', fontSize: 13 }}>
         {t('common.offlineBanner')}
       </div>}
@@ -296,6 +307,7 @@ export function AppLayout() {
                       <button
                         type="button"
                         className="dropdown-menu-item item-logout"
+                        disabled={logoutState === 'pending'}
                         onClick={handleLogout}
                       >
                         <LogOut size={16} />
@@ -424,6 +436,7 @@ export function AppLayout() {
                   <button
                     type="button"
                     className="mobile-nav-item text-rose"
+                    disabled={logoutState === 'pending'}
                     onClick={handleLogout}
                   >
                     <LogOut size={16} />

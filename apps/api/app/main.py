@@ -13,7 +13,7 @@ from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.adapters.llm.provider import LLMNotConfigured, LLMProviderError
-from app.api.auth_cookies import ACCESS_NAMES, REFRESH_NAMES
+from app.api.auth_cookies import ACCESS_NAMES, REFRESH_NAMES, read_cookie
 from app.api.guards import public
 from app.api.router import register_module_routers
 from app.core.client_ip import client_ip, request_scheme
@@ -185,7 +185,7 @@ async def origin_check_middleware(request: Request, call_next):
     """CSRF defence in depth for cookie-authenticated, state-changing requests (SameSite=Lax is the first layer)."""
     origin = request.headers.get("origin")
     if (request.method in _UNSAFE_METHODS and origin and "authorization" not in request.headers
-            and any(request.cookies.get(name) for name in ACCESS_NAMES + REFRESH_NAMES)
+            and (read_cookie(request, ACCESS_NAMES) or read_cookie(request, REFRESH_NAMES))
             and not _origin_allowed(request, origin)):
         return error_response(request, "CSRF_ORIGIN_MISMATCH", "This request origin is not allowed.", status_code=403)
     return await call_next(request)

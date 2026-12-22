@@ -25,6 +25,7 @@ def record_page_view(payload: PageViewPayload, request: Request, response: Respo
     try:
         user = authenticate(request, response, db, required=False)
     except Exception:  # an expired cookie must never break the beacon
+        db.rollback()
         user = None
     db.add(PageView(
         id=str(uuid4()), occurred_at=datetime.now(timezone.utc),
