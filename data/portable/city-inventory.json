@@ -1,0 +1,34 @@
+{
+  "snapshot_date": "2026-12-23",
+  "file": "city-catalog.json",
+  "sha256": "f74e9020f4e6e13ab6843363fe89ae0bf3503d56420b98a3f4eba95b8082c227",
+  "bytes": 7174875,
+  "source_schema_revision": [
+    "0033_digital_twin_assets",
+    "0033_m3_chat_state"
+  ],
+  "counts": {
+    "administrative_units": 16,
+    "administrative_unit_mappings": 12,
+    "administrative_boundaries": 4,
+    "admin_h3_lookup": 1905,
+    "providers": 2,
+    "pois": 1087,
+    "poi_entrances": 9,
+    "poi_footprints": 6,
+    "poi_footprint_links": 6,
+    "landmark_assets": 8,
+    "landmark_transform_versions": 8,
+    "experiences": 187,
+    "experience_slots": 19929,
+    "trip_destinations": 1,
+    "trip_places": 177,
+    "site_articles": 6,
+    "site_collections": 2
+  },
+  "poi_source_visibility": {
+    "public": 1076,
+    "hidden": 11
+  },
+  "bookable_inventory": false
+}

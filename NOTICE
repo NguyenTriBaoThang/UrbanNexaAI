@@ -38,3 +38,11 @@ UrbanNexaAI incorporates and references third-party datasets, media assets,
 6. Upstream Origin
    - Originated from LocalExplorerAI (https://github.com/NguyenTriBaoThang/LocalExplorerAI,
      MIT License, baseline commit 9be79d0 / snapshot 70c5409).
+
+7. Ho Chi Minh City public reference catalog
+   - File: data/portable/city-catalog.json
+   - OpenStreetMap-derived points, spatial links and pilot ward boundaries:
+     © OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright
+   - Other venue and city guide sources are identified in the catalog records.
+   - Photographs and 3D assets retain their individual licenses and attribution
+     described above. The snapshot references the assets by path or URL.
