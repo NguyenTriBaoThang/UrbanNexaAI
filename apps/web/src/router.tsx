@@ -30,6 +30,7 @@ const PlacesPage = lazy(() => import('./pages/PlacesPage').then(m => ({ default:
 const ExperiencePage = lazy(() => import('./pages/ExperiencePage').then(m => ({ default: m.ExperiencePage })))
 const ModulesHubPage = lazy(() => import('./pages/ModulesHubPage').then(m => ({ default: m.ModulesHubPage })))
 const DirectionsPage = lazy(() => import('./pages/DirectionsPage').then(m => ({ default: m.DirectionsPage })))
+const CuisinePage = lazy(() => import('./pages/CuisinePage').then(m => ({ default: m.CuisinePage })))
 
 export const router = createBrowserRouter([{
   element: <AppLayout />,
@@ -38,6 +39,7 @@ export const router = createBrowserRouter([{
     { path: '/map-3d', element: <Map3DPage /> },
     // Public pages: anyone may read them, staff included.
     { path: '/explore', element: <ExplorePage /> },
+    { path: '/cuisine', element: <CuisinePage /> },
     { path: '/modules', element: <ModulesHubPage /> },
     { path: '/m1-m5', element: <ModulesHubPage /> },
     { path: '/provider', element: <ProviderPage /> },

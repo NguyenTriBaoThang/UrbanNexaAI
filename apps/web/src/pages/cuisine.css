@@ -1,0 +1,131 @@
+/* Vietnamese Cuisine Explorer — harmonized with UrbanNexaAI (--nx-*) editorial system */
+
+.cuisine-page {
+  min-height: 100vh;
+  background: var(--nx-paper);
+  color: var(--nx-ink);
+  font-family: var(--nx-sans);
+}
+
+.cuisine-serif {
+  font-family: var(--nx-serif);
+}
+
+.cuisine-hero {
+  border-bottom: 1px solid var(--nx-line);
+  background: var(--nx-sheet);
+}
+
+.cuisine-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--nx-line);
+  background: var(--nx-paper);
+  color: var(--nx-gold);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.cuisine-marquee {
+  border-bottom: 1px solid var(--nx-line);
+  background: var(--nx-forest);
+  color: var(--nx-sand);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.cuisine-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: var(--nx-control);
+  border: 1px solid var(--nx-line);
+  background: var(--nx-paper);
+  color: var(--nx-ink);
+  font-size: 13px;
+  font-weight: 600;
+  transition: background var(--nx-micro) var(--nx-ease), border-color var(--nx-micro) var(--nx-ease), color var(--nx-micro) var(--nx-ease);
+}
+
+.cuisine-pill:hover {
+  border-color: var(--nx-accent);
+  color: var(--nx-accent);
+}
+
+.cuisine-pill-primary {
+  background: var(--nx-accent);
+  border-color: var(--nx-accent);
+  color: var(--nx-contrast);
+}
+
+.cuisine-pill-primary:hover {
+  opacity: 0.92;
+  color: var(--nx-contrast);
+}
+
+.cuisine-stage-card {
+  border: 1px solid var(--nx-line);
+  border-radius: var(--nx-radius);
+  background: var(--nx-sheet);
+  box-shadow: var(--nx-shadow);
+  overflow: hidden;
+}
+
+.cuisine-canvas-frame {
+  position: relative;
+  border-radius: calc(var(--nx-radius) - 2px);
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.cuisine-menu-card {
+  border: 1px solid var(--nx-line);
+  border-radius: var(--nx-radius);
+  background: var(--nx-sheet);
+  transition: transform var(--nx-micro) var(--nx-ease), border-color var(--nx-micro) var(--nx-ease), box-shadow var(--nx-micro) var(--nx-ease);
+}
+
+.cuisine-menu-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--nx-accent);
+  box-shadow: var(--nx-shadow);
+}
+
+.cuisine-input {
+  width: 100%;
+  border-radius: var(--nx-control);
+  border: 1px solid var(--nx-line);
+  background: var(--nx-sheet);
+  color: var(--nx-ink);
+  font-size: 13px;
+  transition: border-color var(--nx-micro) var(--nx-ease);
+}
+
+.cuisine-input::placeholder {
+  color: var(--nx-muted);
+}
+
+.cuisine-input:focus {
+  outline: none;
+  border-color: var(--nx-accent);
+}
+
+.cuisine-drawer {
+  background: var(--nx-paper);
+  color: var(--nx-ink);
+  border-left: 1px solid var(--nx-line);
+}
+
+.cuisine-subcard {
+  border: 1px solid var(--nx-line);
+  border-radius: var(--nx-radius);
+  background: var(--nx-sheet);
+}
