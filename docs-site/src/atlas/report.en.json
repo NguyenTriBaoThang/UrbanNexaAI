@@ -1,0 +1,245 @@
+{
+  "2.2.": {
+    "title": "2.2. Product concept and scope"
+  },
+  "2.2.1.": {
+    "title": "2.2.1. The travel planning problem",
+    "summary": "Opening hours alone cannot tell a traveler whether a particular class still has seats when they arrive."
+  },
+  "2.2.2.": {
+    "title": "2.2.2. AI travel concierge",
+    "summary": "The assistant collects dates, group size, travel mode, interests and spending limits, then asks about missing constraints."
+  },
+  "2.2.3.": {
+    "title": "2.2.3. Urban discovery in context",
+    "summary": "Search can consider location, available time and interests together to find activities that fit a particular outing."
+  },
+  "2.2.4.": {
+    "title": "2.2.4. Spatial data management",
+    "summary": "A place, a hosted activity and a scheduled session are distinct records. Sources and validation status matter at each level."
+  },
+  "2.2.5.": {
+    "title": "2.2.5. Routing and travel time",
+    "summary": "Travel time between visits consumes part of the available window. The chosen travel mode and entrance affect the estimate."
+  },
+  "2.2.6.": {
+    "title": "2.2.6. Slot-aware optimization and alternatives",
+    "summary": "The planner checks fixed appointments, capacity, budget and return time before comparing up to five feasible options."
+  },
+  "2.2.7.": {
+    "title": "2.2.7. A morning at Bến Thành",
+    "summary": "Two walkers have 500,000 VND and a pottery class at 10 AM. Compare the three illustrative schedules at the start of this guide."
+  },
+  "2.2.8.": {
+    "title": "2.2.8. Interactive maps and replanning",
+    "summary": "The map and timeline should reflect the same stop order. A cancellation or rain forecast can trigger a revised proposal."
+  },
+  "2.2.9.": {
+    "title": "2.2.9. Bookings, partners and tour operators",
+    "summary": "Providers manage availability and booking decisions. Operators prepare quotations using contracted costs."
+  },
+  "2.2.10.": {
+    "title": "2.2.10. Technology and prototype results",
+    "summary": "The report describes the React, FastAPI, PostGIS, H3, Goong and Three.js prototype. Its internal planning tests used simulated data."
+  },
+  "2.2.11.": {
+    "title": "2.2.11. Pilot scope and intended benefits",
+    "summary": "The initial focus is central Ho Chi Minh City, with a pilot intended to assess travel feasibility and provider workflows."
+  },
+  "2.3.": {
+    "title": "2.3. Methods and technologies"
+  },
+  "2.3.1.": {
+    "title": "2.3.1. Geospatial AI and spatial analysis",
+    "summary": "A geographic search narrows candidate locations. Context and user preferences then help determine which options are relevant."
+  },
+  "2.3.2.": {
+    "title": "2.3.2. Sources, ETL and place records",
+    "summary": "Import, normalize and review place information before publication. Keep coordinates, categories and source evidence together."
+  },
+  "2.3.3.": {
+    "title": "2.3.3. H3 and administrative boundaries",
+    "summary": "Use cells to find nearby candidates quickly and administrative polygons to resolve places near ward boundaries."
+  },
+  "2.3.4.": {
+    "title": "2.3.4. Conversational recommendations",
+    "summary": "Parse natural language into structured constraints. Retrieve matching candidates and explain the selection using their recorded attributes."
+  },
+  "2.3.5.": {
+    "title": "2.3.5. Graph routing and arrival estimates",
+    "summary": "A leg joins two stops. Its travel time depends on the network, departure time and mode. Distance alone does not determine arrival."
+  },
+  "2.3.6.": {
+    "title": "2.3.6. Multi-objective slot optimization",
+    "summary": "For a free visit, start at the later of arrival and opening. For a fixed session, check its start time and capacity. The report proposes pruning, beam search and overlap penalties to diversify the remaining plans."
+  },
+  "2.3.7.": {
+    "title": "2.3.7. Dynamic replanning",
+    "summary": "Preserve completed stops and fixed commitments while reconsidering the remaining time, travel and budget."
+  },
+  "2.3.8.": {
+    "title": "2.3.8. 2D and 3D urban visualization",
+    "summary": "The spatial view links coordinates, stops and landmark models. The timeline lets travelers preview a journey before departure."
+  },
+  "2.3.9.": {
+    "title": "2.3.9. Architecture, transactions and access",
+    "summary": "Backend services validate input and permissions, coordinate data updates and protect booking capacity during concurrent requests."
+  },
+  "2.3.10.": {
+    "title": "2.3.10. Evaluation methods",
+    "summary": "Evaluate retrieval relevance, travel time error and itinerary constraint violations separately. Distinguish simulated test results from field observations."
+  },
+  "2.4.": {
+    "title": "2.4. Product capabilities"
+  },
+  "2.4.1.": {
+    "title": "2.4.1. Accounts and personalization",
+    "summary": "Account preferences help tailor recommendations. Role and organization membership determine which operations are available."
+  },
+  "2.4.2.": {
+    "title": "2.4.2. Places, discovery and guides",
+    "summary": "Browse a catalog, filter by interests or area, then open a place or guide for more context."
+  },
+  "2.4.3.": {
+    "title": "2.4.3. Concierge and contextual suggestions",
+    "summary": "Conversation lets a traveler refine requirements while keeping earlier preferences and constraints in view."
+  },
+  "2.4.4.": {
+    "title": "2.4.4. Exploring the city in 2D and 3D",
+    "summary": "Switch between an overview and landmark detail to connect place records to their surroundings."
+  },
+  "2.4.5.": {
+    "title": "2.4.5. Route selection and ETA",
+    "summary": "The report discusses entrance-aware routing and comparing a direct leg with a detour, including waiting and visit time."
+  },
+  "2.4.6.": {
+    "title": "2.4.6. Planning around fixed sessions",
+    "summary": "FREE_VISIT uses opening hours. BOOKED_SLOT requires a particular session, enough time to arrive and sufficient capacity."
+  },
+  "2.4.7.": {
+    "title": "2.4.7. Comparing the top recommendations",
+    "summary": "The five suggested priorities are balance, budget, less travel, a relaxed pace and preference match. A request can have fewer valid choices."
+  },
+  "2.4.8.": {
+    "title": "2.4.8. Timeline and trip preview",
+    "summary": "Review arrivals, waiting, activities and connecting legs in chronological order before choosing a plan."
+  },
+  "2.4.9.": {
+    "title": "2.4.9. Weather and traffic changes",
+    "summary": "The proposed workflow considers disturbances, checks replacement stops and explains the effect on cost and timing."
+  },
+  "2.4.10.": {
+    "title": "2.4.10. Session booking and management",
+    "summary": "The availability shown during planning must be checked again when a traveler requests a booking."
+  },
+  "2.4.11.": {
+    "title": "2.4.11. Partner and operator tools",
+    "summary": "Partners manage activities and sessions. Operators manage costs, pricing and group quotations."
+  },
+  "2.4.12.": {
+    "title": "2.4.12. GeoAI administration and map quality",
+    "summary": "Review imported places, duplicate records, entrance locations, administrative boundaries and H3 coverage."
+  },
+  "2.5.": {
+    "title": "2.5. Applications and commercial potential"
+  },
+  "2.5.1.": {
+    "title": "2.5.1. From search to decisions",
+    "summary": "Combining availability and travel time helps answer which experiences a traveler can actually attend."
+  },
+  "2.5.2.": {
+    "title": "2.5.2. Balancing objectives within time slots",
+    "summary": "Compare options that respect fixed sessions and budget while varying interest match, travel and waiting time."
+  },
+  "2.5.3.": {
+    "title": "2.5.3. Keeping an itinerary in sync",
+    "summary": "A revised plan should update both the map and the timeline while keeping a trace of earlier versions."
+  },
+  "2.5.4.": {
+    "title": "2.5.4. Hybrid spatial management",
+    "summary": "Use H3 for neighborhood lookup and administrative boundaries for local oversight and reporting."
+  },
+  "2.5.5.": {
+    "title": "2.5.5. 3D maps and local culture",
+    "summary": "Landmark models and stories add historical context to the route preview and help visitors recognize stops."
+  },
+  "2.5.6.": {
+    "title": "2.5.6. Data transparency and explanations",
+    "summary": "Source labels, freshness and reasons for recommendations help users judge when confirmation is still necessary."
+  },
+  "2.5.7.": {
+    "title": "2.5.7. Visitors and residents",
+    "summary": "A short outing can be planned around a starting point, a spending limit and a time to return."
+  },
+  "2.5.8.": {
+    "title": "2.5.8. Local businesses and tour companies",
+    "summary": "Publishing slots and managing quotes connect available services with the groups that can use them."
+  },
+  "2.5.9.": {
+    "title": "2.5.9. City management and tourism promotion",
+    "summary": "The proposed analyses cover service distribution, geographic gaps and opportunities for local participation."
+  },
+  "2.5.10.": {
+    "title": "2.5.10. Target markets and revenue models",
+    "summary": "The report considers consumers, local providers and travel operators as distinct audiences for future commercial services."
+  },
+  "2.5.11.": {
+    "title": "2.5.11. Market entry and commercialization",
+    "summary": "Start with a focused pilot and participating providers, evaluate adoption and service quality, then expand."
+  },
+  "2.5.12.": {
+    "title": "2.5.12. Scaling, validation and risk",
+    "summary": "Measure data quality, planning performance and operational outcomes before extrapolating to a new city or market."
+  },
+  "2.6.": {
+    "title": "2.6. Research and development roadmap"
+  },
+  "2.6.1.": {
+    "title": "2.6.1. Architecture, synchronization and security",
+    "summary": "The roadmap calls for consistent contracts, synchronized state and stronger controls across services."
+  },
+  "2.6.2.": {
+    "title": "2.6.2. Place data, H3 and ward boundaries",
+    "summary": "Extend the verified catalog and improve how cell assignments and boundary changes are checked."
+  },
+  "2.6.3.": {
+    "title": "2.6.3. More travel modes and better ETA",
+    "summary": "Compare predictions against observed journeys, improve transport coverage and check how entrance location affects travel time."
+  },
+  "2.6.4.": {
+    "title": "2.6.4. Personalized travel assistance",
+    "summary": "Improve context retention, interpretation of ambiguous preferences and relevant follow-up questions."
+  },
+  "2.6.5.": {
+    "title": "2.6.5. Maps and partial digital twins",
+    "summary": "Expand landmark coverage and spatial calibration while preserving useful 2D alternatives."
+  },
+  "2.6.6.": {
+    "title": "2.6.6. Improving slot optimization",
+    "summary": "Compare solvers on feasibility, runtime, objective quality and the diversity of the best options."
+  },
+  "2.6.7.": {
+    "title": "2.6.7. Environment-aware replanning",
+    "summary": "Test how weather, disruptions and traffic information affect the remaining legs and commitments."
+  },
+  "2.6.8.": {
+    "title": "2.6.8. Intercity trips and electric vehicles",
+    "summary": "The proposal extends planning to multiple days, longer distances and the additional constraints of charging stops."
+  },
+  "2.6.9.": {
+    "title": "2.6.9. Cross-platform and collaborative planning",
+    "summary": "Explore more device types, shared decisions and ways to contribute local travel content."
+  },
+  "2.6.10.": {
+    "title": "2.6.10. Bookings, payments and partners",
+    "summary": "The roadmap covers deeper booking and payment integration with provider operations and reconciliation."
+  },
+  "2.6.11.": {
+    "title": "2.6.11. Research and empirical validation",
+    "summary": "Proposed studies compare recommendation quality, routing errors and planning feasibility against baselines and field data."
+  },
+  "2.6.12.": {
+    "title": "2.6.12. Geographic expansion",
+    "summary": "Begin in four central wards of Ho Chi Minh City. Broader coverage depends on validated place data, feasible schedules and operational readiness."
+  }
+}

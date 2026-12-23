@@ -1,4 +1,4 @@
-"""Build the offline docs scene from repository data. Requires numpy, osmium, shapely."""
+"""Build the offline docs scene from repository data. Requires numpy, shapely."""
 import json
 import math
 from pathlib import Path
@@ -6,7 +6,6 @@ import random
 import struct
 
 import numpy as np
-import osmium
 from shapely.geometry import LineString, box, Point
 from shapely.ops import unary_union
 from shapely.affinity import rotate
@@ -15,7 +14,6 @@ from shapely.prepared import prep
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "docs-site/public/city"
 OUT.mkdir(exist_ok=True)
-RNG = random.Random(2718)
 CENTER = 106.699, 10.776
 
 
@@ -71,24 +69,9 @@ def city():
         paths.append(dict(points=[local(*pair) for pair in route["geometry"]["coordinates"]],
                           meters=p["distance_m"], minutes=p.get("duration_min") or p["duration_sec"] / 60))
     bounds = box(-650, -590, 650, 590)
-    roads, clear = [], [LineString(i["points"]).buffer(16) for i in paths]
-    pbf = ROOT / "deploy/valhalla/pilot.osm.pbf"
-    stream = osmium.FileProcessor(str(pbf)).with_locations().with_filter(osmium.filter.EntityFilter(osmium.osm.WAY))
-    for w in stream:
-        kind = w.tags.get("highway")
-        if kind not in ("primary", "secondary", "tertiary", "residential", "unclassified", "trunk",
-                        "pedestrian", "primary_link", "secondary_link", "tertiary_link", "living_street"):
-            continue
-        pts = [local(n.lon, n.lat) for n in w.nodes if n.location.valid()]
-        if len(pts) < 2 or not any(abs(x) < 760 and abs(y) < 690 for x, y in pts):
-            continue
-        line = LineString(pts).intersection(bounds)
-        width = 10 if kind in ("primary", "secondary", "trunk") else 6 if kind == "tertiary" else 3
-        for part in getattr(line, "geoms", [line]):
-            if part.length < 2 or part.geom_type != "LineString":
-                continue
-            roads.append([width, list(part.simplify(1.2).coords)])
-            clear.append(part.buffer(width + 1, quad_segs=2))
+    # Only the saved Goong route and project landmarks shape the home illustration.
+    # The pedestrian fixture belongs to the optional comparison in the route viewer.
+    clear = [LineString(paths[0]["points"]).buffer(16)]
     assets = json.loads((ROOT / "data/portable/city-catalog.json").read_bytes())["tables"]["landmark_assets"]
     sites = {}
     for a in assets:
@@ -99,27 +82,31 @@ def city():
             sites[key] = [x, z]
             clear.append(Point(x, z).buffer({"Bitexco": 54, "Dinh": 140, "Chợ": 88}.get(key, 62)))
     free = prep(bounds.difference(unary_union(clear)))
-    # Stylised blocks provide visual context only. The road and route vertices are geographical.
+    # Deterministic, decorative groups of blocks. Gaps do not represent a street network.
+    rng = random.Random(2718)
     buildings = []
     angle = math.radians(-43)
     ca, sa = math.cos(angle), math.sin(angle)
     for i in range(-34, 35):
         for j in range(-34, 35):
+            if i % 5 == 0 or j % 6 == 0 or rng.random() < 0.06:
+                continue
             x, z = round(26*(i*ca-j*sa)), round(26*(j*ca+i*sa))
             if not free.contains(Point(x, z)):
                 continue
             if -410 < x < -155 and -230 < z < -120:
                 continue
-            width, depth = RNG.randrange(16, 26), RNG.randrange(14, 26)
+            width, depth = rng.randrange(16, 26), rng.randrange(14, 26)
             if not free.contains(rotate(box(x-width*.4, z-depth*.4, x+width*.4, z+depth*.4), -43)):
                 continue
-            h = int(10 + RNG.random()**2 * 39)
-            if RNG.random() < .047 and x > -260:
-                h += RNG.randrange(30, 95)
+            h = int(10 + rng.random()**2 * 39)
+            if rng.random() < .047 and x > -260:
+                h += rng.randrange(30, 95)
             buildings.append([x, z, width, depth, h])
-    print(len(roads), len(buildings), sites, flush=True)
-    for path, data in ((OUT / "district.json", dict(roads=roads, buildings=buildings)),
-                       (ROOT / "docs-site/src/atlas/routes.json", dict(paths=paths, sites=sites))):
+    print(len(buildings), sites, flush=True)
+    for path, data in ((OUT / "district.json", dict(buildings=buildings)),
+                       (ROOT / "docs-site/src/atlas/routes.json", dict(motorbike=paths[0], sites=sites)),
+                       (ROOT / "docs-site/src/atlas/walking.json", paths[1])):
         path.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
 

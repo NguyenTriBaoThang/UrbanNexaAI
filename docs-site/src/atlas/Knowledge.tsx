@@ -49,8 +49,9 @@ export default function Knowledge() {
     const fail = () => {
       if (alive) mode(true)
     }
-    import('./network')
-      .then((m) => {
+    const font = document.fonts.load('600 38px "Be Vietnam Pro"', vi ? 'Định tuyến' : 'Routing').catch(() => [])
+    Promise.all([import('./network'), font])
+      .then(([m]) => {
         if (!alive) return
         graph.current = m.mountNetwork(el, vi, pick, fail)
         show(true)

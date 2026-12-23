@@ -2,22 +2,28 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 
 type Locale = 'vi' | 'en'
 type Theme = 'dark' | 'light'
-function setting<T extends string>(key: string, initial: T) {
+function setting<T extends string>(key: string, initial: T, other: T) {
   try {
-    return (localStorage.getItem('atlas.' + key) as T) || initial
+    return localStorage.getItem('atlas.' + key) === other ? other : initial
   } catch {
     return initial
   }
 }
-const Prefs = createContext({ vi: true, dark: true, language() {}, theme() {} })
+const Prefs = createContext({ vi: true, dark: true, language(_value: Locale) {}, theme() {} })
 
 export function Preferences({ children }: { children: ReactNode }) {
-  const [locale, setLocale] = useState<Locale>(() => setting<Locale>('lang', 'vi'))
-  const [mode, setMode] = useState<Theme>(() => setting<Theme>('mode', 'dark'))
+  const [locale, setLocale] = useState<Locale>(() => setting<Locale>('lang', 'vi', 'en'))
+  const [mode, setMode] = useState<Theme>(() => setting<Theme>('mode', 'dark', 'light'))
   const vi = locale === 'vi',
     dark = mode === 'dark'
   useEffect(() => {
     document.documentElement.lang = locale
+    const description = document.querySelector<HTMLMetaElement>('meta[name="description"]')
+    if (description) {
+      description.content = locale === 'vi'
+        ? 'Khám phá kiến trúc GeoAI, trợ lý du lịch, mô phỏng tuyến đường 3D và bộ lập lịch theo khung giờ của UrbanNexaAI.'
+        : 'Explore UrbanNexaAI’s GeoAI architecture, travel assistant, 3D route simulation and slot-aware planner.'
+    }
     document.documentElement.dataset.mode = mode
     try {
       localStorage.setItem('atlas.lang', locale)
@@ -31,7 +37,7 @@ export function Preferences({ children }: { children: ReactNode }) {
       value={{
         vi,
         dark,
-        language: () => setLocale(vi ? 'en' : 'vi'),
+        language: setLocale,
         theme: () => setMode(dark ? 'light' : 'dark'),
       }}
     >

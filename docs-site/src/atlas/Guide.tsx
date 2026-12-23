@@ -1,3 +1,4 @@
+import { reportEntry } from './reportIndex'
 import { useEffect, useState } from 'react'
 import { ArrowUpRight } from 'lucide-react'
 import { REPO_URL } from '../data/site'
@@ -131,23 +132,37 @@ function Chapters() {
   }, [])
   return (
     <section>
-      <h2>{vi ? 'Đọc báo cáo gốc' : 'Read the original Vietnamese report'}</h2>
+      <h2>{vi ? 'Đọc báo cáo gốc' : 'Project report and English summaries'}</h2>
       <p>
         {vi
           ? 'Các mục 2.2–2.6 dưới đây giữ nguyên nội dung thuyết minh, bao gồm cả mục tiêu nghiên cứu, đề xuất kinh doanh và số liệu do nhóm báo cáo. Khi cần xác định chức năng đã triển khai, hãy đối chiếu mã nguồn ở trên.'
-          : 'Sections 2.2–2.6 include design goals, business proposals and results reported by the authors. Check the linked source files for implemented behavior.'}
+          : 'Sections 2.2–2.6 cover product goals, proposals and results reported by the authors. Each summary links to the original Vietnamese text. Check the source files above for implemented behavior.'}
       </p>
-      <div className="report" lang="vi">
+      <div className="report">
         {report.map((chapter) => (
           <details key={chapter.title}>
-            <summary>{chapter.title}</summary>
+            <summary>{vi ? chapter.title : reportEntry(chapter.title).title}</summary>
             {chapter.sections.map((section) => {
               const copy = section.body.map((p, i) => <p key={i}>{p}</p>)
-              if (!section.title) return <div key="intro">{copy}</div>
+              const original = (
+                <details key="vi" className="original-report">
+                  <summary>Original text in Vietnamese</summary>
+                  <div lang="vi">{copy}</div>
+                </details>
+              )
+              if (!section.title) return vi ? <div key="intro">{copy}</div> : original
+              const entry = reportEntry(section.title)
               return (
                 <details key={section.title} id={'report-' + section.title.split(' ')[0].slice(0, -1)}>
-                  <summary>{section.title}</summary>
-                  {copy}
+                  <summary>{vi ? section.title : entry.title}</summary>
+                  {vi ? (
+                    copy
+                  ) : (
+                    <>
+                      <p>{entry.summary}</p>
+                      {original}
+                    </>
+                  )}
                 </details>
               )
             })}

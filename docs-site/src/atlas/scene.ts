@@ -1,8 +1,8 @@
 import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import { paths, sites } from './routes.json'
+import { sites } from './routes.json'
 
-type District = { roads: [number, number[][]][]; buildings: number[][] }
+type District = { buildings: number[][] }
 type Model = [string, number[], number, number]
 const models: Model[] = [
   ['tower', sites.Bitexco, 349, 0.45],
@@ -45,51 +45,6 @@ function structures(data: District) {
   base(-52, 11, 0x263145, 20)
   base(-34, 26, 0x141d2f, 10)
   base(-9, 18, 0x293550, 0)
-  // One mesh for street ribbons, with a fine luminous centre line on larger roads.
-  const strips: number[] = [],
-    lights: number[] = []
-  for (const [width, points] of data.roads) {
-    for (let i = 1; i < points.length; i++) {
-      const [x, z] = points[i - 1],
-        [u, v] = points[i]
-      const r = width / Math.max(1, Math.hypot(x - u, z - v)),
-        dx = (z - v) * r,
-        dy = (u - x) * r
-      strips.push(
-        x + dx,
-        0.6,
-        z + dy,
-        x - dx,
-        0.6,
-        z - dy,
-        u - dx,
-        0.6,
-        v - dy,
-        x + dx,
-        0.6,
-        z + dy,
-        u - dx,
-        0.6,
-        v - dy,
-        u + dx,
-        0.6,
-        v + dy,
-      )
-      if (width >= 6) lights.push(x, 1, z, u, 1, v)
-    }
-  }
-  function positions(numbers: number[]) {
-    return new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(numbers, 3))
-  }
-  const road = basic(0x12192c)
-  road.side = T.DoubleSide
-  city.add(
-    new T.Mesh(positions(strips), road),
-    new T.LineSegments(
-      positions(lights),
-      new T.LineBasicMaterial({ color: 0x8093bb, transparent: true, opacity: 0.48 }),
-    ),
-  )
   const shape = new T.BoxGeometry()
   const material = new T.ShaderMaterial({
     vertexShader: `
@@ -221,6 +176,7 @@ function createPath(points: number[][]) {
 export async function loadCity(
   canvas: HTMLCanvasElement,
   simple: boolean,
+  paths: { points: number[][] }[],
   tags: HTMLElement[],
   invalid: () => void,
   signal: AbortSignal,

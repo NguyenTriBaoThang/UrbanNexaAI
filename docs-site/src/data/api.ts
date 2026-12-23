@@ -1,3 +1,4 @@
+import vietnamese from './api.vi.json'
 import operations from 'virtual:operations'
 
 // Endpoints below were extracted from the @router decorators in apps/api/app/api/routes/*.py
@@ -10,6 +11,7 @@ export interface Endpoint {
   method: Method
   path: string
   summary: string
+  alternateSummary?: string
   /** Who may call it, as enforced by the route dependencies. */
   access?: 'public' | 'optional' | 'session' | 'traveler' | 'provider' | 'admin'
   source: string
@@ -368,22 +370,62 @@ const sections: Record<string, string[]> = {
   system: ['health'],
 }
 
-function buildReference() {
-  const examples = new Map(CURATED.flatMap(group =>
-    group.endpoints.map(e => [e.method + ' ' + e.path, { id: group.id, e }] as const)
-  ))
-  const groups: EndpointGroup[] = CURATED.map(({ id, title }) => ({ id, title, endpoints: [] }))
-  for (const [method, path, summary, tag, signature] of operations) {
-    const example = examples.get(method + ' ' + path)
-    const group = groups.find(g => example ? g.id === example.id : sections[g.id]?.includes(tag))
-    if (group) group.endpoints.push({
-      method, path, summary, source: 'OpenAPI · ' + tag, ...example?.e, signature,
-    })
-    else groups.push({ id: tag, title: tag, endpoints: [{ method, path, summary, source: 'OpenAPI', signature }] })
-  }
-  return groups.filter(g => g.endpoints.length)
+const summaries: Record<string, string> = vietnamese
+const groupTitles: Record<string, string> = {
+  system: 'Tình trạng hệ thống',
+  auth: 'Xác thực',
+  catalog: 'Danh mục và tìm kiếm',
+  routing: 'Định tuyến và tọa độ',
+  planner: 'Lập lịch và chuyến đi',
+  operator: 'Báo giá và định giá tour',
+  meshy: '3D, hành trình và Meshy',
+  reviews_stories: 'Đánh giá và câu chuyện địa danh',
+  ai: 'Quy trình AI',
+  ml: 'Học máy cục bộ',
+  bookings: 'Đặt chỗ và thanh toán',
+  provider: 'Cổng đối tác',
+  admin: 'Cổng quản trị',
+  ops: 'Vận hành và bot',
 }
 
-export const API_GROUPS = buildReference()
+function buildReference(vi: boolean) {
+  const examples = new Map(
+    CURATED.flatMap((group) =>
+      group.endpoints.map((e) => [e.method + ' ' + e.path, { id: group.id, e }] as const),
+    ),
+  )
+  const groups: EndpointGroup[] = CURATED.map(({ id, title }) => ({
+    id,
+    title: vi ? (groupTitles[id] ?? title) : title,
+    endpoints: [],
+  }))
+  for (const [method, path, summary, tag, signature] of operations) {
+    const example = examples.get(method + ' ' + path)
+    const group = groups.find((g) => (example ? g.id === example.id : sections[g.id]?.includes(tag)))
+    const vn = summaries[summary] ?? summary
+    const en = example?.e.summary ?? summary
+    const endpoint = {
+      method,
+      path,
+      source: vi ? 'OpenAPI' : 'OpenAPI · ' + tag,
+      ...example?.e,
+      summary: vi ? vn : en,
+      alternateSummary: vi ? en : vn,
+      signature: vi
+        ? signature.map((item) =>
+            item
+              .replace(/^path · /, 'Đường dẫn · ')
+              .replace(/^query · /, 'Truy vấn · ')
+              .replace(/^Body · /, 'Nội dung · '),
+          )
+        : signature,
+    }
+    if (group) group.endpoints.push(endpoint)
+    else groups.push({ id: tag, title: tag, endpoints: [endpoint] })
+  }
+  return groups.filter((g) => g.endpoints.length)
+}
 
-export const ALL_ENDPOINTS = API_GROUPS.flatMap((g) => g.endpoints.map((e) => ({ ...e, group: g.title })))
+const viGroups = buildReference(true)
+const enGroups = buildReference(false)
+export const groupsFor = (vi: boolean) => (vi ? viGroups : enGroups)
