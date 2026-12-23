@@ -53,6 +53,7 @@ export function AppLayout() {
   const isStaff = user?.role === 'admin' || user?.role === 'provider'
   const primaryLinks = loading ? [] : [
     { to: '/explore', label: t('nav.explore') },
+    { to: '/cuisine', label: locale === 'vi' ? 'Ẩm thực Việt' : 'Cuisine' },
     { to: '/places', label: t('nav.places') },
     { to: '/map-3d', label: t('nav.map3d') },
     { to: '/guides', label: t('nav.guides') },
