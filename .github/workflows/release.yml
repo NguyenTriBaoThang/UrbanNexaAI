@@ -21,7 +21,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           lfs: true
 
@@ -35,7 +35,7 @@ jobs:
             apps/api/requirements-dev.txt
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version-file: '.nvmrc'
           cache: 'npm'
@@ -48,17 +48,9 @@ jobs:
           npm --prefix apps/portal ci
           npm --prefix docs-site ci
 
-      - name: Ensure Linux native Rollup and Esbuild binaries for apps/web
-        if: runner.os == 'Linux'
+      - name: Verify Vite and native Rolldown bindings
         working-directory: apps/web
-        run: |
-          node -e '
-            const { execFileSync } = require("node:child_process");
-            const arch = process.arch === "arm64" ? "arm64" : "x64";
-            const r = require("./node_modules/rollup/package.json").version;
-            const e = require("./node_modules/esbuild/package.json").version;
-            execFileSync("npm", ["install", "--no-save", "--no-audit", "--no-fund", `@rollup/rollup-linux-${arch}-gnu@${r}`, `@esbuild/linux-${arch}@${e}`], { stdio: "inherit" });
-          '
+        run: node --input-type=module -e "await import('vite'); await import('rolldown')"
 
       - name: Run M0-32 50/10 E2E, Backup, Security, Data & Rollback Gate
         run: |

@@ -3,7 +3,7 @@ import { useRoute } from './router'
 import { NAV } from './data/site'
 import { Layout } from './components/Layout'
 
-const pages: Record<string, React.LazyExoticComponent<() => JSX.Element>> = {
+const pages: Record<string, React.LazyExoticComponent<() => React.JSX.Element>> = {
   '/': lazy(() => import('./pages/Overview')),
   '/architecture': lazy(() => import('./pages/Architecture')),
   '/concierge': lazy(() => import('./pages/Concierge')),

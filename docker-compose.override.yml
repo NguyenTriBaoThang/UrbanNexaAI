@@ -3,6 +3,8 @@ services:
   web:
     build:
       context: ./apps/web
+      additional_contexts:
+        urban_shared: ./packages/shared/src
       dockerfile: Dockerfile
     ports:
       - "8080:80"

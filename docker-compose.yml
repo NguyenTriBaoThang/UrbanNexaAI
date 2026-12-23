@@ -178,6 +178,8 @@ services:
   web:
     build:
       context: ./apps/web
+      additional_contexts:
+        urban_shared: ./packages/shared/src
     ports:
       - "${WEB_PORT:-8080}:80"
     depends_on:
@@ -192,6 +194,8 @@ services:
   portal:
     build:
       context: ./apps/portal
+      additional_contexts:
+        urban_shared: ./packages/shared/src
     ports:
       - "${PORTAL_PORT:-8081}:80"
     depends_on:

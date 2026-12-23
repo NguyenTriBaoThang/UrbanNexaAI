@@ -31,8 +31,14 @@ await test('Both apps expose Button/Modal/Card/MapShell and new UrbanNexaAI bran
   assert.match(portalUi, /export function MapShell/)
 
   const webHome = readFileSync(resolve(webRoot, 'src/pages/HomePage.tsx'), 'utf8')
-  assert.match(webHome, /\/banner\.jpg/)
-  assert.match(webHome, /hero-ai-prompt-bar/)
+  for (const frame of ['saigon', 'river', 'post']) {
+    assert.ok(webHome.includes("photo: '" + frame + "'"))
+    assert.ok(existsSync(resolve(webRoot, 'public/cinema', frame + '.webp')))
+  }
+  assert.match(webHome, /media\(selected\.photo\)/)
+  assert.match(webHome, /<form[^>]*onSubmit=\{submit\}/)
+  assert.match(webHome, /name="prompt"/)
+  assert.match(webHome, /\/chat\?mode=workspace/)
 
   const portalHome = readFileSync(resolve(portalRoot, 'src/pages/HomePage.tsx'), 'utf8')
   assert.match(portalHome, /\/banner\.jpg/)
