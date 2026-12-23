@@ -9,6 +9,7 @@ import axios from 'axios'
 import {
   AlertCircle,
   Compass,
+  DoorOpen,
   Layers,
   RotateCcw,
   Save,
@@ -162,12 +163,16 @@ export function Map3DLandmarkViewer({
   defaultCalibration: providedCalibration,
   readOnly = false,
   className = '',
+  onEnterInside,
+  insideLabel,
 }: {
   modelId?: string
   previewJobId?: string
   defaultCalibration?: ModelCalibration
   readOnly?: boolean
   className?: string
+  onEnterInside?: () => void
+  insideLabel?: string
 }) {
   const { user } = useAuth()
   const canEdit = !readOnly && (
@@ -744,6 +749,17 @@ export function Map3DLandmarkViewer({
           >
             Cinematic
           </button>
+          {onEnterInside && (
+            <button
+              type="button"
+              onClick={onEnterInside}
+              className="flex items-center gap-1 px-2.5 py-1 text-xs font-bold bg-emerald-500 text-slate-950 hover:bg-emerald-400 rounded-lg transition-all shadow"
+              title={insideLabel || 'Vào bên trong mô hình 3D'}
+            >
+              <DoorOpen size={13} />
+              <span>Inside</span>
+            </button>
+          )}
         </div>
 
         {/* Layer style toggle */}
@@ -1049,7 +1065,7 @@ export function Map3DLandmarkViewer({
       )}
 
       {!previewJobId && <LandmarkDiscoveryPanel key={modelId} modelId={modelId} landmark={calibration}
-        open={modelCardVisible} onOpen={() => setModelCardVisible(true)} onClose={() => setModelCardVisible(false)} onView={setCameraPreset} />}
+        open={modelCardVisible} onOpen={() => setModelCardVisible(true)} onClose={() => setModelCardVisible(false)} onView={setCameraPreset} onEnterInside={onEnterInside} />}
     </div>
   )
 }
