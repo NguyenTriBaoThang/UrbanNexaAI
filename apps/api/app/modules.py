@@ -62,6 +62,10 @@ def classify_app_file(rel_path: str) -> str:
     }:
         return "admin_ops"
 
+    # Trip planning consumes catalog data, even when the planner file name contains "catalog".
+    if p == "services/trip/catalog_plan.py":
+        return "planner"
+
     if p == "api/dependencies.py":
         return "core"
 

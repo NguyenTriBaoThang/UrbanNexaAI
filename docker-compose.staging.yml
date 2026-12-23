@@ -4,6 +4,8 @@ services:
   web:
     build:
       context: ./apps/web
+      additional_contexts:
+        urban_shared: ./packages/shared/src
       dockerfile: Dockerfile
     ports:
       - "${WEB_PORT:-8080}:80"
@@ -17,6 +19,8 @@ services:
   portal:
     build:
       context: ./apps/portal
+      additional_contexts:
+        urban_shared: ./packages/shared/src
       dockerfile: Dockerfile
     ports:
       - "${PORTAL_PORT:-8081}:80"
