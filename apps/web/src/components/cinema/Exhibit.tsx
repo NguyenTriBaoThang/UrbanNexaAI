@@ -51,7 +51,7 @@ export default function Exhibit({ id, globe, vi }: { id: string; globe: boolean;
   const host = useRef<HTMLDivElement>(null)
   const [status, setStatus] = useState<'loading' | 'ready' | 'fallback'>('loading')
   const [night, setNight] = useState(false)
-  const actions = useRef<{ turn: (amount: number) => void; light: (dark: boolean) => void }>()
+  const actions = useRef<{ turn: (amount: number) => void; light: (dark: boolean) => void } | undefined>(undefined)
   const label = globe ? (vi ? 'Địa cầu · TP. Hồ Chí Minh' : 'Globe · Ho Chi Minh City') : landmarks[id][vi ? 0 : 1]
   useEffect(() => {
     const mount = host.current!

@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useState, type ReactNode } from 'react'
-import { Github, Menu, Search as SearchIcon, X } from 'lucide-react'
+import { GitBranch, Menu, Search as SearchIcon, X } from 'lucide-react'
 import { NAV, REPO_URL } from '../data/site'
 
 const SearchDialog = lazy(() => import('./SearchDialog'))
@@ -38,7 +38,7 @@ export function Layout({ path, children }: { path: string; children: ReactNode }
             <button type="button" className="icon-btn" onClick={() => setSearching(true)} aria-label="Search documentation (Ctrl+K)">
               <SearchIcon size={16} aria-hidden /><span className="hide-sm">Search</span><kbd className="hide-sm">Ctrl K</kbd>
             </button>
-            <a className="icon-btn gh" href={REPO_URL} target="_blank" rel="noreferrer"><Github size={16} aria-hidden /><span className="hide-sm">GitHub</span></a>
+            <a className="icon-btn gh" href={REPO_URL} target="_blank" rel="noreferrer"><GitBranch size={16} aria-hidden /><span className="hide-sm">GitHub</span></a>
             <button type="button" className="icon-btn menu-btn" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="drawer" aria-label={open ? 'Close menu' : 'Open menu'}>
               {open ? <X size={18} aria-hidden /> : <Menu size={18} aria-hidden />}
             </button>

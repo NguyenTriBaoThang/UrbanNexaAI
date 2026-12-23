@@ -98,9 +98,12 @@ jobs:
       - name: Generate ephemeral RS256 keypair, migrate & run idempotent shared staging seed twice
         working-directory: apps/api
         run: |
-          eval "$(python -m scripts.generate_auth_keys --shell)"
-          echo "AUTH_JWT_KEY_ID=$AUTH_JWT_KEY_ID" >> $GITHUB_ENV
-          echo "AUTH_JWT_PRIVATE_KEY_B64=$AUTH_JWT_PRIVATE_KEY_B64" >> $GITHUB_ENV
+          AUTH_JWT_KEY_ID="ci-$GITHUB_RUN_ID"
+          AUTH_JWT_PRIVATE_KEY_B64=$(python -c "from app.auth import generate_rsa_keypair; print(generate_rsa_keypair(3072)[0])")
+          echo "::add-mask::$AUTH_JWT_PRIVATE_KEY_B64"
+          export AUTH_JWT_KEY_ID AUTH_JWT_PRIVATE_KEY_B64
+          echo "AUTH_JWT_KEY_ID=$AUTH_JWT_KEY_ID" >> "$GITHUB_ENV"
+          echo "AUTH_JWT_PRIVATE_KEY_B64=$AUTH_JWT_PRIVATE_KEY_B64" >> "$GITHUB_ENV"
           alembic upgrade head
           python -m scripts.sync_rbac
           python -m scripts.seed_staging_shared

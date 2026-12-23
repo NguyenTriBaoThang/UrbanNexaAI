@@ -1,4 +1,4 @@
-import { ArrowRight, Github, CheckCircle2, ShieldCheck, Database, Cpu, Layers, Terminal } from 'lucide-react'
+import { ArrowRight, GitBranch, CheckCircle2, ShieldCheck, Database, Cpu, Layers, Terminal } from 'lucide-react'
 import { CAPABILITIES } from '../data/capabilities'
 import { REPO_URL, SRC } from '../data/site'
 import { StatusBadge, Src, Callout } from '../components/ui'
@@ -37,7 +37,7 @@ export default function Overview() {
           <div className="cta">
             <a className="btn primary" href="#/architecture">Explore Architecture <ArrowRight size={16} aria-hidden /></a>
             <a className="btn" href="#/planning">Planning Engine <ArrowRight size={16} aria-hidden /></a>
-            <a className="btn" href={REPO_URL} target="_blank" rel="noreferrer"><Github size={16} aria-hidden /> View on GitHub</a>
+            <a className="btn" href={REPO_URL} target="_blank" rel="noreferrer"><GitBranch size={16} aria-hidden /> View on GitHub</a>
           </div>
         </div>
         <HeroViz />
