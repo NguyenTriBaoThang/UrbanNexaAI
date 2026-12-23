@@ -351,7 +351,21 @@ Set-Location apps/api
 **Choose a catalog for a fresh database.** Skip this step if you already have local data. Run the selected commands in `apps/api` before starting the API.
 
 <details>
-<summary><strong>Reference catalog</strong> · Inspect place, experience and historical schedule records</summary>
+<summary><strong>Ho Chi Minh City catalog</strong> · Restore 1,087 POIs, ward boundaries, H3 cells and experience schedules</summary>
+
+Use a fresh development database. The [city snapshot](./data/portable/city-catalog.json) includes 1,076 public places and 11 hidden records. To explore it locally, set the following variables in the API terminal before starting the server.
+
+```powershell
+$env:REAL_DATA_ONLY = "false"
+.\.venv\Scripts\python.exe -m scripts.city_catalog import ../../data/portable/city-catalog.json --demo
+```
+
+The demo displays public records as simulated and keeps hidden records hidden. For a review-only import, keep `REAL_DATA_ONLY=true` and omit `--demo`. Neither mode grants account access or makes seats bookable. See the [setup and data inventory](./data/portable/README.md) before importing.
+
+</details>
+
+<details>
+<summary><strong>Legacy reference catalog</strong> · Inspect place, experience and historical schedule records</summary>
 
 Keep `REAL_DATA_ONLY=true`.
 
