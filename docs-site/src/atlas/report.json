@@ -1,0 +1,652 @@
+[
+  {
+    "title": "2.2. Nội dung và ý tưởng",
+    "sections": [
+      {
+        "title": "",
+        "body": [
+          "UrbanNexaAI: An Intelligent GeoAI Platform for Urban Discovery, Context-Aware Recommendations, and Slot-Aware Itinerary Optimization là nền tảng ứng dụng trí tuệ nhân tạo địa không gian (GeoAI), hỗ trợ khám phá đô thị, đề xuất trải nghiệm theo ngữ cảnh và tối ưu lịch trình du lịch theo khung giờ, ngân sách và nhu cầu cá nhân."
+        ]
+      },
+      {
+        "title": "2.2.1. Vấn đề thực tiễn và ý tưởng sản phẩm",
+        "body": [
+          "Hiện nay, người dùng thường phải kết hợp nhiều ứng dụng để tìm kiếm địa điểm, tra cứu bản đồ, tính toán chi phí, kiểm tra giờ mở cửa và đặt dịch vụ. Tuy nhiên, tìm được địa điểm phù hợp không đồng nghĩa với việc có thể tham gia trải nghiệm đúng giờ.",
+          "UrbanNexaAI được xây dựng nhằm giải quyết vấn đề này thông qua một nền tảng tích hợp, giúp người dùng chuyển từ nhu cầu khám phá thành lịch trình phù hợp, khả thi, tiết kiệm và thích ứng với điều kiện thực tế."
+        ]
+      },
+      {
+        "title": "2.2.2. Trợ lý du lịch thông minh AI Concierge",
+        "body": [
+          "Người dùng có thể giao tiếp với AI bằng tiếng Việt hoặc tiếng Anh để tìm kiếm địa điểm, tư vấn du lịch, đề xuất trải nghiệm và lập lịch trình.",
+          "AI phân tích nhu cầu dựa trên vị trí, sở thích, ngân sách, số người, phương tiện, thời gian, điều kiện môi trường và các cuộc hẹn bắt buộc. Trợ lý duy trì ngữ cảnh hội thoại, cho phép người dùng thay đổi yêu cầu mà không cần thiết lập lại toàn bộ chuyến đi."
+        ]
+      },
+      {
+        "title": "2.2.3. Khám phá đô thị và đề xuất theo ngữ cảnh",
+        "body": [
+          "Hệ thống hỗ trợ khám phá các địa điểm tham quan, di tích lịch sử, công trình kiến trúc, nhà hàng, quán cà phê, khu vui chơi, làng nghề và dịch vụ địa phương.",
+          "UrbanNexaAI cá nhân hóa đề xuất theo từng nhóm người dùng, chẳng hạn gia đình có người cao tuổi, sinh viên có ngân sách hạn chế hoặc du khách yêu thích văn hóa. Đồng thời, nền tảng định hướng xây dựng các tuyến khám phá theo chủ đề như di sản Sài Gòn, cà phê truyền thống, kiến trúc đô thị và trải nghiệm nghề thủ công."
+        ]
+      },
+      {
+        "title": "2.2.4. Quản lý dữ liệu địa không gian thông minh",
+        "body": [
+          "UrbanNexaAI sử dụng Goong Maps, Goong API, kết hợp dữ liệu khảo sát và thông tin từ đối tác để xây dựng hệ thống quản lý địa điểm (POI).",
+          "Mỗi POI được liên kết với tọa độ, địa chỉ, giờ hoạt động, lối vào, giá, trải nghiệm và các ca phục vụ. Hệ thống sử dụng lưới không gian H3 kết hợp ranh giới hành chính và PostgreSQL/PostGIS để tìm kiếm địa điểm, quản lý dữ liệu theo khu vực, kiểm tra trùng lặp, theo dõi độ phủ và hỗ trợ quản trị viên cập nhật trực tiếp trên bản đồ."
+        ]
+      },
+      {
+        "title": "2.2.5. Định tuyến thông minh và tính toán thời gian di chuyển",
+        "body": [
+          "Hệ thống tích hợp Goong API để hỗ trợ tìm đường, xác định khoảng cách, ước tính thời gian đến (ETA), hiển thị tuyến đường và tìm kiếm địa điểm theo vị trí.",
+          "Khi người dùng muốn ghé thêm một địa điểm, UrbanNexaAI đánh giá tổng thời gian phát sinh, bao gồm thời gian đi vòng, chờ đợi và tham quan, sau đó kiểm tra ảnh hưởng đến các hoạt động tiếp theo."
+        ]
+      },
+      {
+        "title": "2.2.6. Tối ưu lịch trình theo khung giờ và đề xuất Top 5",
+        "body": [
+          "Đây là ý tưởng trọng tâm của UrbanNexaAI. Hệ thống kết hợp Slot-Aware Itinerary Optimization và Multi-Objective Optimization để xây dựng lịch trình dựa trên nhiều ràng buộc:",
+          "Thời gian xuất phát và kết thúc.",
+          "Ngân sách cá nhân hoặc nhóm.",
+          "Giờ mở cửa và thời lượng tham quan.",
+          "Ca trải nghiệm và sức chứa còn lại.",
+          "Điểm đến bắt buộc và sở thích linh hoạt.",
+          "Thời gian di chuyển, chờ đợi và dự phòng.",
+          "Nhóm đề xuất áp dụng Beam Search, Pareto Optimization và cơ chế đa dạng hóa để đưa ra tối đa năm phương án: cân bằng, tiết kiệm, ít di chuyển, thư thả và ưu tiên sở thích. Người dùng có thể so sánh chi phí, thời gian, tuyến đường và mức độ phù hợp trước khi lựa chọn."
+        ]
+      },
+      {
+        "title": "2.2.7. Minh họa tình huống thực tế",
+        "body": [
+          "Người dùng có thể yêu cầu AI Concierge bằng ngôn ngữ tự nhiên:",
+          "“Hai đứa mình có tổng cộng 500.000 đồng, đi bộ từ chợ Bến Thành lúc 9 giờ và phải quay lại trước 12 giờ. Tụi mình muốn học làm gốm lúc 10 giờ, ăn trưa và ghé xem ảnh Sài Gòn xưa. Nếu trời mưa thì ưu tiên những địa điểm trong nhà.”",
+          "UrbanNexaAI phân tích yêu cầu, xác định các ràng buộc bắt buộc, tìm kiếm địa điểm phù hợp, kiểm tra ca trải nghiệm, tính toán thời gian di chuyển, chi phí và xây dựng các phương án lịch trình.",
+          "Ví dụ:",
+          "Phương án cân bằng: Xem triển lãm ảnh, học làm gốm và ăn chay; tổng chi phí 350.000 đồng, dự kiến quay về lúc 11 giờ 58.",
+          "Phương án tối ưu thời gian: Xem triển lãm ảnh, học làm gốm và ăn cơm gia đình; tổng chi phí 316.000 đồng, dự kiến quay về lúc 11 giờ 43.",
+          "Phương án tiết kiệm: Dạo vườn miễn phí, học làm gốm và ăn cơm gia đình; tổng chi phí 256.000 đồng, dự kiến quay về lúc 11 giờ 43.",
+          "Người dùng có thể tiếp tục yêu cầu “giữ nguyên lớp gốm, đổi quán ăn”, “thêm một người” hoặc “giảm thời gian đi bộ”. Hệ thống duy trì ngữ cảnh, kiểm tra lại các ràng buộc và tái tối ưu phần hành trình liên quan.",
+          "Khi trời mưa, hệ thống hướng đến ưu tiên hoạt động trong nhà. Nếu ca trải nghiệm không còn đủ chỗ hoặc người dùng xuất phát trễ, hệ thống đề xuất phương án thay thế và giải thích những thay đổi về thời gian, chi phí và địa điểm.",
+          "Các số liệu trên là dữ liệu mô phỏng nhằm minh họa ý tưởng và khả năng xử lý của sản phẩm, không phải kết quả xác nhận dịch vụ thực tế."
+        ]
+      },
+      {
+        "title": "2.2.8. Bản đồ tương tác 2D/3D và tái tối ưu hành trình",
+        "body": [
+          "UrbanNexaAI kết hợp Goong Maps, Three.js và WebGL để phát triển bản đồ tương tác 2D/3D, hỗ trợ khám phá các công trình kiến trúc, tìm hiểu lịch sử, xem tuyến đường và mô phỏng lịch trình trước chuyến đi.",
+          "Nhóm định hướng tích hợp Dynamic Replanning, cho phép tính lại phần hành trình còn lại khi xảy ra thay đổi về thời tiết, giao thông, vị trí, ngân sách hoặc ca trải nghiệm."
+        ]
+      },
+      {
+        "title": "2.2.9. Đặt chỗ, quản lý đối tác và doanh nghiệp lữ hành",
+        "body": [
+          "UrbanNexaAI kết nối người dùng với các cơ sở cung cấp dịch vụ thông qua hệ thống quản lý trải nghiệm, khung giờ, sức chứa, giữ chỗ và đặt dịch vụ.",
+          "Đối tác có thể quản lý hồ sơ, giá, lịch hoạt động và yêu cầu đặt chỗ. Doanh nghiệp lữ hành được hỗ trợ thiết kế tour, lập báo giá, quản lý chi phí và so sánh phương án. Tích hợp thanh toán VNPay và MoMo thuộc hướng thử nghiệm."
+        ]
+      },
+      {
+        "title": "2.2.10. Nền tảng công nghệ và kết quả triển khai",
+        "body": [
+          "UrbanNexaAI được phát triển dựa trên các công nghệ chính:",
+          "Frontend: React, TypeScript.",
+          "Backend: Python, FastAPI.",
+          "Database: PostgreSQL, PostGIS.",
+          "Bản đồ và định tuyến: Goong Maps, Goong API.",
+          "Quản lý không gian: H3 kết hợp ranh giới hành chính.",
+          "Trực quan hóa 3D: Three.js, WebGL, glTF/GLB.",
+          "Trí tuệ nhân tạo: GeoAI, NLP, LLM và hệ thống đề xuất theo ngữ cảnh.",
+          "Tối ưu hóa: Slot-Aware Optimization và Multi-Objective Optimization.",
+          "Nhóm đã xây dựng nguyên mẫu giao diện du khách, đối tác, quản trị viên, trợ lý hội thoại, bộ lập lịch cơ sở, chức năng so sánh hành trình, giữ chỗ và trực quan hóa địa danh 3D.",
+          "Theo báo cáo kiểm thử nội bộ, bộ lập lịch xử lý đúng 50 yêu cầu khả thi và từ chối đúng 10 trường hợp xung đột hoặc sai đầu vào trên dữ liệu mô phỏng."
+        ]
+      },
+      {
+        "title": "2.2.11. Phạm vi triển khai và giá trị hướng đến",
+        "body": [
+          "Nhóm dự kiến thí điểm tại bốn phường Tân Định, Sài Gòn, Bến Thành và Cầu Ông Lãnh, với mục tiêu rà soát 80–120 POI và xác minh 15–20 trải nghiệm có ca trước khi mở rộng ra toàn TP.HCM và các địa phương khác.",
+          "UrbanNexaAI hướng đến trở thành hệ sinh thái GeoAI phục vụ khám phá đô thị, du lịch thông minh và tối ưu hành trình, kết nối du khách, doanh nghiệp, cơ sở dịch vụ và đơn vị quản lý, góp phần quảng bá văn hóa địa phương và thúc đẩy chuyển đổi số ngành du lịch."
+        ]
+      }
+    ]
+  },
+  {
+    "title": "2.3. Cơ sở lý thuyết và công nghệ sử dụng",
+    "sections": [
+      {
+        "title": "2.3.1. Trí tuệ nhân tạo địa không gian (GeoAI) và phân tích không gian",
+        "body": [
+          "UrbanNexaAI được xây dựng trên nền tảng Geospatial Artificial Intelligence (GeoAI), kết hợp trí tuệ nhân tạo, hệ thống thông tin địa lý (GIS), khoa học dữ liệu, xử lý ngôn ngữ tự nhiên và tối ưu hóa tổ hợp. Hệ thống khai thác mối quan hệ giữa vị trí địa lý, mạng lưới giao thông, đặc điểm địa điểm, thời gian, môi trường và nhu cầu người dùng nhằm giải quyết ba bài toán: khám phá đô thị thông minh, đề xuất theo ngữ cảnh và tối ưu lịch trình theo khung giờ trải nghiệm.",
+          "Dữ liệu không gian được biểu diễn dưới dạng Point, LineString, Polygon/MultiPolygon trên hệ tọa độ WGS84 (EPSG:4326). Các kỹ thuật Spatial Join, Bounding Box, Buffer, Point-in-Polygon, Spatial Intersection và công thức Haversine hỗ trợ phân tích quan hệ không gian, sàng lọc khoảng cách và tìm kiếm địa điểm. PostgreSQL/PostGIS kết hợp chỉ mục GiST hỗ trợ truy vấn theo bán kính, địa bàn và hành lang tuyến đường."
+        ]
+      },
+      {
+        "title": "2.3.2. Nguồn dữ liệu, quy trình ETL và mô hình dữ liệu POI",
+        "body": [
+          "UrbanNexaAI sử dụng Goong Maps và Goong API, kết hợp dữ liệu từ đối tác, cơ sở dịch vụ, khảo sát thực địa và các nguồn được phép sử dụng. Quy trình ETL (Extract–Transform–Load) thực hiện thu thập, chuẩn hóa tọa độ, phân loại, phát hiện trùng lặp, gán mã địa giới, mã H3, xác minh và lưu trữ. Dữ liệu được quản lý theo nguồn gốc, thời điểm cập nhật, giấy phép, phiên bản và trạng thái xác minh.",
+          "Hệ thống xây dựng mô hình dữ liệu liên kết các thực thể:",
+          "Point of Interest (POI): địa điểm tham quan, ăn uống, lưu trú, văn hóa, giải trí và dịch vụ đô thị.",
+          "Entrance: lối vào phù hợp với từng phương tiện và điều kiện tiếp cận.",
+          "Experience: hoạt động hoặc dịch vụ trải nghiệm tại địa điểm.",
+          "ExperienceSlot: ca trải nghiệm có thời gian bắt đầu, kết thúc, giá, sức chứa và trạng thái khả dụng.",
+          "Itinerary, ItineraryStop và RouteLeg: liên kết địa điểm, ca trải nghiệm, thời gian, chi phí và các chặng di chuyển.",
+          "Hệ thống phân biệt FREE_VISIT (ghé tự do) và BOOKED_SLOT (trải nghiệm cần đặt theo ca), tránh đồng nhất giờ mở cửa địa điểm với giờ tổ chức hoạt động."
+        ]
+      },
+      {
+        "title": "2.3.3. Quản trị dữ liệu không gian H3 kết hợp địa giới hành chính",
+        "body": [
+          "UrbanNexaAI áp dụng Hierarchical Hexagonal Geospatial Indexing (H3) để tổ chức dữ liệu không gian theo các ô lưới phân cấp. Resolution 9 được lựa chọn làm cấp quản lý chính, Resolution 7–8 phục vụ tổng hợp khu vực và Resolution 10–11 phục vụ kiểm tra chi tiết.",
+          "Các kỹ thuật Grid Disk, chuyển cấp cha–con và phủ ô theo vùng hỗ trợ tìm kiếm POI lân cận, tìm kiếm dọc tuyến, quản lý mật độ, độ phủ dữ liệu và số ca trải nghiệm khả dụng.",
+          "Hệ thống đề xuất Hybrid Spatial Data Management, kết hợp H3 với polygon địa giới hành chính thực tế, phân biệt Core Cell (ô lõi) và Border Cell (ô biên). Quy trình truy vấn hai tầng sử dụng H3 để sàng lọc ứng viên và PostGIS để xác minh hình học chính xác, hạn chế bỏ sót địa điểm nằm sát ranh giới.",
+          "Dữ liệu địa giới được quản lý theo phiên bản và thời gian hiệu lực, hỗ trợ thay đổi đơn vị hành chính mà vẫn duy trì định danh POI. Module MapOps hỗ trợ chỉnh sửa vị trí, lối vào, phát hiện trùng lặp, phân công khảo sát, thống kê độ phủ và duyệt công bố dữ liệu. Phạm vi thí điểm gồm Tân Định, Sài Gòn, Bến Thành và Cầu Ông Lãnh, hướng đến mở rộng toàn TP.HCM."
+        ]
+      },
+      {
+        "title": "2.3.4. AI Concierge và hệ thống đề xuất theo ngữ cảnh",
+        "body": [
+          "AI Concierge ứng dụng Natural Language Processing (NLP), Large Language Model (LLM), Intent Detection, Entity Extraction và Context Management để chuyển yêu cầu ngôn ngữ tự nhiên thành StructuredTripRequest, bao gồm điểm đi/đến, thời gian, phương tiện, số người, ngân sách, sở thích, địa điểm bắt buộc và ca trải nghiệm.",
+          "Hệ thống hỗ trợ hội thoại đa lượt bằng tiếng Việt và tiếng Anh, xác định thông tin còn thiếu, xử lý mâu thuẫn và duy trì ngữ cảnh khi người dùng thay đổi yêu cầu.",
+          "Kiến trúc định hướng kết hợp Retrieval-Augmented Generation (RAG) và Tool Calling để truy xuất POI, gọi dịch vụ định tuyến, kiểm tra slot và lập lịch thông qua Backend. LLM đảm nhiệm hiểu yêu cầu và giải thích kết quả; các dịch vụ chuyên biệt chịu trách nhiệm tính toán, hạn chế việc AI tự tạo thông tin về giá, giờ hoạt động, ETA và tình trạng đặt chỗ.",
+          "Hệ thống đề xuất theo ngữ cảnh (Context-Aware Recommender System) kết hợp tìm kiếm từ khóa, tìm kiếm ngữ nghĩa và các yếu tố không gian, thời gian, sở thích, môi trường. Hybrid Retrieval định hướng thử nghiệm mô hình embedding E5 và Cosine Similarity để đánh giá mức độ phù hợp.",
+          "Các ứng viên được sàng lọc bằng H3/PostGIS và xếp hạng theo sở thích, khoảng cách, ETA, chi phí, giờ hoạt động, độ tin cậy và khả năng tiếp cận. Hệ thống phân biệt Hard Constraints (ràng buộc bắt buộc) và Soft Preferences (sở thích linh hoạt) nhằm bảo đảm tính khả thi và cá nhân hóa kết quả."
+        ]
+      },
+      {
+        "title": "2.3.5. Lý thuyết đồ thị, định tuyến thông minh và dự báo ETA",
+        "body": [
+          "Mạng giao thông được mô hình hóa dưới dạng đồ thị G=(V,E), trong đó V là tập nút và E là tập đoạn đường có trọng số về khoảng cách, thời gian, hướng lưu thông và điều kiện tiếp cận. Dijkstra và A* là cơ sở lý thuyết của bài toán tìm đường trên đồ thị có trọng số.",
+          "UrbanNexaAI sử dụng Goong API cho các phương tiện được hỗ trợ, kết hợp Route API, Distance Matrix, Polyline và Estimated Time of Arrival (ETA) để đánh giá các chặng di chuyển. Hệ thống hướng đến lựa chọn lối vào phù hợp, tính tuyến thay thế và đánh giá chi phí phát sinh khi bổ sung POI, bao gồm thời gian đi vòng, chờ đợi và trải nghiệm.",
+          "Khi có đủ dữ liệu GPS hợp lệ, hệ thống định hướng thử nghiệm LightGBM để hiệu chỉnh sai số ETA dựa trên khoảng cách, loại đường, phương tiện, khung giờ, thời tiết và giao thông. Quantile Regression hoặc Conformal Prediction được xem xét nhằm ước lượng khoảng bất định của ETA.",
+          "Dữ liệu thời tiết, lượng mưa, AQI, giao thông và nguy cơ ngập được định hướng tích hợp để hỗ trợ cảnh báo, ưu tiên hoạt động trong nhà và điều chỉnh hành trình theo điều kiện thực tế."
+        ]
+      },
+      {
+        "title": "2.3.6. Tối ưu lịch trình đa mục tiêu theo khung giờ trải nghiệm",
+        "body": [
+          "Bài toán UrbanNexaAI kế thừa cơ sở lý thuyết từ Traveling Salesman Problem (TSP), Orienteering Problem (OP), Orienteering Problem with Time Windows (OPTW) và Tourist Trip Design Problem (TTDP).",
+          "Thay vì chỉ tìm đường ngắn nhất, hệ thống đồng thời tối ưu địa điểm, thứ tự ghé, thời gian đến, thời lượng trải nghiệm, ca đặt trước, ngân sách và sức chứa.",
+          "Thời điểm đến địa điểm j được xác định:",
+          "A(j) = D(i) + τ(i,j,m,D(i))",
+          "Trong đó D(i) là thời điểm rời địa điểm i và τ là ETA phụ thuộc phương tiện m và thời điểm khởi hành.",
+          "Với địa điểm ghé tự do có khung giờ hoạt động [o,c] và thời lượng trải nghiệm d:",
+          "S(j) = max(A(j),o)",
+          "D(j) = S(j) + d",
+          "Điều kiện khả thi: D(j) ≤ c.",
+          "Với ca trải nghiệm cố định, hệ thống kiểm tra giờ đến, thời gian bắt đầu/kết thúc và số chỗ khả dụng. Feasibility Engine loại bỏ các lịch vi phạm ngân sách, thời hạn, điểm bắt buộc hoặc trùng lịch.",
+          "UrbanNexaAI đề xuất Beam Search kết hợp Constraint Checking và Early Pruning để mở rộng các trạng thái lịch trình, loại sớm phương án không khả thi và giữ lại các trạng thái triển vọng, giảm không gian tìm kiếm so với vét cạn.",
+          "Mức độ đáp ứng sở thích được xác định:",
+          "F(P) = Σ w(k) × maxᵢ f(i,k)",
+          "Trong đó w(k) là trọng số nhu cầu và f(i,k) là mức đáp ứng của POI i đối với nhu cầu k.",
+          "Hàm mục tiêu thử nghiệm:",
+          "U(P) = 0,55F(P) + 0,20(1 − Tđi/H) + 0,15(1 − C/B) + 0,10(1 − Tchờ/H).",
+          "Trong đó H là tổng thời gian, B là ngân sách, C là chi phí, Tđi là thời gian di chuyển và Tchờ là thời gian chờ. Trọng số được điều chỉnh theo nhu cầu và kết quả thực nghiệm; trường hợp B = 0 được xử lý riêng.",
+          "Hệ thống kết hợp Pareto Optimization, Maximal Marginal Relevance (MMR) và Jaccard Similarity nhằm loại phương án bị trội và hạn chế các lịch trình trùng lặp.",
+          "Độ tương đồng giữa hai lịch:",
+          "J(P,Q) = |P ∩ Q| / |P ∪ Q|",
+          "Điểm lựa chọn phương án tiếp theo:",
+          "M(P) = 0,8U(P) − 0,2max J(P,Q).",
+          "Hệ thống hướng đến cung cấp tối đa năm phương án: cân bằng, tiết kiệm, ít di chuyển, thư thả và ưu tiên sở thích. Tất cả phương án được kiểm tra lại trước khi công bố. Nếu không đủ năm lịch khả thi, hệ thống chỉ trả về những lịch đáp ứng điều kiện, không tạo phương án thiếu căn cứ."
+        ]
+      },
+      {
+        "title": "2.3.7. Tái tối ưu lịch trình theo thời gian thực",
+        "body": [
+          "Dynamic Replanning hỗ trợ điều chỉnh lịch trình khi người dùng xuất phát trễ, thay đổi vị trí, ngân sách, số người hoặc gặp biến động về dịch vụ và môi trường.",
+          "Unified Journey Context quản lý yêu cầu, phương án, điểm đã hoàn thành, slot đã khóa, booking và phiên bản lịch. Hệ thống bảo toàn các hoạt động đã hoàn thành và cam kết hiện có, cập nhật ETA, tối ưu phần hành trình còn lại và trình bày thay đổi để người dùng xác nhận.",
+          "Route Corridor Search và Time-dependent Routing hỗ trợ tìm kiếm địa điểm dọc tuyến, ước lượng vị trí theo thời gian và lựa chọn giờ xuất phát phù hợp. Hướng mở rộng liên tỉnh nghiên cứu quy hoạch động dọc tuyến (S-CDP), bổ sung điểm nghỉ, lưu trú và trạm sạc khi có dữ liệu xác thực."
+        ]
+      },
+      {
+        "title": "2.3.8. Bản đồ tương tác 2D/3D và mô phỏng đô thị",
+        "body": [
+          "UrbanNexaAI kế thừa Leaflet, CARTO, Goong Maps, Three.js và WebGL để trực quan hóa bản đồ, POI, tuyến đường và mô hình 3D. GeoJSON hỗ trợ trao đổi dữ liệu địa lý; glTF/GLB quản lý tài sản 3D, có thể kết hợp Meshy AI hỗ trợ dựng mô hình.",
+          "Mỗi tài sản 3D được liên kết với POI, footprint, tọa độ neo, góc xoay, tỷ lệ, độ cao và phiên bản. Hướng nâng cấp sử dụng MapLibre GL JS, Vector Tiles, PMTiles, Level of Detail và Lazy Loading nhằm cải thiện hiệu suất hiển thị.",
+          "Hệ thống hướng đến mô phỏng đô thị theo định hướng Digital Twin, đồng bộ bản đồ 2D/3D với tuyến đường và timeline, cho phép trực quan hóa vị trí dự kiến, thời gian chờ và quá trình di chuyển trước chuyến đi."
+        ]
+      },
+      {
+        "title": "2.3.9. Kiến trúc hệ thống, quản lý giao dịch và bảo mật",
+        "body": [
+          "UrbanNexaAI sử dụng kiến trúc Client–Server theo hướng module hóa, phân tách giao diện, API, AI, nghiệp vụ, định tuyến và dữ liệu không gian.",
+          "Frontend sử dụng React và TypeScript; Backend sử dụng Python, FastAPI, RESTful API và OpenAPI; PostgreSQL/PostGIS hỗ trợ lưu trữ dữ liệu quan hệ, hình học và giao dịch. Các module sử dụng chung định danh POI, API Contract, cấu trúc yêu cầu, phiên bản dữ liệu và bộ kiểm tra tính khả thi.",
+          "Slot-Aware Booking áp dụng nguyên lý giao dịch ACID, Transaction, Locking, Idempotency và Time-to-Live nhằm hạn chế đặt trùng, vượt sức chứa và lỗi xử lý đồng thời. Dữ liệu được kiểm tra lại trước khi giữ chỗ hoặc xác nhận dịch vụ.",
+          "Kiến trúc bảo mật định hướng áp dụng Authentication, Authorization, Role-Based Access Control (RBAC), HTTPS, Least Privilege và Audit Log. Thông tin vị trí, sở thích và lịch sử được xử lý theo sự đồng ý và quyền truy cập. Các thay đổi về POI, giá, giờ hoạt động, lối vào và slot được lưu lịch sử nhằm hỗ trợ kiểm tra và khôi phục.",
+          "Git, GitHub, Docker, CI/CD, Caching và quản lý phiên bản hỗ trợ kiểm thử, triển khai, duy trì tính nhất quán và mở rộng hệ thống."
+        ]
+      },
+      {
+        "title": "2.3.10. Phương pháp kiểm thử và đánh giá",
+        "body": [
+          "UrbanNexaAI định hướng đánh giá hệ thống trên các nhóm tiêu chí:",
+          "Truy xuất và đề xuất: Precision@K, Recall@K, NDCG.",
+          "Định tuyến và ETA: MAE, Median Error, P95 Error.",
+          "Tối ưu lịch trình: tỷ lệ lịch khả thi, tỷ lệ đúng giờ, tỷ lệ vi phạm ngân sách, chất lượng nghiệm và thời gian xử lý.",
+          "Đa dạng hóa: độ tương đồng và độ đa dạng của Top 5 phương án.",
+          "Quản trị dữ liệu: độ phủ POI, tính đầy đủ, trùng lặp và trạng thái xác minh.",
+          "Beam Search được định hướng so sánh với Greedy, Nearest Neighbor, vét cạn và Constraint Programming/CP-SAT trên các bộ yêu cầu phù hợp nhằm đánh giá chất lượng nghiệm và hiệu suất tính toán."
+        ]
+      }
+    ]
+  },
+  {
+    "title": "2.4. Chức năng chính của sản phẩm",
+    "sections": [
+      {
+        "title": "",
+        "body": [
+          "UrbanNexaAI là nền tảng khám phá đô thị và du lịch thông minh, tích hợp trợ lý AI, dữ liệu địa không gian, bản đồ 2D/3D, định tuyến, đề xuất cá nhân hóa, tối ưu lịch trình đa mục tiêu và quản lý trải nghiệm theo khung giờ. Sản phẩm hướng đến ba nhóm đối tượng: người dùng/du khách, đối tác/doanh nghiệp du lịch và quản trị viên."
+        ]
+      },
+      {
+        "title": "2.4.1. Quản lý tài khoản và cá nhân hóa trải nghiệm",
+        "body": [
+          "Hệ thống hỗ trợ đăng ký, đăng nhập, quản lý thông tin cá nhân và phân quyền theo vai trò. Người dùng có thể thiết lập ngôn ngữ, sở thích, ngân sách, phương tiện di chuyển và nhu cầu tiếp cận để cá nhân hóa trải nghiệm.",
+          "Người dùng có thể lưu địa điểm yêu thích, quản lý lịch sử hội thoại, lịch trình, booking và đánh giá. Hướng nâng cấp hỗ trợ lưu nhiều phiên bản, sao chép, chỉnh sửa và chia sẻ lịch trình với bạn đồng hành. Phản hồi về địa điểm, giờ hoạt động và lối vào được chuyển đến quy trình kiểm định dữ liệu trước khi công bố."
+        ]
+      },
+      {
+        "title": "2.4.2. Khám phá, tìm kiếm địa điểm và cẩm nang du lịch",
+        "body": [
+          "UrbanNexaAI hỗ trợ khám phá các điểm quan tâm (Point of Interest) thuộc nhiều nhóm như di tích, bảo tàng, công trình kiến trúc, ẩm thực, mua sắm, giải trí, lưu trú, làng nghề và dịch vụ công cộng.",
+          "Mỗi POI có hồ sơ gồm tên, hình ảnh, mô tả, địa chỉ, tọa độ, loại hình, giờ hoạt động, giá tham khảo, thông tin liên hệ, lối vào, nguồn và trạng thái xác minh.",
+          "Hệ thống hướng đến kết hợp tìm kiếm từ khóa, tìm kiếm ngữ nghĩa, tìm kiếm lân cận và tìm kiếm dọc tuyến đường. Người dùng có thể tìm bằng ngôn ngữ tự nhiên như “quán ăn chay gần chợ Bến Thành”, “địa điểm tham quan trong nhà khi trời mưa” hoặc “xưởng thủ công có lớp vào buổi sáng”.",
+          "Bộ lọc hỗ trợ khu vực, bán kính, loại hình, khoảng giá, giờ hoạt động, khả năng tiếp cận và ca trải nghiệm còn chỗ. Cẩm nang đô thị tích hợp nội dung lịch sử, văn hóa, kiến trúc, ẩm thực và làng nghề, liên kết trực tiếp với POI, bản đồ và mô hình 3D."
+        ]
+      },
+      {
+        "title": "2.4.3. Trợ lý AI Concierge và đề xuất theo ngữ cảnh",
+        "body": [
+          "AI Concierge hỗ trợ tư vấn du lịch, giải đáp thông tin, tìm kiếm địa điểm, gợi ý trải nghiệm, hướng dẫn di chuyển và lập lịch trình thông qua hội thoại tiếng Việt hoặc tiếng Anh.",
+          "AI phân tích yêu cầu tự nhiên để xác định điểm xuất phát, điểm đến, số người, ngân sách, thời gian, phương tiện, sở thích và các điều kiện bắt buộc. Hệ thống hỏi lại khi thiếu thông tin và chuyển yêu cầu đến các dịch vụ chuyên biệt để xử lý.",
+          "Hội thoại đa lượt và duy trì ngữ cảnh cho phép người dùng tiếp tục điều chỉnh yêu cầu như “giữ lớp gốm lúc 10 giờ”, “đổi sang quán ăn rẻ hơn”, “thêm một người” hoặc “giảm thời gian đi bộ” mà không cần nhập lại toàn bộ thông tin.",
+          "Hệ thống đề xuất cá nhân hóa dựa trên sở thích, ngân sách, vị trí, thời gian, phương tiện, khả năng tiếp cận và điều kiện môi trường. Mỗi đề xuất đi kèm lý do lựa chọn, giúp người dùng hiểu và chủ động điều chỉnh kết quả."
+        ]
+      },
+      {
+        "title": "2.4.4. Bản đồ tương tác 2D/3D và khám phá đô thị trực quan",
+        "body": [
+          "Bản đồ 2D sử dụng Goong Maps kết hợp các lớp dữ liệu POI, địa giới hành chính, công trình, tuyến giao thông, lối vào và các điểm dừng trong hành trình.",
+          "Người dùng có thể tìm kiếm theo khu vực, lọc nhóm địa điểm, ghim vị trí xuất phát, xem hồ sơ POI, hiển thị tuyến đường, khoảng cách, ETA và thêm địa điểm vào lịch trình.",
+          "Bản đồ 3D kế thừa khả năng hiển thị mô hình công trình bằng Three.js/WebGL, hỗ trợ xoay, phóng to, thu nhỏ và khám phá các địa danh đã được tích hợp. Mô hình 3D có thể liên kết với thông tin lịch sử, kiến trúc, hình ảnh và vị trí thực tế.",
+          "Hướng nâng cấp kết hợp footprint công trình, tọa độ neo, mô hình 3D và các lớp dữ liệu đô thị nhằm tạo trải nghiệm khám phá trực quan, đồng thời hỗ trợ quảng bá các giá trị văn hóa, kiến trúc và du lịch địa phương."
+        ]
+      },
+      {
+        "title": "2.4.5. Định tuyến thông minh và tính toán thời gian di chuyển",
+        "body": [
+          "Hệ thống sử dụng Goong API để tìm đường, tính khoảng cách, thời gian đến dự kiến (ETA) và hiển thị tuyến đường giữa một hoặc nhiều địa điểm theo các phương tiện được hỗ trợ.",
+          "Hướng nâng cấp tập trung vào định tuyến đi bộ, lựa chọn lối vào phù hợp, xử lý đường một chiều, điều kiện tiếp cận và kết nối giữa các chặng.",
+          "Entrance-Aware Routing hướng đến xác định lối vào phù hợp thay vì chỉ dẫn người dùng đến tọa độ trung tâm của địa điểm. Ví dụ, người đi bộ có thể tiếp cận cổng phụ, trong khi người đi xe máy cần được hướng dẫn đến lối vào hoặc khu vực gửi xe phù hợp.",
+          "Khi bổ sung một địa điểm, hệ thống so sánh tuyến đi trực tiếp với tuyến đi qua POI mới, tính thời gian đi vòng, chờ đợi, trải nghiệm và chi phí phát sinh; từ đó đánh giá khả năng đáp ứng các cuộc hẹn và thời hạn của hành trình."
+        ]
+      },
+      {
+        "title": "2.4.6. Lập và tối ưu lịch trình theo khung giờ trải nghiệm",
+        "body": [
+          "Smart Itinerary Planner cho phép người dùng tạo lịch trình bằng hội thoại hoặc biểu mẫu, xác định ngày đi, giờ xuất phát, giờ kết thúc, điểm đầu/cuối, số người, ngân sách, phương tiện, sở thích và địa điểm bắt buộc.",
+          "Hệ thống hướng đến tự động lựa chọn POI, sắp xếp thứ tự ghé, tính tuyến đường, giờ đến/rời đi, thời lượng tham quan, thời gian chờ và tổng chi phí.",
+          "Điểm khác biệt là Slot-Aware Itinerary Optimization – tối ưu lịch trình theo khung giờ trải nghiệm. Hệ thống phân biệt:",
+          "FREE_VISIT: địa điểm có thể ghé tự do trong giờ hoạt động.",
+          "BOOKED_SLOT: trải nghiệm có ca cố định, thời lượng, giá và sức chứa giới hạn.",
+          "Ví dụ, khi người dùng muốn tham gia lớp làm gốm lúc 10 giờ, hệ thống tìm các địa điểm phù hợp để ghé trước và sau lớp, đồng thời kiểm tra thời gian di chuyển, giờ hoạt động, số chỗ và ngân sách.",
+          "Người dùng có thể khóa các cuộc hẹn quan trọng, thêm hoặc bớt điểm tùy chọn và xem tác động lên toàn bộ lịch trình. Bộ kiểm tra khả thi loại bỏ các phương án vi phạm điều kiện bắt buộc; nếu không có lịch phù hợp, hệ thống giải thích nguyên nhân và đề xuất điều chỉnh."
+        ]
+      },
+      {
+        "title": "2.4.7. Đề xuất và so sánh Top 5 phương án lịch trình",
+        "body": [
+          "Thay vì chỉ cung cấp một lịch trình, UrbanNexaAI hướng đến tạo tối đa năm phương án theo các nhóm ưu tiên:",
+          "Balanced Plan: cân bằng giữa thời gian, chi phí và sở thích.",
+          "Budget Plan: ưu tiên tiết kiệm chi phí.",
+          "Less Travel Plan: hạn chế thời gian và quãng đường di chuyển.",
+          "Relaxed Plan: ưu tiên trải nghiệm thư thả, giảm áp lực thời gian.",
+          "Preference Plan: ưu tiên mức độ đáp ứng sở thích cá nhân.",
+          "Mỗi phương án trình bày danh sách điểm dừng, tuyến đường, thời gian, tổng chi phí, ca trải nghiệm, ưu điểm, hạn chế và lý do đề xuất.",
+          "Cơ chế đa dạng hóa giúp hạn chế các lịch trình gần như giống nhau. Tất cả phương án phải đáp ứng các điều kiện bắt buộc; nếu không đủ năm lịch khả thi, hệ thống chỉ cung cấp số lượng tìm được và giải thích nguyên nhân."
+        ]
+      },
+      {
+        "title": "2.4.8. Timeline và mô phỏng hành trình trước chuyến đi",
+        "body": [
+          "Mỗi lịch trình được biểu diễn theo dòng thời gian (Timeline), bao gồm giờ xuất phát, chặng di chuyển, giờ đến, thời gian chờ, thời gian trải nghiệm và giờ kết thúc.",
+          "Hướng nâng cấp Journey Simulation đồng bộ Timeline với bản đồ 2D/3D, cho phép mô phỏng vị trí dự kiến của người dùng tại từng thời điểm và phân biệt các trạng thái đang di chuyển, tham quan hoặc chờ đợi.",
+          "Người dùng có thể thử thay đổi giờ xuất phát, thời lượng tham quan hoặc bổ sung địa điểm để đánh giá ảnh hưởng đến các hoạt động tiếp theo. Chức năng giúp người dùng hình dung toàn bộ chuyến đi, nhận biết thời gian trống và hạn chế nguy cơ trễ các cuộc hẹn."
+        ]
+      },
+      {
+        "title": "2.4.9. Tái tối ưu động theo ngữ cảnh, thời tiết và giao thông",
+        "body": [
+          "Dynamic Replanning được thiết kế để điều chỉnh lịch trình khi người dùng xuất phát trễ, thay đổi vị trí, ngân sách, số người, phương tiện hoặc gặp tình trạng mưa, tắc đường, địa điểm đóng cửa và ca trải nghiệm bị hủy.",
+          "Hệ thống hướng đến tích hợp thông tin thời tiết, lượng mưa, nhiệt độ, chất lượng không khí (AQI), giao thông và nguy cơ ngập từ các nguồn phù hợp để đưa ra cảnh báo và đề xuất thay thế.",
+          "Ví dụ, khi trời mưa, hệ thống có thể ưu tiên hoạt động trong nhà, điều chỉnh tuyến đường hoặc thay đổi thứ tự ghé mà vẫn bảo toàn các cuộc hẹn quan trọng.",
+          "Hệ thống giữ lại những hoạt động đã hoàn thành và cam kết hiện có, chỉ tối ưu phần hành trình còn lại. Người dùng được cung cấp thông tin về thay đổi thời gian, chi phí và địa điểm trước khi xác nhận. Các booking đã xác nhận không bị tự động hủy hoặc chuyển ca."
+        ]
+      },
+      {
+        "title": "2.4.10. Đặt chỗ và quản lý trải nghiệm theo ca",
+        "body": [
+          "Hệ thống hướng đến hỗ trợ xem danh sách trải nghiệm tại từng POI, nội dung hoạt động, thời lượng, giá, ngày phục vụ, ca trải nghiệm và số chỗ khả dụng.",
+          "Người dùng lựa chọn số khách, ca mong muốn và tạo yêu cầu giữ chỗ. Backend kiểm tra sức chứa, giá và trạng thái dịch vụ trước khi xác nhận, hạn chế đặt trùng hoặc vượt số lượng phục vụ.",
+          "Người dùng có thể theo dõi trạng thái booking, lịch sử đặt chỗ và hướng dẫn tham gia. Hệ thống phân biệt lịch trình xem trước với dịch vụ đã được xác nhận.",
+          "Tích hợp thanh toán trực tuyến qua VNPay/MoMo thuộc hướng thử nghiệm và hoàn thiện theo điều kiện triển khai, quy định và khả năng hợp tác với đối tác."
+        ]
+      },
+      {
+        "title": "2.4.11. Cổng quản lý dành cho đối tác và doanh nghiệp lữ hành",
+        "body": [
+          "UrbanNexaAI định hướng xây dựng Partner Portal dành cho nhà hàng, quán cà phê, cơ sở lưu trú, địa điểm tham quan, đơn vị tổ chức workshop và doanh nghiệp du lịch.",
+          "Đối tác có thể quản lý hồ sơ địa điểm, hình ảnh, giá, giờ hoạt động, lối vào, trải nghiệm, lịch phục vụ, sức chứa, yêu cầu đặt chỗ và phản hồi của khách hàng. Hướng phát triển bổ sung thống kê lượt quan tâm, đăng ký, tỷ lệ tham gia và nhu cầu theo khung giờ.",
+          "Đối với doanh nghiệp lữ hành, hệ thống hướng đến hỗ trợ xây dựng tour cho khách cá nhân hoặc đoàn, tối ưu lịch trình, tổng hợp chi phí, lập báo giá và dự kiến lợi nhuận theo cấu hình doanh nghiệp.",
+          "Khi thay đổi số lượng khách, ngân sách hoặc dịch vụ, hệ thống tính toán lại chi phí, sức chứa và khả năng phục vụ, hỗ trợ doanh nghiệp nâng cao hiệu quả điều hành tour."
+        ]
+      },
+      {
+        "title": "2.4.12. Quản trị GeoAI, MapOps và kiểm định chất lượng dữ liệu",
+        "body": [
+          "Phân hệ MapOps hỗ trợ quản trị POI trực tiếp trên bản đồ, bao gồm tạo mới, chỉnh sửa vị trí, kéo ghim, bổ sung lối vào, phân loại, cập nhật giá, giờ hoạt động, hình ảnh, trải nghiệm và trạng thái công bố.",
+          "Hybrid H3–Administrative Boundary Management kết hợp lưới không gian H3 đa cấp với địa giới hành chính, hỗ trợ quản lý POI theo ô lưới, phường/xã, loại hình và trạng thái xác minh. Quản trị viên có thể theo dõi mật độ POI, độ phủ dữ liệu, hồ sơ thiếu thông tin, số ca khả dụng và phân công khảo sát.",
+          "Hệ thống hướng đến thu thập dữ liệu từ Goong, đối tác, khảo sát thực địa và các nguồn được phép sử dụng; thực hiện chuẩn hóa, phát hiện trùng lặp, kiểm tra tọa độ, địa chỉ, hình học, nguồn gốc và thời điểm xác minh.",
+          "Quy trình quản trị gồm tạo bản nháp, kiểm tra, xem trước, phê duyệt và công bố dữ liệu. Các thay đổi được lưu vết để hỗ trợ truy xuất, đối chiếu và khôi phục.",
+          "Quản trị viên đồng thời quản lý tài khoản, phân quyền, đối tác, booking, nội dung, phản hồi, nhật ký hoạt động và trạng thái API.",
+          "Kiến trúc Unified Journey Context hướng đến đồng bộ dữ liệu giữa AI Concierge, bản đồ, POI, bộ lập lịch và booking, bảo đảm các phân hệ sử dụng chung định danh, phiên bản và trạng thái hành trình, hạn chế sai lệch thông tin trong quá trình vận hành."
+        ]
+      }
+    ]
+  },
+  {
+    "title": "2.5. Tính sáng tạo và khả năng ứng dụng, thương mại hóa",
+    "sections": [
+      {
+        "title": "",
+        "body": [
+          "'UrbanNexaAI: An Intelligent GeoAI Platform for Urban Discovery, Context-Aware Recommendations, and Slot-Aware Itinerary Optimization' được định hướng phát triển thành nền tảng kết nối du khách, người dân, cơ sở cung cấp trải nghiệm, doanh nghiệp lữ hành và đơn vị quản lý dữ liệu đô thị.",
+          "Tính sáng tạo của sản phẩm nằm ở việc kết hợp trí tuệ nhân tạo địa không gian, AI hội thoại, định tuyến, tối ưu lịch trình đa mục tiêu theo khung giờ trải nghiệm, bản đồ 2D/3D và quản trị dịch vụ trong một hệ thống thống nhất."
+        ]
+      },
+      {
+        "title": "2.5.1. Chuyển từ tìm kiếm địa điểm sang hỗ trợ ra quyết định bằng GeoAI và AI Concierge",
+        "body": [
+          "Các công cụ tìm kiếm và bản đồ thông thường chủ yếu cung cấp thông tin địa điểm và chỉ đường; người dùng vẫn phải tự đối chiếu giờ hoạt động, chi phí, thứ tự ghé và các cuộc hẹn.",
+          "UrbanNexaAI hướng đến giải quyết toàn bộ quá trình từ hiểu nhu cầu, tìm kiếm POI, lựa chọn trải nghiệm, định tuyến đến kiểm tra và tối ưu lịch trình hoàn chỉnh. Hệ thống lấy tính khả thi của toàn bộ hành trình làm trung tâm, thay vì chỉ tối ưu khoảng cách hoặc mức độ phù hợp của từng địa điểm riêng lẻ.",
+          "AI Concierge kết hợp GeoAI, xử lý ngôn ngữ tự nhiên và các dịch vụ tính toán chuyên biệt để chuyển yêu cầu hội thoại thành hành trình có cấu trúc. AI tập trung vào hiểu nhu cầu, giao tiếp và giải thích; các dịch vụ Backend chịu trách nhiệm tính toán ETA, chi phí, giờ hoạt động và kiểm tra slot, hạn chế việc mô hình ngôn ngữ tự tạo thông tin thiếu căn cứ."
+        ]
+      },
+      {
+        "title": "2.5.2. Tối ưu lịch trình đa mục tiêu theo khung giờ trải nghiệm",
+        "body": [
+          "Điểm khác biệt trọng tâm của UrbanNexaAI là Slot-Aware Multi-Objective Itinerary Optimization, kết hợp thời gian di chuyển, giờ hoạt động, ca trải nghiệm, sức chứa, ngân sách và sở thích trong cùng bài toán tối ưu.",
+          "Hệ thống phân biệt địa điểm ghé tự do với trải nghiệm theo ca, giờ mở cửa với giờ tổ chức hoạt động, điểm bắt buộc với điểm tùy chọn. Mỗi phương án được kiểm tra về khả năng đến đúng giờ, số chỗ, chi phí và điều kiện tiếp cận.",
+          "Ví dụ, hai người có tổng ngân sách 500.000 đồng, xuất phát từ chợ Bến Thành lúc 9 giờ, muốn tham gia lớp làm gốm lúc 10 giờ, ăn trưa, khám phá văn hóa và quay lại trước 12 giờ. Hệ thống cần lựa chọn các điểm ghé phù hợp, tính thời gian di chuyển, chờ đợi, trải nghiệm và tổng chi phí mà vẫn bảo toàn cuộc hẹn.",
+          "UrbanNexaAI đề xuất kết hợp Beam Search, Constraint Checking, Pareto Optimization và đa dạng hóa phương án để cung cấp tối đa năm lịch trình theo các ưu tiên: cân bằng, tiết kiệm, ít di chuyển, thư thả và sở thích.",
+          "Người dùng có thể so sánh những đánh đổi giữa chi phí, thời gian và chất lượng trải nghiệm. Hệ thống không tạo thêm phương án vi phạm điều kiện chỉ để đủ số lượng Top 5."
+        ]
+      },
+      {
+        "title": "2.5.3. Đồng bộ hành trình và tái tối ưu động",
+        "body": [
+          "UrbanNexaAI định hướng sử dụng Unified Journey Context để đồng bộ AI Concierge, Smart Planner, bản đồ 2D/3D, định tuyến và booking. Người dùng có thể chuyển đổi giữa các chức năng, tiếp tục điều chỉnh hành trình mà không cần nhập lại toàn bộ thông tin.",
+          "Dynamic Replanning hỗ trợ tính lại phần hành trình chưa thực hiện khi phát sinh thay đổi về thời gian, ngân sách, số người, phương tiện, thời tiết, giao thông hoặc tình trạng dịch vụ.",
+          "Hệ thống giữ lại các hoạt động đã hoàn thành và cam kết hiện có, đề xuất thay đổi những điểm linh hoạt, đồng thời trình bày ảnh hưởng đến thời gian và chi phí trước khi người dùng xác nhận.",
+          "Ví dụ, khi trời mưa hoặc người dùng xuất phát trễ, hệ thống có thể ưu tiên hoạt động trong nhà, thay đổi quán ăn hoặc rút ngắn thời gian tham quan mà vẫn cố gắng bảo toàn ca trải nghiệm đã đặt."
+        ]
+      },
+      {
+        "title": "2.5.4. Mô hình quản trị không gian lai H3 và địa giới hành chính",
+        "body": [
+          "UrbanNexaAI đề xuất Hybrid H3–Administrative Boundary Management, kết hợp lưới không gian H3 đa cấp với polygon địa giới hành chính thực tế.",
+          "H3 hỗ trợ tìm kiếm lân cận, quản lý mật độ POI, phân tích độ phủ và phân công khảo sát; địa giới hành chính xác định phạm vi quản lý chính xác. Mô hình phân biệt ô lõi và ô biên, sử dụng H3 để sàng lọc và PostGIS để xác minh hình học.",
+          "Phân hệ MapOps giúp quản trị viên theo dõi dữ liệu thiếu, POI cần xác minh, số ca khả dụng và tiến độ khảo sát theo từng khu vực. Định danh POI được duy trì khi địa giới hành chính thay đổi, hỗ trợ quản trị dữ liệu lâu dài và mở rộng sang nhiều địa phương."
+        ]
+      },
+      {
+        "title": "2.5.5. Kết hợp bản đồ 3D với văn hóa, du lịch và mô phỏng hành trình",
+        "body": [
+          "Bản đồ 3D không chỉ phục vụ trực quan hóa mà còn hướng đến trở thành kênh khám phá địa danh, văn hóa và dịch vụ địa phương.",
+          "Các mô hình 3D được liên kết với POI, footprint công trình, vị trí, lối vào, nội dung lịch sử và hành trình. Người dùng có thể khám phá các chủ đề như kiến trúc Sài Gòn, di sản đô thị, cà phê truyền thống, ẩm thực và nghề thủ công.",
+          "Hướng nâng cấp đồng bộ bản đồ 2D/3D với Timeline để mô phỏng vị trí dự kiến, thời gian di chuyển, chờ đợi và trải nghiệm trước chuyến đi.",
+          "Đây là nền tảng phát triển Digital Twin từng phần phục vụ du lịch, giáo dục, bảo tồn và quảng bá văn hóa địa phương, không đồng nghĩa với việc đã tái tạo số toàn bộ thành phố."
+        ]
+      },
+      {
+        "title": "2.5.6. Minh bạch dữ liệu và khả năng giải thích đề xuất",
+        "body": [
+          "UrbanNexaAI hướng đến cung cấp lý do lựa chọn từng POI và lịch trình dựa trên sở thích, chi phí, ETA, giờ hoạt động, thời gian chờ và khả năng cung cấp dịch vụ.",
+          "Dữ liệu được quản lý theo nguồn, phiên bản, thời điểm cập nhật và trạng thái xác minh. Hệ thống phân biệt thông tin đã xác minh, chưa xác minh, hết hiệu lực và dữ liệu mô phỏng.",
+          "Khi không đủ dữ liệu hoặc không tìm được lịch trình khả thi, hệ thống trình bày nguyên nhân và đề xuất điều chỉnh, thay vì tự tạo thông tin hoặc cam kết dịch vụ thiếu căn cứ."
+        ]
+      },
+      {
+        "title": "2.5.7. Ứng dụng cho du khách và người dân",
+        "body": [
+          "UrbanNexaAI có thể phục vụ du khách nội địa, quốc tế, người dân địa phương, sinh viên, gia đình và nhóm bạn có nhu cầu khám phá đô thị.",
+          "Sản phẩm hướng đến giảm thời gian tra cứu nhiều nguồn, hỗ trợ lựa chọn địa điểm phù hợp ngân sách, kiểm soát thời gian, chuẩn bị lịch trình và điều chỉnh khi phát sinh thay đổi.",
+          "Du khách lần đầu đến thành phố có thể tìm hiểu địa danh, văn hóa, phương thức di chuyển và các trải nghiệm phù hợp. Những nhóm có nhu cầu đặc thù như ăn chay, ít đi bộ, có người lớn tuổi hoặc ưu tiên hoạt động trong nhà có thể thiết lập điều kiện riêng để cá nhân hóa hành trình."
+        ]
+      },
+      {
+        "title": "2.5.8. Ứng dụng cho cơ sở dịch vụ và doanh nghiệp du lịch",
+        "body": [
+          "Các nhà hàng, quán cà phê, cơ sở lưu trú, làng nghề, xưởng thủ công và đơn vị tổ chức trải nghiệm có thể sử dụng Partner Portal để quản lý hồ sơ, giá, giờ hoạt động, ca phục vụ, sức chứa và booking.",
+          "Nền tảng tạo cơ hội tiếp cận khách hàng dựa trên nhu cầu, vị trí, thời gian và sở thích thực tế, thay vì chỉ dựa vào quảng cáo đại trà. Các cơ sở nhỏ có thể công bố những ca còn chỗ và tiếp cận nhóm khách phù hợp.",
+          "Đối với doanh nghiệp lữ hành, UrbanNexaAI hướng đến hỗ trợ xây dựng tour cá nhân hóa, tối ưu lịch nhiều điểm, lựa chọn dịch vụ, kiểm tra khả năng vận hành, tổng hợp chi phí và lập báo giá.",
+          "Trường học, câu lạc bộ, đơn vị tổ chức sự kiện và hội nghị cũng có thể ứng dụng hệ thống để xây dựng chương trình tham quan, giao lưu, hoạt động ngoại khóa và khám phá theo nhóm."
+        ]
+      },
+      {
+        "title": "2.5.9. Ứng dụng cho quản lý đô thị, xúc tiến du lịch và cộng đồng",
+        "body": [
+          "Phân hệ GeoAI/MapOps có thể hỗ trợ quản trị POI, theo dõi chất lượng và độ phủ dữ liệu theo địa bàn, phát hiện khu vực thiếu thông tin và phân công cập nhật.",
+          "Dữ liệu tổng hợp, ẩn danh phù hợp có thể hỗ trợ phân tích nhu cầu theo chủ đề, thời điểm và khu vực, từ đó xây dựng tuyến khám phá, quảng bá điểm đến và bổ sung dịch vụ địa phương.",
+          "Sản phẩm hướng đến tạo ra các giá trị:",
+          "Kinh tế: hỗ trợ kết nối khách hàng với doanh nghiệp và cơ sở dịch vụ địa phương.",
+          "Văn hóa: quảng bá di sản, kiến trúc, ẩm thực, làng nghề và trải nghiệm truyền thống.",
+          "Xã hội: nâng cao khả năng tiếp cận thông tin và dịch vụ du lịch.",
+          "Môi trường: hạn chế di chuyển vòng không cần thiết, hỗ trợ lựa chọn đi bộ và phương tiện phù hợp.",
+          "Chuyển đổi số: chuẩn hóa dữ liệu địa điểm, dịch vụ và hỗ trợ quản trị đô thị thông minh.",
+          "Các lợi ích trên là mục tiêu cần được kiểm chứng thông qua thử nghiệm và phản hồi thực tế."
+        ]
+      },
+      {
+        "title": "2.5.10. Thị trường mục tiêu và mô hình kinh doanh",
+        "body": [
+          "UrbanNexaAI định hướng phát triển theo mô hình nền tảng nhiều bên, kết nối ba nhóm khách hàng:",
+          "B2C: du khách, người dân, sinh viên, gia đình và nhóm du lịch tự túc.",
+          "B2B: cơ sở trải nghiệm, nhà hàng, khách sạn, doanh nghiệp lữ hành và đơn vị tổ chức sự kiện.",
+          "B2G: đơn vị quản lý đô thị, xúc tiến du lịch và tổ chức phát triển dữ liệu địa phương.",
+          "Giai đoạn đầu tập trung thị trường nội đô TP.HCM, ưu tiên khách du lịch tự túc, người dùng trẻ và các cơ sở cung cấp trải nghiệm theo ca.",
+          "UrbanNexaAI định hướng đa dạng hóa nguồn doanh thu thông qua:",
+          "Freemium: miễn phí tra cứu POI, bản đồ, tìm kiếm và lập lịch cơ bản; cung cấp gói nâng cao cho hành trình phức tạp, nhiều ngày và nhiều thành viên.",
+          "B2B SaaS: cung cấp gói quản lý POI, trải nghiệm, slot, booking, thống kê, lập tour và báo giá theo tháng hoặc năm.",
+          "Phí giao dịch và hoa hồng: thu phí trên các giao dịch dịch vụ được xác nhận thành công khi có thỏa thuận phù hợp.",
+          "API as a Service: cung cấp dịch vụ API dữ liệu, định tuyến và tối ưu lịch trình trong phạm vi quyền khai thác được phép.",
+          "White-label Solution: triển khai nền tảng, bản đồ du lịch, cẩm nang và giải pháp quản trị theo nhu cầu doanh nghiệp hoặc địa phương.",
+          "Nội dung tài trợ: hỗ trợ quảng bá dịch vụ với cơ chế nhận diện rõ ràng, không làm sai lệch tính khả thi và chất lượng đề xuất.",
+          "Mức giá, phí dịch vụ và hoa hồng được xác định sau khi khảo sát nhu cầu, chi phí vận hành và mức độ sẵn sàng trả phí của khách hàng."
+        ]
+      },
+      {
+        "title": "2.5.11. Chiến lược tiếp cận thị trường và lộ trình thương mại hóa",
+        "body": [
+          "Giai đoạn đầu, UrbanNexaAI ưu tiên phát triển cộng đồng người dùng thông qua website, mạng xã hội, trường đại học, câu lạc bộ, sự kiện và các chương trình khám phá địa phương.",
+          "Nhóm định hướng hợp tác với các cơ sở trải nghiệm, điểm văn hóa, quán ăn và doanh nghiệp du lịch để chuẩn hóa POI, công bố dịch vụ, thiết lập ca và kết nối trực tiếp với bộ tối ưu lịch trình.",
+          "Lộ trình thương mại hóa dự kiến gồm:",
+          "Giai đoạn 1 – MVP: hoàn thiện các chức năng cốt lõi, thí điểm tại Tân Định, Sài Gòn, Bến Thành và Cầu Ông Lãnh, đặt mục tiêu rà soát 80–120 POI và 15–20 trải nghiệm có ca.",
+          "Giai đoạn 2 – Kiểm chứng thực tế: thử nghiệm với người dùng và đối tác, đánh giá ETA, tính khả thi, chất lượng dữ liệu và hoàn thiện quy trình booking.",
+          "Giai đoạn 3 – Thử nghiệm thương mại: triển khai Freemium, gói SaaS và giao dịch có kiểm soát; đánh giá nhu cầu và khả năng tạo doanh thu.",
+          "Giai đoạn 4 – Mở rộng thị trường: tăng độ phủ TP.HCM, kết nối doanh nghiệp lữ hành và triển khai giải pháp tại các địa phương khác.",
+          "Giai đoạn 5 – Phát triển hệ sinh thái: mở rộng API, White-label, hành trình liên tỉnh, nhiều ngày và đa phương tiện khi đáp ứng điều kiện vận hành."
+        ]
+      },
+      {
+        "title": "2.5.12. Khả năng mở rộng, kiểm chứng hiệu quả và quản lý rủi ro",
+        "body": [
+          "Kiến trúc module hóa kết hợp GeoAI, H3, PostgreSQL/PostGIS, AI và các dịch vụ tối ưu tạo nền tảng mở rộng theo địa bàn, số lượng POI, người dùng và đối tác.",
+          "Hiệu quả kỹ thuật và thương mại dự kiến được đánh giá thông qua tỷ lệ tạo lịch thành công, tỷ lệ đúng giờ, thời gian lập lịch, mức độ hài lòng, tỷ lệ người dùng quay lại, tỷ lệ chuyển đổi booking, số đối tác hoạt động, doanh thu giao dịch và chi phí phục vụ mỗi người dùng.",
+          "Các rủi ro chính gồm dữ liệu thiếu hoặc lỗi thời, số lượng đối tác chưa đủ, sai số ETA, chi phí AI/API, quyền khai thác dữ liệu và bảo vệ thông tin cá nhân.",
+          "Biện pháp giảm thiểu gồm khảo sát và xác minh dữ liệu theo khu vực, kiểm tra lại trước giao dịch, quản lý phiên bản, caching, giới hạn sử dụng hợp lý, phương án dự phòng khi dịch vụ lỗi và phân quyền truy cập.",
+          "Hệ thống tôn trọng quyền riêng tư, lựa chọn chia sẻ vị trí, giấy phép dữ liệu, bản quyền hình ảnh và mô hình 3D; đồng thời rà soát các yêu cầu pháp lý trước khi triển khai giao dịch thương mại.",
+          "UrbanNexaAI hướng đến trở thành hệ sinh thái GeoAI phục vụ khám phá đô thị, du lịch thông minh và kết nối dịch vụ địa phương. Sản phẩm không chỉ hỗ trợ tìm kiếm địa điểm mà còn hướng đến giải quyết bài toán tổ chức hành trình khả thi, cá nhân hóa trải nghiệm, quản trị dữ liệu không gian và tạo cơ hội phát triển kinh tế – văn hóa – du lịch bền vững."
+        ]
+      }
+    ]
+  },
+  {
+    "title": "2.6. Hướng phát triển trong tương lai",
+    "sections": [
+      {
+        "title": "",
+        "body": [
+          "Trong tương lai, UrbanNexaAI được định hướng phát triển từ nền tảng khám phá đô thị và lập lịch trình thông minh thành hệ sinh thái GeoAI phục vụ du lịch, quản trị dữ liệu không gian, kết nối dịch vụ địa phương và hỗ trợ ra quyết định theo hành trình.",
+          "Nhóm tập trung hoàn thiện các module, nâng cao chất lượng dữ liệu, phát triển thuật toán, mở rộng trải nghiệm người dùng, kiểm chứng thực nghiệm và từng bước thương mại hóa sản phẩm."
+        ]
+      },
+      {
+        "title": "2.6.1. Chuẩn hóa kiến trúc, đồng bộ hệ thống và nâng cao bảo mật",
+        "body": [
+          "Hệ thống sử dụng định danh POI, schema dữ liệu và hợp đồng API thống nhất, tạo điều kiện phát triển song song các module. Môi trường triển khai được định hướng chuẩn hóa bằng Docker, Git/GitHub, CI/CD, kiểm thử tự động, migration và tài liệu kỹ thuật.",
+          "Kiến trúc Unified Journey Context sẽ được hoàn thiện nhằm đồng bộ AI Concierge, POI, routing, bản đồ 2D/3D, Smart Planner và booking thông qua định danh và phiên bản hành trình dùng chung.",
+          "Nhóm đồng thời tối ưu hiệu năng Backend, truy vấn không gian, caching, tải dữ liệu theo khu vực và giám sát tài nguyên. Kiến trúc có thể tách thành các dịch vụ chuyên biệt khi quy mô sử dụng thực tế yêu cầu.",
+          "Bảo mật được nâng cao thông qua xác thực, RBAC, phân quyền tối thiểu, mã hóa khi truyền, kiểm tra đầu vào, quản lý bí mật, nhật ký truy cập và sao lưu; chú trọng bảo vệ dữ liệu vị trí, sở thích, lịch trình và giao dịch của người dùng."
+        ]
+      },
+      {
+        "title": "2.6.2. Phát triển dữ liệu POI và quản trị không gian lai H3 – địa giới hành chính",
+        "body": [
+          "UrbanNexaAI sẽ xây dựng bộ dữ liệu POI và trải nghiệm có cấu trúc thống nhất từ Goong, khảo sát thực địa, dữ liệu đối tác và các nguồn được phép khai thác.",
+          "Mỗi POI được quản lý theo định danh ổn định, tên, loại hình, tọa độ, địa chỉ, giờ hoạt động, lối vào, điều kiện tiếp cận, giá, hình ảnh, nguồn và phiên bản. Quy trình ETL hỗ trợ chuẩn hóa, phát hiện trùng lặp, kiểm tra lỗi và xác minh dữ liệu.",
+          "Giai đoạn thí điểm đặt mục tiêu rà soát 80–120 POI và 15–20 trải nghiệm có ca tại bốn phường Tân Định, Sài Gòn, Bến Thành và Cầu Ông Lãnh.",
+          "Nhóm tiếp tục phát triển Hybrid GeoAI Data Management & Spatial Administration, kết hợp lưới H3 đa cấp với polygon địa giới hành chính có phiên bản.",
+          "Hệ thống sử dụng H3 để sàng lọc ứng viên và PostGIS để kiểm tra hình học chính xác, đặc biệt tại các ô biên và khu vực sát ranh giới hành chính.",
+          "Phân hệ MapOps sẽ bổ sung quản lý dữ liệu theo ô lưới, phân công khảo sát, thống kê độ phủ, phát hiện POI trùng xuyên biên, theo dõi hồ sơ thiếu thông tin và quản lý tiến độ xác minh, tạo nền tảng mở rộng dữ liệu trên phạm vi lớn."
+        ]
+      },
+      {
+        "title": "2.6.3. Phát triển định tuyến đa phương tiện và nâng cao chất lượng ETA (M2)",
+        "body": [
+          "Nhóm sẽ tiếp tục khai thác Goong API, chuẩn hóa giao diện định tuyến và nghiên cứu bổ sung các nguồn dữ liệu, dịch vụ định tuyến phù hợp với từng phương tiện.",
+          "Hệ thống hướng đến xây dựng ma trận thời gian di chuyển theo phương tiện, hướng di chuyển và giờ xuất phát; xử lý đường một chiều, lựa chọn tuyến thay thế, khả năng tiếp cận và tìm kiếm POI dọc hành lang tuyến đường.",
+          "Entrance-Aware Routing được phát triển nhằm lựa chọn lối vào phù hợp với phương tiện và điều kiện tiếp cận thực tế, thay vì chỉ sử dụng tọa độ trung tâm của POI.",
+          "Công cụ quản trị mạng đường có thể bổ sung định danh đoạn đường, thuộc tính tốc độ giới hạn (maxspeed) và trạng thái dữ liệu trong phạm vi nguồn được phép khai thác.",
+          "Khi có đủ dữ liệu thực địa, nhóm dự kiến thử nghiệm LightGBM, Quantile Regression và Conformal Prediction để hiệu chỉnh ETA, ước lượng sai số và khoảng thời gian dự phòng.",
+          "Các mô hình chỉ được đưa vào sử dụng khi có kết quả kiểm định phù hợp và chứng minh được hiệu quả so với phương pháp cơ sở."
+        ]
+      },
+      {
+        "title": "2.6.4. Nâng cấp AI Concierge và hệ thống đề xuất cá nhân hóa",
+        "body": [
+          "UrbanNexaAI sẽ phát triển AI Concierge theo hướng Hybrid Retrieval, Retrieval-Augmented Generation (RAG) và Tool Calling, kết hợp tìm kiếm từ khóa, embedding E5, dữ liệu POI, H3/PostGIS và thông tin ngữ cảnh.",
+          "AI sẽ truy xuất dữ liệu có nguồn gốc và gọi các dịch vụ chuyên biệt để tính đường, kiểm tra ca, chi phí và tối ưu lịch trình, hạn chế việc mô hình ngôn ngữ tự suy diễn thông tin nghiệp vụ.",
+          "Hướng nghiên cứu tiếp theo gồm cá nhân hóa theo hồ sơ sở thích, đề xuất cho nhóm nhiều thành viên, duy trì ngữ cảnh đa lượt, xử lý yêu cầu thiếu hoặc mâu thuẫn và giải thích kết quả đề xuất.",
+          "Nhóm sẽ kiểm thử khả năng hiểu tiếng Việt tự nhiên, tiếng Anh, yêu cầu phức tạp, dữ liệu thay đổi và các tình huống gây nhiễu, hướng đến xây dựng trợ lý AI du lịch có khả năng tương tác tự nhiên, đáng tin cậy và phù hợp với đặc điểm địa phương."
+        ]
+      },
+      {
+        "title": "2.6.5. Nâng cấp bản đồ 2D/3D và phát triển Digital Twin từng phần",
+        "body": [
+          "Nhóm sẽ hoàn thiện lớp bản đồ thống nhất giữa 2D và 3D, kết hợp Goong Maps, Three.js/WebGL và nghiên cứu các công nghệ MapLibre GL JS, Vector Tiles/PMTiles nhằm nâng cao hiệu suất hiển thị.",
+          "Các mô hình 3D glTF/GLB được liên kết với mã POI, footprint công trình, tọa độ neo, tỷ lệ, độ cao, góc xoay, nguồn và quyền sử dụng.",
+          "Hệ thống hướng đến áp dụng Level of Detail (LOD), tải dữ liệu theo khu vực, phân cụm POI và tối ưu kích thước mô hình để cải thiện trải nghiệm trên thiết bị di động.",
+          "Về dài hạn, nhóm có thể nghiên cứu CesiumJS và 3D Tiles để mở rộng khả năng trực quan hóa đô thị.",
+          "Digital Twin từng phần được định hướng phục vụ mô phỏng hành trình, khám phá kiến trúc, giới thiệu di sản, giáo dục và quảng bá du lịch, từng bước kết nối không gian số với các địa điểm và dịch vụ thực tế."
+        ]
+      },
+      {
+        "title": "2.6.6. Hoàn thiện thuật toán tối ưu lịch trình theo slot và Top 5 (M5)",
+        "body": [
+          "Nhóm sẽ phát triển Feasibility Engine để kiểm tra đồng thời các ràng buộc về thời gian, ngân sách, giờ hoạt động, ca trải nghiệm, sức chứa, phương tiện và địa điểm bắt buộc.",
+          "Bộ tối ưu được định hướng sử dụng Beam Search kết hợp Constraint Checking, Pareto Optimization và MMR/Jaccard, nhằm loại bỏ nhánh không khả thi, đánh giá chất lượng nghiệm và đa dạng hóa các phương án.",
+          "Hệ thống hướng đến cung cấp tối đa năm lịch trình theo các nhóm ưu tiên: cân bằng, tiết kiệm, ít di chuyển, thư thả và phù hợp sở thích.",
+          "Nhóm sẽ nghiên cứu điều chỉnh độ rộng Beam Search, trọng số đa mục tiêu, thời gian dự phòng, khả năng xử lý ETA bất định và hiệu quả tính toán khi số lượng POI tăng.",
+          "Các phương pháp Greedy, Nearest Neighbor, bộ lập lịch hiện tại, vét cạn và CP-SAT trên bài toán quy mô nhỏ được sử dụng làm đối chứng để đánh giá chất lượng nghiệm, thời gian xử lý và giới hạn của thuật toán đề xuất."
+        ]
+      },
+      {
+        "title": "2.6.7. Tái tối ưu động và tích hợp dữ liệu môi trường, giao thông",
+        "body": [
+          "UrbanNexaAI sẽ phát triển Dynamic Replanning nhằm hỗ trợ người dùng điều chỉnh hành trình khi xuất phát trễ, thay đổi vị trí, số người, ngân sách, phương tiện hoặc gặp tình huống địa điểm đóng cửa và ca trải nghiệm bị hủy.",
+          "Hệ thống hướng đến tích hợp dữ liệu thời tiết, lượng mưa, nhiệt độ, AQI, giao thông và nguy cơ ngập từ các nguồn phù hợp, kết hợp với vị trí POI, tuyến đường và thời gian dự kiến.",
+          "Khi phát sinh thay đổi, bộ tối ưu sẽ tính lại phần hành trình chưa thực hiện, giữ các hoạt động đã hoàn thành và cam kết hiện có; đề xuất địa điểm, thời gian hoặc tuyến đường thay thế.",
+          "Nhóm tiếp tục nghiên cứu mô phỏng hành trình theo Timeline, xác định thời gian dự phòng, thử nghiệm nhiều giờ xuất phát và tìm kiếm địa điểm dọc tuyến.",
+          "Mọi thay đổi liên quan đến booking cần được người dùng xác nhận; dữ liệu thiếu hoặc chưa xác minh phải được thể hiện rõ ràng."
+        ]
+      },
+      {
+        "title": "2.6.8. Phát triển du lịch liên tỉnh, hành trình nhiều ngày và xe điện",
+        "body": [
+          "Sau khi kiểm chứng mô hình nội đô, UrbanNexaAI sẽ mở rộng sang hành trình nhiều ngày, liên tỉnh và đa phương tiện, trước mắt nghiên cứu hành lang TP.HCM – Đà Lạt.",
+          "Bài toán mở rộng sẽ xem xét các điểm nghỉ, ăn uống, lưu trú, giờ nhận/trả phòng, trạm nhiên liệu, ca trải nghiệm, ngân sách toàn chuyến và giới hạn thời gian từng ngày.",
+          "Nhóm dự kiến nghiên cứu Route Corridor Search và phương pháp quy hoạch động dọc hành trình (S-CDP) để lựa chọn các điểm ghé phù hợp trên tuyến đường dài, hạn chế đi vòng không cần thiết.",
+          "Đối với xe điện, hệ thống hướng đến bổ sung các ràng buộc về trạng thái pin, phạm vi di chuyển, mức pin tối thiểu, thời gian sạc, khả năng tương thích trạm sạc và các dịch vụ có thể kết hợp trong thời gian chờ.",
+          "Đây là hướng mở rộng từ tối ưu lịch trình du lịch nội đô sang tối ưu hành trình thông minh liên vùng và đa phương tiện."
+        ]
+      },
+      {
+        "title": "2.6.9. Phát triển đa nền tảng, lập lịch cộng tác và hệ sinh thái nội dung",
+        "body": [
+          "Nhóm sẽ hoàn thiện giao diện web responsive, nghiên cứu Progressive Web App (PWA) và ứng dụng di động chuyên biệt, ưu tiên tốc độ, khả năng tiếp cận và trải nghiệm trên thiết bị di động.",
+          "Các chức năng nâng cấp gồm thông báo giờ khởi hành, nhắc ca trải nghiệm, điều hướng đến lối vào, lưu thông tin chuyến đi khi kết nối hạn chế và hỗ trợ nhiều ngôn ngữ.",
+          "Hệ thống hướng đến phát triển Collaborative Itinerary Planning, cho phép người dùng mời bạn đồng hành, chia sẻ lịch, đề xuất địa điểm, bình chọn và lựa chọn phương án chung dựa trên sở thích, ngân sách và thời gian của từng thành viên.",
+          "Cẩm nang đô thị được mở rộng với nội dung lịch sử, văn hóa, kiến trúc, ẩm thực, làng nghề và các tuyến khám phá theo chủ đề, liên kết trực tiếp với POI, bản đồ và mô hình 3D.",
+          "Nhóm đồng thời cải thiện khả năng sử dụng cho người cao tuổi và người có nhu cầu tiếp cận khác nhau thông qua kiểm thử giao diện, độ tương phản, điều hướng bàn phím và hiệu năng trên mạng chậm."
+        ]
+      },
+      {
+        "title": "2.6.10. Hoàn thiện booking, thanh toán và hệ sinh thái đối tác",
+        "body": [
+          "UrbanNexaAI sẽ hoàn thiện quy trình đặt trải nghiệm từ kiểm tra slot, giữ chỗ, xác nhận, theo dõi, đổi/hủy theo chính sách dịch vụ đến phản hồi sau chuyến đi.",
+          "Backend được phát triển để quản lý sức chứa, giao dịch đồng thời, thời hạn giữ chỗ, giá, trạng thái và phiên bản booking. Nhóm dự kiến thử nghiệm tích hợp VNPay/MoMo khi đáp ứng điều kiện triển khai và đối soát giao dịch.",
+          "Partner Portal sẽ bổ sung quản lý hồ sơ, ca trải nghiệm, số khách, giá, lịch phục vụ, booking và thống kê nhu cầu.",
+          "Đối với doanh nghiệp lữ hành, nhóm hướng đến phát triển công cụ thiết kế tour, lập báo giá theo đoàn, dự kiến chi phí, lựa chọn đối tác và so sánh các phương án vận hành.",
+          "Hệ sinh thái được mở rộng thông qua hợp tác với cơ sở trải nghiệm, làng nghề, nhà hàng, khách sạn, doanh nghiệp du lịch, trường học và tổ chức văn hóa.",
+          "Các mô hình Freemium, SaaS, API và White-label sẽ được thử nghiệm dựa trên nhu cầu thị trường, mức độ sẵn sàng trả phí, chất lượng dữ liệu và chi phí vận hành thực tế."
+        ]
+      },
+      {
+        "title": "2.6.11. Phát triển nghiên cứu khoa học và kiểm chứng thực nghiệm",
+        "body": [
+          "Nhóm sẽ xây dựng bộ dữ liệu nghiên cứu gồm yêu cầu hành trình, POI đã xác minh, trải nghiệm theo ca, chuyến đi thực địa và nhật ký kiểm thử; phân biệt rõ dữ liệu mô phỏng với dữ liệu thực tế.",
+          "Các hướng nghiên cứu trọng tâm gồm:",
+          "Hybrid Spatial Indexing: đánh giá H3 kết hợp PostGIS so với truy vấn hình học đơn.",
+          "Context-Aware Recommendation: đánh giá hệ thống đề xuất lai so với tìm kiếm từ khóa hoặc ngữ nghĩa đơn lẻ.",
+          "Slot-Aware Multi-Objective Optimization: đánh giá thuật toán tối ưu lịch trình theo ca so với các phương pháp cơ sở.",
+          "Uncertainty-Aware Routing and Scheduling: nghiên cứu ảnh hưởng của sai số ETA đến khả năng đúng giờ và chất lượng lịch trình.",
+          "Dynamic Replanning: đánh giá khả năng thích ứng với thay đổi trong hành trình.",
+          "3D Geospatial Visualization: nghiên cứu hiệu năng trực quan hóa và đồng bộ mô hình 3D với dữ liệu POI.",
+          "Hệ thống được đánh giá thông qua các nhóm chỉ số:",
+          "Đề xuất: Precision@K, Recall@K, NDCG.",
+          "Định tuyến: MAE, Median Error, P95 Error.",
+          "Tối ưu: tỷ lệ lịch khả thi, tỷ lệ đúng giờ, vi phạm ngân sách, thời gian xử lý, chất lượng nghiệm và độ đa dạng Top 5.",
+          "Bản đồ: tốc độ tải, FPS và độ chính xác vị trí.",
+          "Dữ liệu: độ phủ, tỷ lệ trùng lặp, mức độ đầy đủ và tỷ lệ xác minh.",
+          "Nhóm dự kiến thực hiện Ablation Study, phân tích độ nhạy trọng số, so sánh baseline và đánh giá khả năng tổng quát sang địa bàn mới.",
+          "Kết quả nghiên cứu có thể phát triển thành báo cáo kỹ thuật, đề tài nghiên cứu khoa học và bài báo tại các hội nghị, tạp chí phù hợp khi đáp ứng tiêu chuẩn thực nghiệm."
+        ]
+      },
+      {
+        "title": "2.6.12. Mở rộng phạm vi địa lý và lộ trình triển khai",
+        "body": [
+          "UrbanNexaAI định hướng mở rộng theo từng giai đoạn, lấy chất lượng dữ liệu, tính khả thi của hành trình và khả năng vận hành làm điều kiện phát triển.",
+          "Ngắn hạn hoàn thiện sản phẩm cốt lõi:",
+          "Xây dựng dữ liệu thí điểm tại bốn phường trung tâm TP.HCM.",
+          "Hoàn thiện AI Concierge, routing, bản đồ 2D/3D và bộ tối ưu Top 5.",
+          "Xây dựng demo xuyên suốt từ yêu cầu người dùng đến lịch trình, bản đồ và kiểm tra slot.",
+          "Kiểm thử tích hợp và đánh giá các tình huống cơ bản.",
+          "Trung hạn là kiểm chứng thực tế và mở rộng TP.HCM:",
+          "Khảo sát thực địa, kiểm chứng ETA, POI, lối vào và ca trải nghiệm.",
+          "Hoàn thiện Dynamic Replanning, MapOps, quản trị đối tác và booking.",
+          "Phát triển lập lịch cộng tác, dữ liệu môi trường và trải nghiệm di động.",
+          "Mở rộng độ phủ theo từng cụm địa bàn TP.HCM khi kết quả thí điểm đạt yêu cầu.",
+          "Thử nghiệm mô hình kinh doanh và đánh giá phản hồi người dùng, đối tác.",
+          "Dài hạn là phát triển hệ sinh thái GeoAI quy mô lớn:",
+          "Mở rộng sang các tỉnh/thành phố khác.",
+          "Phát triển hành trình liên tỉnh, nhiều ngày, đa phương tiện và xe điện.",
+          "Nâng cấp Digital Twin từng phần và ứng dụng di động.",
+          "Phát triển API, SaaS, White-label và kết nối hệ sinh thái doanh nghiệp.",
+          "Hoàn thiện nghiên cứu khoa học, kiểm chứng thuật toán và triển khai thương mại có kiểm soát.",
+          "Tầm nhìn dài hạn của UrbanNexaAI là trở thành nền tảng GeoAI thông minh kết nối dữ liệu đô thị, trí tuệ nhân tạo, văn hóa, dịch vụ du lịch và tối ưu hành trình; phát triển dựa trên dữ liệu có nguồn gốc, bằng chứng thực nghiệm, khả năng giải thích, an toàn thông tin và giá trị thực tế, góp phần thúc đẩy chuyển đổi số du lịch và phát triển đô thị thông minh, bền vững."
+        ]
+      }
+    ]
+  }
+]

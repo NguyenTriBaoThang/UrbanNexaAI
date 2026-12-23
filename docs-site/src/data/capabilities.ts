@@ -88,7 +88,7 @@ export const CAPABILITIES: Capability[] = [
   {
     title: 'Partner & Operator Portal',
     status: 'verified',
-    body: 'Dedicated multi-tenant React 18 application for Experience Providers and B2B Tour Operators to manage rate cards, draft quotes, update slots, and track reconciliation.',
+    body: 'Dedicated multi-tenant React 19 application for Experience Providers and B2B Tour Operators to manage rate cards, draft quotes, update slots, and track reconciliation.',
     evidence: SRC.portal,
   },
   {

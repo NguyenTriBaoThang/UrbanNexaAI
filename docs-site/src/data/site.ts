@@ -3,7 +3,7 @@ export const REPO_URL = 'https://github.com/NguyenTriBaoThang/UrbanNexaAI'
 export type Status = 'implemented' | 'partial' | 'planned' | 'experimental' | 'verified'
 
 export const STATUS_LABEL: Record<Status, string> = {
-  verified: 'Verified Production',
+  verified: 'Verified in project tests',
   implemented: 'Implemented',
   partial: 'Implemented, caveats',
   experimental: 'Experimental Pilot',
@@ -18,14 +18,17 @@ export interface NavItem {
 }
 
 export const NAV: NavItem[] = [
-  { id: 'overview', label: 'Overview', path: '/', blurb: 'What UrbanNexaAI is and what it can do' },
+  { id: 'home', label: 'Home', path: '/', blurb: 'Documentation and city explorer' },
+  { id: 'guide', label: 'GeoAI guide', path: '/guide', blurb: 'Data, methods, case study and evaluation' },
+  { id: 'overview', label: 'Project overview', path: '/overview', blurb: 'What UrbanNexaAI is and what it can do' },
   { id: 'architecture', label: 'Architecture', path: '/architecture', blurb: 'System diagram, data model, technical decisions, repository' },
+  { id: 'graph', label: 'Knowledge graph', path: '/graph', blurb: 'Interactive 3D graph of platform relationships' },
   { id: 'concierge', label: 'AI Concierge', path: '/concierge', blurb: 'Natural-language constraint extraction & streaming trips' },
   { id: 'planning', label: 'Planning', path: '/planning', blurb: 'Planning pipeline, constraints, replanning & version restore' },
   { id: 'ml', label: 'Machine Learning', path: '/ml', blurb: 'E5 semantic search, XGBoost ranker, quote win model, flood risk' },
-  { id: 'digital-twin', label: 'Digital Twin', path: '/digital-twin', blurb: 'Lightweight city visualization & Meshy 3D generation' },
+  { id: 'digital-twin', label: '3D simulation', path: '/digital-twin', blurb: 'Goong and Valhalla route playback and a city schematic' },
   { id: 'platform', label: 'Platform', path: '/platform', blurb: 'Traveler, provider, tour operator and admin portals' },
-  { id: 'api', label: 'API', path: '/api', blurb: 'Endpoint reference across 33 FastAPI routers' },
+  { id: 'api', label: 'API', path: '/api', blurb: 'Endpoint reference for the FastAPI routers' },
   { id: 'demo', label: 'Demo', path: '/demo', blurb: 'Walkthrough, screenshots and project story' },
   { id: 'roadmap', label: 'Roadmap', path: '/roadmap', blurb: 'Implemented, in progress, planned' },
 ]

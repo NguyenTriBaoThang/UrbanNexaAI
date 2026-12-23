@@ -79,6 +79,7 @@ export default function Architecture() {
   return (
     <section className="page">
       <PageHeader eyebrow="Architecture" title="How the system fits together" lead="Select a component to see its responsibility, technology, input, output and where it lives. The diagram is drawn in SVG from the repository’s actual modules." />
+      <p><a className="graph-link" href="#/graph">Explore the interactive 3D knowledge graph →</a></p>
       <Diagram />
       <Callout tone="warn" title="Where the existing docs disagree">
         <code>ARCHITECTURE.md</code> describes a Haversine routing adapter and no LLM; the README and code describe Goong routing with a mock provider for tests. This site follows the code: <Src path="apps/api/app/services/routing_service.py" />.

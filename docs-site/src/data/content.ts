@@ -21,15 +21,15 @@ export const ARCH_NODES: ArchNode[] = [
   {
     id: 'web', label: 'Web client', sub: 'React · TypeScript · Vite · Three.js', x: 60, y: 16, w: 400, h: 58, tone: 'client',
     responsibility: 'Traveler-facing application: 3D city hero, AI chat concierge, multi-step planner wizard, interactive Leaflet/CartoDB map, itinerary timeline, version comparison, and checkout.',
-    technology: 'React 18, TypeScript, Vite 6, Three.js, Leaflet with CartoDB tiles',
+    technology: 'React 19, TypeScript, Vite 8, Three.js, Goong JS and Leaflet',
     input: 'User interactions, REST responses, Server-Sent Events',
     output: 'REST requests, SSE subscriptions, rendered itinerary & 3D scene',
     location: 'apps/web/src',
   },
   {
-    id: 'portal', label: 'Partner & Operator Portal', sub: 'React 18 · Tailwind · Multi-tenant', x: 500, y: 16, w: 420, h: 58, tone: 'client',
+    id: 'portal', label: 'Partner & Operator Portal', sub: 'React 19 · Tailwind · Multi-tenant', x: 500, y: 16, w: 420, h: 58, tone: 'client',
     responsibility: 'Operational workspace for Experience Providers, B2B Tour Operators, and Admins: slot scheduling, rate-card configuration, quote optimizer, margin guards, and supplier reconciliation.',
-    technology: 'React 18, TypeScript, Tailwind CSS, Lucide icons',
+    technology: 'React 19, TypeScript, Tailwind CSS, Lucide icons',
     input: 'Partner credentials, rate cards, quote parameters',
     output: 'B2B quotes, rate card updates, slot capacity modifications',
     location: 'apps/portal/src',
@@ -248,7 +248,7 @@ export const REPO_TREE: TreeNode[] = [
         ],
       },
       {
-        name: 'portal', note: 'React 18 + Tailwind multi-tenant Partner & Operator workspace', children: [
+        name: 'portal', note: 'React 19 + Tailwind multi-tenant Partner & Operator workspace', children: [
           { name: 'src/pages', note: 'Dashboard, Rate Cards, Quotes, Slots, Reconciliation' },
         ],
       },

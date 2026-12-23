@@ -1,7 +1,9 @@
 import { useRef, useState } from 'react'
 import { Minus, Plus, RotateCcw } from 'lucide-react'
 import { TWIN_EXPERIENCES, TWIN_POIS } from '../data/extra'
-import { DemoLabel, PageHeader, Callout } from '../components/ui'
+import { City } from '../atlas/City'
+import { usePrefs } from '../atlas/Prefs'
+import { DemoLabel, Callout } from '../components/ui'
 
 const W = 760, H = 380, X0 = 120, Y0 = 100
 const route = TWIN_POIS.filter((p) => ['p4', 'p2', 'p5', 'p1', 'p3'].includes(p.id))
@@ -20,9 +22,16 @@ export default function DigitalTwin() {
   const all = [...TWIN_POIS.map((p) => ({ ...p, type: 'POI' })), ...TWIN_EXPERIENCES.map((e) => ({ ...e, kind: 'Experience', type: 'Experience' }))]
   const active = all.find((a) => a.id === (hover ?? sel))
 
+  const {vi}=usePrefs()
   return (
-    <section className="page">
-      <PageHeader eyebrow="Digital Twin" title="The city as a map of places, activities and routes" lead="The product app renders a Three.js city. To keep this site fast, the visualization below is a lightweight SVG schematic that shows the same concepts." />
+    <section className="wrap laboratory">
+      <p className="kicker"><span/>Digital Twin / TP.HCM</p>
+      <h1>{vi?'Mô phỏng tuyến đường 3D':'3D route simulation'}</h1>
+      <p className="lab-lead">{vi?'Cùng điểm đầu và điểm cuối, mỗi phương tiện có một mạng đường riêng. Thử hai lộ trình đã lưu để so sánh.':'Compare two recorded routes between the same places using different transport networks.'}</p>
+      <City/>
+      <p className="lab-note">{vi?'Tuyến từ bộ dữ liệu kiểm thử, thời gian ước tính tại lúc lưu. Năm mô hình lấy từ dự án, các khối nhà và độ cao chỉ minh họa.':'Saved test routes with historical travel estimates. Five project landmarks, illustrative massing and heights.'} © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · ODbL</p>
+      <h2>{vi?'Địa điểm và trải nghiệm':'Places and experiences'}</h2>
+      <div lang="en">
       <DemoLabel>schematic layout, not surveyed coordinates</DemoLabel>
       <div className="twin">
         <div className="twin-view">
@@ -32,7 +41,6 @@ export default function DigitalTwin() {
             <button type="button" className="icon-btn" onClick={reset} aria-label="Reset view"><RotateCcw size={16} aria-hidden /></button>
           </div>
           <svg viewBox={`${X0} ${Y0} ${W} ${H}`} role="group" aria-label="City schematic. Use Tab to move between markers."
-            onWheel={(e) => { e.preventDefault(); zoom(e.deltaY < 0 ? 0.2 : -0.2) }}
             onPointerDown={(e) => { drag.current = { x: e.clientX, y: e.clientY } }}
             onPointerMove={(e) => { if (drag.current && z > 1) { const d = drag.current; drag.current = { x: e.clientX, y: e.clientY }; setPan((p) => ({ x: p.x + (e.clientX - d.x) / z, y: p.y + (e.clientY - d.y) / z })) } }}
             onPointerUp={() => { drag.current = null }} onPointerLeave={() => { drag.current = null }}>
@@ -75,7 +83,8 @@ export default function DigitalTwin() {
           <p className="dim small">Scroll or use the buttons to zoom, drag to pan when zoomed, hover or focus a marker to preview it, click to pin it.</p>
         </aside>
       </div>
-      <Callout title="Where the real twin lives">The Three.js scene is in <code>apps/web/src/components/3d/CityHero3D.tsx</code>, and the GLB landmark viewer with per-model calibration (<code>models_3d/calibration.json</code>, <code>/api/models-3d/*</code>) is in <code>Map3DLandmarkViewer.tsx</code>. This site does not load Three.js.</Callout>
+      <Callout title="Where the real twin lives">The Three.js scene is in <code>apps/web/src/components/3d/CityHero3D.tsx</code>, and the GLB landmark viewer with per-model calibration (<code>models_3d/calibration.json</code>, <code>/api/models-3d/*</code>) is in <code>Map3DLandmarkViewer.tsx</code>. The interactive viewer above uses lightweight geometry derived from the repository models and the two saved route fixtures.</Callout>
+      </div>
     </section>
   )
 }

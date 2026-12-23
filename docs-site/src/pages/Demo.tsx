@@ -27,7 +27,7 @@ export default function Demo() {
   const [open, setOpen] = useState<number | null>(null)
   return (
     <section className="page">
-      <PageHeader eyebrow="Demo" title="A seven-minute walkthrough" lead="Order and content follow DEMO_SCRIPT.md in the repository. It runs against the product app (npm run dev on port 8080), not this site." />
+      <PageHeader eyebrow="Demo" title="A seven-minute walkthrough" lead="Walk through the traveler app on port 8080, compare the recorded routes in the documentation viewer and open the staff portal on port 8081." />
       <ol className="steps">
         {DEMO_STEPS.map((s, i) => (
           <li key={s.title}>
