@@ -1,67 +1,186 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { X } from 'lucide-react'
+import { nodes } from '../atlas/relations'
+import { usePrefs, vietnamese } from '../atlas/Prefs'
+import report from '../atlas/report.json'
 import { NAV } from '../data/site'
 import { ALL_ENDPOINTS } from '../data/api'
 import { CAPABILITIES } from '../data/capabilities'
 import { ARCH_NODES, DECISIONS, ENTITIES } from '../data/content'
 import { FEATURES, PIPELINE, PROMPTS } from '../data/extra'
 
-interface Doc { title: string; kind: string; path: string; text: string }
+interface Doc {
+  hay?: string
+  title: string
+  kind: string
+  path: string
+  text: string
+}
 
 const INDEX: Doc[] = [
-  ...NAV.map((n) => ({ title: n.label, kind: 'Section', path: n.path, text: n.blurb })),
-  ...CAPABILITIES.map((c) => ({ title: c.title, kind: 'Capability', path: '/', text: `${c.body} ${c.evidence}` })),
-  ...ARCH_NODES.map((n) => ({ title: n.label, kind: 'Architecture', path: '/architecture', text: `${n.sub} ${n.responsibility} ${n.technology} ${n.location}` })),
-  ...ENTITIES.map((e) => ({ title: e.name, kind: 'Data model', path: '/architecture', text: `${e.table} ${e.note} ${e.fields.join(' ')}` })),
-  ...DECISIONS.map((d) => ({ title: d.component, kind: 'Decision', path: '/architecture', text: `${d.owns} ${d.detail}` })),
+  ...CAPABILITIES.map((c) => ({
+    title: c.title,
+    kind: 'Capability',
+    path: '/overview',
+    text: `${c.body} ${c.evidence}`,
+  })),
+  ...ARCH_NODES.map((n) => ({
+    title: n.label,
+    kind: 'Architecture',
+    path: '/architecture',
+    text: `${n.sub} ${n.responsibility} ${n.technology} ${n.location}`,
+  })),
+  ...ENTITIES.map((e) => ({
+    title: e.name,
+    kind: 'Data model',
+    path: '/architecture',
+    text: `${e.table} ${e.note} ${e.fields.join(' ')}`,
+  })),
+  ...DECISIONS.map((d) => ({
+    title: d.component,
+    kind: 'Decision',
+    path: '/architecture',
+    text: `${d.owns} ${d.detail}`,
+  })),
   ...PIPELINE.map((p) => ({ title: p.title, kind: 'Pipeline', path: '/planning', text: `${p.where} ${p.text}` })),
   ...FEATURES.map(([n, t]) => ({ title: n, kind: 'ML feature', path: '/ml', text: t })),
   ...PROMPTS.map(([n, t]) => ({ title: n, kind: 'Prompt', path: '/ml', text: t })),
-  ...ALL_ENDPOINTS.map((e) => ({ title: `${e.method} ${e.path}`, kind: 'Endpoint', path: '/api', text: `${e.summary} ${e.group}` })),
+  ...ALL_ENDPOINTS.map((e) => ({
+    title: `${e.method} ${e.path}`,
+    kind: 'Endpoint',
+    path: '/api?q=' + encodeURIComponent(e.method + ' ' + e.path),
+    text: `${e.summary} ${e.group}`,
+  })),
 ]
 
 export default function SearchDialog({ onClose }: { onClose: () => void }) {
+  const { vi } = usePrefs()
   const [q, setQ] = useState('')
-  const ref = useRef<HTMLInputElement>(null)
+  const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null
-    ref.current?.focus()
-    const on = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    window.addEventListener('keydown', on)
+    const modal = dialog.current!
+    const previous = document.body.style.overflow
+    modal.showModal()
+    document.body.style.overflow = 'hidden'
     return () => {
-      window.removeEventListener('keydown', on)
-      opener?.focus?.()
+      modal.close()
+      document.body.style.overflow = previous
     }
-  }, [onClose])
+  }, [])
+
+  const index = useMemo<Doc[]>(
+    () =>
+      [
+        ...NAV.map((n) => ({
+          title: vi ? vietnamese[n.id] : n.label,
+          kind: vi ? 'Chương' : 'Chapter',
+          path: n.path,
+          text: [vi ? n.label : vietnamese[n.id], n.blurb].join(' · '),
+        })),
+        ...nodes.map((n) => ({
+          title: vi ? n.vi : n.en,
+          kind: vi ? 'Đồ thị' : 'Graph',
+          path: '/graph?node=' + n.id,
+          text: [vi ? n.en : n.vi, n.src].join(' · '),
+        })),
+        ...report.flatMap((c) =>
+          c.sections
+            .filter((s) => s.title)
+            .map((s) => ({
+              title: s.title,
+              kind: vi ? 'Báo cáo' : 'Report (VI)',
+              path: '/guide?topic=' + s.title.split(' ')[0].slice(0, -1),
+              text: s.body.join(' '),
+            })),
+        ),
+        ...INDEX,
+      ].map((d) => ({ ...d, hay: normalize([d.title, d.text, d.kind].join(' ')) })),
+    [vi],
+  )
 
   const results = useMemo(() => {
-    const terms = q.toLowerCase().split(/\s+/).filter(Boolean)
+    const terms = normalize(q).split(/\s+/).filter(Boolean)
     if (!terms.length) return []
-    return INDEX.map((d) => {
-      const title = d.title.toLowerCase()
-      const hay = `${title} ${d.text.toLowerCase()} ${d.kind.toLowerCase()}`
-      if (!terms.every((t) => hay.includes(t))) return null
-      return { d, score: terms.reduce((s, t) => s + (title.includes(t) ? 3 : 1), 0) }
-    }).filter((r): r is { d: Doc; score: number } => r !== null).sort((a, b) => b.score - a.score).slice(0, 30)
-  }, [q])
+    return index
+      .flatMap((d) => {
+        if (!terms.every((t) => d.hay?.includes(t))) return []
+        const title = normalize(d.title)
+        return [
+          { d, score: terms.reduce((s, t) => s + (title.includes(t) ? 3 : 1), title === terms.join(' ') ? 5 : 0) },
+        ]
+      })
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 30)
+  }, [q, index])
+
+  function navigate(e: React.KeyboardEvent) {
+    const list = Array.from(dialog.current!.querySelectorAll<HTMLElement>('input, a'))
+    const i = list.indexOf(document.activeElement as HTMLElement)
+    if (e.key === 'Enter' && i === 0) list[1]?.click()
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault()
+      list[(i + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % list.length]?.focus()
+    }
+  }
 
   return (
-    <div className="modal" role="dialog" aria-modal="true" aria-label="Search documentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <dialog
+      className="modal"
+      ref={dialog}
+      aria-label={vi ? 'Tìm tài liệu' : 'Search docs'}
+      onCancel={onClose}
+      onKeyDown={navigate}
+      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+    >
       <div className="modal-box search">
-        <input ref={ref} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search sections, technologies, endpoints…" aria-label="Search query" />
+        <div className="search-row">
+          <input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder={vi ? 'Tìm chủ đề, nút, API…' : 'Search topics, nodes, APIs…'}
+            aria-label={vi ? 'Từ khóa' : 'Search query'}
+          />
+          <button aria-label={vi ? 'Đóng' : 'Close'} onClick={onClose}>
+            <X size={18} />
+          </button>
+        </div>
         <ul>
           {results.map(({ d }, i) => (
             <li key={i}>
-              <a href={`#${d.path}`} onClick={onClose}>
+              <a
+                href={'#' + d.path}
+                onClick={() => {
+                  if (location.hash === '#' + d.path) window.dispatchEvent(new HashChangeEvent('hashchange'))
+                  onClose()
+                }}
+              >
                 <span className="mono dim">{d.kind}</span>
                 <strong>{d.title}</strong>
-                <small>{d.text.slice(0, 110)}</small>
+                <small>
+                  {d.text.slice(0, 110)}
+                  {d.text.length > 110 ? '…' : ''}
+                </small>
               </a>
             </li>
           ))}
-          {q && !results.length && <li className="empty">No matches for “{q}”.</li>}
-          {!q && <li className="empty">Try “XGBoost”, “slot”, “/api/ml”, or “replan”. Esc closes.</li>}
+          {q && !results.length && <li className="empty">{vi ? 'Không tìm thấy kết quả.' : 'No matches.'}</li>}
+          {!q && (
+            <li className="empty">
+              {vi
+                ? 'Thử “định tuyến”, “H3” hoặc “/api/ml”. Dùng ↑ ↓ để chọn và Enter để mở.'
+                : 'Try “routing”, “slot” or “/api/ml”. Use ↑ ↓ and Enter to open.'}
+            </li>
+          )}
         </ul>
       </div>
-    </div>
+    </dialog>
   )
+}
+
+function normalize(value: string) {
+  return value
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
 }

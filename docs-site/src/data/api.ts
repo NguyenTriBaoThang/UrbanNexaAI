@@ -1,3 +1,5 @@
+import operations from 'virtual:operations'
+
 // Endpoints below were extracted from the @router decorators in apps/api/app/api/routes/*.py
 // (plus app/main.py). Request bodies follow the Pydantic schemas in apps/api/app/schemas/*.
 // Response bodies are abbreviated: only fields that exist in the schema are shown.
@@ -13,6 +15,7 @@ export interface Endpoint {
   source: string
   request?: string
   response?: string
+  signature?: string[]
 }
 
 export interface EndpointGroup {
@@ -105,7 +108,7 @@ const chatFallback = `{
 const holdRequestNote = `// Request schema: apps/api/app/schemas/booking.py
 // Creates a time-limited seat hold with a row lock on the slot.`
 
-export const API_GROUPS: EndpointGroup[] = [
+const CURATED: EndpointGroup[] = [
   {
     id: 'system',
     title: 'Health & system',
@@ -207,12 +210,12 @@ export const API_GROUPS: EndpointGroup[] = [
       { method: 'GET', path: '/api/operator/rate-cards', summary: 'List supplier rate cards for experiences, transport, guides, and hotels.', access: 'session', source: 'routes/operator_rate_cards.py' },
       { method: 'POST', path: '/api/operator/rate-cards/from-document/{doc_id}', summary: 'Draft supplier rates from an uploaded document.', access: 'session', source: 'routes/operator_rate_cards.py' },
       { method: 'POST', path: '/api/operator/quotes/{quote_id}/reconcile', summary: 'Reconcile supplier costs against a quote.', access: 'session', source: 'routes/operator_reconcile.py' },
-      { method: 'GET', path: '/api/public/quotes/{share_token}', summary: 'Public client-facing quote view for traveler group review and approval.', access: 'public', source: 'routes/operator_quotes.py' },
+      { method: 'GET', path: '/api/public/quotes/{token}', summary: 'Public client-facing quote view for traveler group review and approval.', access: 'public', source: 'routes/public_quotes.py' },
     ],
   },
   {
     id: 'meshy',
-    title: '3D Meshy generative pipeline',
+    title: '3D, journey & Meshy',
     endpoints: [
       { method: 'POST', path: '/api/admin/meshy/jobs', summary: 'Submit text-to-3D or image-to-3D generation task to Meshy background worker.', access: 'admin', source: 'routes/meshy.py' },
       { method: 'GET', path: '/api/admin/meshy/jobs', summary: 'List model generation jobs and their progress.', access: 'admin', source: 'routes/meshy.py' },
@@ -346,5 +349,41 @@ export const API_GROUPS: EndpointGroup[] = [
     ],
   },
 ]
+
+// Keep the worked examples and add every remaining HTTP operation from OpenAPI.
+const sections: Record<string, string[]> = {
+  auth: ['authentication', 'two-factor authentication', 'access control'],
+  catalog: ['catalog', 'geo-catalog', 'recommendations'],
+  routing: ['routing and geocoding'],
+  planner: ['trips', 'planner', 'Itinerary collaboration'],
+  operator: ['operator quotes', 'operator portal', 'operator rate cards', 'operator reconciliation', 'public quotes'],
+  meshy: ['Meshy 3D', 'digital-twin', 'journey', '3D Models & Landmarks', 'admin-digital-twin'],
+  reviews_stories: ['place-reviews', 'reviews', 'landmark stories'],
+  ai: ['chat', 'AI workflows'],
+  ml: ['local ML models'],
+  bookings: ['bookings and payments'],
+  provider: ['provider portal'],
+  admin: ['administration', 'admin-geo-catalog', 'admin places', 'site content'],
+  ops: ['Admin Bot & Systems', 'operations', 'analytics', 'push notifications'],
+  system: ['health'],
+}
+
+function buildReference() {
+  const examples = new Map(CURATED.flatMap(group =>
+    group.endpoints.map(e => [e.method + ' ' + e.path, { id: group.id, e }] as const)
+  ))
+  const groups: EndpointGroup[] = CURATED.map(({ id, title }) => ({ id, title, endpoints: [] }))
+  for (const [method, path, summary, tag, signature] of operations) {
+    const example = examples.get(method + ' ' + path)
+    const group = groups.find(g => example ? g.id === example.id : sections[g.id]?.includes(tag))
+    if (group) group.endpoints.push({
+      method, path, summary, source: 'OpenAPI · ' + tag, ...example?.e, signature,
+    })
+    else groups.push({ id: tag, title: tag, endpoints: [{ method, path, summary, source: 'OpenAPI', signature }] })
+  }
+  return groups.filter(g => g.endpoints.length)
+}
+
+export const API_GROUPS = buildReference()
 
 export const ALL_ENDPOINTS = API_GROUPS.flatMap((g) => g.endpoints.map((e) => ({ ...e, group: g.title })))

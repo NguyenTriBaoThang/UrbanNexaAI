@@ -3,7 +3,7 @@ import type { Status } from './site'
 /* Demo walkthrough: order and content follow DEMO_SCRIPT.md (5–7 minute live demo). */
 export const DEMO_STEPS = [
   { time: '0:00–0:45', title: 'Introduction', action: 'Open the home page.', point: 'A POI being open does not mean the experience is running when you arrive. Goal: find the right experience at the right time.' },
-  { time: '0:45–2:00', title: 'Digital Twin', action: 'Move the mouse over the 3D city, hover POI pins, toggle night and day.', point: 'A Three.js city with a river, buildings and radar-pulse pins; the camera shifts with the pointer.' },
+  { time: '0:45–2:00', title: 'Digital Twin', action: 'In the documentation, open 3D simulation, compare the walking and motorbike routes, then inspect a landmark.', point: 'The two stored routes have the same endpoints and different travel times. Use the timeline or drag to rotate the scene.' },
   { time: '2:00–3:30', title: 'Explore', action: 'Open /explore, pick a craft tag, adjust budget and group size.', point: 'Experience cards with a tilt effect; the CartoDB map flies to the selected location.' },
   { time: '3:30–4:45', title: 'Planning', action: 'Open /planner: tomorrow 09:00–16:00, 2 people, 1,200,000 VND, food and craft.', point: 'A live preview recomputes hours, per-person cost and transport as the form changes.' },
   { time: '4:45–5:45', title: 'Itinerary & reasons', action: 'Generate the itinerary and open /itinerary/:id.', point: 'KPI cards, a timeline, travel time between stops, reason codes, and stops flagged tentative when confirmation is needed.' },
@@ -45,7 +45,7 @@ export const ROADMAP: RoadItem[] = [
   { text: 'Phase 11: IoT flood sensor data, PWA with offline tickets, voice concierge', status: 'planned', note: 'Active research track.' },
   { text: 'Phase 12: B2B Tour Operator Quoting & Pricing Optimizer', status: 'implemented', note: 'Rate cards, cost rollups, win-rate model, and margin protection guard.' },
   { text: 'Phase 13: Prompt Catalog v3.2.0 (20 specialized workflows)', status: 'implemented', note: 'Strict Pydantic structured output validation with heuristic fallback.' },
-  { text: 'Phase 14: Partner & Operator Multi-Tenant Portal (apps/portal)', status: 'implemented', note: 'React 18 + Tailwind workspace for providers, tour operators, and admins.' },
+  { text: 'Phase 14: Partner & Operator Multi-Tenant Portal (apps/portal)', status: 'implemented', note: 'React 19 + Tailwind workspace for providers, tour operators, and admins.' },
   { text: 'Phase 15: Meshy 3D generative model worker & landmark stories', status: 'implemented', note: 'Background task polling, GLB caching, and audio narration streaming.' },
 ]
 
