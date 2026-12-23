@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useRef } from 'react'
 import { useRoute } from './router'
-import { useLabels } from './atlas/Prefs'
+import { useLabels, usePrefs } from './atlas/Prefs'
 import { NAV } from './data/site'
 import { Layout } from './components/Layout'
 
@@ -21,15 +21,18 @@ const pages: Record<string, React.LazyExoticComponent<() => React.JSX.Element>> 
 }
 
 export function App() {
+  const { vi } = usePrefs()
   const path = useRoute()
   const Page = pages[path]
   const label = useLabels()
   const item = NAV.find((n) => n.path === path)
   const first = useRef(true)
+  const siteTitle = vi ? 'Tài liệu UrbanNexaAI' : 'UrbanNexaAI Docs'
+  const title = item && item.id !== 'home' ? `${label(item)} · ${siteTitle}` : siteTitle
 
   useEffect(() => {
-    document.title = item && item.id !== 'home' ? `${label(item)} · UrbanNexaAI Docs` : 'UrbanNexaAI Docs'
-  }, [item, label])
+    document.title = title
+  }, [title])
 
   // Move focus to the page on navigation so keyboard and screen-reader users start at the top.
   useEffect(() => {
@@ -45,7 +48,7 @@ export function App() {
       <Suspense
         fallback={
           <p className="loading" role="status">
-            Loading…
+            {vi ? 'Đang tải…' : 'Loading…'}
           </p>
         }
       >
@@ -56,11 +59,12 @@ export function App() {
 }
 
 function NotFound() {
+  const { vi } = usePrefs()
   return (
     <section className="page narrow">
-      <h1>Page not found</h1>
+      <h1>{vi ? 'Không tìm thấy trang' : 'Page not found'}</h1>
       <p>
-        There is no page at this address. <a href="#/">Back to the overview</a>.
+        <a href="#/">{vi ? 'Về trang chủ' : 'Back to the overview'}</a>
       </p>
     </section>
   )

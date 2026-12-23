@@ -1,13 +1,15 @@
+import { reportEntry } from '../atlas/reportIndex'
+import { normalize } from '../data/search'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { nodes } from '../atlas/relations'
 import { usePrefs, vietnamese } from '../atlas/Prefs'
 import report from '../atlas/report.json'
 import { NAV } from '../data/site'
-import { ALL_ENDPOINTS } from '../data/api'
-import { CAPABILITIES } from '../data/capabilities'
-import { ARCH_NODES, DECISIONS, ENTITIES } from '../data/content'
-import { FEATURES, PIPELINE, PROMPTS } from '../data/extra'
+import { groupsFor } from '../data/api'
+import { capabilitiesFor } from '../data/capabilities'
+import { contentFor } from '../data/content'
+import { examplesFor } from '../data/extra'
 
 interface Doc {
   hay?: string
@@ -17,41 +19,58 @@ interface Doc {
   text: string
 }
 
-const INDEX: Doc[] = [
-  ...CAPABILITIES.map((c) => ({
-    title: c.title,
-    kind: 'Capability',
-    path: '/overview',
-    text: `${c.body} ${c.evidence}`,
-  })),
-  ...ARCH_NODES.map((n) => ({
-    title: n.label,
-    kind: 'Architecture',
-    path: '/architecture',
-    text: `${n.sub} ${n.responsibility} ${n.technology} ${n.location}`,
-  })),
-  ...ENTITIES.map((e) => ({
-    title: e.name,
-    kind: 'Data model',
-    path: '/architecture',
-    text: `${e.table} ${e.note} ${e.fields.join(' ')}`,
-  })),
-  ...DECISIONS.map((d) => ({
-    title: d.component,
-    kind: 'Decision',
-    path: '/architecture',
-    text: `${d.owns} ${d.detail}`,
-  })),
-  ...PIPELINE.map((p) => ({ title: p.title, kind: 'Pipeline', path: '/planning', text: `${p.where} ${p.text}` })),
-  ...FEATURES.map(([n, t]) => ({ title: n, kind: 'ML feature', path: '/ml', text: t })),
-  ...PROMPTS.map(([n, t]) => ({ title: n, kind: 'Prompt', path: '/ml', text: t })),
-  ...ALL_ENDPOINTS.map((e) => ({
-    title: `${e.method} ${e.path}`,
-    kind: 'Endpoint',
-    path: '/api?q=' + encodeURIComponent(e.method + ' ' + e.path),
-    text: `${e.summary} ${e.group}`,
-  })),
-]
+function reference(vi: boolean): Doc[] {
+  const { CAPABILITIES } = capabilitiesFor(vi)
+  const { ARCH_NODES, DECISIONS, ENTITIES } = contentFor(vi)
+  const { FEATURES, PIPELINE, PROMPTS } = examplesFor(vi)
+  const ALL_ENDPOINTS = groupsFor(vi).flatMap((g) => g.endpoints.map((e) => ({ ...e, group: g.title })))
+  return [
+    ...CAPABILITIES.map((c) => ({
+      title: c.title,
+      kind: vi ? 'Tính năng' : 'Capability',
+      path: '/overview',
+      text: `${c.body} ${c.evidence}`,
+    })),
+    ...ARCH_NODES.map((n) => ({
+      title: n.label,
+      kind: vi ? 'Kiến trúc' : 'Architecture',
+      path: '/architecture',
+      text: `${n.sub} ${n.responsibility} ${n.technology} ${n.location}`,
+    })),
+    ...ENTITIES.map((e) => ({
+      title: e.name,
+      kind: vi ? 'Mô hình dữ liệu' : 'Data model',
+      path: '/architecture',
+      text: `${e.table} ${e.note} ${e.fields.join(' ')}`,
+    })),
+    ...DECISIONS.map((d) => ({
+      title: d.component,
+      kind: vi ? 'Quyết định kỹ thuật' : 'Decision',
+      path: '/architecture',
+      text: `${d.owns} ${d.detail}`,
+    })),
+    ...PIPELINE.map((p) => ({
+      title: p.title,
+      kind: vi ? 'Lập lịch' : 'Pipeline',
+      path: '/planning',
+      text: `${p.where} ${p.text}`,
+    })),
+    ...FEATURES.map(([n, t]) => ({
+      title: n,
+      kind: vi ? 'Đặc trưng học máy' : 'ML feature',
+      path: '/ml',
+      text: t,
+    })),
+    ...PROMPTS.map(([n, t]) => ({ title: n, kind: vi ? 'Câu lệnh' : 'Prompt', path: '/ml', text: t })),
+    ...ALL_ENDPOINTS.map((e) => ({
+      title: `${e.method} ${e.path}`,
+      kind: vi ? 'API' : 'Endpoint',
+      path: '/api?q=' + encodeURIComponent(e.method + ' ' + e.path),
+      text: `${e.summary} ${e.group}`,
+      hay: e.alternateSummary,
+    })),
+  ]
+}
 
 export default function SearchDialog({ onClose }: { onClose: () => void }) {
   const { vi } = usePrefs()
@@ -75,26 +94,29 @@ export default function SearchDialog({ onClose }: { onClose: () => void }) {
           title: vi ? vietnamese[n.id] : n.label,
           kind: vi ? 'Chương' : 'Chapter',
           path: n.path,
-          text: [vi ? n.label : vietnamese[n.id], n.blurb].join(' · '),
+          text: vi ? 'Tài liệu kỹ thuật UrbanNexaAI' : n.blurb,
+          hay: vi ? n.label : vietnamese[n.id],
         })),
         ...nodes.map((n) => ({
           title: vi ? n.vi : n.en,
           kind: vi ? 'Đồ thị' : 'Graph',
           path: '/graph?node=' + n.id,
-          text: [vi ? n.en : n.vi, n.src].join(' · '),
+          text: n.src,
+          hay: vi ? n.en : n.vi,
         })),
         ...report.flatMap((c) =>
           c.sections
             .filter((s) => s.title)
             .map((s) => ({
-              title: s.title,
-              kind: vi ? 'Báo cáo' : 'Report (VI)',
+              title: vi ? s.title : reportEntry(s.title).title,
+              kind: vi ? 'Báo cáo' : 'Report',
               path: '/guide?topic=' + s.title.split(' ')[0].slice(0, -1),
-              text: s.body.join(' '),
+              text: vi ? s.body.join(' ') : (reportEntry(s.title).summary ?? ''),
+              hay: vi ? reportEntry(s.title).title : s.title,
             })),
         ),
-        ...INDEX,
-      ].map((d) => ({ ...d, hay: normalize([d.title, d.text, d.kind].join(' ')) })),
+        ...reference(vi),
+      ].map((d) => ({ ...d, hay: normalize([d.title, d.text, d.kind, 'hay' in d ? d.hay : ''].join(' ')) })),
     [vi],
   )
 
@@ -175,12 +197,4 @@ export default function SearchDialog({ onClose }: { onClose: () => void }) {
       </div>
     </dialog>
   )
-}
-
-function normalize(value: string) {
-  return value
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/g, 'd')
 }

@@ -5,6 +5,11 @@ import { operations } from './scripts/operations'
 // Relative URLs and hash routing keep project Pages independent of the hosting prefix.
 export default defineConfig({
   base: './',
+  server: {
+    // Editors can truncate a stylesheet before writing the new contents.
+    // Wait for the save to settle before sending the HMR update.
+    watch: { awaitWriteFinish: { stabilityThreshold: 200, pollInterval: 40 } },
+  },
   plugins: [
     react(),
     {

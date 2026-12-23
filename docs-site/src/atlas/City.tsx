@@ -1,21 +1,52 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowUpRight, Bike, Footprints, Minus, Pause, Play, Plus, RotateCcw, Scan, X } from 'lucide-react'
-import { paths, sites } from './routes.json'
+import { motorbike, sites } from './routes.json'
 import { usePrefs } from './Prefs'
 import type { View } from './scene'
 
-const landmarks = ['Bitexco', 'Chợ Bến Thành', 'Dinh Độc Lập', 'Nhà thờ Đức Bà', 'Nhà hát Thành phố']
-const names = ['Bưu điện Trung tâm', 'Chợ Bến Thành', 'Bitexco']
-function Flat({ mode, progress }: { mode: number; progress: number }) {
+const landmarksVi = ['Bitexco', 'Chợ Bến Thành', 'Dinh Độc Lập', 'Nhà thờ Đức Bà', 'Nhà hát Thành phố']
+const landmarksEn = [
+  'Bitexco',
+  'Bến Thành Market',
+  'Independence Palace',
+  'Notre-Dame Cathedral',
+  'Saigon Opera House',
+]
+const labels = (vi: boolean) =>
+  vi ? ['Bưu điện Trung tâm', 'Chợ Bến Thành', 'Bitexco'] : ['Central Post Office', 'Bến Thành Market', 'Bitexco']
+const siteLabels: Record<string, string> = {
+  Chợ: 'Market',
+  Dinh: 'Palace',
+  'Nhà thờ': 'Cathedral',
+  'Nhà hát': 'Opera House',
+}
+const homeRoutes = [motorbike]
+
+function Flat({ points, progress }: { points: number[][]; progress: number }) {
   const { vi } = usePrefs()
-  const [roads, setRoads] = useState<string[]>([])
+  const names = labels(vi)
+  const [blocks, setBlocks] = useState('')
   const path = useRef<SVGPolylineElement>(null)
   const pin = useRef<SVGCircleElement>(null)
   useEffect(() => {
     const ctrl = new AbortController()
     fetch('./city/district.json', { signal: ctrl.signal })
       .then((r) => r.json())
-      .then(({ roads }) => setRoads(roads.map((r: [number, number[][]]) => r[1].join(' '))))
+      .then(({ buildings }: { buildings: number[][] }) => {
+        // Project the same decorative blocks as the WebGL view into a single SVG path.
+        const angle = (43 * Math.PI) / 180
+        const c = Math.cos(angle),
+          s = Math.sin(angle)
+        setBlocks(
+          buildings
+            .map(([x, z, w, d]) => {
+              const left = Math.round(c * x - s * z - w / 2)
+              const top = Math.round(s * x + c * z - d / 2)
+              return 'M' + left + ' ' + top + 'h' + w + 'v' + d + 'h-' + w + 'Z'
+            })
+            .join(''),
+        )
+      })
       .catch(() => {})
     return () => ctrl.abort()
   }, [])
@@ -24,7 +55,7 @@ function Flat({ mode, progress }: { mode: number; progress: number }) {
     const pos = path.current.getPointAtLength(progress * path.current.getTotalLength())
     pin.current.setAttribute('cx', String(pos.x))
     pin.current.setAttribute('cy', String(pos.y))
-  }, [progress, mode])
+  }, [progress, points])
   return (
     <svg
       className="atlas-flat"
@@ -32,24 +63,20 @@ function Flat({ mode, progress }: { mode: number; progress: number }) {
       role="img"
       aria-label={vi ? 'Tuyến đường nhìn từ trên cao' : 'Route from above'}
     >
-      <g stroke="#576079" fill="none" strokeWidth={6}>
-        {roads.map((r, i) => (
-          <polyline key={i} points={r} />
-        ))}
-      </g>
+      <path d={blocks} transform="rotate(-43)" fill="#242f46" stroke="#455579" strokeWidth="1.5" />
       <g fill="#ffc693" fontSize={33}>
         {Object.entries(sites).map(([name, [x, y]]) => (
           <g key={name}>
             <circle cx={x} cy={y} r={11} />
             <text x={x - 16} y={y - 10} textAnchor="end">
-              {name}
+              {vi ? name : (siteLabels[name] ?? name)}
             </text>
           </g>
         ))}
       </g>
       <polyline
         ref={path}
-        points={paths[mode].points.join(' ')}
+        points={points.join(' ')}
         stroke="#ff894b"
         strokeLinejoin="round"
         strokeWidth={11}
@@ -57,7 +84,7 @@ function Flat({ mode, progress }: { mode: number; progress: number }) {
       />
       <circle ref={pin} r="19" stroke="#ff7935" strokeWidth="6" fill="#fff" />
       {['A', 'B'].map((n, i) => {
-        const [x, y] = i ? paths[mode].points.at(-1)! : paths[mode].points[0]
+        const [x, y] = i ? points.at(-1)! : points[0]
         return (
           <text key={n} x={x + 27} y={y + 18} fontSize={39} fill="white">
             {names[i]}
@@ -68,8 +95,12 @@ function Flat({ mode, progress }: { mode: number; progress: number }) {
   )
 }
 
-export function City({ hero = false }: { hero?: boolean }) {
+type CityProps = { hero: true; paths?: never } | { hero?: false; paths: (typeof motorbike)[] }
+
+export function City({ hero = false, paths = homeRoutes }: CityProps) {
   const { vi } = usePrefs()
+  const names = labels(vi)
+  const landmarks = vi ? landmarksVi : landmarksEn
   const [focus, inspect] = useState(-1)
   const [mode, setMode] = useState(0),
     [zoom, setZoom] = useState(1)
@@ -133,7 +164,7 @@ export function City({ hero = false }: { hero?: boolean }) {
       return
     }
     import('./scene')
-      .then((m) => m.loadCity(surface, hero, tags, fail, controller.signal))
+      .then((m) => m.loadCity(surface, hero, paths, tags, fail, controller.signal))
       .then((paint) => {
         if (!paint || controller.signal.aborted) return
         draw.current = paint
@@ -145,11 +176,11 @@ export function City({ hero = false }: { hero?: boolean }) {
       draw.current = undefined
       controller.abort()
     }
-  }, [flat, attempt, hero])
+  }, [flat, attempt, hero, paths])
   useEffect(() => {
     state.current = { mode, progress, zoom, reset, focus }
     draw.current?.(state.current)
-  }, [mode, progress, zoom, reset, focus])
+  }, [mode, progress, zoom, reset, focus, vi])
   useEffect(() => {
     if (!playing || !visible || (!flat && !ready)) return
     let prev = performance.now(),
@@ -210,12 +241,12 @@ export function City({ hero = false }: { hero?: boolean }) {
             className={ready ? 'made' : ''}
           />
         ) : (
-          <Flat mode={mode} progress={progress} />
+          <Flat points={route.points} progress={progress} />
         )}
         {!flat && (
           <div className="pins" style={{ visibility: ready ? 'visible' : 'hidden' }}>
             {names.map((name, i) => (
-              <div key={name} className={'place-tag tag' + i}>
+              <div key={i} className={'place-tag tag' + i}>
                 {i < 2 && <i>{i ? 'B' : 'A'}</i>}
                 {name}
               </div>
@@ -250,7 +281,7 @@ export function City({ hero = false }: { hero?: boolean }) {
         {hero && (
           <div className="cover-legend">
             <span className="pulse-led" />
-            TP. HỒ CHÍ MINH <b>/</b> {text('MÔ PHỎNG', 'SIMULATION')}
+            {text('TP. HỒ CHÍ MINH', 'HO CHI MINH CITY')} <b>/</b> {text('MÔ PHỎNG', 'SIMULATION')}
           </div>
         )}
         <div className="scene-tools">
@@ -300,7 +331,9 @@ export function City({ hero = false }: { hero?: boolean }) {
       </div>
       {!hero && (
         <div className="lab-panel">
-          <p className="kicker">{text('Hành trình mẫu', 'Saved route')} · TP.HCM</p>
+          <p className="kicker">
+            {text('Hành trình mẫu', 'Saved route')} · {vi ? 'TP.HCM' : 'HCMC'}
+          </p>
           <h2>
             {names[0]} <span>→</span> {names[1]}
           </h2>
@@ -375,8 +408,17 @@ export function City({ hero = false }: { hero?: boolean }) {
             target="_blank"
             rel="noreferrer"
           >
-            {mode ? 'Valhalla' : 'Goong'} · GeoJSON <ArrowUpRight size={15} />
+            {mode ? 'Valhalla' : 'Goong Directions'} · GeoJSON <ArrowUpRight size={15} />
           </a>
+          {mode === 1 && (
+            <p className="walk-credit">
+              {text('Mạng đường đi bộ', 'Walking network')} ·{' '}
+              <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
+                © OpenStreetMap contributors
+              </a>{' '}
+              · ODbL
+            </p>
+          )}
         </div>
       )}
     </div>

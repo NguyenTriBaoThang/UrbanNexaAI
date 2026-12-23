@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { readFileSync, existsSync } from 'node:fs'
+import { contentFor } from '../src/data/content.ts'
+import { examplesFor } from '../src/data/extra.ts'
+import { normalize } from '../src/data/search.ts'
 import { edges, nodes, frame } from '../src/atlas/relations.ts'
 
 const read = (relative) => readFileSync(new URL('../' + relative, import.meta.url))
@@ -25,7 +28,8 @@ test('Each relationship connects tracked components to a source and a chapter', 
 })
 
 test('Route geometry and estimates match the two fixtures', () => {
-  const { paths } = json('src/atlas/routes.json')
+  const { motorbike } = json('src/atlas/routes.json')
+  const paths = [motorbike, json('src/atlas/walking.json')]
   const fixtures = [
     json('../docs/baselines/artifacts/m2-01-hcmc.geojson'),
     json('../docs/baselines/artifacts/m2-04-walking.geojson').features[0],
@@ -42,6 +46,15 @@ test('Route geometry and estimates match the two fixtures', () => {
       assert.ok(Math.abs(y - (10.776 - lat) * 110610) <= 0.051)
     }
   }
+})
+
+test('The home scene contains only the Goong fixture, landmarks and decorative blocks', () => {
+  const home = json('src/atlas/routes.json')
+  const district = json('public/city/district.json')
+  assert.deepEqual(Object.keys(home).sort(), ['motorbike', 'sites'])
+  assert.deepEqual(Object.keys(district), ['buildings'])
+  assert.ok(district.buildings.length > 0)
+  assert.equal(json('../docs/baselines/artifacts/m2-01-hcmc.geojson').properties.provider, 'goong_directions_v2')
 })
 
 test('Every compact landmark has valid indexed triangles', () => {
@@ -66,4 +79,44 @@ test('The report preserves all five chapters and the worked example', () => {
   for (const amount of ['350.000', '316.000', '256.000']) {
     assert.ok(study.body.some((sentence) => sentence.includes(amount)))
   }
+})
+
+test('Each report chapter has an English title and each numbered section has a summary', () => {
+  const report = json('src/atlas/report.json')
+  const en = json('src/atlas/report.en.json')
+  for (const chapter of report) {
+    for (const item of [chapter, ...chapter.sections]) {
+      if (!item.title) continue
+      const key = item.title.split(' ')[0]
+      assert.ok(en[key]?.title.startsWith(key + ' '), key)
+      assert.notEqual(en[key].title, item.title)
+      if (item !== chapter) assert.ok(en[key].summary?.trim(), key)
+    }
+  }
+})
+
+test('Every documented API operation has a Vietnamese summary', () => {
+  const translations = json('src/data/api.vi.json')
+  const { paths } = json('../docs/openapi.json')
+  for (const methods of Object.values(paths)) {
+    for (const [verb, op] of Object.entries(methods)) {
+      if (['get', 'post', 'put', 'patch', 'delete'].includes(verb)) {
+        assert.ok(translations[op.summary]?.trim(), op.summary)
+      }
+    }
+  }
+})
+
+test('Language changes preserve selections and support unaccented Vietnamese searches', () => {
+  assert.equal(normalize('ĐỊNH TUYẾN'), 'dinh tuyen')
+  const ids = (items) => items.map((item) => item.id)
+  assert.deepEqual(ids(contentFor(true).ARCH_NODES), ids(contentFor(false).ARCH_NODES))
+  for (const key of ['CHAT_EXAMPLES', 'TWIN_POIS', 'TWIN_EXPERIENCES']) {
+    assert.deepEqual(ids(examplesFor(true)[key]), ids(examplesFor(false)[key]))
+  }
+  examplesFor(true).CHAT_EXAMPLES.forEach((example, i) => {
+    const en = examplesFor(false).CHAT_EXAMPLES[i]
+    assert.notEqual(example.prompt, en.prompt)
+    assert.notEqual(example.reply, en.reply)
+  })
 })

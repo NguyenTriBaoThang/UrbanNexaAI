@@ -155,7 +155,7 @@ export default function Landing() {
         <div className="section-line">
           <h2>{vi ? 'Khám phá hệ thống' : 'Explore the system'}</h2>
           <a href="#/overview">
-            {vi ? 'Tổng quan dự án' : 'Project overview'} <ArrowUpRight size={16} />
+            {vi ? 'Tổng quan' : 'Overview'} <ArrowUpRight size={16} />
           </a>
         </div>
         <div className="feature-grid">
@@ -204,11 +204,15 @@ export default function Landing() {
           ))}
         </div>
         <small className="attribute">
-          {vi ? 'Nền đường' : 'Roads'} ©{' '}
-          <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
-            OpenStreetMap
+          {vi ? 'Tuyến xe máy mẫu' : 'Saved motorbike route'} ·{' '}
+          <a
+            href="https://github.com/NguyenTriBaoThang/UrbanNexaAI/blob/main/docs/baselines/artifacts/m2-01-hcmc.geojson"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Goong Directions
           </a>{' '}
-          · Goong · Valhalla · {vi ? 'Khối nhà minh họa' : 'Illustrative city blocks'}
+          · {vi ? 'Mô hình đô thị minh họa' : 'Illustrative city model'}
         </small>
       </section>
     </>

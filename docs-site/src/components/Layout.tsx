@@ -152,9 +152,28 @@ export function Layout({ path, children }: { path: string; children: ReactNode }
               <span>{vi ? 'Tìm kiếm' : 'Search'}</span>
               <kbd>Ctrl K</kbd>
             </button>
-            <button onClick={language} title={vi ? 'English' : 'Tiếng Việt'}>
-              {vi ? 'EN' : 'VI'}
-            </button>
+            <div className="languages" role="group" aria-label={vi ? 'Ngôn ngữ' : 'Language'}>
+              <button
+                type="button"
+                lang="vi"
+                aria-label="Tiếng Việt"
+                title="Tiếng Việt"
+                aria-pressed={vi}
+                onClick={() => language('vi')}
+              >
+                VI
+              </button>
+              <button
+                type="button"
+                lang="en"
+                aria-label="English"
+                title="English"
+                aria-pressed={!vi}
+                onClick={() => language('en')}
+              >
+                EN
+              </button>
+            </div>
             <button
               onClick={theme}
               aria-label={dark ? (vi ? 'Giao diện sáng' : 'Light theme') : vi ? 'Giao diện tối' : 'Dark theme'}
@@ -167,7 +186,7 @@ export function Layout({ path, children }: { path: string; children: ReactNode }
             <button
               className="hamb"
               ref={mobile}
-              aria-label="Menu"
+              aria-label={vi ? 'Mục lục' : 'Menu'}
               onClick={toggle}
               aria-expanded={open}
               aria-controls="directory"
@@ -196,9 +215,7 @@ export function Layout({ path, children }: { path: string; children: ReactNode }
                 <ChevronRight size={14} />
                 {index >= 0 && label(chapters[index])}
               </div>
-              <div key={path} lang={path === '/guide' && vi ? 'vi' : 'en'}>
-                {children}
-              </div>
+              <div key={path}>{children}</div>
               <nav className="adjacent">
                 {prev ? <a href={'#' + prev.path}>← {label(prev)}</a> : <span />}
                 {next && <a href={'#' + next.path}>{label(next)} →</a>}
