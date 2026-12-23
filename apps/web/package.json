@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "engines": {
-    "node": ">=20.0.0",
+    "node": "^20.19.0 || >=22.12.0",
     "npm": ">=10.0.0"
   },
   "scripts": {
@@ -19,25 +19,26 @@
   "dependencies": {
     "@goongmaps/goong-js": "^1.0.9",
     "@types/three": "0.162.0",
-    "axios": "^1.7.9",
+    "axios": "^1.22.0",
     "leaflet": "^1.9.4",
-    "lucide-react": "^1.49.0",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1",
-    "react-leaflet": "^4.2.1",
+    "lucide-react": "^1.88.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-leaflet": "^5.0.0",
     "react-router-dom": "^7.18.7",
     "three": "0.162.0"
   },
   "devDependencies": {
-    "@types/leaflet": "^1.9.15",
-    "@types/react": "^18.3.12",
-    "@types/react-dom": "^18.3.1",
-    "@vitejs/plugin-react": "^4.3.4",
-    "autoprefixer": "^10.4.20",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/leaflet": "^1.9.23",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "autoprefixer": "^10.7.1",
     "postcss": "^8.4.49",
-    "tailwindcss": "^3.4.16",
+    "tailwindcss": "^4.3.5",
     "typescript": "^5.6.3",
-    "vite": "^6.0.5"
+    "vite": "^8.4.1"
   },
   "overrides": {
     "minimist": "^1.2.8"
