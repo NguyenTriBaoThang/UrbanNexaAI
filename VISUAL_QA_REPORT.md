@@ -1,5 +1,7 @@
 # Kiểm tra giao diện bằng trình duyệt
 
+> Ảnh và số liệu trong tài liệu này thuộc bản cinematic trước. Bản tháng 12/2026 đã chạy lại `scripts/check-cinematic.mjs` trên bản build: 12 tổ hợp (6 kích thước, sáng tiếng Việt và tối tiếng Anh giảm chuyển động) đều đạt, không lỗi trang, không tràn ngang, CLS tối đa 0,005. Chưa chụp lại bộ ảnh theo vai trò với dữ liệu thật.
+
 ## Môi trường và phạm vi
 
 Đã chạy Chrome headless qua Playwright trên Windows với Web, Portal và FastAPI thật. Trước khi kiểm thử, tạo bản sao SQLite của dữ liệu phát triển và tài khoản thử riêng theo vai trò. Dữ liệu đối tác, quản trị và phiên đăng nhập dùng môi trường cục bộ. Các ô dữ liệu và phần nhập nhạy cảm trên ảnh Portal được che. Một số màn hình cũ được chụp trong lúc chờ dữ liệu. Hai ảnh điều khiển bản đồ và hai ảnh chat được kiểm tra lại trên Vite dev. Một ảnh desktop đang tải mô hình nặng, có thể xem bản tải xong ở mục bản đồ bên dưới. Ảnh thể hiện trạng thái quan sát, không đảm bảo mọi cặp có cùng dữ liệu và cùng thời điểm.
@@ -27,7 +29,7 @@
 
 ## Cách kiểm tra lại
 
-Chạy app theo README. Với Chrome và playwright-core trên máy, đặt PLAYWRIGHT_PATH trỏ tới thư mục package khi chưa có trong node_modules. WEB_URL mặc định là http://127.0.0.1:8080/. QA_OUT trỏ tới thư mục lưu kết quả. Lệnh bên dưới kiểm tra riêng trang chủ, cả hai ngôn ngữ, ảnh kế, ô nhập, chuyển sang chat, theme, GLB và overflow. Bộ ảnh các vai trò được thu bằng phiên QA cách ly, không đính kèm thông tin phiên.
+Chạy app theo README. Với Chrome và playwright-core trên máy, đặt PLAYWRIGHT_PATH trỏ tới thư mục package khi chưa có trong node_modules. WEB_URL mặc định là http://127.0.0.1:8080/. QA_OUT trỏ tới thư mục lưu kết quả. Lệnh bên dưới kiểm tra riêng trang chủ, cả hai ngôn ngữ, phim nền và nút dừng, ô nhập, chuyển sang chat, theme, GLB và overflow. Bộ ảnh các vai trò được thu bằng phiên QA cách ly, không đính kèm thông tin phiên.
 
 ```sh
 node scripts/check-cinematic.mjs

@@ -1,5 +1,16 @@
 # Nhật ký thiết kế UrbanNexaAI
 
+## Tháng 12/2026 · Sài Gòn thật, giao diện lặng
+
+- Bảng màu mới: nền sương sông, bảy tông dịu cùng độ sáng, vàng đèn cho hành động chính. Web và Portal dùng chung token.
+- Trang chủ: phim hoàng hôn làm nền mở đầu, kéo giờ để thấy thành phố chuyển từ ngày sang đêm, mưa trên kính, ảnh món ăn chụp thật.
+- Đầu trang bên trong dùng ảnh thành phố. Đăng nhập nhìn ra sông. Trang 404 và cổng đăng nhập của trợ lý là khung cửa đêm mưa.
+- Trợ lý: tô các chi tiết đọc được trong câu nhập, hiện các bước đã làm, cho duyệt từng đề xuất trước khi áp dụng.
+- Bản đồ 3D dùng nền Goong thật ở góc nghiêng thay cho khối nhà giả.
+- Danh mục Địa điểm không còn ghi "đã xác thực" cho dữ liệu mô phỏng.
+
+## Bản cinematic trước đó
+
 Nhánh feature/cinematic-3d-redesign · Mốc kiểm kê a8366d5. Thay đổi đã chia theo module thành commit cục bộ, không merge, không triển khai production.
 
 | Giai đoạn | Kết quả |

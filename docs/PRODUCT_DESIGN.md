@@ -12,12 +12,10 @@
 
 ## 1. Visual Direction & Design Tokens
 
-**UrbanNexaAI** combines warm, trustworthy urban travel storytelling (editorial place cards, clear pricing, itinerary timelines, human-friendly Vietnamese/English copy) with high-precision GeoAI clarity (Midnight Ocean Navy `#06101E`, Emerald-Mint `#10B981`/`#00E5A3`, Cyan `#06B6D4`, hexagonal spatial cues, and 3D Digital Twin views):
+Real footage and photographs of Saigon carry the strong colour. The interface around them stays calm: river-mist neutrals, seven muted tones of equal lightness, and lamplight gold for the main action. Details in [DESIGN.md](../DESIGN.md).
 
-- **Dual Themes:**
-  - **GeoAI Night / Twilight (`dark`, default hero mood):** Deep navy canvas (`#06101E` / `#0B192C`), luminous emerald (`#10B981`) & cyan (`#06B6D4`) accents, crisp `#F1F5F9` typography — showcases 3D WebGL cityscapes and glowing route paths.
-  - **Sunlit Travel Daylight (`light`):** Warm sand-ivory canvas (`#F7F5F0` / `#FFFDF9`), deep maritime navy ink (`#0F2747`), accessible emerald (`#047857`) & warm amber (`#F59E0B`) — optimized for outdoor mobile reading and Portal data tables.
-- **Typography:** `Be Vietnam Pro` across both Web and Portal (`tabular-nums` for prices, durations, distances, and slot capacities).
+- **Themes:** light (`#F3F5F6` paper, `#17222E` ink) and dark (`#0F161E` paper, `#EAEFF3` ink), both checked for AA contrast.
+- **Typography:** `Archivo` across Web and Portal, condensed for headings, `tabular-nums` for prices, durations, distances and slot capacities.
 - **Machine-Readable Tokens:** Defined in [docs/design-tokens.json](./design-tokens.json).
 
 ---

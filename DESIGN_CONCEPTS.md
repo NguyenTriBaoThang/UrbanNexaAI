@@ -1,5 +1,7 @@
 # Năm hướng thử cho UrbanNexaAI
 
+> Hồ sơ của bản trước. Từ tháng 12/2026 trang mở đầu dùng phim thật và bảng màu dịu, xem [DESIGN.md](DESIGN.md).
+
 Cùng điểm xuất phát Sài Gòn, mỗi ảnh thử bố cục trên một màn hình máy tính. Mở tên phương án để xem ảnh gốc. Đây là mô phỏng thị giác trước triển khai. Chuyển động, chi phí GPU, khả năng đọc và thao tác trên điện thoại ở bảng này là **ước lượng thiết kế**. Kết quả kiểm tra ứng dụng ở các báo cáo riêng.
 
 | Hướng | Đẹp /15 | Điện ảnh /15 | UX /15 | Chuyển động /10 | 3D /10 | Thương hiệu /10 | Tốc độ /10 | Đáp ứng /5 | Tiếp cận /5 | Đồng bộ /5 | Tổng /100 |
