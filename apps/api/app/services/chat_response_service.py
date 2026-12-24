@@ -29,6 +29,7 @@ from app.schemas.ai import (
     TravelQuestionAnswer,
 )
 from app.services.offline_chat_fallback import build_offline_constraints
+from app.services.chat_edits import parse_edit
 from app.services.open_meteo_service import OpenMeteoUnavailable, daily_forecast
 from app.services.prompt_service import InvalidStructuredOutput, PromptRunner
 
@@ -321,6 +322,31 @@ def route_chat_message(payload: ChatMessage, provider: StructuredOutputProvider,
         payload.message, bool(payload.trip_context and payload.trip_context.has_planning_context), provider
     )
 
+    prior = payload.trip_context.planner_constraints if payload.trip_context else None
+    edit = parse_edit(payload.message)
+    if prior and edit.simple:
+        intent = "planning"
+        if edit.delta and (not prior.group_size or not 1 <= prior.group_size + edit.delta <= 50):
+            prompt = ("How many people in total (1–50)?" if payload.language == "en"
+                      else "Bạn cho mình biết tổng số người sau khi đổi nhé (1–50 người).")
+            return _reply(payload, intent, prompt, provider=provider, reason=reason, constraints=prior)
+        if not reason or settings.llm_fallback_enabled:
+            # A narrowly scoped edit must not regenerate dates, money or the return deadline.
+            current = prior.model_copy(update={
+                "group_size": prior.group_size + edit.delta if prior.group_size else None,
+                "fixed_visit": edit.visit or prior.fixed_visit,
+            })
+            text = "Updated your trip." if payload.language == "en" else "Đã cập nhật yêu cầu."
+            if current.group_size:
+                text += f" {current.group_size} " + ("travelers." if payload.language == "en" else "người.")
+            if current.fixed_visit:
+                text += f" {current.fixed_visit.name} · {current.fixed_visit.start_time}."
+                text += (" Availability still needs checking." if payload.language == "en"
+                         else " Cần kiểm tra ca và số chỗ trước khi đặt.")
+            if current.clarification_question_vi:
+                text += " " + current.clarification_question_vi
+            return _reply(payload, intent, text, provider=provider, reason=reason, constraints=current)
+
     if intent == "out_of_scope":
         return _reply(payload, intent, _out_of_scope_reply(payload.language), provider=provider, prompt_version=catalog.version, reason=reason)
 
@@ -340,6 +366,10 @@ def route_chat_message(payload: ChatMessage, provider: StructuredOutputProvider,
                 },
                 StructuredConstraints,
             )
+            # A class time must be grounded in the user's words, never a model-generated slot.
+            constraints.fixed_visit = edit.visit or (prior.fixed_visit if prior else None)
+            if prior and edit.delta and prior.group_size and 1 <= prior.group_size + edit.delta <= 50:
+                constraints.group_size = prior.group_size + edit.delta
             return _reply(
                 payload,
                 "planning",

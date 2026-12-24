@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 
 from app.schemas.m3_chat import ExtractedSlots
 from app.services.m3.intents import fold_vn
+from app.services.chat_edits import parse_edit
 
 VN_TZ = ZoneInfo("Asia/Ho_Chi_Minh")
 
@@ -256,7 +257,11 @@ def extract_vietnamese_slots(
 
     trip_date = _extract_vn_date(folded, ref_today) or (prior.trip_date if prior else None)
     group_size = _extract_group_size(folded)
-    if group_size is None and prior:
+    edit = parse_edit(message)
+    if edit.delta:
+        count = prior.group_size + edit.delta if prior and prior.group_size else None
+        group_size = count if count and 1 <= count <= 50 else None
+    elif group_size is None and prior:
         group_size = prior.group_size
 
     budget_vnd, per_person_ambig, per_person_val, budget_err = _extract_budget(folded)
@@ -384,6 +389,9 @@ def extract_vietnamese_slots(
     if budget_vnd is None:
         missing.append("budget_vnd")
 
+    visit = edit.visit or (prior.fixed_visit if prior else None)
+    if visit:
+        slot_locks.append(visit.start_time)
     merged_slot_locks = list(dict.fromkeys([*(prior.slot_lock_hints if prior else []), *slot_locks]))
 
     return ExtractedSlots(
@@ -402,6 +410,7 @@ def extract_vietnamese_slots(
         must_visit_poi_ids=must_ids,
         prefer_poi_ids=prefer_ids,
         slot_lock_hints=merged_slot_locks,
+        fixed_visit=visit,
         buffer_min=buffer_min,
         require_wheelchair=require_wheelchair,
         dietary_tags=dietary,

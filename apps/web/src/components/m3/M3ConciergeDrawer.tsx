@@ -19,7 +19,11 @@ interface Turn {
   error?: string
 }
 
-export function M3ConciergeDrawer({ locale = 'vi', onOpenItinerary }: { locale?: 'vi' | 'en'; onOpenItinerary?: (itineraryId: string) => void }) {
+export function M3ConciergeDrawer({ locale = 'vi', onOpenItinerary, onOpenPlanner }: {
+  locale?: 'vi' | 'en'
+  onOpenItinerary?: (itineraryId: string) => void
+  onOpenPlanner?: (request: NonNullable<M3ConciergeResponse['structured_request']>, visit?: import('../../types').ClassRequest | null) => void
+}) {
   const en = locale === 'en'
   const [turns, setTurns] = useState<Turn[]>([])
   const [input, setInput] = useState('')
@@ -28,7 +32,7 @@ export function M3ConciergeDrawer({ locale = 'vi', onOpenItinerary }: { locale?:
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null)
   const [selectedPlanVersion, setSelectedPlanVersion] = useState<number | null>(null)
   const [statusNotice, setStatusNotice] = useState<{ kind: 'success' | 'error'; text: string } | null>(null)
-  const [resolvedEditRevisions, setResolvedEditRevisions] = useState<Record<number, 'applied' | 'cancelled'>>({})
+  const [resolvedEditRevisions, setResolvedEditRevisions] = useState<Record<string, 'applied' | 'cancelled'>>({})
   const abortRef = useRef<AbortController | null>(null)
 
   useEffect(() => {
@@ -72,11 +76,11 @@ export function M3ConciergeDrawer({ locale = 'vi', onOpenItinerary }: { locale?:
         ctrl.signal,
       )
       setConversationId(res.conversation_id)
-      if (res.plan_previews.length > 0 && !selectedPlanId) {
+      if (res.plan_previews.length > 0 && !res.requires_edit_confirmation) {
         setSelectedPlanId(res.plan_previews[0].plan_id)
         setSelectedPlanVersion(res.plan_previews[0].version)
       }
-      if (res.selection_event) {
+      if (res.selection_event && !res.requires_edit_confirmation) {
         emitM4SelectionEvent({
           selectedPOIId: (res.selection_event.selectedPOIId as string | null) ?? null,
           selectedEntranceId: (res.selection_event.selectedEntranceId as string | null) ?? null,
@@ -103,12 +107,18 @@ export function M3ConciergeDrawer({ locale = 'vi', onOpenItinerary }: { locale?:
     abortRef.current?.abort()
   }
 
-  async function handleConfirmEdit(revision: number, confirm: boolean) {
+  async function handleConfirmEdit(turn: Turn, confirm: boolean) {
     if (!conversationId || busy) return
     setBusy(true)
     try {
-      const res = await confirmM3Edit(conversationId, revision, confirm)
-      setResolvedEditRevisions((prev) => ({ ...prev, [revision]: res.applied ? 'applied' : 'cancelled' }))
+      const res = await confirmM3Edit(conversationId, turn.response!.request_revision, confirm)
+      const plan = turn.response?.plan_previews[0]
+      if (res.applied && plan) {
+        setSelectedPlanId(plan.plan_id)
+        setSelectedPlanVersion(plan.version)
+        emitM4SelectionEvent(buildM4SelectionForPlan(plan))
+      }
+      setResolvedEditRevisions((prev) => ({ ...prev, [turn.id]: res.applied ? 'applied' : 'cancelled' }))
       setStatusNotice({
         kind: 'success',
         text: res.applied
@@ -219,7 +229,12 @@ export function M3ConciergeDrawer({ locale = 'vi', onOpenItinerary }: { locale?:
           </div>
         )}
 
-        {turns.map((turn) => (
+        {turns.map((turn, index) => {
+          const latest = index === turns.length - 1
+          const accepted = !turn.response?.requires_edit_confirmation || resolvedEditRevisions[turn.id] === 'applied'
+          const request = turn.response?.structured_request
+          const visit = turn.response?.extracted_slots?.fixed_visit
+          return (
           <div key={turn.id} className="space-y-3">
             <div className="ml-auto max-w-[85%] rounded-2xl bg-emerald-700 px-3.5 py-2.5 text-sm text-white">
               {turn.userText}
@@ -347,17 +362,33 @@ export function M3ConciergeDrawer({ locale = 'vi', onOpenItinerary }: { locale?:
                   </div>
                 )}
 
+                {request && turn.response.plan_previews.length > 0 && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-y border-[var(--border)] py-3 text-sm">
+                    <div>
+                      <strong>{request.group_size} {en ? 'travelers' : 'người'} · {request.budget_vnd.toLocaleString(en ? 'en-US' : 'vi-VN')} ₫</strong>
+                      <div>{en ? 'Return by' : 'Về trước'} {new Date(request.end_at).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit' })}
+                        {visit && <> · {visit.name} {visit.start_time} ({en ? 'not booked' : 'chưa đặt chỗ'})</>}
+                      </div>
+                    </div>
+                    {latest && accepted && onOpenPlanner && (
+                      <button type="button" className="rounded-lg bg-emerald-700 px-3 py-2 text-white" disabled={busy}
+                        onClick={() => onOpenPlanner(request, visit)}>
+                        {en ? 'Open in Planner' : 'Mở trong Planner'}
+                      </button>
+                    )}
+                  </div>
+                )}
+
                 {/* Safe Edit Preview Diff Confirmation (M3-21) */}
-                {turn.response.requires_edit_confirmation && turn.response.edit_diff_preview && (
+                {(latest || resolvedEditRevisions[turn.id]) && turn.response.requires_edit_confirmation && turn.response.edit_diff_preview && (
                   <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
-                    <strong>{en ? 'Pending Itinerary Edit Preview' : 'Xem trước chỉnh sửa lịch trình (chưa áp dụng)'}</strong>
+                    <strong>{en ? 'Itinerary edit' : 'Thay đổi lịch trình'}</strong>
                     <p className="mt-1">
-                      {en ? 'Cost delta' : 'Chênh lệch chi phí'}: {turn.response.edit_diff_preview.cost_delta_vnd.toLocaleString('vi-VN')} ₫ ·{' '}
-                      {turn.response.edit_diff_preview.reasons.join(', ')}
+                      {en ? 'Cost delta' : 'Chênh lệch chi phí'}: {turn.response.edit_diff_preview.cost_delta_vnd.toLocaleString('vi-VN')} ₫
                     </p>
-                    {resolvedEditRevisions[turn.response.request_revision] ? (
+                    {resolvedEditRevisions[turn.id] ? (
                       <p className="mt-2 font-semibold text-emerald-800">
-                        {resolvedEditRevisions[turn.response.request_revision] === 'applied'
+                        {resolvedEditRevisions[turn.id] === 'applied'
                           ? (en ? 'Edit applied.' : 'Đã áp dụng chỉnh sửa.')
                           : (en ? 'Pending edit cancelled.' : 'Đã hủy bản chỉnh sửa nháp.')}
                       </p>
@@ -366,7 +397,7 @@ export function M3ConciergeDrawer({ locale = 'vi', onOpenItinerary }: { locale?:
                         <button
                           type="button"
                           disabled={busy}
-                          onClick={() => void handleConfirmEdit(turn.response!.request_revision, true)}
+                          onClick={() => void handleConfirmEdit(turn, true)}
                           className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-3 py-1.5 font-semibold text-white"
                         >
                           <Check className="h-3.5 w-3.5" /> {en ? 'Apply edit' : 'Xác nhận áp dụng'}
@@ -374,7 +405,7 @@ export function M3ConciergeDrawer({ locale = 'vi', onOpenItinerary }: { locale?:
                         <button
                           type="button"
                           disabled={busy}
-                          onClick={() => void handleConfirmEdit(turn.response!.request_revision, false)}
+                          onClick={() => void handleConfirmEdit(turn, false)}
                           className="inline-flex items-center gap-1 rounded-lg border border-amber-400 px-3 py-1.5 font-semibold"
                         >
                           <X className="h-3.5 w-3.5" /> {en ? 'Cancel' : 'Hủy'}
@@ -390,7 +421,7 @@ export function M3ConciergeDrawer({ locale = 'vi', onOpenItinerary }: { locale?:
                     plans={turn.response.plan_previews}
                     fewerThanFiveReason={turn.response.fewer_than_five_reason}
                     selectedPlanId={selectedPlanId}
-                    busy={busy}
+                    busy={busy || !latest || !accepted}
                     locale={locale}
                     onSelectPlan={(p) => {
                       setSelectedPlanId(p.plan_id)
@@ -403,7 +434,8 @@ export function M3ConciergeDrawer({ locale = 'vi', onOpenItinerary }: { locale?:
               </div>
             )}
           </div>
-        ))}
+          )
+        })}
 
         {statusNotice && (
           <div

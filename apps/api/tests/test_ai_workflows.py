@@ -203,6 +203,31 @@ def test_chat_uses_explicit_offline_fallback_when_llm_is_not_configured(client):
     assert "ngoại tuyến" in body["reply"]
 
 
+def test_concierge_relative_edits_use_latest_state_and_preserve_class(client):
+    client.app.dependency_overrides[get_llm_provider] = lambda: NotConfiguredLLMProvider()
+    prior, history = None, []
+    for message, expected in [
+        ("Nhóm mình 2 người đi bộ từ 9 giờ, lớp gốm lúc 10 giờ, về trước 16 giờ, ngân sách 3 triệu", 2),
+        ("Thêm 1 người, giữ lớp gốm lúc 10 giờ", 3),
+        ("Giữ lớp gốm lúc 10 giờ", 3),
+        ("Add one more person", 4),
+        ("Bớt 1 người", 3),
+        ("Ưu tiên văn hóa", 3),
+    ]:
+        response = client.post("/api/chat/message", json={
+            "message": message, "prior_user_messages": history,
+            "trip_context": {"has_planning_context": bool(prior), "planner_constraints": prior},
+        })
+        assert response.status_code == 200
+        result = response.json()
+        assert result["intent"] == "planning"
+        prior = result["structured_constraints"]
+        history.append(message)
+        assert (prior["group_size"], prior["budget_vnd"]) == (expected, 3_000_000)
+        assert (prior["start_time"], prior["return_deadline"]) == ("09:00", "16:00")
+        assert prior["fixed_visit"]["start_time"] == "10:00"
+
+
 def test_chat_falls_back_on_external_provider_errors(client):
     class BrokenProvider:
         model_name = "broken"

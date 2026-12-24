@@ -6,6 +6,7 @@ from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from app.schemas.ai import StructuredConstraints
+from app.services.chat_edits import parse_edit
 
 
 _INTENT_KEYS = ("thủ_công", "ẩm_thực", "văn_hóa", "thư_giãn")
@@ -221,14 +222,22 @@ def build_offline_constraints(
 ) -> tuple[StructuredConstraints, str]:
     """Extract only values matching explicit simple patterns; never invent prices or availability."""
     prior_constraints = prior_constraints or previous
-    folded = _fold(message)
+    turn = latest_message or message
+    edit = parse_edit(turn)
+    # The previous structured state already includes past relative changes.
+    folded = _fold(turn if prior_constraints else message)
     trip_date = _parse_trip_date(folded, trip_date_context or (prior_constraints.trip_date if prior_constraints else None), latest_message)
     group_size = _parse_group_size(folded)
+    if edit.delta:
+        previous_size = prior_constraints.group_size if prior_constraints else None
+        adjusted = previous_size + edit.delta if previous_size else None
+        group_size = adjusted if adjusted and 1 <= adjusted <= 50 else None
     if group_size is None and latest_message and prior_constraints and "group_size" in prior_constraints.missing_fields:
         short_count = re.fullmatch(r"\d{1,2}", _fold(latest_message).strip())
         if short_count and 1 <= int(short_count.group()) <= 50:
             group_size = int(short_count.group())
-    group_size = group_size or (prior_constraints.group_size if prior_constraints else None)
+    if not edit.delta:
+        group_size = group_size or (prior_constraints.group_size if prior_constraints else None)
     start_time = _parse_time((rf"(?:bat dau|khoi hanh|xuat phat|di luc|tu|from|start at)\s*(?:luc\s*)?{_TIME}",), folded)
     return_deadline = _parse_time((rf"(?:ve truoc|phai ve|gio ve|tro ve|den luc|den|to|return by)\s*(?:luc\s*)?{_TIME}",), folded)
     if latest_message:
@@ -293,6 +302,7 @@ def build_offline_constraints(
         travel_mode_confirmed=travel_mode_confirmed,
         intent_weights=intent_weights,
         locked_pois=locked_pois,
+        fixed_visit=edit.visit or (prior_constraints.fixed_visit if prior_constraints else None),
         is_complete=not missing_fields,
         missing_fields=missing_fields,
         clarification_question_vi=clarification,

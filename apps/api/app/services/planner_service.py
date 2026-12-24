@@ -228,6 +228,17 @@ class PlannerService:
                 )
         experiences = [item for item in experiences if item.id not in request.excluded_experience_ids]
         by_id = {experience.id: experience for experience in experiences}
+        # A fixed appointment cannot be relaxed by the alternative-plan search.
+        # Unlike preferred_slot_ids (a complete preview), other stops stay flexible.
+        required_experience = None
+        if request.required_slot_id:
+            required_experience = next((exp.id for exp in experiences if any(
+                slot.id == request.required_slot_id for slot in exp.slots
+            )), None)
+            if required_experience is None or required_experience not in request.locked_experience_ids:
+                raise NoFeasiblePlan("The required slot is not available for this experience.",
+                                     code="PINNED_STOP_NOT_AVAILABLE",
+                                     diagnostics={"reason_codes": ["PINNED_STOP_NOT_AVAILABLE"]})
         if any(experience_id not in by_id for experience_id in request.locked_experience_ids):
             raise NoFeasiblePlan(
                 f"A locked experience is not available in the current {PILOT_DISTRICT} pilot catalog.",
@@ -329,6 +340,8 @@ class PlannerService:
                             rejection_counts["unavailable_slots"] += 1
                         else:
                             rejection_counts["insufficient_capacity"] += 1
+                        continue
+                    if experience.id == required_experience and slot.id != request.required_slot_id:
                         continue
                     if request.preferred_slot_ids and slot.id not in request.preferred_slot_ids:
                         continue
@@ -616,7 +629,7 @@ class PlannerService:
             destination_latitude=request.destination_latitude, destination_longitude=request.destination_longitude,
             constraints={"transport_mode": request.transport_mode, "routing_mode": request.routing_mode, "intent_weights": request.intent_weights,
                          "planning_style": request.planning_style, "excluded_experience_ids": request.excluded_experience_ids,
-                         "preferred_slot_ids": request.preferred_slot_ids,
+                         "preferred_slot_ids": request.preferred_slot_ids, "required_slot_id": request.required_slot_id,
                          "locked_experience_ids": request.locked_experience_ids, "locked_poi_ids": request.locked_poi_ids,
                          "origin_latitude": request.origin_latitude, "origin_longitude": request.origin_longitude,
                          "destination_latitude": request.destination_latitude, "destination_longitude": request.destination_longitude,

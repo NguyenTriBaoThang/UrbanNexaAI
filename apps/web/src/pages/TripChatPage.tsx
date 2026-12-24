@@ -24,13 +24,14 @@ import { buildTripPrintModel, type TripPrintModel } from '../components/trip/tri
 import { useJourney } from '../journey'
 import { useTranslation } from '../i18n'
 import { M3ConciergeDrawer } from '../components/m3/M3ConciergeDrawer'
+import { conciergeDraft } from '../components/trip/plannerTransfer'
 
 // Saved planner itineraries and numbered Chat trips use separate APIs and identifiers.
 const SavedItineraryChat = lazy(() => import('./ChatPage').then(({ ChatPage }) => ({ default: ChatPage })))
 
 function TripWorkspace() {
   const { user, setUser } = useAuth()
-  const { t, formatCurrency } = useTranslation()
+  const { t, formatCurrency, locale } = useTranslation()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const [initialPrompt, setInitialPrompt] = useState(() => searchParams.get('prompt') ?? searchParams.get('q') ?? '')
@@ -348,14 +349,21 @@ function TripWorkspace() {
 
   const current = trips.find((t) => t.id === tripId)
   async function openPlanner() {
-    if (itinerary) syncChatItinerary(itinerary, places)
-    if (tripId != null) {
-      const view = await call(() => getTrip(tripId, version ?? undefined))
-      if (view) {
-        syncChatTrip(view.trip_id, view.trip, current?.destination_name)
-        syncChatItinerary(view.itinerary, view.places, view.hub)
-      }
+    if (busy || tripId == null) return
+    if (confirm || proposal || groupReview || viewingOld(version, latest)) {
+      add({ role: 'error', text: locale === 'en'
+        ? 'Resolve pending edits and open the latest version before switching to Planner.'
+        : 'Hãy xử lý chỉnh sửa đang chờ và mở phiên bản mới nhất trước khi sang Planner.' })
+      return
     }
+    const view = await call(() => getTrip(tripId))
+    if (!view) return
+    if (view.version !== version || !view.itinerary) {
+      add({ role: 'error', text: locale === 'en' ? 'Reload the latest itinerary first.' : 'Hãy tải lại lịch trình mới nhất.' })
+      return
+    }
+    syncChatTrip(view.trip_id, view.trip, current?.destination_name)
+    syncChatItinerary(view.itinerary, view.places, view.hub)
     navigate('/planner')
   }
   const exportPdf = () => {
@@ -417,6 +425,7 @@ export default function TripChatPage() {
   const navigate = useNavigate()
   const { t, locale } = useTranslation()
   const [searchParams] = useSearchParams()
+  const { setTrip } = useJourney()
   const [chatMode, setChatMode] = useState<'concierge' | 'workspace'>(() =>
     searchParams.get('mode') === 'workspace' || searchParams.has('prompt') || searchParams.has('q') ? 'workspace' : 'concierge',
   )
@@ -446,7 +455,11 @@ export default function TripChatPage() {
       </div>
       {chatMode === 'concierge' ? (
         <div className="mx-auto w-full max-w-5xl p-4">
-          <M3ConciergeDrawer locale={locale} onOpenItinerary={(id) => navigate(`/itinerary/${id}`)} />
+          <M3ConciergeDrawer locale={locale} onOpenItinerary={(id) => navigate(`/itinerary/${id}`)}
+            onOpenPlanner={(request, visit) => {
+              setTrip(current => ({ ...current, ...conciergeDraft(request, visit) }))
+              navigate('/planner')
+            }} />
         </div>
       ) : (
         <TripWorkspace key={user.id} />

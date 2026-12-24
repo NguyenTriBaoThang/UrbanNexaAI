@@ -213,6 +213,7 @@ export interface M3BookingPreviewCard {
 }
 
 export interface M3ConciergeResponse {
+  extracted_slots?: { fixed_visit?: import('../types').ClassRequest | null }
   conversation_id: string
   request_revision: number
   assistant_mode: string

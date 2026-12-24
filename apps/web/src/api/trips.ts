@@ -212,6 +212,7 @@ export type TripSummary = {
   id: number; spec: ChatTripSpec; created_at: string; destination_name: string | null
 }
 export type ChatTripSpec = {
+  fixed_visit?: import('../types').ClassRequest | null
   destination: string; days: number; start_date: string | null; budget: number; travelers: number
   required_tags: string[]; preferred_tags: string[]; avoided_tags: string[]
   pace: 'thong-tha' | 'vua' | 'day'; travel_mode: string | null; origin_city: string | null

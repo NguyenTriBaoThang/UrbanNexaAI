@@ -19,10 +19,12 @@ from app.services.trip import forecast, llm, store
 from app.services.trip.agent import (TripParseError, UnsupportedDestination, apply_answers, merge_trip, missing_questions,
                                      parse_trip, plan)
 from app.services.trip.catalog_plan import catalogue_option, short_trip
-from app.services.trip.domain import Trip, TripAnswers
+from app.services.chat_edits import class_terms, fold, parse_edit
+from app.services.trip.domain import FixedStop, Itinerary, Trip, TripAnswers
+from app.services.trip.replan import to_draft
 from app.services.trip.followup import InvalidEdit, changed_trip, followup, review_group_feedback
 from app.services.trip.places import list_destinations, search_places
-from app.services.trip.rules import BudgetExceeded, InvalidDraft, budget_problem
+from app.services.trip.rules import BudgetExceeded, InvalidDraft, budget_problem, build_itinerary
 
 logger = logging.getLogger(__name__)
 VN_TZ = ZoneInfo("Asia/Ho_Chi_Minh")
@@ -43,7 +45,7 @@ def guarded(db: Session, events):
     """Chạy generator chuỗi SSE của một việc; lỗi → event error tiếng Việt."""
     try:
         yield from events
-    except BudgetExceeded as exc:
+    except InvalidDraft as exc:
         db.rollback()
         yield sse({"type": "error", "message": str(exc)})
     except openai.APITimeoutError:
@@ -81,6 +83,20 @@ def _trip_event(trip_id: int, trip: Trip, dest: dict) -> str:
                 "center": [dest["lon"], dest["lat"]]})
 
 
+def _match_class(visit, itinerary: Itinerary, names: dict[int, str]) -> FixedStop:
+    """Bind a requested class only to a unique timed stop, never to a guessed catalog ID."""
+    terms = class_terms(visit.name)
+    matches = [
+        FixedStop(day=i, place_id=stop.place_id, name=visit.name, start_time=visit.start_time)
+        for i, day in enumerate(itinerary.days, 1) for stop in day.stops
+        if stop.start_time == visit.start_time and terms and terms <= class_terms(names.get(stop.place_id, ""))
+    ]
+    if len(matches) != 1:
+        raise InvalidDraft(f"Chưa xác định được duy nhất {visit.name} lúc {visit.start_time} trong lịch. "
+                           "Hãy kiểm tra tên lớp, ngày và giờ trước khi chỉnh sửa.")
+    return matches[0]
+
+
 def _plan_and_save(db, client, model, trip_id: int, trip: Trip, dest: dict, user_messages: list[str], previous=None,
                    option=None, replan_row: TripRow | None = None):
     weather_forecasts = forecast.get_daily_forecasts(dest["lat"], dest["lon"], trip.start_date, trip.days,
@@ -90,6 +106,11 @@ def _plan_and_save(db, client, model, trip_id: int, trip: Trip, dest: dict, user
     for ev in plan(db, client, model, trip, lambda texts: llm.embed(db, texts), rain, store.hub_for(dest, trip),
                    user_messages, previous, weather_forecasts, option=option):
         if ev["type"] == "itinerary":
+            if not previous and user_messages and (visit := parse_edit(user_messages[0]).visit):
+                names = {int(i): p["name"] for i, p in ev["places"].items()}
+                trip.fixed_visit = _match_class(visit, Itinerary.model_validate(ev["itinerary"]), names)
+                db.get(TripRow, trip_id).spec = trip.model_dump(mode="json")
+                db.flush()
             # Commit changed constraints together with a valid new version. A failed
             # replan must leave both the previous budget and itinerary untouched.
             if replan_row is not None:
@@ -99,7 +120,7 @@ def _plan_and_save(db, client, model, trip_id: int, trip: Trip, dest: dict, user
                 db.flush()
             version = store.save_itinerary(db, trip_id, ev["itinerary"], ev["places"])
             store.log_message(db, trip_id, "ai", ev["itinerary"]["summary"], version)
-            if replan_row is not None:
+            if replan_row is not None or trip.fixed_visit:
                 yield _trip_event(trip_id, trip, dest)
             ev = {**ev, "trip_id": trip_id, "version": version}
         yield sse(ev)
@@ -123,6 +144,28 @@ def _replan(db, client, model, trip_id: int, trip: Trip, user_messages: list[str
     loaded = store.load_itinerary(db, trip_id)
     previous = (loaded[1], store.itinerary_places(db, loaded[1], loaded[2])) if loaded else None
     option = None
+    edit = parse_edit(message)
+    if previous and edit.simple and set(changes) <= {"travelers"}:
+        pending = row.pending_replan or {}
+        if (pending.get("message") != message or pending.get("changes") != changes
+                or pending.get("version") != loaded[0]):
+            yield sse({"type": "error", "message": "Yêu cầu đã thay đổi. Hãy kiểm tra lịch mới nhất."})
+            return
+        # Reprice the existing stops, rather than asking a model to recreate the schedule.
+        itinerary, places = previous
+        if edit.visit:
+            trip.fixed_visit = _match_class(edit.visit, itinerary, {i: p.name for i, p in places.items()})
+        recalculated = build_itinerary(trip, to_draft(itinerary), places,
+                                       [day.rain_chance for day in itinerary.days], store.hub_for(dest, trip),
+                                       weather_forecasts=[day.weather_forecast for day in itinerary.days])
+        if problem := budget_problem(recalculated.total_cost, trip.budget):
+            raise BudgetExceeded(problem)
+        if any(c.kind == "after_departure" for c in recalculated.conflicts):
+            raise InvalidDraft("Lịch mới vượt hạn về. Lịch cũ vẫn được giữ.")
+        recalculated.summary = f"Lịch cho {trip.travelers} người. Tổng chi phí dự kiến {recalculated.total_cost:,} ₫."
+        if trip.fixed_visit:
+            recalculated.summary += f" Giữ {trip.fixed_visit.name} lúc {trip.fixed_visit.start_time}, chưa đặt chỗ."
+        option, client = (recalculated, places), None
     if (previous and budget_problem(previous[0].total_cost, trip.budget)
             and not changes and not row.pinned_place_ids
             and len(user_messages) == 1 and short_trip(user_messages[0])):
@@ -228,6 +271,37 @@ def _message(db: Session, user: User, message: str, trip_id: int | None, provide
     if trip_id is not None and not prev:
         yield sse({"type": "error", "message": "Không tìm thấy chuyến đi"})
         return
+    if prev:
+        edit = parse_edit(message)
+        pending = prev.pending_replan or {}
+        if pending.get("version") and fold(message).strip(" .!") in {"ok", "oke", "dong y", "xac nhan", "yes"}:
+            store.log_message(db, prev.id, "user", message)
+            yield from _replan_job(db, user, prev.id, pending["changes"], pending["message"])
+            return
+        if edit.simple and (latest := store.latest_itinerary(db, prev.id)):
+            store.log_message(db, prev.id, "user", message)
+            prev.pending_replan = None
+            db.commit()
+            current = Trip.model_validate(prev.spec)
+            count = current.travelers + edit.delta
+            if not 1 <= count <= 10:
+                raise InvalidDraft("Số khách sau khi thay đổi phải từ 1 đến 10 người.")
+            visit = current.fixed_visit
+            if edit.visit:
+                places = store.itinerary_places(db, latest[1])
+                visit = _match_class(edit.visit, latest[1], {i: p.name for i, p in places.items()})
+            changes = {"travelers": count} if edit.delta else {}
+            text = f"Tính lại lịch cho {count} người với ngân sách nhóm {current.budget:,} ₫"
+            if deadline := current.last_day_end or current.departure_time:
+                text += f", hạn về {deadline}"
+            if visit:
+                text += f", giữ {visit.name} lúc {visit.start_time} ngày {visit.day}"
+            text += "?"
+            prev.pending_replan = dict(changes=changes, message=message, text=text, version=latest[0])
+            store.log_message(db, prev.id, "ai", text)
+            yield sse({"type": "confirm_replan", "trip_id": prev.id, "changes": changes,
+                       "message": message, "text": text})
+            return
     if parsed := short_trip(message):
         if not prev:
             yield from _run(db, user, message, parsed=parsed)
