@@ -80,21 +80,21 @@ export default function LocationConditions({ latitude, longitude }: { latitude: 
       <section className={section}>
         <div className="flex items-center justify-between gap-2">
           <strong className="text-xs">{t('weather.title')}</strong>
-          <span className="text-[10px] text-[var(--text-muted)]">{observed}</span>
+          <span className="text-xs text-[var(--text-muted)]">{observed}</span>
         </div>
-        <p className="mt-1 text-sm font-semibold">{weatherLabel} · {value(conditions.temperature_c, '°C')}</p>
+        <p className="mt-1 text-sm font-semibold">{weatherLabel}, {value(conditions.temperature_c, '°C')}</p>
         <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">
-          {locale === 'en' ? 'Feels like' : 'Cảm giác'} {value(conditions.apparent_temperature_c, '°C')} · {locale === 'en' ? 'Rain' : 'Mưa'} {value(conditions.rain_mm_per_hour, ' mm/h')} · {locale === 'en' ? 'Humidity' : 'Ẩm'} {value(conditions.relative_humidity_pct, '%')} · {locale === 'en' ? 'Wind' : 'Gió'} {value(conditions.wind_speed_kmh, ' km/h')} · {locale === 'en' ? 'Cloud' : 'Mây'} {value(conditions.cloud_cover_pct, '%')}
+          {locale === 'en' ? 'Feels like' : 'Cảm giác'} {value(conditions.apparent_temperature_c, '°C')}, {locale === 'en' ? 'rain' : 'mưa'} {value(conditions.rain_mm_per_hour, ' mm/h')}, {locale === 'en' ? 'humidity' : 'ẩm'} {value(conditions.relative_humidity_pct, '%')}, {locale === 'en' ? 'wind' : 'gió'} {value(conditions.wind_speed_kmh, ' km/h')}, {locale === 'en' ? 'cloud' : 'mây'} {value(conditions.cloud_cover_pct, '%')}
         </p>
       </section>
 
       <section className={section}>
         <div className="flex items-center justify-between gap-2">
           <strong className="text-xs">{t('aqi.title')}</strong>
-          <span className="text-[10px] text-[var(--text-muted)]">{t('aqi.europeanAqi')}</span>
+          <span className="text-xs text-[var(--text-muted)]">{t('aqi.europeanAqi')}</span>
         </div>
         <p className="mt-1 text-sm font-semibold">
-          {value(aqi.european_aqi)} · {getAqiLabel(aqi.european_aqi_label)}
+          {value(aqi.european_aqi)}, {getAqiLabel(aqi.european_aqi_label)}
         </p>
         <div className="mt-1 grid grid-cols-2 gap-x-2 text-xs text-[var(--text-muted)]">
           <span>PM2.5: {value(aqi.pm25_ug_m3, ' µg/m³')}</span><span>PM10: {value(aqi.pm10_ug_m3, ' µg/m³')}</span>

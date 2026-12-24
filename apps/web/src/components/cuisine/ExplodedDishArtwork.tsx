@@ -36,7 +36,7 @@ export function ExplodedDishArtwork({
 
   return (
     <div
-      className={`relative h-full w-full overflow-hidden rounded-xl select-none ${
+      className={`relative h-full w-full overflow-hidden select-none ${
         expanded ? '' : 'group cursor-pointer'
       }`}
       onClick={!expanded ? onToggleExpand : undefined}
@@ -94,7 +94,7 @@ export function ExplodedDishArtwork({
           <img
             key={layer.id}
             src={`/images/cuisine/layers/${dishId}/${layer.id}.png?v=2`}
-            alt={`${dishName || dishId} — ${layer.label}`}
+            alt={`${dishName || dishId} : ${layer.label}`}
             loading="lazy"
             draggable={false}
             onClick={(e) => {
@@ -124,15 +124,8 @@ export function ExplodedDishArtwork({
             alt={dishName || dishId}
             loading="lazy"
             draggable={false}
-            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+            className="dish-photo"
           />
-          {/* Subtle click invitation badge */}
-          <div className="pointer-events-none absolute inset-x-0 bottom-5 flex justify-center">
-            <span className="inline-flex items-center gap-2 rounded-full border border-white/30 bg-[#102722]/85 px-4 py-2 text-xs font-bold text-[#fffefa] shadow-xl backdrop-blur-md transition-transform duration-300 group-hover:scale-105">
-              <span className="h-2 w-2 animate-pulse rounded-full bg-[#efc687]" />
-              Bấm vào món ăn để tách lớp & khám phá {layers.length} thành phần
-            </span>
-          </div>
         </div>
       )}
     </div>

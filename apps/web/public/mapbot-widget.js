@@ -3,35 +3,36 @@
   window.__mapBotWidgetLoaded = true;
 
   const style = document.createElement('style');
+  // Colours and type come from the shared street-sign tokens (packages/shared/src/design.css).
   style.textContent = `
-    .mapbot-launcher{position:fixed;right:24px;bottom:24px;z-index:10000;display:flex;align-items:center;gap:10px;border:0;border-radius:999px;padding:13px 18px;background:#167d68;color:#fff;box-shadow:0 8px 28px #10251f40;font:600 15px/1.2 system-ui,sans-serif;cursor:pointer}
-    .mapbot-launcher:hover{background:#116653;transform:translateY(-1px)}
-    .mapbot-launcher:focus-visible,.mapbot-close:focus-visible,.mapbot-send:focus-visible,.mapbot-prompt:focus-visible,.mapbot-input:focus-visible{outline:3px solid #f2b544;outline-offset:3px}
-    .mapbot-launcher-icon{font-size:20px;line-height:1}
-    .mapbot-panel{position:fixed;right:24px;bottom:86px;z-index:10000;display:flex;flex-direction:column;width:min(370px,calc(100vw - 32px));height:min(520px,calc(100dvh - 120px));overflow:hidden;border:1px solid #dce8e3;border-radius:18px;background:#fff;box-shadow:0 18px 55px #10251f35;color:#18332c;font:14px/1.45 system-ui,sans-serif}
+    .mapbot-launcher{position:fixed;right:16px;bottom:16px;z-index:1000;display:flex;align-items:center;gap:8px;min-height:44px;border:0;border-radius:var(--nx-control);padding:0 16px;background:var(--nx-plate);color:var(--nx-plate-ink);box-shadow:inset 0 0 0 2px var(--nx-plate),inset 0 0 0 3.5px var(--nx-plate-ink);font:700 15px/1.2 var(--nx-sans);cursor:pointer}
+    .mapbot-launcher:hover{background:var(--nx-plate-deep);box-shadow:inset 0 0 0 2px var(--nx-plate-deep),inset 0 0 0 3.5px var(--nx-plate-ink)}
+    .mapbot-panel{position:fixed;right:16px;bottom:72px;z-index:10000;display:flex;flex-direction:column;width:min(370px,calc(100vw - 32px));height:min(520px,calc(100dvh - 120px));overflow:hidden;border:1px solid var(--nx-line);border-radius:var(--nx-radius);background:var(--nx-sheet);box-shadow:var(--nx-shadow);color:var(--nx-ink);font:15px/1.5 var(--nx-sans)}
     .mapbot-panel[hidden]{display:none}
-    .mapbot-header{display:flex;align-items:center;gap:11px;padding:15px 16px;background:#167d68;color:#fff}
-    .mapbot-avatar{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:#ffffff24;font-size:21px}
-    .mapbot-title{flex:1;font-size:16px;font-weight:700}.mapbot-status{display:block;margin-top:2px;font-size:12px;font-weight:400;opacity:.85}
-    .mapbot-close{width:34px;height:34px;border:0;border-radius:50%;background:transparent;color:#fff;font-size:23px;cursor:pointer}
-    .mapbot-messages{flex:1;overflow:auto;padding:16px;background:#f5f8f6;scroll-behavior:smooth}
-    .mapbot-message{max-width:88%;margin:0 0 12px;padding:10px 12px;border-radius:14px;white-space:pre-wrap;overflow-wrap:anywhere}
-    .mapbot-message.bot{border:1px solid #e3ebe7;border-top-left-radius:4px;background:#fff}
-    .mapbot-message.user{margin-left:auto;border-top-right-radius:4px;background:#167d68;color:#fff}
-    .mapbot-recommendations{max-width:96%!important;padding:11px!important}
-    .mapbot-recommendation{display:flex;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid #e7eeea}
-    .mapbot-recommendation:last-child{border-bottom:0}
+    .mapbot-header{display:flex;align-items:center;gap:12px;padding:12px 8px 12px 16px;background:var(--nx-plate);color:var(--nx-plate-ink)}
+    .mapbot-title{flex:1;font-size:17px;font-weight:700}.mapbot-status{display:block;font-size:13px;font-weight:400}
+    .mapbot-close{width:44px;height:44px;border:0;border-radius:var(--nx-control);background:transparent;color:inherit;font-size:24px;cursor:pointer}
+    .mapbot-close:focus-visible{outline-color:var(--nx-mark)}
+    .mapbot-messages{flex:1;overflow:auto;padding:16px;background:var(--nx-paper)}
+    .mapbot-message{max-width:88%;margin:0 0 12px;padding:10px 12px;border-radius:var(--nx-radius);white-space:pre-wrap;overflow-wrap:anywhere}
+    .mapbot-message.bot{background:var(--nx-sheet);border:1px solid var(--nx-line)}
+    .mapbot-message.user{width:fit-content;margin-left:auto;background:var(--nx-plate);color:var(--nx-plate-ink)}
+    .mapbot-message.mapbot-recommendations{max-width:96%;padding:4px 12px}
+    .mapbot-recommendation{display:flex;align-items:center;gap:12px;padding:10px 0}
+    .mapbot-recommendation+.mapbot-recommendation{border-top:1px solid var(--nx-line)}
     .mapbot-recommendation-copy{min-width:0;flex:1}
-    .mapbot-recommendation a{color:#126c57;font-weight:700;text-decoration:underline;text-underline-offset:2px;overflow-wrap:anywhere}
-    .mapbot-recommendation small{display:block;margin-top:3px;color:#64756e;font-size:11px;line-height:1.4}
-    .mapbot-recommendation-image{width:76px;height:64px;flex:none;border-radius:9px;background:#e8efeb;object-fit:cover}
-    .mapbot-prompts{display:flex;flex-wrap:wrap;gap:7px;margin:4px 0 12px}
-    .mapbot-prompt{border:1px solid #b7d8cb;border-radius:999px;padding:7px 10px;background:#fff;color:#145c4b;font:inherit;font-size:12px;cursor:pointer}
-    .mapbot-form{display:flex;gap:8px;padding:12px;border-top:1px solid #e3ebe7;background:#fff}
-    .mapbot-input{min-width:0;flex:1;border:1px solid #d3dfd9;border-radius:12px;padding:11px 12px;color:#18332c;font:inherit}
-    .mapbot-send{border:0;border-radius:12px;padding:0 15px;background:#167d68;color:#fff;font:600 14px system-ui,sans-serif;cursor:pointer}
-    .mapbot-send:disabled{opacity:.5;cursor:default}
-    @media(max-width:480px){.mapbot-launcher{right:16px;bottom:16px}.mapbot-panel{right:8px;bottom:76px;width:calc(100vw - 16px);height:min(560px,calc(100dvh - 96px))}}
+    .mapbot-recommendation a{color:var(--nx-accent);font-weight:700;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
+    .mapbot-recommendation small{display:block;margin-top:3px;color:var(--nx-muted);font-size:13px;line-height:1.4}
+    .mapbot-recommendation-image{width:76px;height:64px;flex:none;border-radius:var(--nx-control);background:var(--nx-line);object-fit:cover}
+    .mapbot-prompts{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 12px}
+    .mapbot-prompt{min-height:36px;border:1px solid var(--nx-line);border-radius:var(--nx-control);padding:6px 12px;background:var(--nx-sheet);color:var(--nx-accent);font:600 14px/1.3 var(--nx-sans);cursor:pointer}
+    .mapbot-prompt:hover{border-color:var(--nx-accent)}
+    .mapbot-form{display:flex;gap:8px;padding:12px;border-top:1px solid var(--nx-line);background:var(--nx-sheet)}
+    .mapbot-input{min-width:0;flex:1;min-height:44px;border:1px solid var(--nx-line);border-radius:var(--nx-control);padding:0 12px;background:var(--nx-paper);color:var(--nx-ink);font:16px var(--nx-sans)}
+    .mapbot-input::placeholder{color:var(--nx-muted);opacity:1}
+    .mapbot-send{border:0;border-radius:var(--nx-control);padding:0 16px;background:var(--nx-plate);color:var(--nx-plate-ink);font:650 15px var(--nx-sans);cursor:pointer}
+    .mapbot-send:disabled{opacity:.55;cursor:default}
+    @media(max-width:480px){.mapbot-panel{right:8px;width:calc(100vw - 16px);height:min(560px,calc(100dvh - 96px))}}
   `;
   document.head.append(style);
 
@@ -40,7 +41,7 @@
   launcher.type = 'button';
   launcher.setAttribute('aria-label', 'Mở chat với MapBot');
   launcher.setAttribute('aria-expanded', 'false');
-  launcher.innerHTML = '<span class="mapbot-launcher-icon" aria-hidden="true">✦</span><span>MapBot</span>';
+  launcher.textContent = 'MapBot';
 
   const panel = document.createElement('section');
   panel.className = 'mapbot-panel';
@@ -50,7 +51,6 @@
   panel.hidden = true;
   panel.innerHTML = `
     <header class="mapbot-header">
-      <span class="mapbot-avatar" aria-hidden="true">🗺️</span>
       <div class="mapbot-title">MapBot<span class="mapbot-status">Trợ lý khám phá địa phương</span></div>
       <button class="mapbot-close" type="button" aria-label="Đóng chat">×</button>
     </header>

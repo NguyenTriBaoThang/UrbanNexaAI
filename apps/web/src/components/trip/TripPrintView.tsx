@@ -5,9 +5,9 @@ export default function TripPrintView({ model }: { model: TripPrintModel }) {
   return (
     <article className="trip-print" aria-label="Bản in lịch trình">
       <header className="print-trip-header">
-        <p>UrbanNexaAI · Lịch trình</p>
+        <p>Lịch trình từ UrbanNexaAI</p>
         <h1>{model.destination}</h1>
-        <p>Phiên bản v{model.version}</p>
+        <p>Bản {model.version}</p>
         <p>Xuất lúc {new Date(model.exportedAt).toLocaleString('vi-VN')}</p>
       </header>
 
@@ -26,14 +26,14 @@ export default function TripPrintView({ model }: { model: TripPrintModel }) {
       {model.days.map((day, dayIndex) => (
         <section className="print-trip-day" key={dayIndex}>
           <h2 className="print-trip-day-title">
-            Ngày {dayIndex + 1}{day.date && <> · <time dateTime={day.date}>{day.date}</time></>}
+            Ngày {dayIndex + 1}{day.date && <>, <time dateTime={day.date}>{day.date}</time></>}
           </h2>
           {day.stops.length > 0 ? (
             <ol className="print-trip-stops">
               {day.stops.map((stop, stopIndex) => (
                 <li className="print-trip-stop" key={`${stop.startTime}-${stopIndex}`}>
                   <div className="print-trip-stop-heading">
-                    <strong>{stop.startTime} · {stop.placeName}</strong>
+                    <strong>{stop.startTime} {stop.placeName}</strong>
                     <span>{vnd(stop.cost)}</span>
                   </div>
                   <p>{stop.reason}</p>
@@ -46,7 +46,7 @@ export default function TripPrintView({ model }: { model: TripPrintModel }) {
             <ul className="print-trip-legs" aria-label={`Các chặng di chuyển ngày ${dayIndex + 1}`}>
               {day.legs.map((leg, legIndex) => (
                 <li key={legIndex}>
-                  {leg.fromLabel} → {leg.toLabel} · {leg.mode} · {leg.distanceKm} km · {leg.durationMin} phút · {vnd(leg.cost)}
+                  {leg.fromLabel} đến {leg.toLabel}: {leg.mode}, {leg.distanceKm} km, {leg.durationMin} phút, {vnd(leg.cost)}
                 </li>
               ))}
             </ul>

@@ -3,20 +3,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowRight,
   Search,
-  Calendar,
-  Clock,
-  Users,
-  Wallet,
-  Sparkles,
-  MapPin,
   RotateCcw,
   SlidersHorizontal,
-  Zap,
-  Utensils,
-  Palette,
-  Landmark,
-  Trees,
-  Coffee,
 } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
@@ -33,7 +21,7 @@ import {
 import { useAuth } from '../auth'
 import { ExperienceCard } from '../components/experience/ExperienceCard'
 import { MapAdapter } from '../components/map/MapAdapter'
-import { SimulatedBadge, VerificationBadge } from '../components/common/StatusBadge'
+import { categoryHue, categoryIcon } from '../categories'
 import type { Experience } from '../types'
 import { useTranslation } from '../i18n'
 import { trackPageView } from '../analytics'
@@ -86,15 +74,6 @@ function uniqueSimulatedPlaces(items: Experience[]) {
   return unique
 }
 
-const exploreCategoryIcons = {
-  '': Sparkles,
-  food: Utensils,
-  handicraft: Palette,
-  culture: Landmark,
-  nature: Trees,
-  relaxation: Coffee,
-}
-
 export function ExplorePage() {
   const { t, locale } = useTranslation()
   const { user, loading: authLoading } = useAuth()
@@ -103,12 +82,12 @@ export function ExplorePage() {
   const poiId = searchParams.get('poi_id') || ''
 
   const categories = useMemo(() => [
-    { value: '', label: t('explore.allIntents'), icon: '✨' },
-    { value: 'food', label: t('explore.intentFood'), icon: '🍜' },
-    { value: 'handicraft', label: t('explore.intentCraft'), icon: '🎨' },
-    { value: 'culture', label: t('explore.intentCulture'), icon: '🏛️' },
-    { value: 'nature', label: t('explore.intentNature'), icon: '🌿' },
-    { value: 'relaxation', label: t('explore.intentRelax'), icon: '🍵' },
+    { value: '', label: t('explore.allIntents') },
+    { value: 'food', label: t('explore.intentFood') },
+    { value: 'handicraft', label: t('explore.intentCraft') },
+    { value: 'culture', label: t('explore.intentCulture') },
+    { value: 'nature', label: t('explore.intentNature') },
+    { value: 'relaxation', label: t('explore.intentRelax') },
   ], [t])
 
   const [items, setItems] = useState<Experience[]>([])
@@ -227,8 +206,8 @@ export function ExplorePage() {
             setScheduleFallbackNotice(
               relaxedSchedule
                 ? locale === 'en'
-                  ? 'No confirmed time slots for the selected window yet — showing available Saigon experiences.'
-                  : 'Khung giờ bạn chọn chưa mở ca đặt trước — đang hiển thị các trải nghiệm tiêu biểu để bạn tham khảo.'
+                  ? 'No confirmed time slots for the selected window yet. Showing available Saigon experiences.'
+                  : 'Khung giờ bạn chọn chưa mở ca đặt trước. Đang hiển thị các trải nghiệm tiêu biểu để bạn tham khảo.'
                 : ''
             )
           }
@@ -472,71 +451,35 @@ export function ExplorePage() {
 
   return (
     <div className="explore-page-3d page-wrap">
-      {/* Travel Editorial Header Banner */}
-      <header className="places-atlas-banner explore-hero-banner">
-        <div className="explore-hero-top">
-          <div style={{ maxWidth: 700 }}>
-            <div className="flex items-center gap-2.5 flex-wrap mb-2">
-              <span className="saigon-eyebrow" style={{ marginBottom: 0 }}>
-                {locale === 'en' ? 'Saigon Experience Finder' : 'Khám phá Trải nghiệm Sài Gòn'}
-              </span>
-              <span className="travel-pilot-pill">
-                <MapPin size={12} aria-hidden="true" />
-                <span>
-                  {trip.demo
-                    ? locale === 'en'
-                      ? 'Ho Chi Minh City · Reference'
-                      : 'TP. Hồ Chí Minh · Tham khảo'
-                    : locale === 'en'
-                      ? 'Central Saigon · Verified Hours'
-                      : 'Trung tâm Sài Gòn · Giờ mở cửa thực'}
-                </span>
-              </span>
-              {items.some((item) => item.data_mode !== 'real') && <SimulatedBadge />}
-              {items.some((item) => item.data_mode === 'real') && <VerificationBadge status="verified" />}
-            </div>
-
-            <h1 className="page-heading-3d">
-              {t('explore.headingMain')} <em>{t('explore.headingHighlight')}</em>
-            </h1>
-            <p className="page-subtext-3d" style={{ marginTop: 8, color: 'var(--sg-ink-secondary)' }}>
-              {trip.demo
-                ? locale === 'en'
-                  ? 'Browsing reference places across Ho Chi Minh City. Opening hours and fees are for preview only.'
-                  : 'Đang xem danh sách địa điểm mở rộng tại TP.HCM. Thông tin giá và giờ mở cửa mang tính tham khảo.'
-                : locale === 'en'
-                  ? 'Choose your free time window, group size, and budget to discover cultural landmarks, hidden cafés, and hands-on workshops.'
-                  : 'Chọn khung giờ rảnh, số người và ngân sách để tìm ngay điểm tham quan, góc cà phê, ẩm thực và hoạt động phù hợp nhất.'}
-            </p>
-          </div>
-
-          <div className="explore-hero-actions">
-            {poiId && (
-              <Link to="/explore" className="saigon-section-link">
-                <span>{locale === 'en' ? 'Show all places' : 'Xem tất cả địa điểm'}</span>
-              </Link>
-            )}
-            <Link to="/planner" className="place-action-btn-route" style={{ width: 'auto', padding: '11px 18px' }}>
-              <Sparkles size={15} aria-hidden="true" />
-              <span>
-                {locale === 'en'
-                  ? `Build itinerary (${trip.selected.length} selected)`
-                  : `Lập lịch trình (${trip.selected.length} đã chọn)`}
-              </span>
-              <ArrowRight size={15} aria-hidden="true" />
-            </Link>
-          </div>
+      <header className="page-head">
+        <h1>{t('explore.headingMain')} {t('explore.headingHighlight')}</h1>
+        <p>
+          {trip.demo
+            ? locale === 'en'
+              ? 'Showing reference places across Ho Chi Minh City. Opening hours and fees are not confirmed.'
+              : 'Đang xem địa điểm tham khảo tại TP.HCM. Giá và giờ mở cửa chưa được xác nhận.'
+            : locale === 'en'
+              ? 'Set your free hours, group size and budget. The list keeps only what fits.'
+              : 'Đặt giờ rảnh, số người và ngân sách. Danh sách chỉ giữ lại những gì phù hợp.'}
+        </p>
+        <div className="action-row">
+          <Link to="/planner" className="btn-plate">
+            {locale === 'en' ? `Build itinerary (${trip.selected.length})` : `Lập lịch trình (${trip.selected.length} đã chọn)`}
+          </Link>
+          {poiId && <Link to="/explore" className="btn-line">{locale === 'en' ? 'Show all places' : 'Xem tất cả địa điểm'}</Link>}
         </div>
       </header>
 
       {/* Category Pills Strip */}
       <div className="category-pills-strip">
         {categories.map((cat) => {
-          const CategoryIcon = exploreCategoryIcons[cat.value as keyof typeof exploreCategoryIcons] ?? Sparkles
+          const CategoryIcon = categoryIcon(cat.value)
           return (
             <button
               key={cat.value}
               type="button"
+              aria-pressed={intent === cat.value}
+              data-hue={cat.value ? categoryHue(cat.value) : undefined}
               className={`cat-pill-btn ${intent === cat.value ? 'cat-pill-active' : ''}`}
               onClick={() => setIntent(cat.value)}
             >
@@ -573,18 +516,15 @@ export function ExplorePage() {
           )}
           {semantic && (
             <span className="semantic-active-badge">
-              <Zap size={12} /> {t('explore.semanticActive')}
+              {t('explore.semanticActive')}
             </span>
           )}
         </div>
 
         <div className="filter-inputs-group">
           {/* Date Picker */}
-          <div className="toolbar-input-card">
-            <div className="input-card-label">
-              <Calendar size={13} className="text-emerald" />
-              <span>{t('explore.dateDepart')}</span>
-            </div>
+          <label className="toolbar-input-card">
+            <span className="input-card-label">{t('explore.dateDepart')}</span>
             <input
               type="date"
               aria-label={t('explore.dateDepart')}
@@ -592,37 +532,28 @@ export function ExplorePage() {
               min={localToday()}
               onChange={(e) => setDate(e.target.value)}
             />
-          </div>
+          </label>
 
           {/* Arrival Time Picker */}
-          <div className="toolbar-input-card">
-            <div className="input-card-label">
-              <Clock size={13} className="text-amber" />
-              <span>{t('explore.timeArrive')}</span>
-            </div>
+          <label className="toolbar-input-card">
+            <span className="input-card-label">{t('explore.timeArrive')}</span>
             <input type="time" aria-label={t('explore.timeArrive')} value={time} onChange={(e) => setTime(e.target.value)} />
-          </div>
+          </label>
 
           {/* Return Time Picker (integrated cleanly into filter bar) */}
-          <div className="toolbar-input-card">
-            <div className="input-card-label">
-              <Clock size={13} className="text-amber" />
-              <span>{locale === 'en' ? 'End time' : 'Giờ kết thúc'}</span>
-            </div>
+          <label className="toolbar-input-card">
+            <span className="input-card-label">{locale === 'en' ? 'End time' : 'Giờ kết thúc'}</span>
             <input
               type="time"
               aria-label={locale === 'en' ? 'End time' : 'Giờ kết thúc'}
               value={trip.endTime}
               onChange={(event) => setTrip((current) => ({ ...current, endTime: event.target.value }))}
             />
-          </div>
+          </label>
 
           {/* Group Size */}
-          <div className="toolbar-input-card">
-            <div className="input-card-label">
-              <Users size={13} className="text-cyan" />
-              <span>{t('explore.groupLabel')}</span>
-            </div>
+          <label className="toolbar-input-card">
+            <span className="input-card-label">{t('explore.groupLabel')}</span>
             <input
               type="number"
               aria-label={t('explore.groupLabel')}
@@ -631,14 +562,11 @@ export function ExplorePage() {
               value={groupSize}
               onChange={(e) => setGroupSize(Math.max(1, Number(e.target.value)))}
             />
-          </div>
+          </label>
 
           {/* Budget */}
-          <div className="toolbar-input-card budget-card">
-            <div className="input-card-label">
-              <Wallet size={13} className="text-emerald" />
-              <span>{t('explore.groupBudget')}</span>
-            </div>
+          <label className="toolbar-input-card budget-card">
+            <span className="input-card-label">{t('explore.groupBudget')}</span>
             <input
               type="number"
               aria-label={t('explore.groupBudget')}
@@ -647,7 +575,7 @@ export function ExplorePage() {
               value={budget}
               onChange={(e) => setBudget(Math.max(0, Number(e.target.value)))}
             />
-          </div>
+          </label>
 
           <div className="toolbar-actions-pair">
             {behaviorRankerAvailable && user?.role === 'traveler' && (
@@ -658,7 +586,6 @@ export function ExplorePage() {
                 onClick={() => setBehaviorRankerEnabled((enabled) => !enabled)}
                 title={t('explore.behaviorModelTitle')}
               >
-                <Sparkles size={15} />
                 <span>{behaviorRankerEnabled ? t('explore.behaviorModelOn') : t('explore.behaviorModelOff')}</span>
               </button>
             )}
@@ -694,7 +621,7 @@ export function ExplorePage() {
           </div>
         )}
         {scheduleFallbackNotice && (
-          <div role="status" style={{ marginTop: 10, padding: '8px 12px', borderRadius: 10, background: 'rgba(185, 81, 50, 0.1)', color: 'var(--sg-accent)', fontSize: 12.5, fontWeight: 600 }}>
+          <div role="status" className="inline-alert-3d">
             {scheduleFallbackNotice}
           </div>
         )}
@@ -761,7 +688,7 @@ export function ExplorePage() {
               {/* Distance Radius */}
               <div className="advanced-field-col">
                 <label className="adv-label">
-                  <span>{t('explore.radiusText', { radius: radiusKm })} · từ Nhà thờ Đức Bà</span>
+                  <span>{t('explore.radiusText', { radius: radiusKm })}</span>
                   <input
                     type="range"
                     min={1}
@@ -818,7 +745,6 @@ export function ExplorePage() {
 
       {error && (
         <div className="inline-alert-3d">
-          <Sparkles size={16} className="text-amber" />
           <span>{error}</span>
           <Link to="/planner" className="alert-link">
             {t('explore.openPlannerAuto')} <ArrowRight size={14} />
@@ -832,7 +758,6 @@ export function ExplorePage() {
         <section className="results-column-3d">
           <div className="results-header-3d">
             <div>
-              <span className="results-sub">{t('explore.eyebrow')}</span>
               <strong className="results-count">
                 {loading ? t('explore.scanning') : t('explore.resultsCount', { count: visible.length })}
               </strong>
@@ -861,7 +786,7 @@ export function ExplorePage() {
               ))
             ) : (
               <div className="empty-state-3d">
-                <div className="empty-icon-box">🧭</div>
+                <Search size={28} strokeWidth={1.6} aria-hidden="true" />
                 <h3>{t('explore.emptyTitle')}</h3>
                 <p>{demoAvailable && !trip.demo ? t('explore.demoEmptyDesc') : t('explore.emptyDesc')}</p>
                 {demoAvailable && !trip.demo && (
@@ -877,7 +802,7 @@ export function ExplorePage() {
                       destinationId: '',
                     }))}
                   >
-                    <Sparkles size={14} /> {t('explore.enableDemo')}
+                    {t('explore.enableDemo')}
                   </button>
                 )}
                 <button type="button" className="btn-secondary-3d btn-sm" onClick={resetFilters}>
@@ -892,11 +817,10 @@ export function ExplorePage() {
         <section className="map-column-3d">
           <div className="map-panel-header-3d">
             <div>
-              <span className="map-sub">{t('explore.mapSubtitle')}</span>
               <strong className="map-title">{t('explore.mapTitle')}</strong>
             </div>
             <span className="map-poi-counter">
-              <MapPin size={13} className="text-emerald" /> {t('explore.anchorPoints', { count: points.length })}
+              {t('explore.anchorPoints', { count: points.length })}
             </span>
           </div>
 
@@ -913,7 +837,6 @@ export function ExplorePage() {
           {selectedId && <ReviewsPanel experienceId={selectedId} />}
 
           <div className="map-footer-caption">
-            <span className="live-dot-glow" />
             <span>
               {trip.demo
                 ? (locale === 'en' ? 'Map points are simulated and are not confirmed for visits or booking.' : 'Điểm trên bản đồ dùng để mô phỏng, chưa xác nhận để tham quan hoặc đặt chỗ.')

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { AlertCircle, ShieldCheck } from 'lucide-react'
+import { AlertCircle } from 'lucide-react'
 import { apiErrorMessage, beginMfaSetup, disableMfa, enableMfa, getMfaStatus, regenerateRecoveryCodes } from '../../api/client'
 import { useAuth } from '../../auth'
 import { useTranslation } from '../../i18n'
@@ -64,65 +64,61 @@ export function MfaCard() {
   )
 
   return (
-    <section className="profile-card-3d" id="security">
-      <div className="profile-card-title-row">
-        <div className="profile-title-icon-box text-emerald"><ShieldCheck size={18} /></div>
-        <div>
-          <h2>{t('mfa.title')}</h2>
-          <p>{t('mfa.desc')}</p>
-        </div>
-      </div>
-      {status?.required && !status.enabled && <div className="inline-alert-3d" role="alert"><AlertCircle size={16} className="text-amber" /><span>{t('mfa.requiredNotice')}</span></div>}
-      {error && <div className="inline-alert-3d" role="alert"><AlertCircle size={16} className="text-amber" /><span>{error}</span></div>}
+    <section className="set-block" id="security">
+      <header><h2>{t('mfa.title')}</h2><p>{t('mfa.desc')}</p></header>
+      <div className="set-form">
+      {status?.required && !status.enabled && <div className="inline-alert-3d" role="alert"><AlertCircle size={16} /><span>{t('mfa.requiredNotice')}</span></div>}
+      {error && <div className="inline-alert-3d" role="alert"><AlertCircle size={16} /><span>{error}</span></div>}
       {status && mode === 'idle' && (
         <>
           <p><strong>{status.enabled ? t('mfa.statusOn') : t('mfa.statusOff')}</strong>
-            {status.enabled && <span className="auth-hint-text" style={{ marginLeft: 8 }}>{t('mfa.codesLeft')}: {status.recovery_codes_remaining}</span>}</p>
-          {!status.enabled && <button type="button" className="btn-secondary-3d" disabled={busy} onClick={() => void start()}>{t('mfa.enable')}</button>}
+            {status.enabled && <small>{t('mfa.codesLeft')}: {status.recovery_codes_remaining}</small>}</p>
+          {!status.enabled && <button type="button" className="btn-line" disabled={busy} onClick={() => void start()}>{t('mfa.enable')}</button>}
           {status.enabled && (
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <button type="button" className="btn-secondary-3d" onClick={() => setMode('regenerate')}>{t('mfa.regenerate')}</button>
-              {!status.required && <button type="button" className="btn-secondary-3d" onClick={() => setMode('disable')}>{t('mfa.disable')}</button>}
+            <div className="set-buttons">
+              <button type="button" className="btn-line" onClick={() => setMode('regenerate')}>{t('mfa.regenerate')}</button>
+              {!status.required && <button type="button" className="btn-line" onClick={() => setMode('disable')}>{t('mfa.disable')}</button>}
             </div>
           )}
         </>
       )}
       {mode === 'setup' && setup && (
-        <form className="profile-form" onSubmit={confirm}>
+        <form className="set-form" onSubmit={confirm}>
           <p>{t('mfa.scan')}</p>
-          <img src={setup.qr} alt="QR" width={180} height={180} style={{ background: '#fff', padding: 8, borderRadius: 8 }} />
-          <code style={{ wordBreak: 'break-all' }}>{setup.secret}</code>
-          <label>{t('mfa.confirm')}{codeField}</label>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button className="btn-secondary-3d" type="submit" disabled={busy}>{t('mfa.verify')}</button>
-            <button className="btn-secondary-3d" type="button" onClick={reset}>{t('mfa.cancel')}</button>
+          <img src={setup.qr} alt={t('mfa.scan')} width={180} height={180} className="set-qr" />
+          <code>{setup.secret}</code>
+          <label className="field-group-3d"><span>{t('mfa.confirm')}</span>{codeField}</label>
+          <div className="set-buttons">
+            <button className="btn-line" type="submit" disabled={busy}>{t('mfa.verify')}</button>
+            <button className="btn-line" type="button" onClick={reset}>{t('mfa.cancel')}</button>
           </div>
         </form>
       )}
       {mode === 'codes' && (
-        <div className="profile-form">
+        <div className="set-form">
           <h3>{t('mfa.recoveryTitle')}</h3>
           <p>{t('mfa.recoveryLead')}</p>
           <pre data-testid="recovery-codes">{codes.join('\n')}</pre>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <button className="btn-secondary-3d" type="button" onClick={() => void navigator.clipboard?.writeText(codes.join('\n'))}>{t('mfa.copy')}</button>
-            <button className="btn-secondary-3d" type="button" onClick={download}>{t('mfa.download')}</button>
-            <button className="btn-secondary-3d" type="button" onClick={() => { setCodes([]); reset() }}>{t('mfa.saved')}</button>
+          <div className="set-buttons">
+            <button className="btn-line" type="button" onClick={() => void navigator.clipboard?.writeText(codes.join('\n'))}>{t('mfa.copy')}</button>
+            <button className="btn-line" type="button" onClick={download}>{t('mfa.download')}</button>
+            <button className="btn-line" type="button" onClick={() => { setCodes([]); reset() }}>{t('mfa.saved')}</button>
           </div>
         </div>
       )}
       {(mode === 'regenerate' || mode === 'disable') && (
-        <form className="profile-form" onSubmit={mode === 'regenerate' ? regenerate : disable}>
-          <label>{t('mfa.confirmAction')}{codeField}</label>
+        <form className="set-form" onSubmit={mode === 'regenerate' ? regenerate : disable}>
+          <label className="field-group-3d"><span>{t('mfa.confirmAction')}</span>{codeField}</label>
           {mode === 'disable' && (
-            <label>{t('mfa.password')}<input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+            <label className="field-group-3d"><span>{t('mfa.password')}</span><input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
           )}
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button className="btn-secondary-3d" type="submit" disabled={busy}>{mode === 'regenerate' ? t('mfa.regenerate') : t('mfa.disable')}</button>
-            <button className="btn-secondary-3d" type="button" onClick={reset}>{t('mfa.cancel')}</button>
+          <div className="set-buttons">
+            <button className="btn-line" type="submit" disabled={busy}>{mode === 'regenerate' ? t('mfa.regenerate') : t('mfa.disable')}</button>
+            <button className="btn-line" type="button" onClick={reset}>{t('mfa.cancel')}</button>
           </div>
         </form>
       )}
+      </div>
     </section>
   )
 }

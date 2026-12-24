@@ -1,120 +1,137 @@
+/* UrbanNexaAI street-sign system. Mirror every change in DESIGN_TOKENS.json. */
 @font-face {
-  font-family: 'Manrope';
+  font-family: 'Archivo';
   font-style: normal;
-  font-weight: 200 800;
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
   font-display: swap;
-  src: url('/fonts/manrope-latin-wght-normal.woff2') format('woff2');
+  src: url('/fonts/archivo-latin-wdth-normal.woff2') format('woff2');
   unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
 }
 @font-face {
-  font-family: 'Manrope';
+  font-family: 'Archivo';
   font-style: normal;
-  font-weight: 200 800;
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
   font-display: swap;
-  src: url('/fonts/manrope-latin-ext-wght-normal.woff2') format('woff2');
+  src: url('/fonts/archivo-latin-ext-wdth-normal.woff2') format('woff2');
   unicode-range: U+0100-024F,U+1E00-1E9F,U+1EFA-1EFF,U+20A0-20AB;
 }
 @font-face {
-  font-family: 'Manrope';
+  font-family: 'Archivo';
   font-style: normal;
-  font-weight: 200 800;
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
   font-display: swap;
-  src: url('/fonts/manrope-vietnamese-wght-normal.woff2') format('woff2');
-  unicode-range: U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB;
-}
-@font-face {
-  font-family: 'Newsreader';
-  font-style: normal;
-  font-weight: 200 800;
-  font-display: swap;
-  src: url('/fonts/newsreader-latin-wght-normal.woff2') format('woff2');
-  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
-}
-@font-face {
-  font-family: 'Newsreader';
-  font-style: normal;
-  font-weight: 200 800;
-  font-display: swap;
-  src: url('/fonts/newsreader-latin-ext-wght-normal.woff2') format('woff2');
-  unicode-range: U+0100-024F,U+1E00-1E9F,U+1EFA-1EFF,U+20A0-20AB;
-}
-@font-face {
-  font-family: 'Newsreader';
-  font-style: normal;
-  font-weight: 200 800;
-  font-display: swap;
-  src: url('/fonts/newsreader-vietnamese-wght-normal.woff2') format('woff2');
-  unicode-range: U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB;
-}
-@font-face {
-  font-family: 'Newsreader';
-  font-style: italic;
-  font-weight: 200 800;
-  font-display: swap;
-  src: url('/fonts/newsreader-latin-wght-italic.woff2') format('woff2');
-  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
-}
-@font-face {
-  font-family: 'Newsreader';
-  font-style: italic;
-  font-weight: 200 800;
-  font-display: swap;
-  src: url('/fonts/newsreader-latin-ext-wght-italic.woff2') format('woff2');
-  unicode-range: U+0100-024F,U+1E00-1E9F,U+1EFA-1EFF,U+20A0-20AB;
-}
-@font-face {
-  font-family: 'Newsreader';
-  font-style: italic;
-  font-weight: 200 800;
-  font-display: swap;
-  src: url('/fonts/newsreader-vietnamese-wght-italic.woff2') format('woff2');
+  src: url('/fonts/archivo-vietnamese-wdth-normal.woff2') format('woff2');
   unicode-range: U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB;
 }
 :root {
-  --nx-sand: #efc687;
-  --nx-forest: #102722;
-  --nx-serif: 'Newsreader', Georgia, serif;
-  --nx-sans: 'Manrope', system-ui, sans-serif;
+  color-scheme: light;
+  --nx-night: #111a24;
+  --nx-mark: #ecc37c;
+  --nx-mark-ink: #241a08;
+  --nx-sans: 'Archivo', system-ui, sans-serif;
+  --nx-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
   --nx-ease: cubic-bezier(.2,.72,.22,1);
-  --nx-micro: 160ms;
-  --nx-panel: 320ms;
-  --nx-cinema: 950ms;
-  --nx-radius: 12px;
-  --nx-control: 8px;
-  --nx-shadow: 0 14px 42px rgba(10,32,26,.09);
-  --nx-paper: #f8f6ef;
-  --nx-ink: #122c26;
-  --nx-muted: #50635d;
-  --nx-line: #d5dcd5;
-  --nx-sheet: #fffefa;
-  --nx-accent: #155d4e;
-  --nx-contrast: #ffffff;
-  --nx-gold: #865620;
+  --nx-spring: linear(0, .009, .037 2.1%, .15 4.6%, .56 11.2%, .74 14.9%, .88 18.8%, .974 23%, 1.03 27.6%, 1.05 32.7%, 1.045 39.6%, 1.012 56%, 1);
+  --nx-micro: 140ms;
+  --nx-panel: 260ms;
+  --nx-control: 10px;
+  --nx-radius: 18px;
+  --nx-shadow: 0 24px 60px -24px rgb(17 26 36 / .32);
+  --nx-paper: #f3f5f6;
+  --nx-ink: #17222e;
+  --nx-muted: #53606d;
+  --nx-line: #dbe1e5;
+  --nx-field: #7b8894; /* control outlines, 3:1 on paper and sheet */
+  --nx-sheet: #fdfefe;
+  --nx-ok: #0f6b45;
+  --nx-warn: #805200;
+  --nx-bad: #b3261e;
+
+  /* Tailwind palettes resolve to these, so utilities follow the theme. */
+  --slate-50: #f3f5f6; --slate-100: #e9edf0; --slate-200: #dbe1e5; --slate-300: #bcc6ce; --slate-400: #697784; --slate-500: #5b6874; --slate-600: #53606d; --slate-700: #3a4754; --slate-800: #25313d; --slate-900: #17222e; --slate-950: #111a24;
+  --blue-50: #eef4fb; --blue-100: #e1edfa; --blue-200: #c4daf2; --blue-300: #9ebee0; --blue-400: #6f99c5; --blue-500: #4c7eb0; --blue-600: #2c5e8e; --blue-700: #224d76; --blue-800: #1b3c5d; --blue-900: #142d46; --blue-950: #0d1e2f;
+  --green-50: #e9f6ef; --green-100: #d3eddf; --green-200: #a8dabf; --green-300: #71bf97; --green-400: #2f8f63; --green-500: #137a50; --green-600: #0f6b45; --green-700: #0b5637; --green-800: #08422a; --green-900: #06301f; --green-950: #041d13;
+  --amber-50: #fbf5e9; --amber-100: #f6e9d0; --amber-200: #f2d9a8; --amber-300: #ecc37c; --amber-400: #c98a00; --amber-500: #a86f00; --amber-600: #805200; --amber-700: #694300; --amber-800: #523400; --amber-900: #3b2500; --amber-950: #241700;
+  --red-50: #fdeeec; --red-100: #fbdcd9; --red-200: #f5b8b2; --red-300: #ea8a82; --red-400: #d9554b; --red-500: #c63a30; --red-600: #b3261e; --red-700: #8f1d17; --red-800: #6d1611; --red-900: #4c0f0c; --red-950: #2e0907;
 }
 :root[data-theme="dark"] {
-  --nx-paper: #0c1919;
-  --nx-ink: #f7f3e8;
-  --nx-muted: #b4c6c0;
-  --nx-line: #334844;
-  --nx-sheet: #132625;
-  --nx-accent: #89d7b9;
-  --nx-contrast: #0e2821;
-  --nx-gold: #efc386;
   color-scheme: dark;
+  --nx-shadow: 0 18px 44px -12px rgb(0 0 0 / .6);
+  --nx-paper: #0f161e;
+  --nx-ink: #eaeff3;
+  --nx-muted: #a9b5c0;
+  --nx-line: #2b3743;
+  --nx-field: #72818f;
+  --nx-sheet: #17212b;
+  --nx-ok: #6fd6a5;
+  --nx-warn: #ffd166;
+  --nx-bad: #ffaaa3;
+
+  --slate-50: #1b2631; --slate-100: #212d39; --slate-200: #2b3743; --slate-300: #435160; --slate-400: #94a1ad; --slate-500: #9eabb6; --slate-600: #a9b5c0; --slate-700: #c4cdd5; --slate-800: #dae1e7; --slate-900: #eaeff3; --slate-950: #f5f7f9;
+  --blue-50: #1d2a37; --blue-100: #243446; --blue-200: #2d445c; --blue-300: #3e5e7e; --blue-400: #608ab5; --blue-500: #7ea9d5; --blue-600: #9cc2ea; --blue-700: #b3d1f1; --blue-800: #cbe1f8; --blue-900: #dfedfc; --blue-950: #eff6fd;
+  --green-50: #0f2f24; --green-100: #13392b; --green-200: #1b4e3b; --green-300: #2a6d53; --green-400: #46a37d; --green-500: #58bd92; --green-600: #6fd6a5; --green-700: #93e2bc; --green-800: #b5edd2; --green-900: #d3f6e4; --green-950: #eafbf2;
+  --amber-50: #33280e; --amber-100: #3f3111; --amber-200: #574416; --amber-300: #7c611c; --amber-400: #d9a62e; --amber-500: #f0bb3a; --amber-600: #ffd166; --amber-700: #ffdc8a; --amber-800: #ffe6ab; --amber-900: #fff0cc; --amber-950: #fff8e6;
+  --red-50: #3b1a1b; --red-100: #472022; --red-200: #5f2b2d; --red-300: #84403f; --red-400: #e27a72; --red-500: #f0918a; --red-600: #ffaaa3; --red-700: #ffc1bc; --red-800: #ffd5d1; --red-900: #ffe7e5; --red-950: #fff4f3;
 }
+
+/*
+ * One tone per kind of thing, all taken from photographs of the city: brick, lotus, leaf, river, dusk, lamplight.
+ * Every tone has the same OKLCH lightness and close to the same chroma, so none shouts over another.
+ * Photographs carry the strong colour; these tones only mark links, icons, pins and small plates.
+ */
+:root, [data-hue="cobalt"] { --nx-plate: #3b6c9d; --nx-plate-deep: #24527f; --nx-plate-ink: #ffffff; --nx-bright: #99c2ed; --nx-soft: #e3eefa; --nx-accent: #2c5e8e; }
+[data-hue="orange"] { --nx-plate: #9a5235; --nx-plate-deep: #7c3a1f; --nx-plate-ink: #ffffff; --nx-bright: #edac93; --nx-soft: #f9e9e3; --nx-accent: #8a4427; }
+[data-hue="pink"] { --nx-plate: #9a4d61; --nx-plate-deep: #7b3548; --nx-plate-ink: #ffffff; --nx-bright: #eda7b6; --nx-soft: #fae8eb; --nx-accent: #8a3e53; }
+[data-hue="green"] { --nx-plate: #367858; --nx-plate-deep: #1e5d40; --nx-plate-ink: #ffffff; --nx-bright: #98ccaf; --nx-soft: #e2f1e8; --nx-accent: #27694a; }
+[data-hue="teal"] { --nx-plate: #217584; --nx-plate-deep: #035a67; --nx-plate-ink: #ffffff; --nx-bright: #8dc9d6; --nx-soft: #def1f5; --nx-accent: #076675; }
+[data-hue="plum"] { --nx-plate: #83548e; --nx-plate-deep: #673c71; --nx-plate-ink: #ffffff; --nx-bright: #d6ade0; --nx-soft: #f3e9f5; --nx-accent: #74457f; }
+[data-hue="gold"] { --nx-plate: #84631c; --nx-plate-deep: #684a01; --nx-plate-ink: #ffffff; --nx-bright: #d6ba85; --nx-soft: #f4ecde; --nx-accent: #755405; }
+:root[data-theme="dark"], :root[data-theme="dark"] [data-hue="cobalt"] { --nx-soft: #212f3d; --nx-accent: #a2c8f0; }
+:root[data-theme="dark"] [data-hue="orange"] { --nx-soft: #3c2921; --nx-accent: #ecb6a1; }
+:root[data-theme="dark"] [data-hue="pink"] { --nx-soft: #3c272c; --nx-accent: #ecb2be; }
+:root[data-theme="dark"] [data-hue="green"] { --nx-soft: #1f3328; --nx-accent: #9dd3b5; }
+:root[data-theme="dark"] [data-hue="teal"] { --nx-soft: #193237; --nx-accent: #8ed1df; }
+:root[data-theme="dark"] [data-hue="plum"] { --nx-soft: #352938; --nx-accent: #d9b6e1; }
+:root[data-theme="dark"] [data-hue="gold"] { --nx-soft: #362c1b; --nx-accent: #dbc090; }
+[data-hue] { --blue-50: var(--nx-soft); --blue-100: var(--nx-soft); --blue-600: var(--nx-accent); --blue-700: var(--nx-accent); }
 html body {
   background: var(--nx-paper);
   color: var(--nx-ink);
   font-family: var(--nx-sans);
+  font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
 }
 html body :is(button, input, textarea, select) { font-family: inherit; }
-body :is(a,button,input,textarea,select,[tabindex]):focus-visible {
+body :is(a, button, input, textarea, select, summary, [tabindex]):focus-visible {
   outline: 3px solid var(--nx-accent);
-  outline-offset: 3px;
-  box-shadow: 0 0 0 3px var(--nx-sheet);
+  outline-offset: 2px;
 }
-body ::selection { color: var(--nx-forest); background: var(--nx-sand); }
+body ::selection { color: var(--nx-mark-ink); background: var(--nx-mark); }
+
+/* A place name set the way the city sets it: enamel plate, white keyline, condensed capitals optional. */
+.plate {
+  display: inline-block;
+  max-width: 100%;
+  padding: .34em .7em .38em;
+  color: var(--nx-plate-ink);
+  background: var(--nx-plate);
+  border-radius: var(--nx-control);
+  box-shadow: inset 0 0 0 2px var(--nx-plate), inset 0 0 0 3.5px var(--nx-plate-ink);
+  font: 700 condensed 1.125rem/1.2 var(--nx-sans);
+  overflow-wrap: anywhere;
+}
+
+/* Moving between pages: the old page lifts away while the new one settles in. */
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-old(root) { animation: nx-leave .18s ease-in both; }
+  ::view-transition-new(root) { animation: nx-arrive .42s var(--nx-ease) both; }
+  @keyframes nx-leave { to { opacity: 0; transform: translateY(-10px); } }
+  @keyframes nx-arrive { from { opacity: 0; transform: translateY(18px); } }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     scroll-behavior: auto !important;

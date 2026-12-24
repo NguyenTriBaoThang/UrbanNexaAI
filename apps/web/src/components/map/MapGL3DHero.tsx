@@ -3,7 +3,8 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import goongjs from '@goongmaps/goong-js'
 import '@goongmaps/goong-js/dist/goong-js.css'
-import { Box, Compass, Moon, RotateCcw, Sun } from 'lucide-react'
+import { Moon, Sun } from 'lucide-react'
+import { landmarkHue } from '../../categories'
 import { api, getPOIs } from '../../api/client'
 import { loadSiteConfig } from '../../api/siteConfig'
 import {
@@ -37,10 +38,10 @@ const SAIGON_LANDMARK_ORDER: Array<{
   bearing: number
 }> = [
   { id: 'dinhdoclap', shortVi: 'Dinh Độc Lập', shortEn: 'Independence Palace', bearing: 38 },
-  { id: 'bitexco', shortVi: 'Bitexco Tower', shortEn: 'Bitexco Tower', bearing: -28 },
+  { id: 'bitexco', shortVi: 'Bitexco', shortEn: 'Bitexco', bearing: -28 },
   { id: 'nhathoducba', shortVi: 'Nhà thờ Đức Bà', shortEn: 'Notre-Dame', bearing: 20 },
-  { id: 'chobenthanh', shortVi: 'Chợ Bến Thành', shortEn: 'Bến Thành Market', bearing: -16 },
-  { id: 'nhahatthanhpho', shortVi: 'Nhà hát TP', shortEn: 'Opera House', bearing: -35 },
+  { id: 'chobenthanh', shortVi: 'Chợ Bến Thành', shortEn: 'Ben Thanh Market', bearing: -16 },
+  { id: 'nhahatthanhpho', shortVi: 'Nhà hát Thành phố', shortEn: 'Opera House', bearing: -35 },
   { id: 'landmark81', shortVi: 'Landmark 81', shortEn: 'Landmark 81', bearing: -24 },
 ]
 
@@ -85,22 +86,22 @@ function addBuildingExtrusions(map: any, isNight: boolean): boolean {
               ['linear'],
               ['to-number', ['get', 'height'], 10],
               0,
-              '#14352d',
+              '#1b2c55',
               45,
-              '#1b5e4d',
+              '#2d4a8f',
               140,
-              '#2da98c',
+              '#4d8dff',
             ]
           : [
               'interpolate',
               ['linear'],
               ['to-number', ['get', 'height'], 10],
               0,
-              '#e6dfd0',
+              '#e3e9f4',
               45,
-              '#d6cbb6',
+              '#c9d5ea',
               140,
-              '#bfb198',
+              '#a9bbdc',
             ],
         'fill-extrusion-height': [
           'interpolate',
@@ -527,7 +528,7 @@ export function MapGL3DHero() {
         ref={containerRef}
         className="mapgl3d-canvas"
         role="application"
-        aria-label={isVi ? 'Bản đồ WebGL 3D Thành phố Hồ Chí Minh' : 'Ho Chi Minh City WebGL 3D map'}
+        aria-label={isVi ? 'Bản đồ 3D Thành phố Hồ Chí Minh' : '3D map of Ho Chi Minh City'}
       />
       <canvas
         ref={threeCanvasRef}
@@ -545,90 +546,39 @@ export function MapGL3DHero() {
 
       {!loaded && !mapError && (
         <div className="mapgl3d-loading" aria-live="polite">
-          {isVi ? 'Đang khởi tạo không gian WebGL 3D Sài Gòn…' : 'Initializing Saigon WebGL 3D space…'}
+          {isVi ? 'Đang mở bản đồ thành phố…' : 'Opening the city map…'}
         </div>
       )}
       {mapError && (
         <div className="mapgl3d-error" role="status">
           {isVi
-            ? 'Chưa tải được bản đồ. Kiểm tra kết nối và Goong Map Tiles key.'
-            : 'Map unavailable. Check your connection and Goong Map Tiles key.'}
+            ? 'Chưa tải được bản đồ. Hãy kiểm tra kết nối rồi thử lại.'
+            : 'The map did not load. Check your connection and try again.'}
         </div>
       )}
 
-      {/* Top Bar: Location + Landmark Quick Fly-To Pills + Day/Night Controls */}
-      <div className="mapgl3d-topbar" style={{ zIndex: 4, flexWrap: 'wrap', gap: 8 }}>
-        <div className="mapgl3d-landmark-pills" role="group" aria-label={isVi ? 'Bay tới mô hình 3D' : 'Fly to 3D landmark'}>
-          <button
-            type="button"
-            className={`mapgl3d-fly-pill ${activeFocus === 'overview' ? 'active' : ''}`}
-            onClick={flyToOverview}
-          >
-            <Compass size={12} aria-hidden="true" />
-            <span>{isVi ? 'Toàn cảnh Quận 1' : 'District 1 3D'}</span>
+      <div className="city-signs" role="group" aria-label={isVi ? 'Bay tới công trình' : 'Fly to a landmark'}>
+        <button type="button" className="plate" aria-pressed={activeFocus === 'overview'} onClick={flyToOverview}>
+          {isVi ? 'Toàn cảnh' : 'Overview'}
+        </button>
+        {SAIGON_LANDMARK_ORDER.map((item) => (
+          <button key={item.id} type="button" className="plate" data-hue={landmarkHue[item.id]}
+            aria-pressed={activeFocus === item.id} onClick={() => flyToLandmark(item.id, item.bearing)}>
+            {isVi ? item.shortVi : item.shortEn}
           </button>
-          {SAIGON_LANDMARK_ORDER.map((item) => {
-            const ready = loadedModelIds.includes(item.id)
-            return (
-              <button
-                key={item.id}
-                type="button"
-                className={`mapgl3d-fly-pill ${activeFocus === item.id ? 'active' : ''}`}
-                onClick={() => flyToLandmark(item.id, item.bearing)}
-                title={isVi ? `Bay tới mô hình 3D ${item.shortVi}` : `Fly to 3D ${item.shortEn}`}
-              >
-                <Box size={11} aria-hidden="true" style={{ opacity: ready ? 1 : 0.5 }} />
-                <span>{isVi ? item.shortVi : item.shortEn}</span>
-              </button>
-            )
-          })}
-        </div>
-
-        <div className="mapgl3d-controls">
-          <button
-            type="button"
-            onClick={() => setStyleMode('night')}
-            aria-label={t('city3d.modeNight')}
-            title={t('city3d.modeNight')}
-            className={styleMode === 'night' ? 'active' : ''}
-          >
-            <Moon size={14} />
-          </button>
-          <button
-            type="button"
-            onClick={() => setStyleMode('day')}
-            aria-label={t('city3d.modeDay')}
-            title={t('city3d.modeDay')}
-            className={styleMode === 'day' ? 'active' : ''}
-          >
-            <Sun size={14} />
-          </button>
-          <button
-            type="button"
-            onClick={flyToOverview}
-            aria-label={isVi ? 'Đặt lại góc nhìn bản đồ' : 'Reset map view'}
-            title={isVi ? 'Đặt lại góc nhìn' : 'Reset view'}
-          >
-            <RotateCcw size={13} />
-          </button>
-        </div>
+        ))}
       </div>
-
-      <div className="mapgl3d-bottom-left" style={{ zIndex: 4 }}>
-        <span className="mapgl3d-status-dot" />
-        <span>
-          {loadedModelIds.length < SAIGON_LANDMARK_ORDER.length
-            ? isVi
-              ? `Đang dựng mô hình 3D: ${loadedModelIds.length}/${SAIGON_LANDMARK_ORDER.length} công trình…`
-              : `Loading 3D models: ${loadedModelIds.length}/${SAIGON_LANDMARK_ORDER.length}…`
-            : isVi
-              ? `${SAIGON_LANDMARK_ORDER.length} mô hình 3D địa danh · ${pois.length} điểm trải nghiệm`
-              : `${SAIGON_LANDMARK_ORDER.length} 3D landmarks · ${pois.length} POIs`}
-        </span>
-      </div>
-      <div className="mapgl3d-bottom-right" style={{ zIndex: 4 }}>
-        <span>{isVi ? 'WEBGL 3D · MÔ HÌNH ĐỊA DANH SÀI GÒN' : 'WEBGL 3D · SAIGON LANDMARKS'}</span>
-      </div>
+      <button type="button" className="city-mode" onClick={() => setStyleMode(styleMode === 'night' ? 'day' : 'night')}
+        aria-label={styleMode === 'night' ? t('city3d.modeDay') : t('city3d.modeNight')}>
+        {styleMode === 'night' ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
+      </button>
+      {loaded && !mapError && loadedModelIds.length < SAIGON_LANDMARK_ORDER.length && (
+        <p className="city-status" role="status">
+          {isVi
+            ? `Đang dựng ${loadedModelIds.length}/${SAIGON_LANDMARK_ORDER.length} công trình`
+            : `Building ${loadedModelIds.length} of ${SAIGON_LANDMARK_ORDER.length} landmarks`}
+        </p>
+      )}
     </div>
   )
 }

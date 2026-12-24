@@ -1,29 +1,9 @@
-import { useEffect, useState } from 'react'
-import {
-  ArrowLeft,
-  ArrowUpRight,
-  Clock3,
-  ExternalLink,
-  Globe2,
-  MapPin,
-  Navigation,
-  Phone,
-  Ticket,
-  Users,
-  Compass,
-  Sparkles,
-  Bot,
-  Calendar,
-  ShieldCheck,
-  Copy,
-  Check,
-  ChevronRight,
-  Building,
-} from 'lucide-react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useEffect, useState, type ReactNode } from 'react'
+import { ArrowLeft, ShieldCheck } from 'lucide-react'
+import { categoryHue, categoryIcon } from '../categories'
+import { Link, useParams } from 'react-router-dom'
 import { getPOI } from '../api/client'
 import { useEntityView } from '../analytics'
-import { TiltCard3D } from '../components/3d/TiltCard3D'
 import { useTranslation } from '../i18n'
 import type { POIDetail, SourcePhoto } from '../types'
 
@@ -38,7 +18,7 @@ function hoursText(value: unknown): string {
   }
   if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
     const hours = parsed as Record<string, unknown>
-    return [textValue(hours.days), [textValue(hours.open), textValue(hours.close)].filter(Boolean).join('–')].filter(Boolean).join(' · ')
+    return [textValue(hours.days), [textValue(hours.open), textValue(hours.close)].filter(Boolean).join('–')].filter(Boolean).join(', ')
   }
   return textValue(parsed)
 }
@@ -53,18 +33,8 @@ function externalUrl(value?: string | null): string | null {
   }
 }
 
-const INTERNAL_TAG_PREFIXES = ['amenity:', 'tourism:', 'historic:', 'leisure:', 'shop:', 'building:', 'osm:', 'source:', 'addr:']
-const INTERNAL_TAG_EXACT = new Set(['wikimedia_photo', 'wikidata', 'wikipedia', 'osm_import', 'geojson_import'])
-
-function isTravelerFriendlyTag(tag: string): boolean {
-  const lower = tag.trim().toLowerCase()
-  if (!lower || INTERNAL_TAG_EXACT.has(lower)) return false
-  return !INTERNAL_TAG_PREFIXES.some((prefix) => lower.startsWith(prefix))
-}
-
 export function PlaceDetailPage() {
   const { placeId: id = '' } = useParams()
-  const navigate = useNavigate()
   const { t, locale, formatCurrency, formatDateTime } = useTranslation()
   const isVi = locale === 'vi'
   const slotTime = new Intl.DateTimeFormat(isVi ? 'vi-VN' : 'en-GB', {
@@ -102,20 +72,19 @@ export function PlaceDetailPage() {
 
   if (loading) {
     return (
-      <div className="page-wrap places-loading-container">
-        <div className="places-spinner" />
-        <p className="font-medium" style={{ color: 'var(--sg-ink-secondary)' }}>{t('placeDetail.loading')}</p>
+      <div className="page-wrap" role="status" aria-label={t('placeDetail.loading')}>
+        <div className="nx-skeleton place-shot" />
       </div>
     )
   }
 
   if (error || !place) {
     return (
-      <div className="page-wrap places-empty-box">
-        <p className="text-rose-500 font-semibold mb-4">{error || t('placeDetail.noData')}</p>
-        <Link className="btn-primary-3d inline-flex items-center gap-2" to="/places">
-          <ArrowLeft size={16} /> {t('placeDetail.backToPlaces')}
-        </Link>
+      <div className="page-wrap">
+        <div className="places-empty-box" role="alert">
+          <h3>{error || t('placeDetail.noData')}</h3>
+          <Link className="btn-plate" to="/places">{t('placeDetail.backToPlaces')}</Link>
+        </div>
       </div>
     )
   }
@@ -141,6 +110,7 @@ export function PlaceDetailPage() {
     : null
   const sourcePhotos = (Array.isArray(details.images) ? details.images : [])
     .filter((photo): photo is SourcePhoto => Boolean((photo.local_url || photo.url) && photo.source_url && photo.license))
+    .filter((photo, i, all) => all.findIndex((other) => other.source_url === photo.source_url) === i)
   const catalogPhotos = Array.isArray(place.image_urls) ? place.image_urls : []
 
   // Main primary cover photo
@@ -171,26 +141,24 @@ export function PlaceDetailPage() {
     return val === key ? fallback : val
   }
 
-  const categoryMeta: Record<string, { label: string; icon: string; bg: string }> = {
-    food: { label: t('placeDetail.catFood'), icon: '🍜', bg: 'bg-orange-500/20 text-orange-200 border-orange-400/40' },
-    'an-uong': { label: metaLabel('an-uong', isVi ? 'Ẩm thực' : 'Food & Dining'), icon: '🍜', bg: 'bg-orange-500/20 text-orange-200 border-orange-400/40' },
-    cafe: { label: metaLabel('cafe', isVi ? 'Cà phê' : 'Café'), icon: '☕', bg: 'bg-amber-500/20 text-amber-200 border-amber-400/40' },
-    culture: { label: t('placeDetail.catCulture'), icon: '🏛️', bg: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40' },
-    'tham-quan': { label: metaLabel('tham-quan', isVi ? 'Tham quan & Di sản' : 'Sightseeing'), icon: '🏛️', bg: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40' },
-    heritage: { label: metaLabel('culture', isVi ? 'Văn hóa & Di sản' : 'Heritage'), icon: '🏛️', bg: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40' },
-    local_life: { label: metaLabel('tham-quan', isVi ? 'Đời sống bản địa' : 'Local Life'), icon: '🏙️', bg: 'bg-teal-500/20 text-teal-200 border-teal-400/40' },
-    'giai-tri': { label: metaLabel('giai-tri', isVi ? 'Giải trí' : 'Entertainment'), icon: '🎭', bg: 'bg-rose-500/20 text-rose-200 border-rose-400/40' },
-    handicraft: { label: t('placeDetail.catHandicraft'), icon: '🎨', bg: 'bg-amber-500/20 text-amber-200 border-amber-400/40' },
-    nature: { label: t('placeDetail.catNature'), icon: '🌿', bg: 'bg-teal-500/20 text-teal-200 border-teal-400/40' },
-    relaxation: { label: t('placeDetail.catRelaxation'), icon: '🍵', bg: 'bg-indigo-500/20 text-indigo-200 border-indigo-400/40' },
-    accommodation: { label: t('placeDetail.catAccommodation'), icon: '🏨', bg: 'bg-sky-500/20 text-sky-200 border-sky-400/40' },
-    'cho-o': { label: metaLabel('cho-o', isVi ? 'Lưu trú' : 'Stay'), icon: '🏨', bg: 'bg-sky-500/20 text-sky-200 border-sky-400/40' },
+  const categoryMeta: Record<string, { label: string }> = {
+    food: { label: t('placeDetail.catFood') },
+    'an-uong': { label: metaLabel('an-uong', isVi ? 'Ẩm thực' : 'Food & Dining') },
+    cafe: { label: metaLabel('cafe', isVi ? 'Cà phê' : 'Café') },
+    culture: { label: t('placeDetail.catCulture') },
+    'tham-quan': { label: metaLabel('tham-quan', isVi ? 'Tham quan & Di sản' : 'Sightseeing') },
+    heritage: { label: metaLabel('culture', isVi ? 'Văn hóa & Di sản' : 'Heritage') },
+    local_life: { label: metaLabel('tham-quan', isVi ? 'Đời sống bản địa' : 'Local Life') },
+    'giai-tri': { label: metaLabel('giai-tri', isVi ? 'Giải trí' : 'Entertainment') },
+    handicraft: { label: t('placeDetail.catHandicraft') },
+    nature: { label: t('placeDetail.catNature') },
+    relaxation: { label: t('placeDetail.catRelaxation') },
+    accommodation: { label: t('placeDetail.catAccommodation') },
+    'cho-o': { label: metaLabel('cho-o', isVi ? 'Lưu trú' : 'Stay') },
   }
 
   const cat = categoryMeta[place.category] || {
     label: metaLabel(place.category, place.category),
-    icon: '📍',
-    bg: 'bg-slate-800/70 text-slate-100 border-slate-600/50',
   }
 
   const rawDesc = sourceDescription || place.description || unavailable
@@ -198,490 +166,143 @@ export function PlaceDetailPage() {
     categoryMeta[slug] ? `${t('places.group')} ${categoryMeta[slug].label.toLowerCase()}` : match
   )
 
-  const cleanHeroTags = (place.tags ?? []).filter(isTravelerFriendlyTag).slice(0, 6)
+
+  const isCandidate = details.catalog_mode === 'hcmc_catalog_candidate'
+  const CategoryIcon = categoryIcon(place.category)
+  const facts: [string, ReactNode][] = [
+    [t('placeDetail.address'), <>
+      {place.address || t('placeDetail.noAddress')}{' '}
+      {place.address && <button type="button" className="link-btn" onClick={copyAddress}>{copied ? t('common.copied') : t('common.copy')}</button>}
+    </>],
+    [t('placeDetail.openingHours'), openingHours || unavailable],
+    [t('placeDetail.referencePrice'), fee],
+    [t('placeDetail.wheelchair'), details.wheelchair || unavailable],
+    ...(details.contact_phone ? [[t('placeDetail.phone'), <a href={`tel:${details.contact_phone}`}>{details.contact_phone}</a>] as [string, ReactNode]] : []),
+    ...(website ? [[t('placeDetail.website'), <a href={website} target="_blank" rel="noreferrer">{t('placeDetail.openWebsite')}</a>] as [string, ReactNode]] : []),
+    [t('placeDetail.gpsCoords'), <a href={mapUrl} target="_blank" rel="noreferrer">{place.latitude.toFixed(5)}, {place.longitude.toFixed(5)}</a>],
+  ]
+  const sourceRows: [string, ReactNode][] = [
+    ...(isCandidate && sourceFields ? ([
+      [t('placeDetail.sourceDesc'), sourceDescription],
+      [t('placeDetail.sourceAddress'), sourceAddress],
+      [t('placeDetail.sourceHours'), sourceHours],
+      [t('placeDetail.sourcePrice'), sourcePrice !== null ? `${formatCurrency(sourcePrice)} (${t('placeDetail.unverified')})` : ''],
+      [t('placeDetail.sourceNote'), sourceNote],
+    ] as [string, ReactNode][]) : []),
+    [t('placeDetail.initialSource'), place.source_url && <a href={place.source_url} target="_blank" rel="noreferrer">{t('placeDetail.openSourceRecord')}</a>],
+    [t('placeDetail.license'), details.data_license ? String(details.data_license) : ''],
+    [t('placeDetail.dataStatus'), isCandidate ? t('placeDetail.statusCandidate') : sourceEvidence.length > 0 ? t('placeDetail.statusVerified') : t('placeDetail.statusOsm')],
+    [t('placeDetail.recordedAt'), details.updated_at ? formatDateTime(String(details.updated_at)) : ''],
+    [t('placeDetail.osmRecord'), details.osm_id ? <a href={mapUrl} target="_blank" rel="noreferrer">osm:{String(details.osm_type || 'node')}/{String(details.osm_id)}</a> : ''],
+    [t('placeDetail.evidence'), sourceEvidence.map((ev) => ev.source_type || 'proof').join(', ')],
+  ]
 
   return (
-    <article className="page-wrap place-detail-page">
-      {/* Top Breadcrumb */}
-      <div className="flex items-center justify-between gap-4 mb-5 flex-wrap">
-        <Link className="place-back-pill" to="/places">
-          <ArrowLeft size={15} /> <span>{t('placeDetail.allPlaces')}</span>
-        </Link>
-        <div className="place-detail-breadcrumb flex items-center gap-2 text-xs">
-          <span>{place.district || (locale === 'en' ? 'Ho Chi Minh City' : 'TP. Hồ Chí Minh')}</span>
-          <ChevronRight size={13} />
-          <span>{cat.label}</span>
-          <ChevronRight size={13} />
-          <span className="place-detail-breadcrumb-current font-semibold truncate max-w-[220px]">{place.name}</span>
+    <article className="page-wrap place-page" data-hue={categoryHue(place.category)}>
+      <Link className="place-back" to="/places"><ArrowLeft size={17} aria-hidden="true" /> {t('placeDetail.allPlaces')}</Link>
+      <header>
+        <div className="place-shot">
+          {primaryHeroPhoto && !heroImgFailed
+            ? <img src={primaryHeroPhoto} alt={place.name} onError={() => setHeroImgFailed(true)} />
+            : <CategoryIcon size={72} strokeWidth={1.25} aria-hidden="true" />}
         </div>
-      </div>
+        <h1><span className="plate">{place.name}</span></h1>
+      </header>
 
-      {/* Hero Showcase Banner */}
-      <div className="place-hero-banner">
-        {primaryHeroPhoto && !heroImgFailed ? (
-          <img
-            src={primaryHeroPhoto}
-            alt={place.name}
-            className="place-hero-img"
-            onError={() => setHeroImgFailed(true)}
-          />
-        ) : (
-          <div className="place-hero-fallback">
-            <span className="text-6xl mb-2">{cat.icon}</span>
-            <span className="text-lg font-bold text-slate-100">{cat.label}</span>
-          </div>
-        )}
-
-        <div className="place-hero-gradient" />
-
-        {/* Floating Content Over Banner */}
-        <div className="place-hero-content">
-          <div className="flex items-center gap-2 flex-wrap mb-3">
-            <span className={`place-hero-badge place-hero-category px-3 py-1 rounded-full text-xs font-bold border backdrop-blur-md ${cat.bg}`}>
-              {cat.icon} {cat.label}
-            </span>
-            <span className="place-hero-badge px-3 py-1 rounded-full text-xs font-semibold bg-slate-900/80 text-slate-100 border border-slate-700 backdrop-blur-md flex items-center gap-1.5">
-              <MapPin size={12} className="text-emerald-400" />
-              {place.district || (locale === 'en' ? 'District 1, Ho Chi Minh City' : 'Quận 1, TP. Hồ Chí Minh')}
-            </span>
-            {place.verification_status === 'verified' ? (
-              <span className="place-hero-badge place-hero-verified px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/25 text-emerald-100 border border-emerald-400/40 backdrop-blur-md flex items-center gap-1.5">
-                <ShieldCheck size={13} /> {t('placeDetail.verified')}
-              </span>
-            ) : (
-              <span className="place-hero-badge place-hero-unverified px-3 py-1 rounded-full text-xs font-medium bg-amber-500/20 text-amber-100 border border-amber-400/40 backdrop-blur-md">
-                {t('placeDetail.unverified')}
-              </span>
-            )}
+      <div className="place-cols">
+        <div>
+          <p className="place-lead">{displayDesc}</p>
+          <p className="place-kind">
+            <CategoryIcon size={18} aria-hidden="true" /> {[cat.label, isVi ? place.district?.replace(/^District /, 'Quận ') : place.district].filter(Boolean).join(', ')}
+          </p>
+          <p className={place.verification_status === 'verified' ? 'status-badge-3d status-verified' : 'status-badge-3d status-pending'}>
+            {place.verification_status === 'verified' ? <><ShieldCheck size={17} aria-hidden="true" /> {t('placeDetail.verified')}</> : t('placeDetail.unverified')}
+          </p>
+          <div className="place-do">
+            <Link className="btn-mark" to={`/directions?dest=${encodeURIComponent(place.id)}`}>{isVi ? 'Chỉ đường tới đây' : 'Directions here'}</Link>
+            <Link className="btn-line" to={`/planner?poi=${encodeURIComponent(id)}`}>{t('placeDetail.planTrip')}</Link>
+            <Link className="btn-line" to={`/chat?prompt=${encodeURIComponent(t('placeDetail.askAiPromptDetailed', { name: place.name }))}`}>{t('placeDetail.askAi')}</Link>
           </div>
 
-          <h1 className="place-hero-title">{place.name}</h1>
-          <p className="place-hero-desc">{displayDesc}</p>
-
-          {cleanHeroTags.length > 0 && (
-            <div className="flex flex-wrap gap-2 mt-3">
-              {cleanHeroTags.map((tag) => (
-                <span key={tag} className="place-hero-tag">#{tag}</span>
-              ))}
-            </div>
+          {experiences.length > 0 && (
+            <section>
+              <h2>{t('placeDetail.experiences', { count: experiences.length })}</h2>
+              {experiences.map((exp) => {
+                const slots = Array.isArray(exp.slots) ? exp.slots : []
+                return (
+                  <div className="place-exp" key={exp.id}>
+                    <h3><Link to={`/experiences/${encodeURIComponent(exp.id)}`}>{exp.name}</Link></h3>
+                    <p>{exp.description || unavailable}</p>
+                    <p className="place-exp-facts">
+                      <strong>
+                        {isCandidate ? t('placeDetail.noExpPrice') : exp.price_vnd > 0 ? formatCurrency(exp.price_vnd) : t('common.free')}
+                        {!isCandidate && ` / ${exp.price_basis === 'per_person' ? t('itinerary.perPerson') : t('itinerary.perGroup')}`}
+                      </strong>
+                      <span>{exp.duration_min > 0 ? t('placeDetail.durationMinutes', { minutes: exp.duration_min }) : t('placeDetail.noDuration')}</span>
+                      <span>{exp.indoor ? t('placeDetail.indoor') : t('placeDetail.outdoor')}</span>
+                    </p>
+                    {slots.length > 0 && (
+                      <ul aria-label={t('placeDetail.servingSlots')}>
+                        {slots.map((s) => {
+                          const count = s.available_remaining ?? s.available_reported
+                          return (
+                            <li key={s.id}>
+                              <strong>{slotTime.formatRange(new Date(s.start_at), new Date(s.end_at))}</strong>
+                              <span>{count != null ? t('placeDetail.slotsAvailable', { count }) : t('placeDetail.slotsAvailableOpen')}</span>
+                            </li>
+                          )
+                        })}
+                      </ul>
+                    )}
+                  </div>
+                )
+              })}
+            </section>
           )}
 
-          {/* Quick CTA Action Buttons */}
-          <div className="place-hero-actions">
-            <button
-              type="button"
-              onClick={() => navigate(`/chat?prompt=${encodeURIComponent(t('placeDetail.askAiPrompt', { name: place.name }))}`)}
-              className="btn-primary-3d flex items-center gap-2"
-            >
-              <Bot size={17} />
-              <span>{t('placeDetail.askAi')}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate(`/directions?dest=${encodeURIComponent(place.id)}`)}
-              className="btn-secondary-3d flex items-center gap-2"
-              style={{ background: 'rgba(250, 247, 240, 0.16)', color: '#FAF7F0', borderColor: 'rgba(250, 247, 240, 0.35)' }}
-            >
-              <Navigation size={16} />
-              <span>{isVi ? 'Chỉ đường tới đây' : 'Directions here'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate(`/planner?poi=${encodeURIComponent(id)}`)}
-              className="btn-secondary-3d flex items-center gap-2"
-              style={{ background: 'rgba(250, 247, 240, 0.16)', color: '#FAF7F0', borderColor: 'rgba(250, 247, 240, 0.35)' }}
-            >
-              <Calendar size={17} />
-              <span>{t('placeDetail.planTrip')}</span>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Main Two-Column Content Grid */}
-      <div className="place-detail-layout-grid">
-        {/* Left Column: Photos, Details, Experiences, Open Data */}
-        <div className="place-main-col">
-          {/* Photo Gallery Grid if multiple photos */}
           {sourcePhotos.length > 0 ? (
-            <section className="place-detail-card" aria-label={t('placeDetail.sourcePhotos', { count: sourcePhotos.length })}>
-              <h2 className="section-card-title flex items-center gap-2">
-                <Sparkles size={18} style={{ color: 'var(--sg-primary)' }} />
-                {t('placeDetail.sourcePhotos', { count: sourcePhotos.length })}
-              </h2>
-              <div className="place-photo-grid-elevated">
+            <section>
+              <h2>{t('placeDetail.sourcePhotos', { count: sourcePhotos.length })}</h2>
+              <div className="place-photos">
                 {sourcePhotos.map((photo, i) => (
-                  <figure key={`${photo.source_url}-${i}`} className="place-photo-figure">
-                    <img
-                      src={photo.local_url || photo.url}
-                      alt={photo.title || place.name}
-                      loading="lazy"
-                    />
+                  <figure key={`${photo.source_url}-${i}`}>
+                    <img src={photo.local_url || photo.url} alt={photo.title || place.name} loading="lazy" />
                     <figcaption>
-                      <a href={photo.source_url} target="_blank" rel="noreferrer" className="credit-link">
-                        {photo.attribution || photo.credit_line || photo.title || 'Wikimedia Commons'}
-                      </a>
-                      <span className="license-tag">
-                        {photo.license_url ? (
-                          <a href={photo.license_url} target="_blank" rel="noreferrer">
-                            {photo.license}
-                          </a>
-                        ) : (
-                          photo.license
-                        )}
-                      </span>
+                      <a href={photo.source_url} target="_blank" rel="noreferrer">{photo.attribution || photo.credit_line || photo.title || 'Wikimedia Commons'}</a>,{' '}
+                      {photo.license_url ? <a href={photo.license_url} target="_blank" rel="noreferrer">{photo.license}</a> : photo.license}
                     </figcaption>
                   </figure>
                 ))}
               </div>
             </section>
           ) : catalogPhotos.length > 1 ? (
-            <section className="place-detail-card">
-              <h2 className="section-card-title flex items-center gap-2">
-                <Sparkles size={18} style={{ color: 'var(--sg-primary)' }} />
-                {t('placeDetail.noPhotoTitle')}
-              </h2>
-              <div className="place-photo-grid-elevated">
+            <section>
+              <h2>{isVi ? 'Ảnh' : 'Photos'}</h2>
+              <div className="place-photos">
                 {catalogPhotos.map((url, i) => (
-                  <figure key={i} className="place-photo-figure">
+                  <figure key={url}>
                     <img src={url} alt={`${place.name} ${i + 1}`} loading="lazy" />
-                    <figcaption>
-                      <span className="text-slate-400 text-xs">
-                        {place.source_attribution || (locale === 'en' ? 'Ho Chi Minh City Archive Photography' : 'Ảnh tư liệu catalog TP. Hồ Chí Minh')}
-                      </span>
-                    </figcaption>
+                    {place.source_attribution && <figcaption>{place.source_attribution}</figcaption>}
                   </figure>
                 ))}
               </div>
             </section>
-          ) : details.catalog_mode === 'hcmc_catalog_candidate' ? (
-            <section className="place-detail-card">
-              <h2 className="section-card-title flex items-center gap-2">
-                <Sparkles size={18} style={{ color: 'var(--sg-primary)' }} />
-                {t('placeDetail.noPhotoTitle')}
-              </h2>
-              <p className="text-sm text-slate-400">
-                {t('placeDetail.noPhotoDesc')}
-              </p>
-            </section>
           ) : null}
 
-          {details.catalog_mode === 'hcmc_catalog_candidate' && sourceFields && (
-            <section className="place-detail-card">
-              <h2 className="section-card-title flex items-center gap-2">
-                <MapPin size={18} style={{ color: 'var(--sg-accent)' }} />
-                {t('placeDetail.provenanceTitle')}
-              </h2>
-              <p className="text-xs mb-4" style={{ color: 'var(--sg-accent)' }}>
-                {t('placeDetail.provenanceNotice')}
-              </p>
-              <div className="place-provenance-box">
-                {sourceDescription && <div className="provenance-item"><span className="provenance-label">{t('placeDetail.sourceDesc')}</span><span className="provenance-val">{sourceDescription}</span></div>}
-                {sourceAddress && <div className="provenance-item"><span className="provenance-label">{t('placeDetail.sourceAddress')}</span><span className="provenance-val">{sourceAddress}</span></div>}
-                {sourceHours && <div className="provenance-item"><span className="provenance-label">{t('placeDetail.sourceHours')}</span><span className="provenance-val">{sourceHours}</span></div>}
-                {sourcePrice !== null && <div className="provenance-item"><span className="provenance-label">{t('placeDetail.sourcePrice')}</span><span className="provenance-val">{formatCurrency(sourcePrice)} · {t('placeDetail.unverified')}</span></div>}
-                {sourceNote && <div className="provenance-item"><span className="provenance-label">{t('placeDetail.sourceNote')}</span><span className="provenance-val">{sourceNote}</span></div>}
-              </div>
-            </section>
-          )}
-
-          {/* Experiences inside this POI */}
-          {experiences.length > 0 && (
-            <section className="place-detail-card">
-              <h2 className="section-card-title flex items-center gap-2">
-                <Calendar size={18} style={{ color: 'var(--sg-primary)' }} />
-                {t('placeDetail.experiences', { count: experiences.length })}
-              </h2>
-              <div className="place-exp-list">
-                {experiences.map((exp) => {
-                  const slots = Array.isArray(exp.slots) ? exp.slots : []
-                  return (
-                    <div className="place-exp-item-card" key={exp.id}>
-                      <div className="flex items-start justify-between gap-4 flex-wrap">
-                        <div>
-                          <h3 className="place-exp-title"><Link to={`/experiences/${encodeURIComponent(exp.id)}`}>{exp.name} <ArrowUpRight size={14} className="inline" /></Link></h3>
-                          <p className="place-exp-desc">{exp.description || unavailable}</p>
-                        </div>
-                        <div className="place-exp-price-badge">
-                          {details.catalog_mode === 'hcmc_catalog_candidate' ? t('placeDetail.noExpPrice') : exp.price_vnd > 0 ? formatCurrency(exp.price_vnd) : t('common.free')}
-                          {details.catalog_mode !== 'hcmc_catalog_candidate' && <span className="text-[10px] text-slate-400 font-normal"> / {exp.price_basis === 'per_person' ? t('itinerary.perPerson') : t('itinerary.perGroup')}</span>}
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-3 text-xs text-slate-300 mt-2">
-                        <span className="flex items-center gap-1.5">
-                          <Clock3 size={13} style={{ color: 'var(--sg-gold)' }} />
-                          {exp.duration_min > 0 ? t('placeDetail.durationMinutes', { minutes: exp.duration_min }) : t('placeDetail.noDuration')}
-                        </span>
-                        <span className="flex items-center gap-1.5">
-                          <Compass size={13} style={{ color: 'var(--sg-primary)' }} />
-                          {exp.indoor ? t('placeDetail.indoor') : t('placeDetail.outdoor')}
-                        </span>
-                      </div>
-
-                      {slots.length > 0 && (
-                        <div className="place-slots-box mt-3">
-                          <span className="text-xs font-semibold text-slate-400 block mb-2">
-                            {t('placeDetail.servingSlots')}
-                          </span>
-                          <div className="flex flex-wrap gap-2">
-                            {slots.map((s) => {
-                              const count = s.available_remaining ?? s.available_reported
-                              return (
-                                <div key={s.id} className="place-slot-pill">
-                                  <span className="place-slot-time">
-                                    {slotTime.formatRange(new Date(s.start_at), new Date(s.end_at))}
-                                  </span>
-                                  <span className="place-slot-cap">
-                                    {count != null ? t('placeDetail.slotsAvailable', { count }) : t('placeDetail.slotsAvailableOpen')}
-                                  </span>
-                                </div>
-                              )
-                            })}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  )
-                })}
-              </div>
-            </section>
-          )}
-
-          {/* Data Provenance & Transparency (Open Data) */}
-          <section className="place-detail-card place-transparency-card">
-            <h2 className="section-card-title flex items-center gap-2">
-              <Building size={18} style={{ color: 'var(--sg-primary)' }} />
-              {t('placeDetail.provenanceAndTransparency')}
-            </h2>
-            <div className="place-provenance-box">
-              {place.source_url && (
-                <div className="provenance-item">
-                  <span className="provenance-label">{t('placeDetail.initialSource')}</span>
-                  <span className="provenance-val">
-                    <a href={place.source_url} target="_blank" rel="noreferrer" className="provenance-link flex items-center gap-1">
-                      {t('placeDetail.openSourceRecord')} <ExternalLink size={12} />
-                    </a>
-                  </span>
-                </div>
-              )}
-
-              {Boolean(details.data_license) && (
-                <div className="provenance-item">
-                  <span className="provenance-label">{t('placeDetail.license')}</span>
-                  <span className="provenance-val font-mono">{String(details.data_license)}</span>
-                </div>
-              )}
-
-              <div className="provenance-item">
-                <span className="provenance-label">{t('placeDetail.dataStatus')}</span>
-                <span className="provenance-val">
-                  {details.catalog_mode === 'hcmc_catalog_candidate'
-                    ? t('placeDetail.statusCandidate')
-                    : sourceEvidence.length > 0
-                    ? t('placeDetail.statusVerified')
-                    : t('placeDetail.statusOsm')}
-                </span>
-              </div>
-
-              {Boolean(details.updated_at) && (
-                <div className="provenance-item">
-                  <span className="provenance-label">{t('placeDetail.recordedAt')}</span>
-                  <span className="provenance-val">{formatDateTime(String(details.updated_at))}</span>
-                </div>
-              )}
-
-              {Boolean(details.osm_id) && (
-                <div className="provenance-item">
-                  <span className="provenance-label">{t('placeDetail.osmRecord')}</span>
-                  <span className="provenance-val">
-                    <a href={mapUrl} target="_blank" rel="noreferrer" className="provenance-link flex items-center gap-1 font-mono">
-                      osm:{String(details.osm_type || 'node')}/{String(details.osm_id)} ({t('placeDetail.viewOsm')} <ExternalLink size={12} />)
-                    </a>
-                  </span>
-                </div>
-              )}
-
-              {sourceEvidence.length > 0 && (
-                <div className="provenance-item">
-                  <span className="provenance-label">{t('placeDetail.evidence')}</span>
-                  <span className="provenance-val flex flex-wrap gap-1.5">
-                    {sourceEvidence.map((ev, i) => (
-                      <span key={i} className="source-evidence-badge">
-                        {ev.source_type || 'proof'}
-                      </span>
-                    ))}
-                  </span>
-                </div>
-              )}
-            </div>
-
-            {tags.length > 0 && (
-              <details className="place-osm-tags-details mt-4">
-                <summary className="cursor-pointer text-xs font-semibold text-slate-400 transition-colors">
-                  <span>{t('placeDetail.osmTags', { count: tags.length })}</span>
-                </summary>
-                <div className="place-osm-tags-grid mt-2">
-                  {tags.map(([k, v]) => (
-                    <div key={k} className="osm-tag-item">
-                      <span className="osm-tag-key font-mono">{k}</span>
-                      <span className="osm-tag-val">{String(v)}</span>
-                    </div>
-                  ))}
-                </div>
-              </details>
-            )}
-          </section>
+          <details className="place-source">
+            <summary>{t('placeDetail.provenanceAndTransparency')}</summary>
+            {isCandidate && sourceFields && <p>{t('placeDetail.provenanceNotice')}</p>}
+            <dl>
+              {sourceRows.filter(([, value]) => Boolean(value)).map(([term, value]) => <div key={term}><dt>{term}</dt><dd>{value}</dd></div>)}
+              {tags.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{String(v)}</dd></div>)}
+            </dl>
+          </details>
         </div>
 
-        {/* Right Column: 3D Traveler Field Pass / Boarding Ticket */}
-        <aside className="place-sidebar-col">
-          <TiltCard3D maxTilt={4} scale={1.006} elevation="postcard">
-            <div className="place-sidebar-card place-ticket-sidebar">
-              <div className="place-ticket-header">
-                <h3 className="text-sm font-bold flex items-center gap-2" style={{ color: 'var(--sg-ink)', margin: 0 }}>
-                  <MapPin size={16} style={{ color: 'var(--sg-primary)' }} />
-                  {t('placeDetail.fieldInfo')}
-                </h3>
-                <span className="place-ticket-code">SGN · PASS</span>
-              </div>
-
-              <div className="space-y-4">
-                {/* Address */}
-                <div className="side-info-item">
-                  <div className="flex items-center justify-between gap-2 text-xs text-slate-400 mb-1">
-                    <span className="flex items-center gap-1.5 font-medium">
-                      <MapPin size={13} className="shrink-0" style={{ color: 'var(--sg-primary)' }} />
-                      <span>{t('placeDetail.address')}</span>
-                    </span>
-                    {place.address && (
-                      <button
-                        type="button"
-                        onClick={copyAddress}
-                        className="text-[11px] font-semibold flex items-center gap-1 transition-colors"
-                        style={{ color: 'var(--sg-primary)' }}
-                        title={t('placeDetail.copyAddress')}
-                      >
-                        {copied ? <Check size={11} /> : <Copy size={11} />}
-                        <span>{copied ? t('common.copied') : t('common.copy')}</span>
-                      </button>
-                    )}
-                  </div>
-                  <p className="text-xs text-slate-200 font-medium leading-relaxed">
-                    {place.address || t('placeDetail.noAddress')}
-                  </p>
-                </div>
-
-                {/* Coordinates */}
-                <div className="side-info-item">
-                  <div className="flex items-center gap-2 text-xs text-slate-400 mb-1">
-                    <Compass size={13} className="shrink-0" style={{ color: 'var(--sg-primary)' }} />
-                    <span>{t('placeDetail.gpsCoords')}</span>
-                  </div>
-                  <a
-                    href={mapUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-xs font-semibold hover:underline flex items-center gap-1 font-mono"
-                    style={{ color: 'var(--sg-primary)' }}
-                  >
-                    {place.latitude.toFixed(6)}, {place.longitude.toFixed(6)}
-                    <ExternalLink size={12} />
-                  </a>
-                </div>
-
-                {/* Opening Hours */}
-                <div className="side-info-item">
-                  <div className="flex items-center gap-2 text-xs text-slate-400 mb-1">
-                    <Clock3 size={13} className="shrink-0" style={{ color: 'var(--sg-gold)' }} />
-                    <span>{t('placeDetail.openingHours')}</span>
-                  </div>
-                  <p className="text-xs text-slate-200 font-medium">
-                    {openingHours || unavailable}
-                  </p>
-                </div>
-
-                {/* Fee */}
-                <div className="side-info-item">
-                  <div className="flex items-center gap-2 text-xs text-slate-400 mb-1">
-                    <Ticket size={13} className="shrink-0" style={{ color: 'var(--sg-accent)' }} />
-                    <span>{t('placeDetail.referencePrice')}</span>
-                  </div>
-                  <p className="text-xs text-slate-200 font-medium">
-                    {fee}
-                  </p>
-                </div>
-
-                {/* Wheelchair */}
-                <div className="side-info-item">
-                  <div className="flex items-center gap-2 text-xs text-slate-400 mb-1">
-                    <Users size={13} className="shrink-0" style={{ color: 'var(--sg-primary)' }} />
-                    <span>{t('placeDetail.wheelchair')}</span>
-                  </div>
-                  <p className="text-xs text-slate-200 font-medium">
-                    {details.wheelchair || unavailable}
-                  </p>
-                </div>
-
-                {/* Phone & Contact */}
-                {details.contact_phone && (
-                  <div className="side-info-item">
-                    <div className="flex items-center gap-2 text-xs text-slate-400 mb-1">
-                      <Phone size={13} className="shrink-0" style={{ color: 'var(--sg-primary)' }} />
-                      <span>{t('placeDetail.phone')}</span>
-                    </div>
-                    <a href={`tel:${details.contact_phone}`} className="text-xs hover:underline font-semibold" style={{ color: 'var(--sg-primary)' }}>
-                      {details.contact_phone}
-                    </a>
-                  </div>
-                )}
-
-                {/* Website */}
-                {website && (
-                  <div className="side-info-item">
-                    <div className="flex items-center gap-2 text-xs text-slate-400 mb-1">
-                      <Globe2 size={13} className="shrink-0" style={{ color: 'var(--sg-primary)' }} />
-                      <span>{t('placeDetail.website')}</span>
-                    </div>
-                    <a href={website} target="_blank" rel="noreferrer" className="text-xs hover:underline flex items-center gap-1 font-semibold break-all" style={{ color: 'var(--sg-primary)' }}>
-                      {t('placeDetail.openWebsite')} <ExternalLink size={12} />
-                    </a>
-                  </div>
-                )}
-              </div>
-
-              {/* Quick Action Buttons on Side Panel */}
-              <div className="mt-5 pt-4 border-t border-slate-800 space-y-2.5">
-                <button
-                  type="button"
-                  onClick={() => navigate(`/directions?dest=${encodeURIComponent(place.id)}`)}
-                  className="place-action-btn-route"
-                >
-                  <Navigation size={15} />
-                  <span>{isVi ? 'Chỉ đường & Ghé ngang' : 'Smart Route & Detours'}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => navigate(`/chat?prompt=${encodeURIComponent(t('placeDetail.askAiPromptDetailed', { name: place.name }))}`)}
-                  className="place-action-btn-secondary"
-                >
-                  <Bot size={15} />
-                  <span>{t('placeDetail.askAiButton')}</span>
-                </button>
-
-                <a
-                  href={`https://www.google.com/maps/dir/?api=1&destination=${place.latitude},${place.longitude}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="place-action-btn-secondary"
-                >
-                  <MapPin size={14} />
-                  <span>{t('placeDetail.googleMaps')}</span>
-                </a>
-              </div>
-            </div>
-          </TiltCard3D>
+        <aside>
+          <h2>{t('placeDetail.fieldInfo')}</h2>
+          <dl>{facts.map(([term, value]) => <div key={term}><dt>{term}</dt><dd>{value}</dd></div>)}</dl>
+          <a href={`https://www.google.com/maps/dir/?api=1&destination=${place.latitude},${place.longitude}`} target="_blank" rel="noreferrer">{t('placeDetail.googleMaps')}</a>
         </aside>
       </div>
     </article>

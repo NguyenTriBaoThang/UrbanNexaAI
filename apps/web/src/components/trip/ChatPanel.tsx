@@ -1,15 +1,13 @@
 import { useState, type ReactNode } from 'react'
+import { Search } from 'lucide-react'
 import { useTranslation } from '../../i18n'
+import { BriefText, Composer, Working } from '../agent/Composer'
 
-export type ChatItem = { role: 'user' | 'ai' | 'tool' | 'error'; text: string; version?: number | null }
+export type ChatItem = { role: 'user' | 'ai' | 'tool' | 'error'; text: string; version?: number | null; hue?: string }
 export type GroupReviewRetry = { feedback: string; sourceVersion: number; message: string }
 
-const STYLE: Record<ChatItem['role'], string> = {
-  user: 'self-end bg-emerald-700 text-white',
-  ai: 'bg-[var(--bg-surface)] border border-[var(--border)]',
-  tool: 'text-xs italic text-[var(--text-muted)]',
-  error: 'bg-red-50 text-red-700 border border-red-200',
-}
+const STYLE: Record<ChatItem['role'], string> = { user: 'ask-me', ai: 'ask-text', tool: 'trace-line', error: 'ask-note is-bad' }
+const STARTS = ['pink', 'orange', 'teal']
 
 export default function ChatPanel({ items, busy, onSend, children, versions = [], version = null, latest = null,
   onGroupReview, onRetryGroupReview, retry, reviewPending = false, initialDraft = '' }: {
@@ -44,42 +42,56 @@ export default function ChatPanel({ items, busy, onSend, children, versions = []
     }
   }
 
+  function submit() {
+    const message = text.trim()
+    if (groupMode && selectedSource != null && onGroupReview) {
+      const draftAtSubmit = text
+      void onGroupReview(message, selectedSource).then((created) => {
+        if (created) setText((current) => current === draftAtSubmit ? '' : current)
+      })
+    } else {
+      setText('')
+      onSend(message)
+    }
+  }
+
   return (
     <div className="journal-chat flex min-h-0 flex-1 flex-col">
       <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-4" aria-live="polite">
         {items.length === 0 && !groupMode && (
           <div className="journal-start grid gap-3 py-2">
-            <h3 className="text-2xl font-extrabold leading-tight tracking-tight text-[var(--text-main)]">
+            <h3 className="text-[var(--text-main)]">
               {t('tripChat.headerTitle')}
             </h3>
             <p className="text-sm text-[var(--text-muted)]">
               {t('tripChat.headerDesc')}
             </p>
-            {suggestions.map((s) => (
+            {suggestions.map((s, i) => (
               <button key={s} type="button" disabled={busy} onClick={() => onSend(s)}
-                className="rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-2.5 text-left text-sm hover:border-[var(--border)] disabled:opacity-50">
-                {s}
+                className="start-row" data-hue={STARTS[i]}>
+                <BriefText text={s} />
               </button>
             ))}
           </div>
         )}
         {items.map((it, i) => (
-          <div key={i} className={`max-w-[90%] rounded-xl px-3 py-2 text-sm ${STYLE[it.role]}`}>
-            {it.version != null && <div className="mb-1 text-[10px] font-semibold opacity-75">
+          <div key={i} className={STYLE[it.role]} data-hue={it.hue}>
+            {it.role === 'tool' && <Search size={15} aria-hidden="true" />}
+            {it.version != null && <div className="mb-1 text-xs font-semibold opacity-75">
               {it.role === 'user' ? t('tripChat.feedbackFor', { version: it.version }) : t('tripChat.itineraryVersion', { version: it.version })}
             </div>}
-            {it.text}
+            {it.role === 'user' ? <BriefText text={it.text} /> : it.text}
           </div>
         ))}
         {children}
-        {busy && <div className="animate-pulse text-xs text-[var(--text-muted)]">{t('tripChat.aiPlanning')}</div>}
+        {busy && <Working>{t('tripChat.aiPlanning')}</Working>}
       </div>
       {canGroupReview && (
         <div className="border-t border-[var(--border)] px-3 pt-2">
           <button type="button" disabled={busy || (!groupMode && reviewPending)} onClick={() => {
             if (groupMode) setGroupMode(false)
             else { setSourceVersion(version); setGroupMode(true) }
-          }} className="rounded-full border border-[var(--border)] px-3 py-1 text-xs font-semibold text-[var(--text-main)] disabled:opacity-50">
+          }} className="rounded-md border border-[var(--border)] px-3 py-1 text-xs font-semibold text-[var(--text-main)] disabled:opacity-50">
             {groupMode ? t('tripChat.backToNormalChat') : t('tripChat.groupFeedback')}
           </button>
           {groupMode && (
@@ -90,7 +102,7 @@ export default function ChatPanel({ items, busy, onSend, children, versions = []
                 <select aria-label={t('tripChat.feedbackVersion')} value={selectedSource ?? ''} disabled={busy}
                   onChange={(e) => setSourceVersion(Number(e.target.value))}
                   className="rounded border border-stone-300 bg-[var(--bg-surface)] px-2 py-1 text-[var(--text-main)]">
-                  {versions.map((v) => <option key={v} value={v}>v{v}{v === latest ? ` · ${t('tripChat.latest')}` : ''}</option>)}
+                  {versions.map((v) => <option key={v} value={v}>{t('tripChat.itineraryVersion', { version: v })}{v === latest ? ` (${t('tripChat.latest')})` : ''}</option>)}
                 </select>
               </label>
               {sourceIsOld && (
@@ -106,34 +118,18 @@ export default function ChatPanel({ items, busy, onSend, children, versions = []
         <div role="status" className="mx-3 mt-2 rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-900">
           <p>{retry.message}</p>
           <button type="button" disabled={busy || !onRetryGroupReview} onClick={() => void retryPreview()}
-            className="mt-2 rounded bg-amber-700 px-2.5 py-1 font-semibold text-white disabled:opacity-50">
+            className="mt-2 btn-plate">
             {t('tripChat.recreatePreview')}
           </button>
         </div>
       )}
-      <form className="flex gap-2 border-t border-[var(--border)] p-3" onSubmit={(e) => {
-        e.preventDefault()
-        const m = text.trim()
-        if (!m || busy) return
-        if (groupMode && selectedSource != null && onGroupReview) {
-          const draftAtSubmit = text
-          void onGroupReview(m, selectedSource).then((created) => {
-            if (created) setText((current) => current === draftAtSubmit ? '' : current)
-          })
-        } else {
-          setText('')
-          onSend(m)
-        }
-      }}>
-        <input aria-label={groupMode ? t('tripChat.groupFeedback') : t('tripChat.newTrip')}
+      <div className="p-3">
+        <Composer value={text} onChange={setText} onSubmit={submit} busy={busy}
+          disabled={groupMode && (selectedSource == null || reviewPending)}
+          label={groupMode ? t('tripChat.groupFeedback') : t('tripChat.newTrip')}
           placeholder={groupMode ? t('tripChat.inputGroupPlaceholder', { version: selectedSource ?? 1 }) : t('tripChat.inputPlaceholder')}
-          className="min-w-0 flex-1 rounded-lg border border-stone-300 bg-[var(--bg-surface)] px-3 py-2 text-sm"
-          value={text} onChange={(e) => setText(e.target.value)} />
-        <button disabled={busy || (groupMode && (selectedSource == null || reviewPending))}
-          className="rounded-lg bg-amber-400 px-4 text-sm font-semibold text-[var(--text-main)] disabled:opacity-50">
-          {groupMode ? t('tripChat.createPreviewBtn') : t('tripChat.sendBtn')}
-        </button>
-      </form>
+          submit={groupMode ? t('tripChat.createPreviewBtn') : t('tripChat.sendBtn')} />
+      </div>
     </div>
   )
 }

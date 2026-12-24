@@ -20,17 +20,17 @@ function release(object: THREE.Object3D) {
 function earth(lines: [number, number][][], id: string) {
   const globe = new THREE.Group()
   const surface = new THREE.Mesh(new THREE.SphereGeometry(.99, 64, 48),
-    new THREE.MeshStandardMaterial({ color: 0x17413f, roughness: .85 }))
+    new THREE.MeshStandardMaterial({ color: 0x2a5a86, roughness: .85 }))
   globe.add(surface)
   function point(lon: number, lat: number, radius = 1) {
     return new THREE.Vector3().setFromSphericalCoords(radius, THREE.MathUtils.degToRad(90 - lat), THREE.MathUtils.degToRad(lon))
   }
-  const outline = new THREE.LineBasicMaterial({ color: 0xbce0d1 })
+  const outline = new THREE.LineBasicMaterial({ color: 0xffffff })
   for (const row of lines) {
     const geo = new THREE.BufferGeometry().setFromPoints(row.map(([lng, lat]) => point(lng, lat)))
     globe.add(new THREE.Line(geo, outline))
   }
-  const grid = new THREE.LineBasicMaterial({ color: 0x709c93, opacity: .35, transparent: true })
+  const grid = new THREE.LineBasicMaterial({ color: 0x7fb0ff, opacity: .35, transparent: true })
   for (let lat = -75; lat < 90; lat += 15) {
     const ring = Array.from({ length: 181 }, (_, i) => point(2*i, lat))
     globe.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(ring), grid))
@@ -40,7 +40,7 @@ function earth(lines: [number, number][][], id: string) {
     globe.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(arc), grid))
   }
   const { latitude, longitude } = DEFAULT_CALIBRATIONS[id]
-  const marker = new THREE.Mesh(new THREE.SphereGeometry(.026, 18, 12), new THREE.MeshBasicMaterial({ color: 0xffc471 }))
+  const marker = new THREE.Mesh(new THREE.SphereGeometry(.036, 18, 12), new THREE.MeshBasicMaterial({ color: 0xecc37c }))
   marker.position.copy(point(longitude, latitude, 1.014))
   globe.add(marker)
   globe.rotation.y = -THREE.MathUtils.degToRad(longitude)
@@ -52,7 +52,7 @@ export default function Exhibit({ id, globe, vi }: { id: string; globe: boolean;
   const [status, setStatus] = useState<'loading' | 'ready' | 'fallback'>('loading')
   const [night, setNight] = useState(false)
   const actions = useRef<{ turn: (amount: number) => void; light: (dark: boolean) => void } | undefined>(undefined)
-  const label = globe ? (vi ? 'Địa cầu · TP. Hồ Chí Minh' : 'Globe · Ho Chi Minh City') : landmarks[id][vi ? 0 : 1]
+  const label = globe ? (vi ? 'Địa cầu, TP. Hồ Chí Minh' : 'Globe, Ho Chi Minh City') : landmarks[id][vi ? 0 : 1]
   useEffect(() => {
     const mount = host.current!
     setStatus('loading')
@@ -189,7 +189,7 @@ export default function Exhibit({ id, globe, vi }: { id: string; globe: boolean;
     {status !== 'ready' && <img className="exhibit-fallback" src={'/cinema/' + (globe ? 'river' : id) + '.webp'} alt="" />}
     <div className="exhibit-label" role="status">{label}<small>{status === 'loading' ? (vi ? 'Đang tải…' : 'Loading…') :
       status === 'fallback' ? (vi ? 'Ảnh tĩnh' : 'Static photo') :
-        (globe ? 'Natural Earth · 1:110m' : (vi ? 'Mô hình minh họa' : 'Illustrative model'))}</small></div>
+        (globe ? (vi ? 'Đường bờ biển: Natural Earth' : 'Coastlines: Natural Earth') : (vi ? 'Mô hình minh họa' : 'Illustrative model'))}</small></div>
     {status === 'ready' && <div className="exhibit-buttons">
       <button aria-label={vi ? 'Xoay trái' : 'Rotate left'} onClick={() => actions.current?.turn(-.4)}><RotateCcw size={18}/></button>
       <button aria-label={vi ? 'Xoay phải' : 'Rotate right'} onClick={() => actions.current?.turn(.4)}><RotateCw size={18}/></button>

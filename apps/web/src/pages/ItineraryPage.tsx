@@ -1,27 +1,5 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import {
-  ArrowLeft,
-  ArrowRight,
-  Clock3,
-  MapPin,
-  Route,
-  Wallet,
-  Sparkles,
-  Share2,
-  Printer,
-  CheckCircle2,
-  AlertCircle,
-  Car,
-  Footprints,
-  Copy,
-  Check,
-  Star,
-  RefreshCw,
-  History,
-  X,
-  ShieldAlert,
-  MessageSquareText,
-} from 'lucide-react'
+import { Fragment, useCallback, useEffect, useState, type FormEvent } from 'react'
+import { ArrowLeft, ArrowRight, Share2, Printer, AlertCircle, Car, Footprints, Copy, Check, Star, RefreshCw, X } from 'lucide-react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import {
   acceptReplan,
@@ -42,13 +20,13 @@ import {
   revokeCollaborationInvite,
   submitFeedback,
 } from '../api/client'
-import { MapAdapter, LEG_COLORS, type MapPoint, type MapRoute } from '../components/map/MapAdapter'
+import { MapAdapter, type MapPoint, type MapRoute } from '../components/map/MapAdapter'
 import { SimulatedBadge } from '../components/common/StatusBadge'
-import { TiltCard3D } from '../components/3d/TiltCard3D'
 import { CollaborationPanel } from '../components/itinerary/CollaborationPanel'
 import { useItineraryCollaboration } from '../hooks/useItineraryCollaboration'
 import type { Booking, Itinerary, ItineraryCollaborationEvent, ItineraryEditProposal } from '../types'
 import { useAuth } from '../auth'
+import { categoryHue } from '../categories'
 import { useTranslation } from '../i18n'
 
 const getReasonCopy = (code: string, locale: string): string => {
@@ -127,7 +105,7 @@ const bookingStatusLabel = (status: Booking['status'], locale: string) => {
 }
 
 export function ItineraryPage() {
-  const { t, locale } = useTranslation()
+  const { t, locale, formatCurrency } = useTranslation()
   const { id = '' } = useParams()
   const location = useLocation()
   const navigate = useNavigate()
@@ -518,10 +496,8 @@ export function ItineraryPage() {
 
   if (loading) {
     return (
-      <div className="page-wrap page-loading-3d">
-        <span className="loader-orbit" />
-        <h2>{t('planner.planning')}</h2>
-        <p>{locale === 'en' ? 'Algorithm is calculating optimal timeslots and transit buffers.' : 'Thuật toán đang tính toán các khung giờ và thứ tự di chuyển tối ưu nhất.'}</p>
+      <div className="page-wrap" role="status" aria-label={locale === 'en' ? 'Loading itinerary' : 'Đang tải lịch trình'}>
+        <div className="nx-skeleton trip-sign-load" />
       </div>
     )
   }
@@ -530,7 +506,6 @@ export function ItineraryPage() {
     return (
       <div className="page-wrap not-found-3d">
         <div className="not-found-card">
-          <AlertCircle size={40} className="text-amber" />
           <h1>{locale === 'en' ? 'Unable to load itinerary' : 'Chưa thể tải lịch trình'}</h1>
           <p>{error || (locale === 'en' ? 'Itinerary data not found.' : 'Không tìm thấy dữ liệu cho mã lịch trình này.')}</p>
           <Link to="/planner" className="btn-primary-3d">
@@ -566,7 +541,6 @@ export function ItineraryPage() {
     .map((route, index) => ({
       id: `${route.from_experience_id ?? 'origin'}-${route.to_experience_id ?? 'destination'}-${index}`,
       coordinates: route.geometry!,
-      color: LEG_COLORS[index % LEG_COLORS.length],
     }))
 
   const activeStop = itinerary.stops.find((stop) => stop.experience_id === selectedId)
@@ -588,43 +562,57 @@ export function ItineraryPage() {
       )
     : 0
 
+  const tr = (vi: string, en: string) => (locale === 'en' ? en : vi)
+  const firstStart = tripStartAt || itinerary.stops[0]?.start_at
+  const originLabel = itinerary.origin_label || (itinerary.origin_latitude != null ? tr('Điểm xuất phát', 'Trip origin') : '')
+  const destinationLabel = itinerary.destination_label || (itinerary.destination_latitude != null ? tr('Điểm về', 'Return destination') : '')
+  const legBetween = (from: string | undefined, to: string | undefined) => itinerary.routes?.find((route) =>
+    (route.from_experience_id ?? undefined) === from && (route.to_experience_id ?? undefined) === to)
+
+  const renderLeg = (leg: Itinerary['routes'][number] | undefined, hue?: string) => {
+    if (!leg) return null
+    const expired = Boolean(leg.eta_valid_until && new Date(leg.eta_valid_until).getTime() < currentTimeMs)
+    const ageSeconds = leg.eta_calculated_at
+      ? Math.max(0, Math.floor((currentTimeMs - new Date(leg.eta_calculated_at).getTime()) / 1000))
+      : leg.eta_age_seconds
+    const provider = leg.provider === 'goong_directions_v2' ? 'Goong Directions'
+      : leg.provider === 'valhalla_pedestrian' ? 'Valhalla'
+      : leg.provider === 'mock' ? tr('mô phỏng', 'simulated') : leg.provider
+    return (
+      <li className="trip-leg" data-hue={hue} key={`leg-${leg.from_experience_id}-${leg.to_experience_id}`}>
+        {leg.mode === 'walking' ? <Footprints size={17} aria-hidden="true" /> : <Car size={17} aria-hidden="true" />}
+        <details>
+          <summary>
+            {leg.mode === 'walking' ? tr('Đi bộ', 'Walk') : tr('Đi xe', 'Drive')} {leg.duration_min} {tr('phút', 'min')}
+            {leg.distance_m ? `, ${(leg.distance_m / 1000).toFixed(1)} km` : ''}
+            {leg.provider === 'mock' ? ` (${provider})` : ''}
+          </summary>
+          <p>{leg.eta_source || provider}. {ageSeconds == null ? t('itinerary.routeAgeUnknown') : t('itinerary.routeAge', { age: ageSeconds })}.</p>
+          {leg.eta_calculated_at && <p>{t('itinerary.routeCalculatedAt', { time: dateTimeLabel(leg.eta_calculated_at, locale) })}.</p>}
+          {leg.eta_valid_until && <p className={expired ? 'is-warn' : ''}>
+            {expired ? t('itinerary.routeEstimateExpired') : t('itinerary.routeValidUntil', { time: dateTimeLabel(leg.eta_valid_until, locale) })}.
+          </p>}
+          <p>{leg.is_realtime ? t('itinerary.liveTraffic') : t('itinerary.notLiveTraffic')}. {leg.eta_source_uri && <a href={leg.eta_source_uri} target="_blank" rel="noreferrer">{t('itinerary.routeSource')}</a>}</p>
+        </details>
+      </li>
+    )
+  }
+
   return (
-    <div className="itinerary-page-3d page-wrap">
-      {/* Top Navigation & Actions */}
-      <div className="itinerary-topbar">
-        <Link to="/planner" state={{ editItinerary: itinerary }} className="btn-back-link">
-          <ArrowLeft size={16} /> {t('itinerary.backToEdit')}
+    <div className="page-wrap trip-page">
+      <div className="trip-actions">
+        <Link to="/planner" state={{ editItinerary: itinerary }} className="place-back">
+          <ArrowLeft size={17} aria-hidden="true" /> {t('itinerary.backToEdit')}
         </Link>
-        <div className="topbar-actions">
-          <Link to="/chat" state={{ editItinerary: itinerary }} className="btn-action-icon" title={locale === 'en' ? 'Adjust this itinerary in chat' : 'Điều chỉnh lịch trình bằng chatbox'}>
-            <MessageSquareText size={15} />
-            <span>{locale === 'en' ? 'Adjust in chat' : 'Sửa bằng chatbox'}</span>
-          </Link>
-          <button
-            type="button"
-            className="btn-action-icon"
-            onClick={handleShare}
-            title={t('itinerary.share')}
-          >
-            {copied ? <Check size={15} className="text-emerald" /> : <Share2 size={15} />}
-            <span>{copied ? t('itinerary.copied') : t('itinerary.share')}</span>
-          </button>
-          <button
-            type="button"
-            className="btn-action-icon"
-            onClick={handlePrint}
-            title={t('itinerary.printSave')}
-          >
-            <Printer size={15} />
-            <span>{t('itinerary.printSave')}</span>
-          </button>
-          <SimulatedBadge />
-        </div>
+        <Link to="/chat" state={{ editItinerary: itinerary }} className="btn-line btn-sm">{tr('Sửa bằng chat', 'Adjust in chat')}</Link>
+        <button type="button" className="btn-line btn-sm" onClick={handlePrint}><Printer size={16} aria-hidden="true" /> {t('itinerary.printSave')}</button>
+        <button type="button" className="btn-plate btn-sm" onClick={handleShare}>
+          {copied ? <Check size={16} aria-hidden="true" /> : <Share2 size={16} aria-hidden="true" />} {copied ? t('itinerary.copied') : t('itinerary.share')}
+        </button>
       </div>
 
       {notice && (
         <div className="inline-alert-3d" role="status">
-          <Sparkles size={16} className="text-emerald" />
           <span>{notice}</span>
           <button
             type="button"
@@ -639,7 +627,7 @@ export function ItineraryPage() {
 
       {/* Share Link Drawer Card */}
       {shareToken && (
-        <div className="share-link-banner animate-fadeIn">
+        <div className="share-link-banner">
           <div className="share-link-info">
             <span className="share-link-label">{t('itinerary.publicShareUrl')}</span>
             <div className="share-input-group">
@@ -681,26 +669,26 @@ export function ItineraryPage() {
         </div>
       )}
 
-      {canManageCollaboration && (
-        <CollaborationPanel
-          itinerary={itinerary}
-          currentVersion={collaborationVersion}
-          proposals={collaborationProposals}
-          inviteActive={inviteActive}
-          inviteUrl={collaborationInviteUrl}
-          connectionState={ownerCollaborationSocket.state}
-          presenceCount={presenceCount}
-          onCreateInvite={handleCreateCollaborationInvite}
-          onRevokeInvite={handleRevokeCollaborationInvite}
-          onReview={handleReviewCollaborationProposal}
-        />
-      )}
+
+      <header className="trip-sign">
+        <h1>{new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'vi-VN', {
+          weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Ho_Chi_Minh',
+        }).format(new Date(firstStart ?? itinerary.data_as_of))}</h1>
+        <dl>
+          {firstStart && lastStop && <div><dt>{tr('Từ', 'From')} {timeLabel(firstStart, locale)} {tr('đến', 'to')} {timeLabel(estimatedReturnAt || lastStop.end_at, locale)}</dt><dd>{Math.floor(totalMinutes / 60)}h{totalMinutes % 60 ? String(totalMinutes % 60).padStart(2, '0') : ''}</dd></div>}
+          <div><dt>{tr('Điểm dừng', 'Stops')}</dt><dd>{itinerary.stops.length}</dd></div>
+          <div><dt>{tr('Phút di chuyển', 'Minutes on the road')}</dt><dd>{itinerary.total_travel_min}</dd></div>
+          <div><dt>{tr('Chi phí ước tính', 'Estimated cost')}</dt><dd>{formatCurrency(itinerary.estimated_cost_vnd)}</dd></div>
+        </dl>
+      </header>
+      <p className={`trip-state ${itinerary.feasibility_status === 'tentative' ? 'is-warn' : ''}`}>
+        {itinerary.feasibility_status === 'tentative' ? t('itinerary.feasibilityTentative') : t('itinerary.feasibilityHigh')}. {itinerary.stops.some((stop) => stop.data_status === 'simulated') && <SimulatedBadge />}
+      </p>
 
       {/* Cancelled Slot Alerts & Replan Advice */}
       {notifications.length > 0 && (
-        <section className="replan-alert-card animate-fadeIn">
+        <section className="replan-alert-card">
           <div className="replan-header">
-            <ShieldAlert size={22} className="text-amber" />
             <div>
               <h3>{t('itinerary.slotChangeAlert')}</h3>
               <p>{t('itinerary.slotChangeDesc')}</p>
@@ -770,7 +758,6 @@ export function ItineraryPage() {
       {versions.length > 1 && (
         <section className="version-diff-card">
           <div className="version-diff-header">
-            <History size={18} className="text-cyan" />
             <div>
               <h3>{t('itinerary.revisionHistory')}</h3>
               <p>{t('itinerary.revisionDesc')}</p>
@@ -820,187 +807,33 @@ export function ItineraryPage() {
         </section>
       )}
 
-      {/* Main Heading & Feasibility Pill */}
-      <div className="itinerary-header-3d">
-        <div>
-          <span className="eyebrow-3d">
-            <span className="eyebrow-dot" /> {t('itinerary.eyebrow')}
-          </span>
-          <h1 className="page-heading-3d">
-            {t('itinerary.headingMain')} <em>{t('itinerary.headingHighlight')}</em>
-          </h1>
-          <p className="page-subtext-3d">
-            {t('itinerary.headingDesc', { count: itinerary.stops.length })}
-          </p>
-        </div>
-        <div
-          className={`feasibility-badge-3d ${
-            itinerary.feasibility_status === 'tentative' ? 'feasibility-warning' : 'feasibility-ok'
-          }`}
-        >
-          <span className="feasibility-dot" />
-          <span>
-            {itinerary.feasibility_status === 'tentative'
-              ? t('itinerary.feasibilityTentative')
-              : t('itinerary.feasibilityHigh')}
-          </span>
-        </div>
-      </div>
 
-      {/* 4 Glowing 3D Metric KPI Cards */}
-      <div className="itinerary-metrics-grid">
-        <TiltCard3D maxTilt={6} className="metric-kpi-card">
-          <div className="kpi-icon-box text-emerald">
-            <Clock3 size={20} />
-          </div>
-          <div className="kpi-info">
-            <small>{t('itinerary.kpiDuration')}</small>
-            <strong>
-              {Math.floor(totalMinutes / 60)}h {totalMinutes % 60}p
-            </strong>
-            <span>
-              {timeLabel(tripStartAt || itinerary.stops[0].start_at, locale)} —{' '}
-              {timeLabel(estimatedReturnAt || lastStop.end_at, locale)}
-            </span>
-          </div>
-        </TiltCard3D>
-
-        <TiltCard3D maxTilt={6} className="metric-kpi-card">
-          <div className="kpi-icon-box text-cyan">
-            <Route size={20} />
-          </div>
-          <div className="kpi-info">
-            <small>{t('itinerary.kpiTravel')}</small>
-            <strong>{itinerary.total_travel_min} {locale === 'en' ? 'mins' : 'phút'}</strong>
-            <span>{t('itinerary.kpiTravelSub')}</span>
-          </div>
-        </TiltCard3D>
-
-        <TiltCard3D maxTilt={6} className="metric-kpi-card">
-          <div className="kpi-icon-box text-amber">
-            <Wallet size={20} />
-          </div>
-          <div className="kpi-info">
-            <small>{t('itinerary.kpiCost')}</small>
-            <strong>{itinerary.estimated_cost_vnd.toLocaleString('vi-VN')}₫</strong>
-            <span>{t('itinerary.kpiCostSub')}</span>
-          </div>
-        </TiltCard3D>
-
-        <TiltCard3D maxTilt={6} className="metric-kpi-card">
-          <div className="kpi-icon-box text-rose">
-            <MapPin size={20} />
-          </div>
-          <div className="kpi-info">
-            <small>{t('itinerary.kpiStops')}</small>
-            <strong>{itinerary.stops.length} {locale === 'en' ? 'stops' : 'trải nghiệm'}</strong>
-            <span>{t('itinerary.kpiStopsSub')}</span>
-          </div>
-        </TiltCard3D>
-      </div>
-
-      {/* Content Split: 3D Timeline + Interactive Map */}
-      <div className="itinerary-content-split">
-        {/* Timeline Column */}
-        <section className="timeline-col-3d">
-          <div className="timeline-header-bar">
-            <div>
-              <span className="results-sub">{t('itinerary.timelineSubtitle')}</span>
-              <strong className="timeline-main-title">{t('itinerary.timelineMain')}</strong>
-            </div>
-            <span className="timeline-date-chip">
-              {new Intl.DateTimeFormat(locale === 'en' ? 'en-US' : 'vi-VN', {
-                dateStyle: 'medium',
-                timeZone: 'Asia/Ho_Chi_Minh',
-              }).format(new Date(itinerary.stops[0]?.start_at ?? itinerary.data_as_of))}
-            </span>
-          </div>
-
-          <div className="timeline-stops-container">
-            {itinerary.stops.map((stop, index) => {
-              const nextStop = itinerary.stops[index + 1]
-              const nextLeg = nextStop && itinerary.routes.find((route) =>
-                route.from_experience_id === stop.experience_id && route.to_experience_id === nextStop.experience_id
-              )
-              return (
-              <div key={stop.id} className="timeline-row-wrapper">
-                <article
-                  className={`timeline-stop-card-3d ${
-                    selectedId === stop.experience_id ? 'stop-card-active' : ''
-                  }`}
-                  onMouseEnter={() => setSelectedId(stop.experience_id)}
-                  onClick={() => setSelectedId(stop.experience_id)}
-                  tabIndex={0}
-                >
-                  <div className="timeline-marker-col">
-                    <span className="stop-number-badge">
-                      {String(stop.position).padStart(2, '0')}
-                    </span>
-                    {index < itinerary.stops.length - 1 && (
-                      <span className="timeline-laser-line" />
-                    )}
-                  </div>
-
-                  <div className="stop-card-body">
-                    <div className="stop-top-meta">
-                      <span className="stop-time-range">
-                        <Clock3 size={13} className="text-emerald" />
-                        {timeLabel(stop.start_at, locale)} — {timeLabel(stop.end_at, locale)}
-                      </span>
-                      <span className="stop-category-tag">{stop.category}</span>
-                    </div>
-
-                    <h3 className="stop-title">{stop.name}</h3>
-
-                    <p className="stop-address">
-                      <MapPin size={13} className="text-emerald" /> {stop.poi.address}
-                    </p>
-
-                    <div className="stop-footer-meta">
-                      <span className="meta-badge-item">
-                        {t('itinerary.durationMinutes', { min: stop.duration_min })}
-                      </span>
-                      <span className="meta-badge-item">
-                        {stop.cost_vnd.toLocaleString('vi-VN')}₫ / {locale === 'en' ? 'person' : 'người'}
-                      </span>
-                      {stop.availability_known ? (
-                        <span className="stop-status-pill status-pill-confirmed">
-                          <CheckCircle2 size={12} /> {t('itinerary.reportedCapacity')}
-                        </span>
-                      ) : (
-                        <span className="stop-status-pill status-pill-tentative">
-                          <AlertCircle size={12} /> {t('itinerary.callToConfirm')}
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="mt-3 flex flex-wrap items-center gap-3 text-sm" onClick={(event) => event.stopPropagation()}>
-                      {stop.poi.community_rating_average != null && (stop.poi.community_rating_count ?? 0) > 0 ? (
-                        <span className="inline-flex items-center gap-1 text-amber-500" title={locale === 'en' ? 'UrbanNexaAI traveler rating' : 'Đánh giá của du khách UrbanNexaAI'}>
-                          <Star size={14} fill="currentColor" /> {stop.poi.community_rating_average.toFixed(1)}
-                          <span className="text-slate-400">({stop.poi.community_rating_count} {locale === 'en' ? 'reviews' : 'đánh giá'})</span>
-                        </span>
-                      ) : (
-                        <span className="text-slate-400">{locale === 'en' ? 'No traveler ratings yet' : 'Chưa có đánh giá từ du khách'}</span>
-                      )}
-                      {itinerary.completed_at && (
-                        <Link className="font-semibold text-emerald-400 underline" to={`/places/${encodeURIComponent(stop.poi.id)}#pr-title`}>
-                          {locale === 'en' ? 'Review this place' : 'Đánh giá địa điểm này'}
-                        </Link>
-                      )}
-                    </div>
-                    {(stop.ranking_reasons?.length ?? 0) > 0 && (
-                      <details className="mt-2 text-xs text-slate-400" onClick={(event) => event.stopPropagation()}>
-                        <summary className="w-fit cursor-pointer font-semibold text-emerald-300">
-                          {locale === 'en' ? 'Why this stop was suggested' : 'Vì sao gợi ý điểm này?'}
-                        </summary>
-                        <ul className="mt-2 list-disc space-y-1 pl-5">
-                          {stop.ranking_reasons?.map((code) => <li key={code}>{getReasonCopy(code, locale)}</li>)}
-                        </ul>
-                      </details>
-                    )}
-
-                    <div className="stop-provenance">
+      <div className="trip-split">
+        <ol className="trip-line" aria-label={t('itinerary.timelineMain')}>
+          {originLabel && <li className="trip-end"><span className="map-plate">{tr('Đi', 'Start')}</span><strong>{originLabel}</strong></li>}
+          {renderLeg(legBetween(undefined, itinerary.stops[0]?.experience_id))}
+          {itinerary.stops.map((stop, index) => (
+            <Fragment key={stop.id}>
+              <li data-hue={categoryHue(stop.category)} className={`trip-stop ${selectedId === stop.experience_id ? 'is-active' : ''}`}>
+                <span className={`map-plate ${selectedId === stop.experience_id ? 'is-active' : ''}`}>{stop.position}</span>
+                <p className="trip-time"><time>{timeLabel(stop.start_at, locale)}</time> {tr('đến', 'to')} <time>{timeLabel(stop.end_at, locale)}</time></p>
+                <h2><button type="button" aria-pressed={selectedId === stop.experience_id} onClick={() => setSelectedId(stop.experience_id)}>{stop.name}</button></h2>
+                <p>{stop.poi.address}</p>
+                <p className="trip-facts">
+                  <strong>{stop.cost_vnd == null ? tr('Chưa có giá', 'Price unavailable') : stop.cost_vnd === 0 ? tr('Miễn phí', 'Free') : `${formatCurrency(stop.cost_vnd)} / ${tr('người', 'person')}`}</strong>
+                  <span>{stop.duration_min} {tr('phút tại chỗ', 'min here')}</span>
+                  <span className={stop.availability_known ? '' : 'is-warn'}>{stop.availability_known ? t('itinerary.reportedCapacity') : t('itinerary.callToConfirm')}</span>
+                </p>
+                <p className="trip-facts">
+                  {stop.poi.community_rating_average != null && (stop.poi.community_rating_count ?? 0) > 0
+                    ? <span><Star size={15} fill="currentColor" aria-hidden="true" /> {stop.poi.community_rating_average.toFixed(1)} ({stop.poi.community_rating_count} {tr('đánh giá', 'reviews')})</span>
+                    : <span>{tr('Chưa có đánh giá từ du khách', 'No traveler ratings yet')}</span>}
+                  {itinerary.completed_at && <Link to={`/places/${encodeURIComponent(stop.poi.id)}#pr-title`}>{tr('Đánh giá địa điểm này', 'Review this place')}</Link>}
+                </p>
+                <details>
+                  <summary>{tr('Vì sao có điểm này và nguồn dữ liệu', 'Why this stop, and its sources')}</summary>
+                  {(stop.ranking_reasons?.length ?? 0) > 0 && <ul>{stop.ranking_reasons?.map((code) => <li key={code}>{getReasonCopy(code, locale)}</li>)}</ul>}
+                  <div className="stop-provenance">
                       <span className={`provenance-state provenance-${stop.data_status}`}>
                         {locale === 'en'
                           ? ({ verified: 'Source verified', stale: 'Source expired or outdated', simulated: 'Demo data', unverified: 'Not verified' } as const)[stop.data_status]
@@ -1026,23 +859,23 @@ export function ItineraryPage() {
                           {evidence.map((item) => (
                             <a key={item.id} href={item.source_uri} target="_blank" rel="noreferrer">
                               {item.source_label || item.source_type}
-                              {item.expires_at && ` · ${locale === 'en' ? 'expires' : 'hết hạn'} ${dateTimeLabel(item.expires_at, locale)}`}
+                              {item.expires_at && `, ${locale === 'en' ? 'expires' : 'hết hạn'} ${dateTimeLabel(item.expires_at, locale)}`}
                             </a>
                           ))}
                         </div>
                       ))}
                     </div>
-
-                    {user?.role === 'traveler' && (() => {
+                </details>
+                {user?.role === 'traveler' && (() => {
                       const booking = latestBookingByStop.get(stop.id)
                       const canCancel = booking && ['pending_provider', 'awaiting_payment', 'confirmed'].includes(booking.status)
                       const canRequestAgain = !booking || ['rejected', 'cancelled', 'expired', 'refunded'].includes(booking.status)
                       return (
-                        <div className="booking-inline-panel" onClick={(event) => event.stopPropagation()}>
+                        <div className={booking || stop.data_status === 'verified' ? 'booking-inline-panel' : 'booking-off'}>
                           {booking ? (
                             <div className="booking-inline-status">
                               <strong>{locale === 'en' ? 'Reservation' : 'Yêu cầu đặt chỗ'}: {bookingStatusLabel(booking.status, locale)}</strong>
-                              <span>{booking.quantity} {locale === 'en' ? 'guest(s)' : 'khách'} · {booking.amount_vnd.toLocaleString('vi-VN')}₫</span>
+                              <span>{booking.quantity} {locale === 'en' ? 'guest(s)' : 'khách'}, {booking.amount_vnd.toLocaleString('vi-VN')}₫</span>
                               {booking.hold_expires_at && ['pending_provider', 'awaiting_payment'].includes(booking.status) && (
                                 <small>{locale === 'en' ? 'Hold expires' : 'Giữ chỗ đến'}: {dateTimeLabel(booking.hold_expires_at, locale)}</small>
                               )}
@@ -1051,7 +884,7 @@ export function ItineraryPage() {
                               )}
                               {booking.cancellation_reason && <small>{booking.cancellation_reason}</small>}
                             </div>
-                          ) : (
+                          ) : stop.data_status === 'verified' && (
                             <strong>{locale === 'en' ? 'Ask provider to confirm seats' : 'Yêu cầu cơ sở xác nhận chỗ'}</strong>
                           )}
                           {booking?.status === 'awaiting_payment' && (
@@ -1083,273 +916,62 @@ export function ItineraryPage() {
                           {canRequestAgain && stop.data_status !== 'verified' && (
                             <small>{locale === 'en' ? 'Booking is disabled for demo or unverified catalog data.' : 'Chưa thể đặt chỗ với dữ liệu trình diễn hoặc chưa được xác minh.'}</small>
                           )}
-                          {(booking?.amount_vnd || stop.cost_vnd) > 0 && (
+                          {(booking || stop.data_status === 'verified') && (booking?.amount_vnd || stop.cost_vnd) > 0 && (
                             <small>{locale === 'en' ? 'Checkout redirects to the configured payment provider. The reservation is confirmed only after the server verifies its payment notification.' : 'Thanh toán sẽ chuyển đến cổng đã cấu hình. Đặt chỗ chỉ được xác nhận sau khi máy chủ xác minh thông báo thanh toán.'}</small>
                           )}
                         </div>
                       )
                     })()}
-                  </div>
-                </article>
+              </li>
+              {renderLeg(legBetween(stop.experience_id, itinerary.stops[index + 1]?.experience_id), categoryHue(stop.category))}
+            </Fragment>
+          ))}
+          {destinationLabel && <li className="trip-end"><span className="map-plate">{tr('Về', 'End')}</span><strong>{destinationLabel}</strong></li>}
+        </ol>
 
-                {/* Travel Leg between stops with distinct color */}
-                {nextStop && nextLeg && (() => {
-                  const legIdx = index
-                  const legColor = LEG_COLORS[legIdx % LEG_COLORS.length]
-                  return (
-                    <div className="travel-leg-indicator">
-                      <div
-                        className="travel-leg-pill"
-                        style={{
-                          borderLeft: `4px solid ${legColor}`,
-                          background: 'rgba(15, 23, 42, 0.85)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '8px',
-                          padding: '8px 14px',
-                          borderRadius: '8px',
-                          margin: '10px 0',
-                        }}
-                      >
-                        <span
-                          className="leg-mini-badge"
-                          style={{
-                            backgroundColor: legColor,
-                            color: '#ffffff',
-                            fontSize: '0.72rem',
-                            padding: '2px 8px',
-                            borderRadius: '4px',
-                            fontWeight: 700,
-                            letterSpacing: '0.5px',
-                          }}
-                        >
-                          Chặng {legIdx + 1}
-                        </span>
-                        {nextLeg.mode === 'walking'
-                          ? <Footprints size={14} style={{ color: legColor }} />
-                          : <Car size={14} style={{ color: legColor }} />}
-                        <span style={{ color: '#e2e8f0', fontWeight: 600, fontSize: '0.85rem' }}>
-                          {nextLeg.duration_min} {locale === 'en' ? 'mins travel' : 'phút di chuyển'}
-                          {nextLeg.distance_m ? ` (~${(nextLeg.distance_m / 1000).toFixed(1)} km)` : ''}
-                        </span>
-                        <small style={{ color: '#94a3b8', fontSize: '0.75rem', marginLeft: 'auto' }}>
-                          {nextLeg.provider === 'goong_directions_v2' ? 'Goong Directions'
-                            : nextLeg.provider === 'valhalla_pedestrian' ? 'Valhalla'
-                            : nextLeg.provider === 'mock' ? (locale === 'en' ? 'Simulated' : 'Mô phỏng') : nextLeg.provider}
-                        </small>
-                      </div>
-                    </div>
-                  )
-                })()}
-              </div>
-              )
-            })}
-          </div>
-        </section>
-
-        {/* Map Column */}
-        <section className="map-col-3d">
-          <div className="map-panel-header-3d">
-            <div>
-              <span className="map-sub">{t('itinerary.mapSub')}</span>
-              <strong className="map-title">{t('itinerary.mapMain')}</strong>
-            </div>
-            <span className="route-count-tag">
-              {t('itinerary.routeStopsCount', { count: points.length })}
-            </span>
-          </div>
-
+        <section className="trip-map" aria-label={tr('Bản đồ lộ trình', 'Route map')}>
           <MapAdapter
             points={points}
             routes={mapRoutes}
             selectedId={selectedId}
             onSelect={setSelectedId}
-            pointSourceLabel={locale === 'en' ? 'Itinerary location' : 'Địa điểm trong lịch trình'}
+            pointSourceLabel={tr('Địa điểm trong lịch trình', 'Itinerary location')}
             mapFooterLabel={itinerary.routes?.some((leg) => leg.provider === 'mock') ? (locale === 'en' ? 'Demo straight-line routes; not navigation instructions' : 'Tuyến đường thẳng mô phỏng; không dùng để chỉ đường thực tế') : (locale === 'en' ? 'Trip endpoints, stops, and provider route geometry' : 'Điểm đầu-cuối, điểm dừng và hình học tuyến từ nhà cung cấp')}
-            className="itinerary-map-container"
           />
-
-          <div className="map-route-caption">
-            <span className="route-dot-active" />
-            {itinerary.routes?.some(leg => leg.provider === 'valhalla_pedestrian') &&
-              <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
-                Valhalla · © OpenStreetMap contributors
-              </a>}
-            <span>{itinerary.routes?.some((leg) => leg.provider === 'mock') ? (locale === 'en' ? 'Simulated routes and ETA for testing the itinerary flow.' : 'Tuyến và thời gian di chuyển mô phỏng để thử luồng lập lịch.') : t('itinerary.routeMatrixNote')}</span>
-          </div>
-
-          {itinerary.routes && itinerary.routes.length > 0 && (
-            <div
-              className="itinerary-legs-legend-bar"
-              style={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                gap: '8px',
-                marginTop: '12px',
-                marginBottom: '12px',
-                padding: '10px 14px',
-                background: 'rgba(15, 23, 42, 0.75)',
-                borderRadius: '8px',
-                border: '1px solid rgba(255, 255, 255, 0.08)',
-              }}
-            >
-              {itinerary.routes.map((leg, i) => {
-                const color = LEG_COLORS[i % LEG_COLORS.length]
-                return (
-                  <div
-                    key={i}
-                    className="leg-legend-chip"
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                      padding: '4px 10px',
-                      borderRadius: '6px',
-                      background: 'rgba(30, 41, 59, 0.85)',
-                      borderLeft: `3px solid ${color}`,
-                      fontSize: '0.8rem',
-                    }}
-                  >
-                    <span
-                      style={{
-                        width: '8px',
-                        height: '8px',
-                        borderRadius: '50%',
-                        backgroundColor: color,
-                      }}
-                    />
-                    <strong style={{ color }}>Chặng {i + 1}</strong>
-                    <span style={{ color: '#cbd5e1' }}>
-                      {leg.duration_min}p ({(leg.distance_m / 1000).toFixed(1)}km)
-                    </span>
-                  </div>
-                )
-              })}
-            </div>
-          )}
-          {itinerary.routes.length > 0 && (
-            <div className="route-estimate-list" aria-label={t('itinerary.routeEstimates')}>
-              <h3>{t('itinerary.routeEstimates')}</h3>
-              {itinerary.routes.map((leg, index) => {
-                const fromName = leg.from_label || itinerary.stops.find((stop) => stop.experience_id === leg.from_experience_id)?.name || (locale === 'en' ? 'Trip origin' : 'Điểm xuất phát')
-                const toName = leg.to_label || itinerary.stops.find((stop) => stop.experience_id === leg.to_experience_id)?.name || (locale === 'en' ? 'Return destination' : 'Điểm về')
-                const expired = Boolean(leg.eta_valid_until && new Date(leg.eta_valid_until).getTime() < currentTimeMs)
-                const ageSeconds = leg.eta_calculated_at
-                  ? Math.max(0, Math.floor((currentTimeMs - new Date(leg.eta_calculated_at).getTime()) / 1000))
-                  : leg.eta_age_seconds
-                const legColor = LEG_COLORS[index % LEG_COLORS.length]
-                return (
-                  <article
-                    className="route-estimate-card"
-                    key={`${leg.from_experience_id ?? 'origin'}-${leg.to_experience_id ?? 'destination'}-${index}`}
-                    style={{ borderLeft: `4px solid ${legColor}` }}
-                  >
-                    <div className="route-estimate-heading">
-                      <span
-                        style={{
-                          backgroundColor: legColor,
-                          color: '#ffffff',
-                          fontSize: '0.72rem',
-                          padding: '2px 8px',
-                          borderRadius: '4px',
-                          fontWeight: 700,
-                          marginRight: '6px',
-                        }}
-                      >
-                        Chặng {index + 1}
-                      </span>
-                      <Route size={14} style={{ color: legColor }} />
-                      <strong>{fromName} → {toName}</strong>
-                      <span>{(leg.distance_m / 1000).toFixed(1)} km · {t('itinerary.transitLeg', { min: leg.duration_min })}</span>
-                    </div>
-                    <div className="route-estimate-meta">
-                      <span>{leg.eta_source || leg.provider}</span>
-                      <span>{ageSeconds == null
-                        ? t('itinerary.routeAgeUnknown')
-                        : t('itinerary.routeAge', { age: ageSeconds })}</span>
-                      {leg.eta_calculated_at && <span>{t('itinerary.routeCalculatedAt', { time: dateTimeLabel(leg.eta_calculated_at, locale) })}</span>}
-                      {leg.eta_valid_until && <span className={expired ? 'route-estimate-expired' : ''}>
-                        {expired ? t('itinerary.routeEstimateExpired') : t('itinerary.routeValidUntil', { time: dateTimeLabel(leg.eta_valid_until, locale) })}
-                      </span>}
-                      <span>{leg.is_realtime ? t('itinerary.liveTraffic') : t('itinerary.notLiveTraffic')}</span>
-                      {leg.eta_source_uri && <a href={leg.eta_source_uri} target="_blank" rel="noreferrer">{t('itinerary.routeSource')}</a>}
-                    </div>
-                  </article>
-                )
-              })}
-            </div>
-          )}
+          <p className="trip-map-note">
+            {itinerary.routes?.some((leg) => leg.provider === 'mock') ? (locale === 'en' ? 'Simulated routes and ETA for testing the itinerary flow.' : 'Tuyến và thời gian di chuyển mô phỏng để thử luồng lập lịch.') : t('itinerary.routeMatrixNote')}
+            {itinerary.routes?.some((leg) => leg.provider === 'valhalla_pedestrian') && <>{' '}<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">Valhalla, © OpenStreetMap contributors</a></>}
+          </p>
         </section>
       </div>
 
-      {/* AI Explanation & Transparency Card */}
-      <div className="itinerary-explanation-card-3d">
-        <div className="explanation-title-row">
-          <div className="explanation-icon-pill">
-            <Sparkles size={20} className="text-emerald" />
-          </div>
-          <div>
-            <span className="explanation-eyebrow">{t('itinerary.algorithmTransparency')}</span>
-            <h2 className="explanation-title">{t('itinerary.whyProposed')}</h2>
-          </div>
-        </div>
-
-        <div className="my-5 grid gap-3 md:grid-cols-2">
-          {itinerary.explanation.weather_forecast ? (
-            <section className="rounded-xl border border-sky-500/30 bg-sky-950/30 p-4" aria-label={locale === 'en' ? 'Weather forecast' : 'Dự báo thời tiết'}>
-              <strong>{locale === 'en' ? 'Weather for this trip' : 'Thời tiết ngày đi'}</strong>
-              <p className="mt-2 text-sm">
-                {itinerary.explanation.weather_forecast.forecast_date}: {locale === 'en' ? 'rain chance' : 'khả năng mưa'}{' '}
-                {itinerary.explanation.weather_forecast.precipitation_probability_pct}% ·{' '}
+      <section className="trip-why">
+        <h2>{t('itinerary.whyProposed')}</h2>
+        <ul>{itinerary.explanation.reason_codes.map((code) => <li key={code}>{getReasonCopy(code, locale)}</li>)}</ul>
+        <div className="trip-sky">
+          <section>
+            <strong>{itinerary.explanation.weather_forecast ? tr('Thời tiết ngày đi', 'Weather for this trip') : tr('Chưa có dự báo thời tiết', 'Weather forecast unavailable')}</strong>
+            {itinerary.explanation.weather_forecast ? <>
+              <p>
+                {itinerary.explanation.weather_forecast.forecast_date}: {tr('khả năng mưa', 'rain chance')} {itinerary.explanation.weather_forecast.precipitation_probability_pct}%,{' '}
                 {itinerary.explanation.weather_forecast.precipitation_sum_mm.toLocaleString(locale === 'en' ? 'en-US' : 'vi-VN')} mm
               </p>
-              <p className="mt-1 text-xs text-slate-400">{locale === 'en' ? 'A forecast, not a guarantee. Updated' : 'Đây là dự báo, không phải cam kết. Cập nhật'} {dateTimeLabel(itinerary.explanation.weather_forecast.retrieved_at, locale)}.</p>
-              <a className="mt-1 inline-block text-xs text-sky-300 underline" href={itinerary.explanation.weather_forecast.source_url} target="_blank" rel="noreferrer">
-                {itinerary.explanation.weather_forecast.source} · {locale === 'en' ? 'source' : 'nguồn'}
-              </a>
-            </section>
-          ) : (
-            <section className="rounded-xl border border-slate-500/30 bg-slate-900/40 p-4" aria-label={locale === 'en' ? 'Weather forecast unavailable' : 'Chưa có dự báo thời tiết'}>
-              <strong>{locale === 'en' ? 'Weather forecast unavailable' : 'Chưa có dự báo thời tiết'}</strong>
-              <p className="mt-2 text-sm text-slate-300">{getReasonCopy('WEATHER_FORECAST_UNAVAILABLE', locale)}</p>
-            </section>
-          )}
+              <p>{tr('Đây là dự báo, không phải cam kết. Cập nhật', 'A forecast, not a guarantee. Updated')} {dateTimeLabel(itinerary.explanation.weather_forecast.retrieved_at, locale)}. <a href={itinerary.explanation.weather_forecast.source_url} target="_blank" rel="noreferrer">{itinerary.explanation.weather_forecast.source}</a></p>
+            </> : <p>{getReasonCopy('WEATHER_FORECAST_UNAVAILABLE', locale)}</p>}
+          </section>
           {itinerary.explanation.flood_risk && (
-            <section className="rounded-xl border border-amber-500/30 bg-amber-950/20 p-4" aria-label={locale === 'en' ? 'Flood status' : 'Tình trạng ngập'}>
+            <section aria-label={locale === 'en' ? 'Flood status' : 'Tình trạng ngập'}>
               <strong>{locale === 'en' ? 'Flood status: unknown' : 'Tình trạng ngập: chưa rõ'}</strong>
-              <p className="mt-2 text-sm text-slate-300">
+              <p>
                 {locale === 'en' ? itinerary.explanation.flood_risk.message_en : itinerary.explanation.flood_risk.message_vi}
               </p>
-              <p className="mt-1 text-xs text-slate-400">{locale === 'en' ? 'Rain forecast is not used as a flood observation; no route-segment flood probability was calculated.' : 'Dự báo mưa không được xem là báo cáo ngập; chưa tính xác suất ngập cho từng đoạn đường.'}</p>
+              <p>{locale === 'en' ? 'Rain forecast is not used as a flood observation; no route-segment flood probability was calculated.' : 'Dự báo mưa không được xem là báo cáo ngập; chưa tính xác suất ngập cho từng đoạn đường.'}</p>
               {!itinerary.explanation.flood_risk.model_available && (
-                <p className="mt-1 text-xs text-amber-300">{locale === 'en' ? 'A verified flood model is not available for operational use.' : 'Chưa có mô hình ngập đủ xác minh để dùng vận hành.'}</p>
+                <p>{locale === 'en' ? 'A verified flood model is not available for operational use.' : 'Chưa có mô hình ngập đủ xác minh để dùng vận hành.'}</p>
               )}
             </section>
           )}
         </div>
-
-        <div className="reason-code-grid">
-          {itinerary.explanation.reason_codes.map((code) => (
-            <div key={code} className="reason-code-item">
-              <CheckCircle2 size={16} className="text-emerald flex-shrink-0" />
-              <span>{getReasonCopy(code, locale)}</span>
-            </div>
-          ))}
-        </div>
-
-        {itinerary.explanation.ranking_source && (
-          <div className="item-sub-meta">
-            <span>
-              {locale === 'en' ? 'Ranking source:' : 'Nguồn xếp hạng:'}{' '}
-              {itinerary.explanation.ranking_source === 'rule_baseline'
-                ? 'rule-baseline-v1'
-                : itinerary.explanation.ranking_source === 'bootstrap_ml_model'
-                  ? `${itinerary.explanation.ranking_model_version || 'bootstrap ranker'} · ${locale === 'en' ? 'experimental' : 'thử nghiệm'}`
-                  : itinerary.explanation.ranking_model_version || 'ML ranker'}
-            </span>
-          </div>
-        )}
-
         {itinerary.explanation.ranking_source === 'bootstrap_ml_model' && (
           <div className="lost-intents-notice" role="note">
             <AlertCircle size={15} />
@@ -1358,29 +980,40 @@ export function ItineraryPage() {
               : 'Chỉ là xếp hạng thử nghiệm: nhãn được tạo yếu theo quy tắc và dữ liệu vận hành chưa được xác minh. Các kiểm tra khả thi vẫn là căn cứ quyết định.'}</span>
           </div>
         )}
-
         {itinerary.explanation.lost_intents.length > 0 && (
-          <div className="lost-intents-notice">
-            <AlertCircle size={15} />
-            <span>
-              {t('itinerary.lostIntents', { lost: itinerary.explanation.lost_intents.join(', ') })}
-            </span>
-          </div>
+          <div className="lost-intents-notice"><AlertCircle size={17} aria-hidden="true" /><span>{t('itinerary.lostIntents', { lost: itinerary.explanation.lost_intents.join(', ') })}</span></div>
         )}
+        {itinerary.explanation.ranking_source && (
+          <p className="trip-model">
+            {tr('Nguồn xếp hạng:', 'Ranking source:')}{' '}
+            {itinerary.explanation.ranking_source === 'rule_baseline'
+              ? 'rule-baseline-v1'
+              : itinerary.explanation.ranking_source === 'bootstrap_ml_model'
+                ? `${itinerary.explanation.ranking_model_version || 'bootstrap ranker'} (${tr('thử nghiệm', 'experimental')})`
+                : itinerary.explanation.ranking_model_version || 'ML ranker'}
+          </p>
+        )}
+        <p>{t('itinerary.tryAnotherQuestion')} <Link to="/planner">{t('itinerary.tryAnotherBtn')}</Link></p>
+      </section>
 
-        <div className="explanation-footer-bar">
-          <span>{t('itinerary.tryAnotherQuestion')}</span>
-          <Link to="/planner" className="btn-replan-link">
-            <span>{t('itinerary.tryAnotherBtn')}</span>
-            <ArrowRight size={15} />
-          </Link>
-        </div>
-      </div>
+      {canManageCollaboration && (
+        <CollaborationPanel
+          itinerary={itinerary}
+          currentVersion={collaborationVersion}
+          proposals={collaborationProposals}
+          inviteActive={inviteActive}
+          inviteUrl={collaborationInviteUrl}
+          connectionState={ownerCollaborationSocket.state}
+          presenceCount={presenceCount}
+          onCreateInvite={handleCreateCollaborationInvite}
+          onRevokeInvite={handleRevokeCollaborationInvite}
+          onReview={handleReviewCollaborationProposal}
+        />
+      )}
 
       {user?.role === 'traveler' && !itinerary.completed_at && (
         <section className="feedback-section-card" aria-label={locale === 'en' ? 'Complete trip' : 'Hoàn tất chuyến đi'}>
           <div className="feedback-header">
-            <CheckCircle2 size={20} className="text-emerald" />
             <div>
               <h3>{locale === 'en' ? 'Confirm that you completed this trip' : 'Xác nhận chuyến đi đã hoàn tất'}</h3>
               <p>{locale === 'en' ? 'This itinerary is already saved in your history. After the last scheduled place, mark it complete to unlock a rating for each visited place.' : 'Lịch trình đã được lưu tự động trong lịch sử. Sau khi kết thúc địa điểm cuối cùng, đánh dấu hoàn tất để mở đánh giá từng nơi đã ghé.'}</p>
@@ -1394,9 +1027,8 @@ export function ItineraryPage() {
       )}
 
       {/* Post-trip Review Section */}
-      <div className="feedback-section-card">
+      {(user?.role !== 'traveler' || itinerary.completed_at) && <div className="feedback-section-card">
         <div className="feedback-header">
-          <Star size={20} className="text-amber" />
           <div>
             <h3>{t('itinerary.postTripReview')}</h3>
             <p>{t('itinerary.postTripSub')}</p>
@@ -1418,7 +1050,7 @@ export function ItineraryPage() {
                   >
                     <Star
                       size={20}
-                      className={rating >= star ? 'fill-amber-400 text-amber-400' : 'text-slate-600'}
+                      className={rating >= star ? 'is-on' : ''}
                     />
                   </button>
                 ))}
@@ -1453,8 +1085,6 @@ export function ItineraryPage() {
               <ArrowRight size={16} />
             </button>
           </form>
-        ) : user?.role === 'traveler' ? (
-          <p className="feedback-guest-notice">{locale === 'en' ? 'Complete this itinerary before sending a trip review.' : 'Hãy đánh dấu lịch trình hoàn tất trước khi gửi đánh giá chuyến đi.'}</p>
         ) : (
           <div className="feedback-guest-notice">
             <p>
@@ -1465,7 +1095,7 @@ export function ItineraryPage() {
             </Link>
           </div>
         )}
-      </div>
+      </div>}
 
       {activeStop && (
         <div className="sr-only" aria-live="polite">

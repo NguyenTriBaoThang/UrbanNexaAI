@@ -1,8 +1,11 @@
+import { getTheme } from '../../theme'
+import { GOONG_STYLES } from '../map/GoongTileLayer'
 import { api, getRoutingCapabilities } from '../../api/client'
 import { roadCoordinates, roadSegments, routeRequest } from './roadRoutes'
 import type { RouteResult } from '../../types/routing'
 import { GOONG_MAPTILES_KEY } from '../map/goongConfig'
 import { useEffect, useRef, useState } from 'react'
+import { X } from 'lucide-react'
 import goongjs from '@goongmaps/goong-js'
 import '@goongmaps/goong-js/dist/goong-js.css'
 import type { Itinerary, Place } from '../../api/trips'
@@ -14,7 +17,8 @@ import { createLandmarkLayer } from './landmarkLayer'
 import { installMissingStyleImageFallback } from '../map/missingStyleImages'
 import { useTranslation } from '../../i18n'
 
-const COLORS = ['#047857', '#b45309', '#2563eb', '#be123c', '#7c3aed', '#0f766e']
+// Một màu cho mỗi ngày, đọc được trên nền bản đồ sáng; số trên biển cũng ghi ngày.
+const COLORS = ['#2a639c', '#a5512e', '#2c7a55', '#a2455f', '#12707f', '#83548e']
 const duration = (ms: number) => matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : ms
 type Props = { travelMode?: string; center: [number, number]; searchPins: Place[]; itinerary: Itinerary | null; places: Record<string, Place>; selected: Selected; onSelect(s: Selected): void; padding: { left: number; right: number }; pins: number[]; onPin?(id: number, pinned: boolean): void }
 
@@ -59,7 +63,7 @@ export default function TripMap(props: Props) {
     if (!key) { setError(t('tripChat.goongApiKeyMissing')); return }
     let disposed = false
     goongjs.accessToken = key
-    const m = new goongjs.Map({ container: container.current!, style: 'https://tiles.goong.io/assets/goong_map_web.json', center: latest.current.center, zoom: 12.5, pitch: 45, attributionControl: true })
+    const m = new goongjs.Map({ container: container.current!, style: GOONG_STYLES[getTheme() === 'dark' ? 'dark' : 'streets'], center: latest.current.center, zoom: 12.5, pitch: 45, attributionControl: true })
     map.current = m
     const removeMissingImageFallback = installMissingStyleImageFallback(m)
     // Goong must track layout changes as well as browser window resizes.
@@ -103,11 +107,11 @@ export default function TripMap(props: Props) {
     })
     props.searchPins.forEach(p => {
       const el = document.createElement('button'); el.type = 'button'; el.className = 'trip-pin trip-pin--searching';
-      el.textContent = p.rank_position == null ? '•' : String(p.rank_position)
+      el.textContent = p.rank_position == null ? '' : String(p.rank_position)
       el.title = p.rank_position == null
-        ? `Ranker: ${t('tripChat.unranked')} · ${p.name}`
-        : `Ranker: ${t('tripChat.rankPosition', { rank: p.rank_position, total: p.rank_candidate_count ?? '—' })} · ${p.name}`
-      el.setAttribute('aria-label', locale === 'en' ? `View ${p.name}; ${el.title}` : `Xem thông tin ${p.name}; ${el.title}`)
+        ? p.name
+        : `${p.name}, ${t('tripChat.rankPosition', { rank: p.rank_position, total: p.rank_candidate_count ?? '?' })}`
+      el.setAttribute('aria-label', locale === 'en' ? `View ${el.title}` : `Xem thông tin ${el.title}`)
       el.addEventListener('click', event => { event.stopPropagation(); stop(); setMapPoint(null); setInspectSearchPin(p); latest.current.onSelect(null) })
       markers.push(new goongjs.Marker(el).setLngLat([p.lon, p.lat]).addTo(m))
     })
@@ -233,9 +237,9 @@ export default function TripMap(props: Props) {
     <div className="trip-map-controls">
       <small>
         {roadCredit && <><a href="https://help.goong.io/kb/rest-api-v2/directions-rest-api-v2/directions-v2/"
-          target="_blank" rel="noopener noreferrer" className="underline">{roadCredit}</a> · </>}
+          target="_blank" rel="noopener noreferrer" className="underline">{roadCredit}</a>. </>}
         {walkingShown && <><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer"
-          className="underline">Valhalla · © OpenStreetMap contributors</a> · </>}
+          className="underline">© OpenStreetMap contributors, Valhalla</a>. </>}
         {roadStatus || (props.itinerary
           ? (locale === 'en' ? 'No route to display.' : 'Không có tuyến đường để hiển thị.')
           : (locale === 'en' ? 'Select an itinerary to view routes.' : 'Chọn lịch trình để xem đường đi.'))}
@@ -245,18 +249,18 @@ export default function TripMap(props: Props) {
           ? 'Walking routes are unavailable. Travel times are estimates.'
           : 'Chưa có chỉ đường đi bộ. Thời gian di chuyển là ước tính.'}
       </small>
-      {props.itinerary && <button className="btn-secondary-3d" onClick={tour == null ? startTour : stop} disabled={!ready}>
-        {tour == null ? t('tripChat.startTour') : (locale === 'en' ? `■ Stop · Day ${(tourPoint?.day ?? 0) + 1} · Point ${tour + 1} · ${selected?.name ?? ''}` : `■ Dừng · Ngày ${(tourPoint?.day ?? 0) + 1} · Điểm ${tour + 1} · ${selected?.name ?? ''}`)}
+      {props.itinerary && <button className="btn-line" onClick={tour == null ? startTour : stop} disabled={!ready}>
+        {tour == null ? t('tripChat.startTour') : (locale === 'en' ? `Stop at day ${(tourPoint?.day ?? 0) + 1}: ${selected?.name ?? ''}` : `Dừng ở ngày ${(tourPoint?.day ?? 0) + 1}: ${selected?.name ?? ''}`)}
       </button>}
     </div>
     {(popupPlace || mapPoint) && <aside className="trip-place-popup">
-      <button aria-label={t('tripChat.closePlaceInfo')} onClick={() => { setMapPoint(null); setInspectSearchPin(null); props.onSelect(null) }}>✕</button>
+      <button aria-label={t('tripChat.closePlaceInfo')} onClick={() => { setMapPoint(null); setInspectSearchPin(null); props.onSelect(null) }}><X size={18} aria-hidden="true" /></button>
       {popupPlace ? <PlacePopup place={popupPlace} date={props.selected && props.selected !== 'stay' ? props.itinerary?.days[props.selected.day]?.date ?? null : null}
         pinned={!inspectSearchPin && props.pins.includes(popupPlace.id)}
         onPin={!inspectSearchPin && props.onPin ? p => props.onPin!(popupPlace.id, p) : undefined} /> : (
           <div className="grid max-h-[70vh] w-[min(22rem,calc(100vw-2rem))] gap-2 overflow-y-auto bg-[var(--bg-surface)] p-3 text-[var(--text-main)]">
             <h3 className="text-sm font-bold">{t('tripChat.pointConditions')}</h3>
-            <p className="text-[10px] text-[var(--text-muted)]">{mapPoint!.lat.toFixed(5)}, {mapPoint!.lon.toFixed(5)}</p>
+            <p className="text-xs text-[var(--text-muted)]">{mapPoint!.lat.toFixed(5)}, {mapPoint!.lon.toFixed(5)}</p>
             <LocationConditions latitude={mapPoint!.lat} longitude={mapPoint!.lon} />
           </div>
       )}

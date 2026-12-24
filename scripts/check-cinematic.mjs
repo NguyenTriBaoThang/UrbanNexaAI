@@ -44,10 +44,12 @@ try {
         let errors = 0
         page.on('pageerror', () => { errors += 1 })
         await page.goto(base.href, { waitUntil: 'domcontentloaded' })
-        await page.locator('.cover-search input').waitFor()
+        await page.locator('.hero .composer textarea').waitFor()
         await page.evaluate(async () => {
           await document.fonts.ready
-          await document.querySelector('.cover-image img').decode()
+          const poster = new Image()
+          poster.src = document.querySelector('.hero .film').poster
+          await poster.decode()
         })
         await page.waitForTimeout(1500)
         const initial = await page.evaluate(() => ({
@@ -62,15 +64,20 @@ try {
         assert.equal(initial.modelRequests, 0)
         assert(initial.width <= width, 'Horizontal overflow')
         await page.screenshot({ path: join(output, width + '-' + theme + '.jpg'), quality: 87 })
-        const next = page.getByRole('button', { name: lang === 'vi' ? 'Ảnh tiếp theo' : 'Next photo' })
-        await next.click()
-        await page.locator('.cover-image.angle-landmark81').waitFor()
+        const film = page.locator('.hero .film')
+        const paused = () => film.evaluate(video => video.paused)
+        assert.equal(await paused(), reduced, 'Film must run only when motion is welcome')
+        if (!reduced) {
+          await page.getByRole('button', { name: 'Dừng phim nền' }).click()
+          assert.equal(await paused(), true)
+        }
+        await page.locator('.home-hours').scrollIntoViewIfNeeded()
         await page.waitForTimeout(400)
-        await page.locator('.cover-search input').fill('Sài Gòn 2 ngày')
+        await page.locator('.hero .composer textarea').fill('Sài Gòn 2 ngày')
         await page.waitForTimeout(220)
         const sample = await page.evaluate(() => window.visualSample)
         if (width === 390 || width === 1440) {
-          await page.locator('.cover-search button').click()
+          await page.locator('.hero .composer button[type="submit"]').click()
           await page.waitForURL(url => url.pathname === '/chat' && url.searchParams.get('prompt') === 'Sài Gòn 2 ngày')
         }
         const row = { width, height, theme, lang, reduced, errors, ...initial, ...sample }

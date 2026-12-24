@@ -8,8 +8,6 @@ import { PAGE7_PILOT_MOCK, useSharedSelection } from '../lib/sharedState'
 
 type ModuleCardSpec = {
   id: string
-  badgeVi: string
-  badgeEn: string
   titleVi: string
   titleEn: string
   summaryVi: string
@@ -25,8 +23,6 @@ type ModuleCardSpec = {
 const MODULES: ModuleCardSpec[] = [
   {
     id: 'poi-data',
-    badgeVi: 'Dữ liệu Địa điểm',
-    badgeEn: 'Place Atlas',
     titleVi: 'Danh mục Địa điểm, Cổng vào & Chỉ mục Không gian',
     titleEn: 'Verified Places, Entrances & Spatial Indexing',
     summaryVi: 'Chuẩn hóa địa điểm đa nguồn, cổng vào thực tế, chỉ mục lục giác không gian và quy trình kiểm duyệt chất lượng.',
@@ -40,8 +36,6 @@ const MODULES: ModuleCardSpec[] = [
   },
   {
     id: 'smart-routing',
-    badgeVi: 'Tìm đường & Lộ trình',
-    badgeEn: 'Smart Routing',
     titleVi: 'Định tuyến giao thông thật & Gợi ý ghé ngang',
     titleEn: 'Street-Network Routing, Weather & Detour Engine',
     summaryVi: 'Tra cứu tuyến đường thực tế, thời gian di chuyển theo phương tiện và tìm điểm ghé thuận tiện dọc hành trình.',
@@ -55,8 +49,6 @@ const MODULES: ModuleCardSpec[] = [
   },
   {
     id: 'ai-concierge',
-    badgeVi: 'Trợ lý AI Du lịch',
-    badgeEn: 'AI Concierge',
     titleVi: 'Trợ lý AI Concierge & Xếp hạng theo ngữ cảnh',
     titleEn: 'AI Travel Concierge & Context Ranking',
     summaryVi: 'Trò chuyện tự nhiên bằng tiếng Việt hoặc tiếng Anh để trích xuất nhu cầu, ngân sách và gợi ý hành trình phù hợp.',
@@ -70,8 +62,6 @@ const MODULES: ModuleCardSpec[] = [
   },
   {
     id: 'city-3d',
-    badgeVi: 'Không gian 3D',
-    badgeEn: '3D City View',
     titleVi: 'Bản đồ 3D Sài Gòn & Mô hình Công trình Biểu tượng',
     titleEn: '3D Saigon Landmarks & Interactive GeoViz',
     summaryVi: 'Quan sát trực quan mô hình 3D Dinh Độc Lập, Bitexco, Nhà thờ Đức Bà, Chợ Bến Thành và câu chuyện di sản.',
@@ -85,8 +75,6 @@ const MODULES: ModuleCardSpec[] = [
   },
   {
     id: 'trip-planner',
-    badgeVi: 'Lịch trình & Đặt chỗ',
-    badgeEn: 'Trip Planner',
     titleVi: 'Lập lịch trình theo giờ mở cửa & Đặt trải nghiệm',
     titleEn: 'Slot-Aware Trip Planner & Experience Booking',
     summaryVi: 'Kiểm tra tính khả thi theo khung giờ mở cửa thực tế, giữ chỗ trực tuyến và điều chỉnh lịch trình linh hoạt.',
@@ -100,6 +88,9 @@ const MODULES: ModuleCardSpec[] = [
   },
 ]
 
+/** The shared-store inspector is for the team: on in dev, or with ?debug on a deployed build. */
+const showInternals = import.meta.env.DEV || new URLSearchParams(window.location.search).has('debug')
+
 export function ModulesHubPage() {
   const { t, locale } = useTranslation()
   const isVi = locale === 'vi'
@@ -108,16 +99,13 @@ export function ModulesHubPage() {
   const { selection, selectPOI, selectPlan, setPlanVersion, selectLeg, resetSelection } = useSharedSelection()
 
   return (
-    <div className="page-wrap" style={{ paddingTop: 28, paddingBottom: 64 }}>
-      <div style={{ marginBottom: 24 }}>
-        <span className="section-eyebrow">{t('modules.eyebrow')}</span>
-        <h1 className="page-heading-3d" style={{ marginTop: 8 }}>{t('modules.title')}</h1>
-        <p className="page-subtext-3d" style={{ maxWidth: 760, marginTop: 10, color: 'var(--text-muted)' }}>
-          {t('modules.desc')}
-        </p>
-      </div>
+    <div className="page-wrap">
+      <header className="page-head">
+        <h1>{t('modules.title')}</h1>
+        <p>{t('modules.desc')}</p>
+      </header>
 
-      <div style={{ marginBottom: 28 }}>
+      {showInternals && <div style={{ marginBottom: 28 }}>
         <MapShell
           title={isVi ? 'Không gian Bản đồ GeoAI · Khu vực Pilot TP.HCM' : 'GeoAI Map Shell · HCMC Pilot Area'}
           subtitle={isVi ? 'Chuyển đổi chế độ 2D / 3D Digital Twin / Lưới H3 phân giải 9' : 'Switch between 2D Map / 3D Digital Twin / H3 Resolution 9'}
@@ -190,35 +178,21 @@ export function ModulesHubPage() {
             </div>
           </div>
         </MapShell>
-      </div>
+      </div>}
 
-      <div className="modules-hub-grid">
+      <div className="module-list">
         {MODULES.map((mod) => {
           const Icon = mod.icon
           return (
-            <Card key={mod.id}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-                <span className="pilot-ward-pill">{isVi ? mod.badgeVi : mod.badgeEn}</span>
-                <Icon size={18} className="text-emerald" aria-hidden="true" />
+            <article key={mod.id}>
+              <Icon size={28} strokeWidth={1.6} aria-hidden="true" />
+              <h2>{isVi ? mod.titleVi : mod.titleEn}</h2>
+              <p>{isVi ? mod.summaryVi : mod.summaryEn}</p>
+              <div className="action-row">
+                <Link to={mod.ctaTo} className="btn-plate">{isVi ? mod.ctaLabelVi : mod.ctaLabelEn}</Link>
+                <button type="button" className="btn-line" onClick={() => setActiveModal(mod)}>{t('modules.inspectBtn')}</button>
               </div>
-              <h2 style={{ fontSize: '1.1rem', fontWeight: 700, margin: '0 0 8px' }}>
-                {isVi ? mod.titleVi : mod.titleEn}
-              </h2>
-              <p style={{ fontSize: '0.88rem', color: 'var(--text-muted)', margin: '0 0 14px' }}>
-                {isVi ? mod.summaryVi : mod.summaryEn}
-              </p>
-              <div style={{ fontSize: '0.78rem', color: 'var(--tx-cyan)', marginBottom: 14 }}>
-                {t('modules.statusPlanned')}
-              </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                <Link to={mod.ctaTo} className="ui-btn ui-btn-primary ui-btn-sm">
-                  {isVi ? mod.ctaLabelVi : mod.ctaLabelEn}
-                </Link>
-                <Button variant="secondary" size="sm" onClick={() => setActiveModal(mod)}>
-                  {t('modules.inspectBtn')}
-                </Button>
-              </div>
-            </Card>
+            </article>
           )
         })}
       </div>

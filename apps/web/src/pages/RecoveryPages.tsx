@@ -1,28 +1,22 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { AlertCircle, ArrowRight, CheckCircle2, Lock, Mail } from 'lucide-react'
+import { AlertCircle, CheckCircle2 } from 'lucide-react'
 import { apiErrorMessage, forgotPassword, resetPassword, verifyEmail } from '../api/client'
 import { useAuth } from '../auth'
+import { LivingPhoto } from '../components/cinema/LivingPhoto'
 import { useTranslation } from '../i18n'
 
 function Shell({ title, lead, children }: { title: string; lead?: string; children: ReactNode }) {
   return (
     <div className="auth-page-container">
-      <div className="auth-glow-orb-1" />
-      <div className="auth-glow-orb-2" />
-      <div className="auth-card-wrapper animate-fadeIn">
+      <div className="auth-card-wrapper">
         <div className="auth-brand-header">
-          <Link to="/" className="auth-brand-logo">
-            <div className="brand-gem-3d">
-              <img src="/logo-icon.png" alt="UrbanNexaAI" className="brand-logo-img" />
-              <div className="gem-glow" />
-            </div>
-          </Link>
           <h1 className="auth-heading">{title}</h1>
           {lead && <p className="auth-subtext">{lead}</p>}
         </div>
         {children}
       </div>
+      <LivingPhoto src="/cinema/river.webp" water={.71} lights={.9} focus={[.36, .6]} />
     </div>
   )
 }
@@ -63,7 +57,6 @@ export function ForgotPasswordPage() {
         <Alert ok>{t('recovery.sentBody')}</Alert>
         <Link className="btn-auth-submit" to="/login" style={{ textDecoration: 'none', marginTop: 16 }}>
           <span>{t('recovery.backToLogin')}</span>
-          <ArrowRight size={17} />
         </Link>
       </Shell>
     )
@@ -76,13 +69,11 @@ export function ForgotPasswordPage() {
         <div className="auth-field-group">
           <label htmlFor="forgot-email">Email</label>
           <div className="auth-input-shell">
-            <Mail size={16} className="auth-input-icon" />
             <input id="forgot-email" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
           </div>
         </div>
         <button className="btn-auth-submit" type="submit" disabled={busy}>
           <span>{t('recovery.sendLink')}</span>
-          <ArrowRight size={17} />
         </button>
       </form>
       <p className="auth-hint-text" style={{ textAlign: 'center', marginTop: 16 }}>
@@ -123,7 +114,6 @@ export function ResetPasswordPage() {
         <Alert>{t('recovery.missingToken')}</Alert>
         <Link className="btn-auth-submit" to="/forgot-password" style={{ textDecoration: 'none', marginTop: 16 }}>
           <span>{t('recovery.requestNew')}</span>
-          <ArrowRight size={17} />
         </Link>
       </Shell>
     )
@@ -135,7 +125,6 @@ export function ResetPasswordPage() {
         <Alert ok>{t('recovery.resetDone')}</Alert>
         <Link className="btn-auth-submit" to="/login" style={{ textDecoration: 'none', marginTop: 16 }}>
           <span>{t('recovery.backToLogin')}</span>
-          <ArrowRight size={17} />
         </Link>
       </Shell>
     )
@@ -151,13 +140,11 @@ export function ResetPasswordPage() {
             <span className="auth-hint-text">{t('auth.passMin12')}</span>
           </div>
           <div className="auth-input-shell">
-            <Lock size={16} className="auth-input-icon" />
             <input id="reset-password" type="password" required minLength={12} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
           </div>
         </div>
         <button className="btn-auth-submit" type="submit" disabled={busy}>
           <span>{t('recovery.resetBtn')}</span>
-          <ArrowRight size={17} />
         </button>
       </form>
     </Shell>
@@ -193,7 +180,6 @@ export function VerifyEmailPage() {
       {state !== 'working' && (
         <Link className="btn-auth-submit" to={user ? '/' : '/login'} style={{ textDecoration: 'none', marginTop: 16 }}>
           <span>{user ? t('nav.explore') : t('recovery.backToLogin')}</span>
-          <ArrowRight size={17} />
         </Link>
       )}
     </Shell>

@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { Star } from 'lucide-react'
 import { contentApi } from '../../api/content'
 import { apiErrorMessage } from '../../api/client'
 import { useTranslation } from '../../i18n'
@@ -34,38 +33,38 @@ export function ReviewPrompt() {
   }
 
   return (
-    <section className="profile-card-3d">
-      <h3 style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--text-main)', fontWeight: 700 }}>
-        <Star size={18} className="text-amber" /> {vi ? 'Đánh giá trải nghiệm đã tham gia' : 'Rate experiences you attended'}
-      </h3>
-      {message && <p className="review-text" style={{ marginTop: 8 }}>{message}</p>}
-      <div className="review-form" style={{ marginTop: 8 }}>
+    <section className="set-block">
+      <header><h2>{vi ? 'Đánh giá trải nghiệm đã tham gia' : 'Rate experiences you attended'}</h2></header>
+      <div className="set-form">
+      {message && <p role="status">{message}</p>}
+      <div className="review-form">
         {items.map((item) => (
           <div key={item.booking_id}>
             <div className="review-form-row">
               <div>
-                <p style={{ color: 'var(--text-main)', fontWeight: 600 }}>{item.experience_title}</p>
-                <p className="review-date">{new Date(item.slot_start_at).toLocaleString(vi ? 'vi-VN' : 'en-GB')}</p>
+                <strong>{item.experience_title}</strong>
+                <p className="review-date">{new Date(item.slot_start_at).toLocaleString(vi ? 'vi-VN' : 'en-GB', { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'medium', timeStyle: 'short' })}</p>
               </div>
               {open !== item.booking_id && (
-                <button type="button" className="btn-secondary-3d btn-sm" onClick={() => { setOpen(item.booking_id); setRating(5); setComment('') }}>
+                <button type="button" className="btn-line" onClick={() => { setOpen(item.booking_id); setRating(5); setComment('') }}>
                   {vi ? 'Đánh giá' : 'Rate'}
                 </button>
               )}
             </div>
             {open === item.booking_id && (
-              <div style={{ paddingBottom: 14 }}>
+              <div>
                 <StarInput value={rating} onChange={setRating} label={vi ? 'Số sao' : 'Rating'} />
-                <textarea value={comment} maxLength={2000} onChange={(e) => setComment(e.target.value)}
+                <textarea aria-label={vi ? 'Nội dung đánh giá' : 'Review text'} value={comment} maxLength={2000} onChange={(e) => setComment(e.target.value)}
                   placeholder={vi ? 'Chia sẻ cảm nhận của bạn (không bắt buộc)' : 'Share your experience (optional)'} />
-                <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 8 }}>
-                  <button type="button" className="btn-secondary-3d btn-sm" onClick={() => setOpen(null)}>{vi ? 'Hủy' : 'Cancel'}</button>
-                  <button type="button" className="btn-primary-3d btn-sm" onClick={() => submit(item.booking_id)}>{vi ? 'Gửi đánh giá' : 'Submit'}</button>
+                <div className="set-buttons">
+                  <button type="button" className="btn-line" onClick={() => setOpen(null)}>{vi ? 'Hủy' : 'Cancel'}</button>
+                  <button type="button" className="btn-plate" onClick={() => submit(item.booking_id)}>{vi ? 'Gửi đánh giá' : 'Submit'}</button>
                 </div>
               </div>
             )}
           </div>
         ))}
+      </div>
       </div>
     </section>
   )

@@ -74,7 +74,7 @@ const AGENT_LABELS: Record<string, string> = { 'an-uong': 'Ăn uống', 'tham-qu
 export function searchLine(e: { query: string; places: unknown[]; agent?: string }): string {
   const line = `Đang tìm: ${e.query} (${e.places.length} kết quả)`
   const label = e.agent && AGENT_LABELS[e.agent]
-  return label ? `${label} · ${line}` : line
+  return label ? `${label}: ${line.charAt(0).toLowerCase()}${line.slice(1)}` : line
 }
 
 /** Event kết thúc một lượt; thêm event mới ở server thì cân nhắc thêm vào đây. */
@@ -237,6 +237,6 @@ export const restoreVersion = (tripId: number, version: number) =>
 export function tripLabel(t: TripSummary): string {
   const d = new Date(t.created_at)
   const dd = String(d.getDate()).padStart(2, '0'), mm = String(d.getMonth() + 1).padStart(2, '0')
-  return `${t.destination_name ?? t.spec.destination} · ${t.spec.days} ngày · ${dd}/${mm}`
+  return `${t.destination_name ?? t.spec.destination}, ${t.spec.days} ngày, ${dd}/${mm}`
 }
 

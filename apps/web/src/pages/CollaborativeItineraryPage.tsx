@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ArrowDown, ArrowLeft, ArrowUp, Plus, Send, Trash2, Users } from 'lucide-react'
+import { ArrowDown, ArrowUp, Trash2, Users } from 'lucide-react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { getCollaborationInvite, getExperiences } from '../api/client'
 import { useAuth } from '../auth'
@@ -18,7 +18,7 @@ function proposalStatus(status: string, t: (key: string) => string) {
 export function CollaborativeItineraryPage() {
   const { token = '' } = useParams()
   const { user, loading: authLoading } = useAuth()
-  const { t, locale } = useTranslation()
+  const { t, locale, formatCurrency } = useTranslation()
   const navigate = useNavigate()
   const location = useLocation()
   const [invite, setInvite] = useState<CollaborationInviteSnapshot | null>(null)
@@ -183,16 +183,16 @@ export function CollaborativeItineraryPage() {
   }
 
   if (loading || authLoading) {
-    return <div className="page-wrap page-loading-3d"><span className="loader-orbit" /><p>{t('collaboration.loading')}</p></div>
+    return <div className="page-wrap" role="status" aria-label={t('collaboration.loading')}><div className="nx-skeleton trip-sign-load" /></div>
   }
 
   if (error || !invite) {
     return (
-      <div className="page-wrap not-found-3d">
-        <div className="not-found-card">
+      <div className="page-wrap">
+        <div className="places-empty-box" role="alert">
           <h1>{t('collaboration.inviteTitle')}</h1>
           <p>{error || t('collaboration.inviteInvalid')}</p>
-          <Link to="/explore" className="btn-primary-3d">{t('nav.explore')}</Link>
+          <Link to="/explore" className="btn-plate">{t('nav.explore')}</Link>
         </div>
       </div>
     )
@@ -203,41 +203,26 @@ export function CollaborativeItineraryPage() {
   const displayName = (experienceId: string) => experienceById.get(experienceId)?.name ?? names.get(experienceId) ?? experienceId.slice(0, 10)
 
   return (
-    <div className="page-wrap collaborative-itinerary-page">
-      <Link to="/explore" className="btn-back-link"><ArrowLeft size={16} /> {t('nav.explore')}</Link>
-      <header className="collaborative-header">
-        <div>
-          <span className="eyebrow-3d">{t('collaboration.inviteEyebrow')}</span>
-          <h1>{t('collaboration.inviteTitle')}</h1>
-          <p>{t('collaboration.inviteDescription')}</p>
-        </div>
-        <div className="collaboration-live-status">
-          <span className={`eyebrow-dot ${socket.connected ? 'collaboration-dot-online' : ''}`} />
-          {t(`collaboration.connection.${socket.state}`)}
-          <Users size={15} /> {presenceCount}
-        </div>
+    <div className="page-wrap trip-page">
+      <header className="page-head">
+        <h1>{t('collaboration.inviteTitle')}</h1>
+        <p>{t('collaboration.inviteDescription')}</p>
+        <p className="collaboration-live-status" role="status">{t(`collaboration.connection.${socket.state}`)}, <Users size={16} aria-label={locale === 'en' ? 'People viewing' : 'Người đang xem'} /> {presenceCount}</p>
       </header>
 
       {notice && <div className="inline-alert-3d" role="status">{notice}</div>}
 
-      <section className="collaborative-summary-card">
-        <div>
-          <strong>{t('collaboration.currentVersion', { version: invite.current_version })}</strong>
-          <p>{t('collaboration.tripSummary', { stops: itinerary.stops.length, group: itinerary.group_size ?? 1 })}</p>
-        </div>
-        <div className="collaborative-summary-kpis">
-          <span>{itinerary.estimated_cost_vnd.toLocaleString(locale === 'en' ? 'en-US' : 'vi-VN')}₫</span>
-          <span>{itinerary.total_travel_min} {t('collaboration.travelMinutes')}</span>
-        </div>
-      </section>
+      <p className="collab-summary">
+        {t('collaboration.currentVersion', { version: invite.current_version })}. {t('collaboration.tripSummary', { stops: itinerary.stops.length, group: itinerary.group_size ?? 1 })}, {formatCurrency(itinerary.estimated_cost_vnd)}, {itinerary.total_travel_min} {t('collaboration.travelMinutes')}.
+      </p>
 
-      <section className="collaborative-editor-card">
-        <div className="collaborative-section-heading">
+      <section className="trip-panel">
+        <div className="trip-panel-head">
           <div>
             <h2>{t('collaboration.editorTitle')}</h2>
             <p>{t('collaboration.editorDescription')}</p>
           </div>
-          <span className="collaboration-count-chip">{draftStops.length}/6</span>
+          <span>{draftStops.length}/6</span>
         </div>
 
         <ol className="collaborative-stop-list">
@@ -245,16 +230,16 @@ export function CollaborativeItineraryPage() {
             const existing = currentStopByPair.get(`${stop.experience_id}:${stop.slot_id}`)
             return (
               <li className="collaborative-stop-row" key={`${stop.experience_id}:${stop.slot_id}`}>
-                <span className="collaborative-stop-number">{index + 1}</span>
+                <span className="map-plate">{index + 1}</span>
                 <div className="collaborative-stop-detail">
                   <strong>{displayName(stop.experience_id)}</strong>
-                  <small>{existing ? `${timeLabel(existing.start_at, locale)} – ${timeLabel(existing.end_at, locale)}` : stop.slot_id.slice(0, 8)}</small>
+                  <small>{existing ? `${timeLabel(existing.start_at, locale)} – ${timeLabel(existing.end_at, locale)}` : ''}</small>
                 </div>
-                {existing?.locked && <span className="collaboration-locked-chip">{t('collaboration.lockedStop')}</span>}
+                {existing?.locked && <span className="is-warn">{t('collaboration.lockedStop')}</span>}
                 <div className="collaborative-stop-actions">
                   <button type="button" className="btn-action-icon" aria-label={t('collaboration.moveUp')} disabled={!canSubmit || index === 0 || Boolean(existing?.locked)} onClick={() => moveStop(index, -1)}><ArrowUp size={15} /></button>
                   <button type="button" className="btn-action-icon" aria-label={t('collaboration.moveDown')} disabled={!canSubmit || index === draftStops.length - 1 || Boolean(existing?.locked)} onClick={() => moveStop(index, 1)}><ArrowDown size={15} /></button>
-                  <button type="button" className="btn-action-icon text-rose" aria-label={t('collaboration.removeStop')} disabled={!canSubmit || Boolean(existing?.locked)} onClick={() => removeStop(index)}><Trash2 size={15} /></button>
+                  <button type="button" className="btn-action-icon" aria-label={t('collaboration.removeStop')} disabled={!canSubmit || Boolean(existing?.locked)} onClick={() => removeStop(index)}><Trash2 size={15} /></button>
                 </div>
               </li>
             )
@@ -280,12 +265,12 @@ export function CollaborativeItineraryPage() {
             <select value={selectedSlotId} onChange={(event) => setSelectedSlotId(event.target.value)} disabled={!canSubmit || !selectedExperience}>
               <option value="">{t('collaboration.chooseSlotPlaceholder')}</option>
               {selectableSlots.map((slot) => (
-                <option key={slot.id} value={slot.id}>{timeLabel(slot.start_at, locale)} – {timeLabel(slot.end_at, locale)} · {slot.status}</option>
+                <option key={slot.id} value={slot.id}>{timeLabel(slot.start_at, locale)} – {timeLabel(slot.end_at, locale)}</option>
               ))}
             </select>
           </label>
-          <button type="button" className="btn-secondary-3d" disabled={!canSubmit || !selectedSlotId || draftStops.length >= 6} onClick={addStop}>
-            <Plus size={15} /> {t('collaboration.addStop')}
+          <button type="button" className="btn-line" disabled={!canSubmit || !selectedSlotId || draftStops.length >= 6} onClick={addStop}>
+            {t('collaboration.addStop')}
           </button>
         </div>
 
@@ -294,23 +279,23 @@ export function CollaborativeItineraryPage() {
             <p>{user ? t('collaboration.travelerAccountRequired') : t('collaboration.signInRequired')}</p>
             {!user && (
               <div className="collaboration-actions">
-                <button type="button" className="btn-primary-3d" onClick={requestSignIn}>{t('collaboration.signInToPropose')}</button>
-                <button type="button" className="btn-secondary-3d" onClick={requestRegistration}>{t('collaboration.registerToPropose')}</button>
+                <button type="button" className="btn-plate" onClick={requestSignIn}>{t('collaboration.signInToPropose')}</button>
+                <button type="button" className="btn-line" onClick={requestRegistration}>{t('collaboration.registerToPropose')}</button>
               </div>
             )}
           </div>
         ) : (
           <div className="collaboration-submit-row">
             <p>{t('collaboration.ownerApprovalRequired')}</p>
-            <button type="button" className="btn-primary-3d" disabled={!socket.connected || draftStops.length === 0} onClick={submitProposal}>
-              <Send size={15} /> {t('collaboration.submitProposal')}
+            <button type="button" className="btn-plate" disabled={!socket.connected || draftStops.length === 0} onClick={submitProposal}>
+              {t('collaboration.submitProposal')}
             </button>
           </div>
         )}
       </section>
 
-      <section className="collaborative-proposals-card">
-        <div className="collaborative-section-heading">
+      <section className="trip-panel">
+        <div className="trip-panel-head">
           <div><h2>{t('collaboration.proposalsTitle')}</h2><p>{t('collaboration.proposalsDescription')}</p></div>
         </div>
         {invite.proposals.length === 0 ? <p className="collaboration-empty">{t('collaboration.noProposals')}</p> : (
@@ -322,7 +307,7 @@ export function CollaborativeItineraryPage() {
                   <span>{proposalStatus(proposal.status, t)}</span>
                   <small>{t('collaboration.baseVersion', { version: proposal.base_version })}</small>
                 </div>
-                <ol>{proposal.proposed_stops.map((stop, index) => <li key={`${stop.experience_id}:${stop.slot_id}`}>{index + 1}. {displayName(stop.experience_id)}</li>)}</ol>
+                <ol>{proposal.proposed_stops.map((stop) => <li key={`${stop.experience_id}:${stop.slot_id}`}>{displayName(stop.experience_id)}</li>)}</ol>
               </article>
             ))}
           </div>

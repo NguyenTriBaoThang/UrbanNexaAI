@@ -12,13 +12,13 @@ export default function FloatingPanel({ side, title, subtitle, open, onToggle, b
       <button type="button" onClick={onToggle} aria-expanded={false}
         className={`absolute top-4 ${pos} z-10 flex items-center gap-2 rounded-xl bg-[var(--bg-elevated)] px-3.5 py-2 text-sm font-semibold shadow-lg`}>
         {title}
-        {badge > 0 && <span className="rounded-full bg-amber-400 px-1.5 text-xs text-[var(--text-main)]">{badge}</span>}
+        {badge > 0 && <span className="rounded-md bg-amber-400 px-1.5 text-xs text-[var(--text-main)]">{badge}</span>}
       </button>
     )
   }
   return (
     <section aria-label={title}
-      className={`absolute inset-y-4 ${pos} z-10 flex ${side === 'left' ? 'w-[340px]' : 'w-96'} max-w-[calc(100vw-6rem)] flex-col overflow-hidden rounded-2xl bg-[var(--bg-elevated)] shadow-xl backdrop-blur`}>
+      className={`absolute inset-y-4 ${pos} z-10 flex ${side === 'left' ? 'w-[340px]' : 'w-96'} max-w-[calc(100vw-6rem)] flex-col overflow-hidden rounded-2xl bg-[var(--bg-elevated)] shadow-xl `}>
       <header className="flex items-center gap-2 border-b border-[var(--border)] px-4 py-3">
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-[15px] font-bold">{title}</h2>

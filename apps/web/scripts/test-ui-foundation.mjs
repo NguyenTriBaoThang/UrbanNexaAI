@@ -31,17 +31,20 @@ await test('Both apps expose Button/Modal/Card/MapShell and new UrbanNexaAI bran
   assert.match(portalUi, /export function MapShell/)
 
   const webHome = readFileSync(resolve(webRoot, 'src/pages/HomePage.tsx'), 'utf8')
-  for (const frame of ['saigon', 'river', 'post']) {
-    assert.ok(webHome.includes("photo: '" + frame + "'"))
-    assert.ok(existsSync(resolve(webRoot, 'public/cinema', frame + '.webp')))
+  const frames = [...webHome.matchAll(/photo: '([^']+)'/g)].map(match => match[1])
+  assert.ok(frames.length >= 10)
+  for (const file of [...frames.map(frame => frame + '.webp'), 'hoang-hon.mp4', 'hoang-hon.webp', 'ngay-dem.mp4', 'ngay-dem.webp']) {
+    assert.ok(existsSync(resolve(webRoot, 'public/cinema', file)), `Missing apps/web/public/cinema/${file}`)
   }
-  assert.match(webHome, /media\(selected\.photo\)/)
-  assert.match(webHome, /<form[^>]*onSubmit=\{submit\}/)
-  assert.match(webHome, /name="prompt"/)
+  assert.match(webHome, /<Composer/)
+  const composer = readFileSync(resolve(webRoot, 'src/components/agent/Composer.tsx'), 'utf8')
+  assert.match(composer, /<form[^>]*onSubmit=\{send\}/)
+  assert.match(composer, /name="prompt"/)
   assert.match(webHome, /\/chat\?mode=workspace/)
 
   const portalHome = readFileSync(resolve(portalRoot, 'src/pages/HomePage.tsx'), 'utf8')
-  assert.match(portalHome, /\/banner\.jpg/)
+  assert.match(portalHome, /className="gate-top"/)
+  assert.ok(existsSync(resolve(portalRoot, 'public/images/river.webp')))
 })
 
 await test('Legacy routes preserved alongside M1-M5 placeholder screens in both apps', () => {
@@ -56,10 +59,14 @@ await test('Legacy routes preserved alongside M1-M5 placeholder screens in both 
   }
 })
 
-await test('Web CSS tokens align with docs/design-tokens.json', () => {
-  const tokens = JSON.parse(readFileSync(resolve(repoRoot, 'docs/design-tokens.json'), 'utf8'))
-  const webStyles = readFileSync(resolve(webRoot, 'src/styles.css'), 'utf8')
-  assert.ok(webStyles.includes(tokens.colors.darkTheme.bgDeep))
-  assert.ok(webStyles.includes(tokens.colors.lightTheme.bgDeep))
-  assert.ok(webStyles.includes(tokens.colors.lightTheme.textPrimary))
+await test('CSS tokens align with DESIGN_TOKENS.json and docs/design-tokens.json', () => {
+  const source = readFileSync(resolve(repoRoot, 'DESIGN_TOKENS.json'), 'utf8')
+  assert.equal(readFileSync(resolve(repoRoot, 'docs/design-tokens.json'), 'utf8'), source, 'Copy DESIGN_TOKENS.json over docs/design-tokens.json')
+  const tokens = JSON.parse(source)
+  const css = readFileSync(resolve(repoRoot, 'packages/shared/src/design.css'), 'utf8')
+  for (const theme of ['light', 'dark']) {
+    for (const [name, value] of Object.entries(tokens[theme])) assert.ok(css.includes(`--nx-${name}: ${value};`), `${theme} ${name}`)
+  }
+  for (const name of ['plate', 'mark', 'night', 'control', 'radius']) assert.ok(css.includes(`--nx-${name}: ${tokens.shared[name]};`), name)
+  for (const [hue, value] of Object.entries(tokens.hues)) assert.ok(css.includes(`[data-hue="${hue}"]`) && css.includes(value.plate), `hue ${hue}`)
 })

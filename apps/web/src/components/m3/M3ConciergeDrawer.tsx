@@ -1,7 +1,8 @@
 /** M3-23: Responsive Context-Aware AI Concierge UI with Evidence Cards, Top-5 Comparison, Diff Confirm & HITL Booking. */
 
 import { useEffect, useRef, useState } from 'react'
-import { AlertTriangle, Check, Compass, ExternalLink, MapPin, Navigation, Send, ShieldAlert, Square, X } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { ArrowRight, CalendarDays, Coffee, Route } from 'lucide-react'
 import {
   confirmM3Booking,
   confirmM3Edit,
@@ -10,6 +11,10 @@ import {
   type M5PlanCandidate,
 } from '../../api/m3m5'
 import { buildIdempotencyKey, buildM4SelectionForPlan, emitM4SelectionEvent, formatDurationMin } from '../trip/m5Helpers'
+import { AgentTrace } from '../agent/AgentTrace'
+import { BriefText, Composer, Working } from '../agent/Composer'
+import { MapAdapter, type MapPoint } from '../map/MapAdapter'
+import { areaLabel, categoryHue } from '../../categories'
 import { M5Top5ComparisonPanel } from '../m5/M5Top5ComparisonPanel'
 
 interface Turn {
@@ -29,13 +34,28 @@ export function M3ConciergeDrawer({ locale = 'vi', onOpenItinerary }: { locale?:
   const [selectedPlanVersion, setSelectedPlanVersion] = useState<number | null>(null)
   const [statusNotice, setStatusNotice] = useState<{ kind: 'success' | 'error'; text: string } | null>(null)
   const [resolvedEditRevisions, setResolvedEditRevisions] = useState<Record<number, 'applied' | 'cancelled'>>({})
+  const [mapPointId, setMapPointId] = useState<string>()
   const abortRef = useRef<AbortController | null>(null)
+  const endRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     return () => {
       abortRef.current?.abort()
     }
   }, [])
+
+  // Bring the newest question to the top of the view, so its answer is read from the start.
+  useEffect(() => {
+    if (turns.length) endRef.current?.querySelector('article:last-of-type')?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+  }, [turns.length])
+
+  // The map shows the plan being looked at, or else the latest places found.
+  const answers = turns.flatMap((turn) => turn.response ?? []).reverse()
+  const shownPlan = answers.flatMap((answer) => answer.plan_previews).find((plan) => plan.plan_id === selectedPlanId)
+  const latest = answers.find((answer) => answer.poi_cards.length > 0 || answer.plan_previews.length > 0)
+  const mapPoints: MapPoint[] = shownPlan && latest?.plan_previews.length
+    ? shownPlan.stops.map((stop, i) => ({ id: stop.stop_id, placeId: stop.poi_id, name: stop.poi_name, category: stop.category, latitude: stop.latitude, longitude: stop.longitude, number: i + 1 }))
+    : (latest?.poi_cards ?? []).map((poi, i) => ({ id: poi.poi_id, placeId: poi.poi_id, name: poi.name, category: poi.category, latitude: poi.latitude, longitude: poi.longitude, number: i + 1, address: poi.address }))
 
   const quickPrompts = en
     ? [
@@ -72,7 +92,8 @@ export function M3ConciergeDrawer({ locale = 'vi', onOpenItinerary }: { locale?:
         ctrl.signal,
       )
       setConversationId(res.conversation_id)
-      if (res.plan_previews.length > 0 && !selectedPlanId) {
+      // A new set of plans replaces the one on the map, unless the plan being viewed is still in it.
+      if (res.plan_previews.length > 0 && !res.plan_previews.some((plan) => plan.plan_id === selectedPlanId)) {
         setSelectedPlanId(res.plan_previews[0].plan_id)
         setSelectedPlanVersion(res.plan_previews[0].version)
       }
@@ -91,7 +112,7 @@ export function M3ConciergeDrawer({ locale = 'vi', onOpenItinerary }: { locale?:
         ? (en ? 'Request cancelled.' : 'Đã hủy yêu cầu.')
         : err instanceof Error
           ? err.message
-          : (en ? 'Concierge request failed.' : 'Không thể kết nối AI Concierge.')
+          : (en ? 'The assistant could not be reached. Try again.' : 'Chưa kết nối được trợ lý. Hãy thử lại.')
       setTurns((prev) => prev.map((t) => (t.id === turnId ? { ...t, error: msg } : t)))
     } finally {
       abortRef.current = null
@@ -112,8 +133,8 @@ export function M3ConciergeDrawer({ locale = 'vi', onOpenItinerary }: { locale?:
       setStatusNotice({
         kind: 'success',
         text: res.applied
-          ? (en ? `Applied edit (revision v${res.request_revision}).` : `Đã áp dụng chỉnh sửa (revision v${res.request_revision}).`)
-          : (en ? 'Cancelled pending edit.' : 'Đã hủy bản chỉnh sửa nháp.'),
+          ? (en ? 'The change is now in your itinerary.' : 'Đã cập nhật lịch trình.')
+          : (en ? 'Change cancelled.' : 'Đã hủy thay đổi.'),
       })
     } catch (err) {
       setStatusNotice({
@@ -144,8 +165,8 @@ export function M3ConciergeDrawer({ locale = 'vi', onOpenItinerary }: { locale?:
       setStatusNotice({
         kind: 'success',
         text: en
-          ? `Held ${res.holds.length} slot(s) for 15 minutes (Itinerary ${res.itinerary_id}).`
-          : `Đã xác nhận & giữ ${res.holds.length} ca trong 15 phút (Lịch trình ${res.itinerary_id}).`,
+          ? `${res.holds.length} time slots held for 15 minutes.`
+          : `Đã giữ ${res.holds.length} khung giờ trong 15 phút.`,
       })
       onOpenItinerary?.(res.itinerary_id)
     } catch (err) {
@@ -160,231 +181,123 @@ export function M3ConciergeDrawer({ locale = 'vi', onOpenItinerary }: { locale?:
     }
   }
 
+  const reset = () => {
+    abortRef.current?.abort()
+    abortRef.current = null
+    setBusy(false)
+    setTurns([])
+    setConversationId(null)
+    setSelectedPlanId(null)
+    setSelectedPlanVersion(null)
+    setResolvedEditRevisions({})
+    setStatusNotice(null)
+  }
+  const modes: Record<string, string> = en
+    ? { walking: 'walking', motorcycle: 'by motorbike', car: 'by car', driving: 'by car', transit: 'by public transport' }
+    : { walking: 'đi bộ', motorcycle: 'xe máy', car: 'ô tô', driving: 'ô tô', transit: 'phương tiện công cộng' }
+
   return (
-    <div className="city-concierge flex h-full min-h-[540px] flex-col rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)]">
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-3">
-        <div className="flex items-center gap-2">
-          <Compass className="h-5 w-5 text-emerald-700" aria-hidden="true" />
-          <div>
-            <h2 className="text-sm font-bold text-[var(--text-main)]">
-              {en ? 'Your city concierge' : 'Trợ lý du lịch Sài Gòn'}
-            </h2>
-            <p className="text-[11px] text-[var(--text-muted)]">
-              {conversationId ? `Session: ${conversationId}` : (en ? 'Verified places · Directions · Itineraries' : 'Địa điểm đã xác minh · Chỉ đường · Lịch trình')}
-            </p>
-          </div>
-        </div>
-        {turns.length > 0 && (
-          <button
-            type="button"
-            onClick={() => {
-              abortRef.current?.abort()
-              abortRef.current = null
-              setBusy(false)
-              setTurns([])
-              setConversationId(null)
-              setSelectedPlanId(null)
-              setSelectedPlanVersion(null)
-              setResolvedEditRevisions({})
-              setStatusNotice(null)
-            }}
-            className="rounded-lg border border-[var(--border)] px-2.5 py-1 text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-main)]"
-          >
-            {en ? 'New conversation' : 'Phiên mới'}
-          </button>
-        )}
-      </header>
+    <section className={`ask ${mapPoints.length ? 'has-map' : ''} ${turns.length ? '' : 'is-new'}`} aria-label={en ? 'Travel assistant' : 'Trợ lý du lịch'}>
+      <div className="ask-main">
+      {turns.length === 0 ? (
+        <header className="ask-start">
+          <h1>{en ? 'Where shall we go today?' : 'Hôm nay mình đi đâu?'}</h1>
+          <p>{en
+            ? 'Say how much time you have, what you enjoy and what you want to spend. You will get places, directions and up to five itineraries to compare.'
+            : 'Bạn có bao nhiêu thời gian, thích gì, muốn chi bao nhiêu? Trợ lý sẽ tìm địa điểm, chỉ đường và đưa ra tối đa 5 lịch trình để bạn so sánh.'}</p>
+          <ul>
+            {quickPrompts.map((prompt, i) => {
+              const [Icon, hue] = ([[CalendarDays, 'pink'], [Coffee, 'orange'], [Route, 'teal']] as const)[i]
+              return <li key={prompt} data-hue={hue}><button type="button" onClick={() => void submitMessage(prompt)}><Icon size={26} strokeWidth={1.8} aria-hidden="true" /><span>{prompt}</span><ArrowRight size={18} aria-hidden="true" /></button></li>
+            })}
+          </ul>
+        </header>
+      ) : (
+        <button type="button" onClick={reset} className="btn-line ask-new">{en ? 'New conversation' : 'Cuộc trò chuyện mới'}</button>
+      )}
 
-      <div className="flex-1 space-y-4 overflow-y-auto p-4" aria-live="polite">
-        {turns.length === 0 && (
-          <div className="city-greeting space-y-3 py-4">
-            <h3>{en ? "Where shall we start?" : "Mình bắt đầu từ đâu?"}</h3>
-            <p className="text-sm text-[var(--text-muted)]">
-              {en
-                ? 'Tell me how much time you have, what you enjoy and your budget. I can look up places, check routes and compare up to five plans.'
-                : 'Bạn có bao nhiêu thời gian, thích đi đâu và muốn chi bao nhiêu? Mình có thể tìm địa điểm, kiểm tra đường đi và so sánh tối đa 5 lịch trình.'}
-            </p>
-            <div className="city-requests grid gap-2 sm:grid-cols-3">
-              {quickPrompts.map((prompt) => (
-                <button
-                  key={prompt}
-                  type="button"
-                  onClick={() => void submitMessage(prompt)}
-                  className="rounded-xl border border-[var(--border)] p-3 text-left text-xs font-medium text-[var(--text-main)] hover:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                >
-                  {prompt}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
+      <div className="ask-feed" aria-live="polite" ref={endRef}>
         {turns.map((turn) => (
-          <div key={turn.id} className="space-y-3">
-            <div className="ml-auto max-w-[85%] rounded-2xl bg-emerald-700 px-3.5 py-2.5 text-sm text-white">
-              {turn.userText}
-            </div>
+          <article key={turn.id}>
+            <p className="ask-me"><BriefText text={turn.userText} /></p>
 
-            {turn.error && (
-              <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800">
-                {turn.error}
-              </div>
-            )}
+            {turn.error && <p role="alert" className="ask-note is-bad">{turn.error}</p>}
+            {!turn.error && !turn.response && <Working>{en ? 'Looking for a good answer…' : 'Đang tìm câu trả lời…'}</Working>}
 
             {turn.response && (
-              <div className="space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--bg-muted,rgba(0,0,0,0.02))] p-3.5">
-                <div className="flex flex-wrap items-center gap-2 text-[10px] font-semibold text-[var(--text-muted)]">
-                  <span className="rounded bg-stone-200/70 px-1.5 py-0.5 dark:bg-stone-700">
-                    rev {turn.response.request_revision}
-                  </span>
-                  <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-emerald-900">
-                    {turn.response.intent.intents.join(' + ')}
-                  </span>
-                  <span>{turn.response.assistant_mode}</span>
-                  <span>{Math.round(turn.response.latency_ms)} ms</span>
-                  {turn.response.security_flagged && (
-                    <span className="inline-flex items-center gap-1 rounded bg-red-100 px-1.5 py-0.5 text-red-800">
-                      <ShieldAlert className="h-3 w-3" aria-hidden="true" /> Blocked
-                    </span>
-                  )}
-                </div>
+              <div className="ask-reply">
+                <AgentTrace response={turn.response} en={en} />
+                <p className="ask-text">{turn.response.reply}</p>
+                {turn.response.security_flagged && <p className="ask-note is-bad">{en ? 'This request was blocked for safety.' : 'Yêu cầu này bị chặn vì lý do an toàn.'}</p>}
 
-                <p className="whitespace-pre-line text-sm text-[var(--text-main)]">{turn.response.reply}</p>
-
-                {/* Clarification Chips */}
                 {turn.response.clarification_chips.length > 0 && (
-                  <div className="flex flex-wrap gap-2" role="group" aria-label={en ? 'Quick answers' : 'Gợi ý trả lời nhanh'}>
+                  <div className="ask-chips" role="group" aria-label={en ? 'Quick answers' : 'Gợi ý trả lời nhanh'}>
                     {turn.response.clarification_chips.map((chip, idx) => (
-                      <button
-                        key={`${chip.field}-${idx}`}
-                        type="button"
-                        disabled={busy}
-                        onClick={() => void submitMessage(typeof chip.value === 'string' ? chip.value : chip.label)}
-                        className="rounded-full border border-emerald-300 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-900 hover:bg-emerald-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                      >
-                        {chip.label}
-                      </button>
+                      <button key={`${chip.field}-${idx}`} type="button" disabled={busy} className="chip"
+                        onClick={() => void submitMessage(typeof chip.value === 'string' ? chip.value : chip.label)}>{chip.label}</button>
                     ))}
                   </div>
                 )}
 
-                {/* POI Evidence Cards (M3-15 & M3-17) */}
                 {turn.response.poi_cards.length > 0 && (
-                  <div className="grid gap-2 sm:grid-cols-2">
+                  <ul className="ask-places">
                     {turn.response.poi_cards.map((poi) => (
-                      <div key={poi.poi_id} className="rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] p-3 text-xs">
-                        <div className="flex items-start justify-between gap-2">
-                          <strong className="text-[var(--text-main)]">
-                            {poi.name}
-                            {poi.branch_label ? ` (${poi.branch_label})` : ''}
-                          </strong>
-                          <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">
-                            {poi.confidence}
-                          </span>
-                        </div>
-                        <p className="mt-1 text-[11px] text-[var(--text-muted)]">{poi.address || poi.district}</p>
-                        <div className="mt-1.5 flex flex-wrap gap-2 text-[11px]">
-                          <span>{poi.price_unknown || poi.price_vnd == null ? (en ? 'Price unavailable' : 'Chưa rõ giá') : `${poi.price_vnd.toLocaleString('vi-VN')} ₫`}</span>
-                          <span>• {poi.opening_hours || 'Giờ mở cửa chưa rõ'}</span>
-                        </div>
-                        {poi.unknown_flags.length > 0 && (
-                          <p className="mt-1 inline-flex items-center gap-1 text-[10px] text-amber-800">
-                            <AlertTriangle className="h-3 w-3" aria-hidden="true" />
-                            {poi.unknown_flags.join(', ')}
-                          </p>
-                        )}
-                        <div className="mt-2 flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              emitM4SelectionEvent({
-                                selectedPOIId: poi.poi_id,
-                                selectedEntranceId: poi.entrance_id ?? null,
-                                selectedPlanId,
-                                planVersion: selectedPlanVersion,
-                                selectedLegId: null,
-                              })
-                            }
-                            className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] px-2 py-1 text-[11px] font-semibold hover:border-emerald-600"
-                          >
-                            <MapPin className="h-3 w-3" aria-hidden="true" />
-                            {en ? 'Focus on Map' : 'Chọn trên bản đồ'}
-                          </button>
-                          {poi.source_url && (
-                            <a href={poi.source_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 text-[11px] text-emerald-700 underline">
-                              {en ? 'Source' : 'Nguồn'} <ExternalLink className="h-3 w-3" />
-                            </a>
-                          )}
-                        </div>
-                      </div>
+                      <li key={poi.poi_id} data-hue={categoryHue(poi.category)} onMouseEnter={() => setMapPointId(poi.poi_id)}>
+                        <h3><Link to={`/places/${poi.poi_id}`}>{poi.name}{poi.branch_label ? ` (${poi.branch_label})` : ''}</Link></h3>
+                        <p>{poi.address || areaLabel(poi.district)}</p>
+                        <p>
+                          <span>{poi.price_unknown || poi.price_vnd == null ? (en ? 'Price not known yet' : 'Chưa rõ giá') : poi.price_vnd === 0 ? (en ? 'Free' : 'Miễn phí') : `${poi.price_vnd.toLocaleString(en ? 'en-US' : 'vi-VN')} ₫`}</span>
+                          <span>{poi.opening_hours || (en ? 'Opening hours not known yet' : 'Chưa rõ giờ mở cửa')}</span>
+                        </p>
+                        {poi.unknown_flags.includes('UNVERIFIED_SOURCE') && <p className="is-warn">{en ? 'Not verified yet, check before you go.' : 'Chưa xác minh, hãy kiểm tra trước khi đi.'}</p>}
+                        {poi.source_url && <a href={poi.source_url} target="_blank" rel="noreferrer">{en ? 'Source' : 'Nguồn thông tin'}</a>}
+                      </li>
                     ))}
-                  </div>
+                  </ul>
                 )}
 
-                {/* M2 Route Card (M3-18) */}
                 {turn.response.route_card && (
-                  <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-3 text-xs text-sky-950">
-                    <div className="flex items-center gap-1.5 font-semibold">
-                      <Navigation className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>
-                        {turn.response.route_card.origin_label} → {turn.response.route_card.destination_label} ({turn.response.route_card.travel_mode})
-                      </span>
-                    </div>
-                    <p className="mt-1">
+                  <div className="ask-route">
+                    <ol className="route-line">
+                      <li><strong>{turn.response.route_card.origin_label}</strong></li>
+                      <li><strong>{turn.response.route_card.destination_label}</strong></li>
+                    </ol>
+                    <p>
                       {turn.response.route_card.distance_m != null
-                        ? `${(turn.response.route_card.distance_m / 1000).toFixed(2)} km · ${formatDurationMin(turn.response.route_card.duration_sec ?? 0)}`
-                        : turn.response.route_card.status}
-                      {turn.response.route_card.is_estimated ? (en ? ' (Estimated)' : ' (Ước tính)') : ''}
+                        ? <><b>{(turn.response.route_card.distance_m / 1000).toLocaleString(en ? 'en-US' : 'vi-VN', { maximumFractionDigits: 1 })} km</b>{turn.response.route_card.duration_sec != null && <b>{formatDurationMin(turn.response.route_card.duration_sec)}</b>}</>
+                        : (en ? 'No route found yet' : 'Chưa tìm được đường đi')}
+                      <span>{modes[turn.response.route_card.travel_mode] ?? turn.response.route_card.travel_mode}{turn.response.route_card.is_estimated ? (en ? ', estimated' : ', ước tính') : ''}</span>
                     </p>
                   </div>
                 )}
 
-                {/* Time Position Card (M3-22) */}
                 {turn.response.time_position_card && (
-                  <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-3 text-xs text-indigo-950">
-                    <strong>{turn.response.time_position_card.query_time}</strong>: {turn.response.time_position_card.label}
-                    <p className="mt-0.5 text-[10px] opacity-80">{turn.response.time_position_card.uncertainty_note}</p>
+                  <div className="ask-card">
+                    <h3>{turn.response.time_position_card.query_time}, {turn.response.time_position_card.label}</h3>
+                    <p>{turn.response.time_position_card.uncertainty_note}</p>
                   </div>
                 )}
 
-                {/* Safe Edit Preview Diff Confirmation (M3-21) */}
                 {turn.response.requires_edit_confirmation && turn.response.edit_diff_preview && (
-                  <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
-                    <strong>{en ? 'Pending Itinerary Edit Preview' : 'Xem trước chỉnh sửa lịch trình (chưa áp dụng)'}</strong>
-                    <p className="mt-1">
-                      {en ? 'Cost delta' : 'Chênh lệch chi phí'}: {turn.response.edit_diff_preview.cost_delta_vnd.toLocaleString('vi-VN')} ₫ ·{' '}
+                  <div className="ask-card is-pending">
+                    <h3>{en ? 'Apply this change?' : 'Áp dụng thay đổi này?'}</h3>
+                    <p>
+                      {en ? 'Cost difference' : 'Chênh lệch chi phí'}: {turn.response.edit_diff_preview.cost_delta_vnd.toLocaleString(en ? 'en-US' : 'vi-VN')} ₫.{' '}
                       {turn.response.edit_diff_preview.reasons.join(', ')}
                     </p>
                     {resolvedEditRevisions[turn.response.request_revision] ? (
-                      <p className="mt-2 font-semibold text-emerald-800">
-                        {resolvedEditRevisions[turn.response.request_revision] === 'applied'
-                          ? (en ? 'Edit applied.' : 'Đã áp dụng chỉnh sửa.')
-                          : (en ? 'Pending edit cancelled.' : 'Đã hủy bản chỉnh sửa nháp.')}
-                      </p>
+                      <p><strong>{resolvedEditRevisions[turn.response.request_revision] === 'applied'
+                        ? (en ? 'Applied.' : 'Đã áp dụng.')
+                        : (en ? 'Cancelled.' : 'Đã hủy.')}</strong></p>
                     ) : (
-                      <div className="mt-2 flex gap-2">
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => void handleConfirmEdit(turn.response!.request_revision, true)}
-                          className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-3 py-1.5 font-semibold text-white"
-                        >
-                          <Check className="h-3.5 w-3.5" /> {en ? 'Apply edit' : 'Xác nhận áp dụng'}
-                        </button>
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => void handleConfirmEdit(turn.response!.request_revision, false)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-amber-400 px-3 py-1.5 font-semibold"
-                        >
-                          <X className="h-3.5 w-3.5" /> {en ? 'Cancel' : 'Hủy'}
-                        </button>
+                      <div className="set-buttons">
+                        <button type="button" disabled={busy} className="btn-mark" onClick={() => void handleConfirmEdit(turn.response!.request_revision, true)}>{en ? 'Apply' : 'Áp dụng'}</button>
+                        <button type="button" disabled={busy} className="btn-line" onClick={() => void handleConfirmEdit(turn.response!.request_revision, false)}>{en ? 'Keep as is' : 'Giữ như cũ'}</button>
                       </div>
                     )}
                   </div>
                 )}
 
-                {/* Inline M5 Top-5 Comparison (M3-19 & M3-20) */}
                 {turn.response.plan_previews.length > 0 && (
                   <M5Top5ComparisonPanel
                     plans={turn.response.plan_previews}
@@ -402,66 +315,29 @@ export function M3ConciergeDrawer({ locale = 'vi', onOpenItinerary }: { locale?:
                 )}
               </div>
             )}
-          </div>
+          </article>
         ))}
 
-        {statusNotice && (
-          <div
-            role={statusNotice.kind === 'error' ? 'alert' : 'status'}
-            className={
-              statusNotice.kind === 'error'
-                ? 'rounded-xl border border-red-300 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-900'
-                : 'rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-900'
-            }
-          >
-            {statusNotice.text}
-          </div>
-        )}
+        {statusNotice && <p role={statusNotice.kind === 'error' ? 'alert' : 'status'} className={`ask-note ${statusNotice.kind === 'error' ? 'is-bad' : 'is-good'}`}>{statusNotice.text}</p>}
       </div>
 
-      <form
-        className="flex items-center gap-2 border-t border-[var(--border)] p-3"
-        onSubmit={(e) => {
-          e.preventDefault()
-          void submitMessage(input)
-        }}
-      >
-        <input
-          type="text"
-          aria-label={en ? 'Ask UrbanNexaAI Concierge' : 'Nhập yêu cầu cho trợ lý AI M3'}
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape' && busy) cancelActive()
-          }}
-          placeholder={
-            en
-              ? 'Ask for places, routes, Top 5 plans, timing, or edits...'
-              : 'VD: Lập lịch 2 người mai 9h-15h ngân sách 500k, hoặc 12h tôi ở đâu?'
-          }
-          className="min-w-0 flex-1 rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] px-3.5 py-2 text-sm text-[var(--text-main)] focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-        />
-        {busy ? (
-          <button
-            type="button"
-            onClick={cancelActive}
-            aria-label={en ? 'Cancel request' : 'Hủy yêu cầu'}
-            className="inline-flex items-center gap-1 rounded-xl bg-red-600 px-3.5 py-2 text-xs font-semibold text-white"
-          >
-            <Square className="h-3.5 w-3.5" aria-hidden="true" />
-            {en ? 'Cancel' : 'Hủy'}
-          </button>
-        ) : (
-          <button
-            type="submit"
-            disabled={!input.trim()}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
-          >
-            <Send className="h-3.5 w-3.5" aria-hidden="true" />
-            {en ? 'Send' : 'Gửi'}
-          </button>
-        )}
-      </form>
-    </div>
+      <Composer
+        value={input}
+        onChange={setInput}
+        onSubmit={() => void submitMessage(input)}
+        onStop={cancelActive}
+        busy={busy}
+        label={en ? 'Message the travel assistant' : 'Nhắn cho trợ lý du lịch'}
+        placeholder={en ? 'Two days in Saigon, 2 people, 3 million VND, coffee and history' : 'Sài Gòn 2 ngày, 2 người, 3 triệu, thích cà phê và lịch sử'}
+        submit={en ? 'Send' : 'Gửi'}
+      />
+      </div>
+      {mapPoints.length > 0 && (
+        <aside className="ask-map" aria-label={en ? 'Map' : 'Bản đồ'}>
+          <MapAdapter points={mapPoints} selectedId={mapPointId} onSelect={setMapPointId} showJourneyTracker={false}
+            mapFooterLabel={shownPlan ? (en ? 'Stops of the plan you are viewing' : 'Các điểm dừng của lịch trình đang xem') : (en ? 'Places the assistant found' : 'Địa điểm trợ lý vừa tìm')} />
+        </aside>
+      )}
+    </section>
   )
 }

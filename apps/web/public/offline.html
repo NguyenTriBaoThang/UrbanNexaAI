@@ -3,20 +3,23 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#064e3b" />
-    <title>Đang ngoại tuyến · UrbanNexaAI</title>
+    <meta name="theme-color" content="#c22a63" />
+    <title>Mất kết nối, UrbanNexaAI</title>
     <style>
-      body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px; box-sizing: border-box; background: #f2f5f2; color: #18352d; font: 16px/1.6 system-ui, sans-serif; }
-      main { max-width: 520px; padding: 28px; border: 1px solid #d5e2da; border-radius: 18px; background: white; box-shadow: 0 16px 50px #18352d12; }
-      h1 { margin-top: 0; font-size: 1.5rem; }
-      button { border: 0; border-radius: 10px; padding: 11px 16px; background: #087a50; color: white; font: inherit; cursor: pointer; }
+      /* This file must work with no network, so it carries its own small stylesheet. */
+      :root { color-scheme: light dark; --paper: #f2f5f9; --ink: #0d1b36; }
+      @media (prefers-color-scheme: dark) { :root { --paper: #0a1222; --ink: #edf2fb; } }
+      body { min-height: 100dvh; margin: 0; padding: 32px clamp(20px, 6vw, 96px); box-sizing: border-box; display: grid; align-content: center; justify-items: start; gap: 22px; background: var(--paper); color: var(--ink); font: 18px/1.6 Archivo, system-ui, sans-serif; }
+      h1 { margin: 0; padding: .12em .4em .18em; background: #c22a63; color: #fff; border-radius: 22px; box-shadow: inset 0 0 0 6px #c22a63, inset 0 0 0 9px #fff; font-size: clamp(2.5rem, 9vw, 7rem); font-stretch: condensed; line-height: 1.15; }
+      p { max-width: 52ch; margin: 0; }
+      button { min-height: 48px; padding: 0 22px; background: #ffc83d; color: #1c1500; border: 0; border-radius: 10px; font: inherit; font-weight: 650; cursor: pointer; }
+      button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
     </style>
   </head>
   <body>
-    <main>
-      <h1>Bạn đang ngoại tuyến</h1>
-      <p>Các trang đã tải và một số thông tin địa điểm có thể còn trong thiết bị. Đặt chỗ, lịch trống và trạng thái hiện tại cần kết nối mạng để kiểm tra lại.</p>
-      <button type="button" onclick="location.reload()">Thử kết nối lại</button>
-    </main>
+    <h1>Mất kết nối</h1>
+    <p>Những trang bạn đã mở có thể vẫn xem được. Giá, lịch trống và đặt chỗ cần có mạng để kiểm tra lại.</p>
+    <p lang="en">You are offline. Pages you opened earlier may still work. Prices, open slots and bookings need a connection.</p>
+    <button type="button" onclick="location.reload()">Thử lại</button>
   </body>
 </html>

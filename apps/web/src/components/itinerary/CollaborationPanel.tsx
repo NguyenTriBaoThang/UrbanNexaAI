@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Check, Copy, Link2, Users, X } from 'lucide-react'
+import { Check, Copy, Users } from 'lucide-react'
 import { getExperiences } from '../../api/client'
 import { useTranslation } from '../../i18n'
 import type { Itinerary, ItineraryEditProposal } from '../../types'
@@ -19,10 +19,10 @@ interface CollaborationPanelProps {
 }
 
 const statusStyles: Record<ItineraryEditProposal['status'], string> = {
-  pending: 'text-amber',
-  approved: 'text-emerald',
-  rejected: 'text-rose',
-  stale: 'text-slate',
+  pending: 'is-warn',
+  approved: 'is-good',
+  rejected: 'is-bad',
+  stale: '',
 }
 
 export function CollaborationPanel({
@@ -68,7 +68,7 @@ export function CollaborationPanel({
     names[experienceId] ?? itinerary.stops.find((stop) => stop.experience_id === experienceId)?.name ?? experienceId.slice(0, 10)
   const displaySlot = (slotId: string) => {
     const slot = slotTimes[slotId]
-    if (!slot) return slotId.slice(0, 8)
+    if (!slot) return ''
     const formatter = new Intl.DateTimeFormat(locale === 'en' ? 'en-US' : 'vi-VN', {
       hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh',
     })
@@ -111,18 +111,13 @@ export function CollaborationPanel({
   }
 
   return (
-    <section className="version-diff-card collaboration-panel animate-fadeIn" aria-labelledby="collaboration-heading">
-      <div className="version-diff-header">
-        <Link2 size={19} className="text-cyan" />
-        <div style={{ flex: 1 }}>
-          <h3 id="collaboration-heading">{t('collaboration.ownerTitle')}</h3>
+    <section className="trip-panel" aria-labelledby="collaboration-heading">
+      <div className="trip-panel-head">
+        <div>
+          <h2 id="collaboration-heading">{t('collaboration.ownerTitle')}</h2>
           <p>{t('collaboration.ownerDescription')}</p>
         </div>
-        <div className="collaboration-live-status" title={t(`collaboration.connection.${connectionState}`)}>
-          <span className={`eyebrow-dot ${connectionState === 'connected' ? 'collaboration-dot-online' : ''}`} />
-          <span>{t(`collaboration.connection.${connectionState}`)}</span>
-          <Users size={14} /> {presenceCount}
-        </div>
+        <p className="collaboration-live-status" role="status">{t(`collaboration.connection.${connectionState}`)}, <Users size={16} aria-label={locale === 'en' ? 'People viewing' : 'Người đang xem'} /> {presenceCount}</p>
       </div>
 
       <div className="collaboration-invite-row">
@@ -131,13 +126,13 @@ export function CollaborationPanel({
           <p>{t('collaboration.inviteExplanation')}</p>
         </div>
         <div className="collaboration-actions">
-          <button type="button" className="btn-primary-3d btn-sm" disabled={busy} onClick={() => void createInvite()}>
-            <Link2 size={14} />
+          <button type="button" className="btn-plate btn-sm" disabled={busy} onClick={() => void createInvite()}>
+            
             {inviteActive ? t('collaboration.rotateInvite') : t('collaboration.createInvite')}
           </button>
           {inviteActive && (
-            <button type="button" className="btn-ghost-sm text-rose" disabled={busy} onClick={() => void revokeInvite()}>
-              <X size={14} /> {t('collaboration.revokeInvite')}
+            <button type="button" className="link-btn" disabled={busy} onClick={() => void revokeInvite()}>
+            {t('collaboration.revokeInvite')}
             </button>
           )}
         </div>
@@ -146,7 +141,7 @@ export function CollaborationPanel({
       {inviteActive && inviteUrl && (
         <div className="share-input-group collaboration-link-field">
           <input readOnly value={inviteUrl} onFocus={(event) => event.currentTarget.select()} className="share-url-field" aria-label={t('collaboration.inviteLink')} />
-          <button type="button" className="btn-secondary-3d btn-sm" onClick={() => void copyInvite()}>
+          <button type="button" className="btn-line btn-sm" onClick={() => void copyInvite()}>
             {copied ? <Check size={14} /> : <Copy size={14} />}
             {copied ? t('itinerary.copiedShort') : t('itinerary.copy')}
           </button>
@@ -154,7 +149,7 @@ export function CollaborationPanel({
       )}
 
       <div className="collaboration-proposals-heading">
-        <h4>{t('collaboration.proposalsTitle')}</h4>
+        <h3>{t('collaboration.proposalsTitle')}</h3>
         <span>{proposals.filter((proposal) => proposal.status === 'pending').length} {t('collaboration.pending')}</span>
       </div>
       {proposals.length === 0 ? (
@@ -180,9 +175,9 @@ export function CollaborationPanel({
                   <div>
                     <strong>{t('collaboration.proposedOrder')}</strong>
                     <ol>
-                      {proposal.proposed_stops.map((stop, index) => (
+                      {proposal.proposed_stops.map((stop) => (
                         <li key={`${stop.experience_id}:${stop.slot_id}`}>
-                          <span>{index + 1}. {displayName(stop.experience_id)}</span>
+                          <span>{displayName(stop.experience_id)}</span>
                           <small>{displaySlot(stop.slot_id)}</small>
                         </li>
                       ))}
@@ -199,7 +194,7 @@ export function CollaborationPanel({
                   <div className="collaboration-review-actions">
                     <button
                       type="button"
-                      className="btn-primary-3d btn-sm"
+                      className="btn-plate btn-sm"
                       disabled={reviewing === proposal.id || connectionState !== 'connected' || stale}
                       onClick={() => void review(proposal.id, 'approve')}
                     >
@@ -207,7 +202,7 @@ export function CollaborationPanel({
                     </button>
                     <button
                       type="button"
-                      className="btn-ghost-sm text-rose"
+                      className="link-btn"
                       disabled={reviewing === proposal.id || connectionState !== 'connected'}
                       onClick={() => void review(proposal.id, 'reject')}
                     >

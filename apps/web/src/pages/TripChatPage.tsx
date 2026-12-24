@@ -22,6 +22,8 @@ import { NARROW, setPanel, type Panels } from '../components/trip/layout'
 import { type Selected } from '../components/trip/place'
 import { buildTripPrintModel, type TripPrintModel } from '../components/trip/tripPrint'
 import { useJourney } from '../journey'
+import { categoryHue } from '../categories'
+import { LivingPhoto } from '../components/cinema/LivingPhoto'
 import { useTranslation } from '../i18n'
 import { M3ConciergeDrawer } from '../components/m3/M3ConciergeDrawer'
 
@@ -115,7 +117,7 @@ function TripWorkspace() {
         setCenter(e.center); setBudget(e.trip.budget); setItinerary(null)
         break
       case 'tool_call':
-        add({ role: 'tool', text: searchLine(e) })
+        add({ role: 'tool', text: searchLine(e), hue: categoryHue(e.agent) })
         setSearchPins((p) => [...p, ...e.places.filter((x) => !p.some((y) => y.id === x.id))])
         break
       case 'itinerary':
@@ -421,33 +423,31 @@ export default function TripChatPage() {
     searchParams.get('mode') === 'workspace' || searchParams.has('prompt') || searchParams.has('q') ? 'workspace' : 'concierge',
   )
   if (loading) return <p className="page-wrap">{t('common.authChecking')}</p>
-  if (!user) return <section className="page-wrap concierge-login"><h1>{t('tripChat.loginRequired')}</h1><Link className="btn-primary-3d" to="/login?next=/chat" state={{ from: location.pathname + location.search }}>{t('auth.loginTitle')}</Link></section>
+  if (!user) return <section className="night-window"><LivingPhoto src="/cinema/saigon-sm.webp" rain focus={[.55, .3]} /><h1>{t('tripChat.loginRequired')}</h1><p>{locale === 'en' ? 'Plans, group votes and bookings are kept in your account.' : 'Lịch trình, góp ý của nhóm và đặt chỗ được giữ trong tài khoản.'}</p><Link className="btn-mark" to="/login?next=/chat" state={{ from: location.pathname + location.search }}>{t('nav.login')}</Link></section>
   if (user.role !== 'traveler') return <section className="page-wrap">{t('tripChat.travelerOnly')}</section>
   if (location.state?.editItinerary) {
     return <Suspense fallback={<p className="page-wrap">{t('common.authChecking')}</p>}><SavedItineraryChat /></Suspense>
   }
   return (
-    <div className="flex flex-col">
-      <div className="concierge-tabs flex items-center justify-end gap-2 border-b border-[var(--border)] bg-[var(--bg-surface)] px-4 py-2 text-xs">
+    <div className="assistant">
+      <div className="concierge-tabs">
         <button
           type="button"
           aria-pressed={chatMode === 'concierge'} onClick={() => setChatMode('concierge')}
-          className={`rounded-full px-3 py-1 font-semibold ${chatMode === 'concierge' ? 'bg-emerald-700 text-white' : 'border border-[var(--border)] text-[var(--text-main)]'}`}
+          className="chip"
         >
-          {locale === 'en' ? 'Travel concierge' : 'Trợ lý du lịch'}
+          {locale === 'en' ? 'Ask the assistant' : 'Hỏi trợ lý'}
         </button>
         <button
           type="button"
           aria-pressed={chatMode === 'workspace'} onClick={() => setChatMode('workspace')}
-          className={`rounded-full px-3 py-1 font-semibold ${chatMode === 'workspace' ? 'bg-emerald-700 text-white' : 'border border-[var(--border)] text-[var(--text-main)]'}`}
+          className="chip"
         >
-          {locale === 'en' ? 'Multi-day Trip Map' : 'Lịch trình nhiều ngày'}
+          {locale === 'en' ? 'Multi-day trip' : 'Lịch trình nhiều ngày'}
         </button>
       </div>
       {chatMode === 'concierge' ? (
-        <div className="mx-auto w-full max-w-5xl p-4">
-          <M3ConciergeDrawer locale={locale} onOpenItinerary={(id) => navigate(`/itinerary/${id}`)} />
-        </div>
+        <M3ConciergeDrawer locale={locale} onOpenItinerary={(id) => navigate(`/itinerary/${id}`)} />
       ) : (
         <TripWorkspace key={user.id} />
       )}

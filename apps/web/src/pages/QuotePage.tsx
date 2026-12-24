@@ -40,10 +40,10 @@ export function QuotePage() {
     <div className="quote-page">
       <article className="quote-card">
         <header className="quote-head">
-          <p className="quote-company">{quote.company_name}</p>
           <h1>{t('quote.title', { code: quote.code })}</h1>
+          <p className="quote-company">{quote.company_name}</p>
           <p className="quote-muted">
-            {quote.customer_name ? t('quote.greeting', { name: quote.customer_name }) : ''}{t('quote.summary', { pax: quote.pax, days: quote.days })}{quote.start_date ? ` · ${formatDate(quote.start_date)}` : ''}
+            {quote.customer_name ? t('quote.greeting', { name: quote.customer_name }) : ''}{t('quote.summary', { pax: quote.pax, days: quote.days })}{quote.start_date ? `, ${formatDate(quote.start_date)}` : ''}
           </p>
           {quote.status === 'expired'
             ? <p className="quote-alert" role="alert"><AlertCircle size={16} /> {t('quote.expired')}</p>
@@ -52,11 +52,11 @@ export function QuotePage() {
 
         <section>
           <h2>{t('quote.itinerary')}</h2>
-          <ol className="quote-days">
+          <ol className="quote-days route-line">
             {quote.itinerary.map((d, i) => (
               <li key={i}>
                 <strong>{t('quote.dayTitle', { day: i + 1, title: d.title })}</strong>
-                <span className="quote-muted">{d.stops.join(' · ')}</span>
+                <span>{d.stops.join(', ')}</span>
               </li>
             ))}
           </ol>
@@ -83,20 +83,20 @@ export function QuotePage() {
               <h2>{t('quote.acceptTitle')}</h2>
               <label>{t('quote.fullName')}<input required maxLength={180} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" /></label>
               <label>{t('quote.phone')}<input required type="tel" minLength={6} maxLength={30} pattern="[0-9+\-. ()]+" value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="tel" /></label>
-              <button className="btn-primary-3d" disabled={busy}>{t('quote.acceptBtn')}</button>
+              <button className="btn-mark" disabled={busy}>{t('quote.acceptBtn')}</button>
             </form>
           )}
           {quote.can_pay && (
             <div className="quote-form">
               <p className="quote-ok"><CheckCircle2 size={16} /> {t('quote.acceptedNotice')}</p>
               <div className="quote-pay">
-                <button className="btn-primary-3d" disabled={busy} onClick={() => void pay('vnpay')}>{t('quote.depositVnPay', { amount: formatCurrency(quote.deposit_vnd) })}</button>
-                <button className="btn-secondary-3d" disabled={busy} onClick={() => void pay('momo')}>{t('quote.depositMoMo')}</button>
+                <button className="btn-mark" disabled={busy} onClick={() => void pay('vnpay')}>{t('quote.depositVnPay', { amount: formatCurrency(quote.deposit_vnd) })}</button>
+                <button className="btn-line" disabled={busy} onClick={() => void pay('momo')}>{t('quote.depositMoMo')}</button>
               </div>
             </div>
           )}
           {quote.status === 'deposit_paid' && <p className="quote-ok"><CheckCircle2 size={16} /> {t('quote.paidNotice')}</p>}
-          <button className="btn-secondary-3d quote-print" onClick={() => window.print()}><Printer size={16} /> {t('quote.print')}</button>
+          <button className="btn-line quote-print" onClick={() => window.print()}><Printer size={16} /> {t('quote.print')}</button>
         </div>
       </article>
     </div>
@@ -122,7 +122,7 @@ export function QuoteResultPage() {
 
   return (
     <div className="quote-page">
-      <div className="quote-card">
+      <div className="quote-card quote-result">
         <h1>{resultTitle}</h1>
         <p>{resultBody}</p>
       </div>
