@@ -2,10 +2,11 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { ArrowRight, Building2, Check, Lock, FileText, ShieldCheck, Store, type LucideIcon } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
+import { RiverView } from '../components/LivingPhoto'
 import { ApplicationForm, cleanApplication, EMPTY_APPLICATION } from '../components/ApplicationForm'
 import { BrandLogo } from '../components/Brand'
 import { UserMenu } from '../components/UserMenu'
-import { Alert, Button, cx, Modal, useToast } from '../components/ui'
+import { Alert, Button, Modal, useToast } from '../components/ui'
 import { authApi, errorMessage } from '../lib/api'
 import type { Role } from '../lib/types'
 
@@ -15,7 +16,7 @@ type PortalWidget = {
   title: string
   description: string
   icon: LucideIcon
-  accent: string
+  hue: string
   features: string[]
 }
 
@@ -23,20 +24,20 @@ const WIDGETS: PortalWidget[] = [
   {
     role: 'provider', path: '/partner', title: 'Portal Đối tác', icon: Store,
     description: 'Quản lý hồ sơ cơ sở, trải nghiệm, slot và các yêu cầu đặt chỗ của khách.',
-    accent: 'from-brand-500 to-teal-400',
-    features: ['Trải nghiệm, slot & lịch theo tuần', 'Đặt chỗ, đánh giá & thống kê doanh thu', 'Địa điểm và hồ sơ đối tác'],
+    hue: 'orange',
+    features: ['Trải nghiệm, slot và lịch theo tuần', 'Đặt chỗ, đánh giá và doanh thu', 'Địa điểm và hồ sơ đối tác'],
   },
   {
     role: 'operator', path: '/operator', title: 'Portal Điều hành tour', icon: FileText,
     description: 'Lập báo giá tour, quản lý bảng giá nhà cung cấp và theo dõi biên lợi nhuận.',
-    accent: 'from-amber-500 to-brand-500',
-    features: ['Báo giá & điểm hòa vốn', 'Bảng giá nhà cung cấp có phiên bản', 'Biên lợi nhuận & ROI'],
+    hue: 'teal',
+    features: ['Báo giá và điểm hòa vốn', 'Bảng giá nhà cung cấp có phiên bản', 'Biên lợi nhuận và ROI'],
   },
   {
     role: 'admin', path: '/admin', title: 'Portal Quản trị', icon: ShieldCheck,
     description: 'Duyệt hồ sơ đối tác, quản lý người dùng và phân quyền trên toàn hệ thống.',
-    accent: 'from-indigo-500 to-brand-500',
-    features: ['Thống kê truy cập & hoạt động', 'Đối tác, người dùng & phân quyền', 'Địa điểm, danh thắng & nội dung website'],
+    hue: 'plum',
+    features: ['Thống kê truy cập và hoạt động', 'Đối tác, người dùng và phân quyền', 'Địa điểm và nội dung website'],
   },
 ]
 
@@ -78,70 +79,46 @@ export function HomePage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-sky-50/60 via-white to-slate-50">
-      <header className="relative z-30 border-b border-slate-200 bg-white/80 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4 sm:px-6">
+    <div className="gate">
+      <header className="relative z-30 bg-white">
+        <div className="mx-auto flex h-[72px] max-w-[1360px] items-center justify-between px-4 sm:px-8">
           <BrandLogo />
           <UserMenu />
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6 sm:py-12">
-        <section className="relative overflow-hidden rounded-3xl border border-slate-800 bg-[#06101E] text-white shadow-card">
-          <img src="/banner.jpg" alt="UrbanNexaAI: Intelligent GeoAI Platform" className="absolute inset-y-0 right-0 hidden h-full w-[58%] object-cover object-center opacity-85 md:block" />
-          <div className="absolute inset-y-0 right-0 hidden w-[58%] bg-gradient-to-r from-[#06101E] via-[#06101E]/60 to-transparent md:block" />
-          <div className="relative px-6 py-10 sm:px-10 md:max-w-[54%]">
-            <span className="inline-flex items-center rounded-full border border-emerald-400/30 bg-emerald-500/15 px-3 py-0.5 text-xs font-semibold text-emerald-300">
-              UrbanNexaAI · Portal Control Center
-            </span>
-            <p className="mt-3 text-sm font-medium text-emerald-300">Xin chào, {greetingName} 👋</p>
-            <h1 className="mt-1 text-3xl font-bold tracking-tight text-white sm:text-4xl">Bạn muốn vào portal nào?</h1>
-            <p className="mt-2 text-sm text-slate-300">Chọn khu vực làm việc theo đúng vai trò (`partner`, `operator`, `admin`) kèm sẵn màn hình M1–M5 GeoAI Hub.</p>
-          </div>
+      <main>
+        <section className="gate-top">
+          <RiverView />
+          <p>Xin chào, {greetingName}</p>
+          <h1>Bạn muốn vào portal nào?</h1>
         </section>
 
+        <div className="gate-doors">
+          {[...WIDGETS].sort((a, b) => Number(b.role === user.role) - Number(a.role === user.role)).map((widget) => {
+            const allowed = user.role === widget.role
+            return (
+              <button key={widget.role} type="button" className="gate-door" data-hue={widget.hue} data-locked={allowed ? undefined : ''} onClick={() => open(widget)}>
+                <widget.icon size={36} strokeWidth={1.75} aria-hidden="true" />
+                <h2>{widget.title}</h2>
+                <p>{widget.description}</p>
+                <ul>
+                  {widget.features.map((feature) => <li key={feature}><Check aria-hidden="true" />{feature}</li>)}
+                </ul>
+                <span>{allowed ? <>Vào portal <ArrowRight size={18} /></> : <><Lock size={17} /> Tài khoản này chưa có quyền</>}</span>
+              </button>
+            )
+          })}
+        </div>
+
         {!user.email_verified_at && (
-          <div className="mt-8">
+          <div className="mx-auto max-w-[1360px] px-4 pb-10 sm:px-14">
             <Alert tone="amber" title="Email chưa được xác minh"
               action={<Button size="sm" variant="secondary" onClick={() => authApi.resendVerification().then(() => toast.success('Đã gửi lại email xác minh.')).catch((err) => toast.error(errorMessage(err)))}>Gửi lại email</Button>}>
               Kiểm tra hộp thư {user.email} để xác minh tài khoản.
             </Alert>
           </div>
         )}
-
-        <div className="mt-10 grid gap-6 md:grid-cols-2">
-          {WIDGETS.map((widget) => {
-            const allowed = user.role === widget.role
-            return (
-              <button key={widget.role} type="button" onClick={() => open(widget)}
-                className={cx('group relative flex flex-col overflow-hidden rounded-2xl border bg-white p-6 text-left shadow-card transition',
-                  allowed ? 'border-slate-200 hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-pop' : 'border-slate-200 hover:border-slate-300')}>
-                <div className={cx('absolute inset-x-0 top-0 h-1 bg-gradient-to-r', widget.accent, !allowed && 'opacity-30')} />
-                <div className="flex items-start justify-between">
-                  <span className={cx('flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br text-white shadow-sm', widget.accent, !allowed && 'opacity-40 grayscale')}>
-                    <widget.icon className="h-6 w-6" />
-                  </span>
-                  {allowed
-                    ? <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700"><Check className="h-3.5 w-3.5" /> Có quyền truy cập</span>
-                    : <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-500"><Lock className="h-3.5 w-3.5" /> Không có quyền</span>}
-                </div>
-                <h2 className="mt-5 text-lg font-semibold text-slate-900">{widget.title}</h2>
-                <p className="mt-1.5 text-sm text-slate-500">{widget.description}</p>
-                <ul className="mt-5 space-y-2">
-                  {widget.features.map((feature) => (
-                    <li key={feature} className="flex items-center gap-2 text-sm text-slate-600">
-                      <span className="h-1.5 w-1.5 rounded-full bg-slate-300" /> {feature}
-                    </li>
-                  ))}
-                </ul>
-                <span className={cx('mt-6 inline-flex items-center gap-1.5 text-sm font-semibold', allowed ? 'text-brand-600' : 'text-slate-400')}>
-                  {allowed ? 'Vào portal' : 'Xem chi tiết'}
-                  <ArrowRight className="h-4 w-4 transition group-hover:translate-x-0.5" />
-                </span>
-              </button>
-            )
-          })}
-        </div>
       </main>
 
       <Modal open={denied !== null} onClose={() => setDenied(null)} size="sm"
@@ -150,7 +127,7 @@ export function HomePage() {
           ? <><Button variant="secondary" onClick={() => setDenied(null)}>Để sau</Button><Button icon={Building2} onClick={() => { setDenied(null); setApplyOpen(true) }}>Đăng ký làm đối tác</Button></>
           : <Button variant="secondary" onClick={() => setDenied(null)}>Đã hiểu</Button>}>
         <div className="flex gap-4">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-50 text-amber-600"><Lock className="h-5 w-5" /></span>
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700"><Lock className="h-5 w-5" /></span>
           <p className="text-sm text-slate-600">
             {denied === 'provider'
               ? user.role === 'traveler'
@@ -161,7 +138,7 @@ export function HomePage() {
         </div>
       </Modal>
 
-      <Modal open={applyOpen} onClose={() => setApplyOpen(false)} size="lg" title="Đăng ký làm đối tác" description="Hồ sơ sẽ được đội ngũ UrbanNexaAI duyệt trong 1–2 ngày làm việc."
+      <Modal open={applyOpen} onClose={() => setApplyOpen(false)} size="lg" title="Đăng ký làm đối tác" description="Hồ sơ sẽ được đội ngũ UrbanNexaAI duyệt trong 1-2 ngày làm việc."
         footer={<><Button variant="secondary" onClick={() => setApplyOpen(false)}>Hủy</Button><Button type="submit" form="apply-form" loading={busy}>Gửi hồ sơ</Button></>}>
         <form id="apply-form" onSubmit={apply} className="space-y-5">
           {error && <Alert tone="red">{error}</Alert>}

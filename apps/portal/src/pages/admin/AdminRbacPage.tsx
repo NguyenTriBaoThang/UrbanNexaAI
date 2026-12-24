@@ -7,8 +7,8 @@ import type { RbacMatrix, ServiceAccount } from '../../lib/types'
 
 const GROUPS: Record<string, string> = {
   recommendations: 'Gợi ý cá nhân hóa',
-  account: 'Tài khoản', itinerary: 'Lịch trình', notification: 'Thông báo', chat: 'AI Concierge', replan: 'Điều chỉnh lịch trình',
-  booking: 'Đặt chỗ', review: 'Đánh giá', provider: 'Đối tác', admin: 'Quản trị', ops: 'Vận hành',
+  account: 'Tài khoản', itinerary: 'Lịch trình', notification: 'Thông báo', chat: 'Trợ lý AI', replan: 'Điều chỉnh lịch trình',
+  booking: 'Đặt chỗ', review: 'Đánh giá', provider: 'Đối tác', operator: 'Điều hành tour', admin: 'Quản trị', ops: 'Vận hành',
 }
 const LABELS: Record<string, string> = {
   'recommendations:use': 'Quản lý đồng ý và tương tác gợi ý của mình',
@@ -23,6 +23,7 @@ const LABELS: Record<string, string> = {
   'admin:duplicates': 'Gộp địa điểm trùng', 'admin:place_import': 'Nhập dữ liệu địa điểm', 'admin:audit': 'Xem nhật ký hệ thống', 'admin:integrations': 'Cấu hình tích hợp',
   'admin:ai_tools': 'Công cụ AI quản trị', 'admin:bot': 'Quản lý chatbot', 'admin:system': 'Cài đặt hệ thống', 'admin:models_3d': 'Hiệu chỉnh mô hình 3D',
   'admin:rbac': 'Phân quyền vai trò', 'admin:places': 'Quản lý địa điểm & danh thắng', 'admin:content': 'Quản lý nội dung website', 'admin:analytics': 'Xem thống kê truy cập',
+  'operator:quote': 'Soạn và gửi báo giá', 'operator:rate_card': 'Quản lý bảng giá', 'operator:reconcile': 'Đối chiếu chi phí', 'operator:analytics': 'Xem biên lợi nhuận và ROI', 'operator:settings': 'Cài đặt đơn vị',
   'provider:reviews': 'Xem & trả lời đánh giá', 'provider:analytics': 'Xem thống kê trải nghiệm', 'review:write': 'Viết đánh giá trải nghiệm', 'admin:service_accounts': 'Quản lý khóa API', 'ops:read': 'Xem trạng thái vận hành',
 }
 const ROLE_ORDER = ['admin', 'operator', 'provider', 'traveler']
@@ -151,7 +152,7 @@ function Matrix() {
       {/* Vertical group list: scales to any number of permission groups without hiding any. */}
       <Card className="grid grid-cols-1 overflow-hidden md:grid-cols-[220px_minmax(0,1fr)]">
         <nav aria-label="Nhóm quyền" className="min-w-0 border-b border-slate-200 bg-slate-50/60 p-2 md:max-h-[640px] md:overflow-y-auto md:border-b-0 md:border-r">
-          <p className="px-3 pb-1.5 pt-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">{query ? 'Kết quả theo nhóm' : 'Nhóm quyền'}</p>
+          <p className="px-3 pb-1.5 pt-2 text-xs font-semibold text-slate-400">{query ? 'Kết quả theo nhóm' : 'Nhóm quyền'}</p>
           <ul className="flex gap-1 overflow-x-auto md:block md:space-y-0.5 md:overflow-visible">
             {grouped.map(([key, permissions]) => {
               const active = !query && key === activeGroup
@@ -159,10 +160,10 @@ function Matrix() {
                 <li key={key} className="shrink-0">
                   <button type="button" onClick={() => { setQuery(''); setGroup(key) }}
                     className={cx('flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium transition',
-                      active ? 'bg-white text-brand-700 shadow-sm ring-1 ring-slate-200' : 'text-slate-600 hover:bg-white hover:text-slate-900')}>
+                      active ? 'bg-plate text-plate-ink' : 'text-slate-600 hover:bg-white hover:text-slate-900')}>
                     <span className="flex-1 truncate">{GROUPS[key] ?? key}</span>
                     {dirtyGroups.has(key) && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" title="Có thay đổi chưa lưu" />}
-                    <span className={cx('shrink-0 rounded-full px-1.5 text-xs', active ? 'bg-brand-50 text-brand-700' : 'bg-slate-200/70 text-slate-500')}>{permissions.length}</span>
+                    <span className={cx('shrink-0 rounded-md px-1.5 text-xs', active ? 'bg-brand-50 text-brand-700' : 'bg-slate-200/70 text-slate-500')}>{permissions.length}</span>
                   </button>
                 </li>
               )
@@ -206,12 +207,12 @@ function Matrix() {
             <tbody>
               {visibleGroups.map(([key, permissions]) => (
                 <Fragment key={key}>
-                  {query && <tr className="bg-slate-50/70"><td colSpan={roles.length + 1} className="px-5 py-2 text-xs font-semibold uppercase tracking-wide text-slate-500">{GROUPS[key] ?? key}</td></tr>}
+                  {query && <tr className="bg-slate-50/70"><td colSpan={roles.length + 1} className="px-5 py-2 text-xs font-semibold text-slate-500">{GROUPS[key] ?? key}</td></tr>}
                   {permissions.map((permission) => (
                     <tr key={permission.name} className="border-t border-slate-100 hover:bg-slate-50/60">
                       <td className="px-5 py-2.5">
                         <p className="text-slate-800">{LABELS[permission.name] ?? permission.description}</p>
-                        <p className="font-mono text-[11px] text-slate-400">{permission.name}</p>
+                        <p className="font-mono text-xs text-slate-400">{permission.name}</p>
                       </td>
                       {roles.map((role) => {
                         const locked = role.name === 'admin' && ADMIN_LOCKED.has(permission.name)
@@ -285,7 +286,7 @@ function ServiceAccounts() {
                 <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 text-slate-500"><ShieldCheck className="h-[18px] w-[18px]" /></span>
                 <div className="min-w-0 flex-1">
                   <p className="font-medium text-slate-900">{account.name} <span className="font-mono text-xs text-slate-400">{account.key_id}</span></p>
-                  <p className="text-xs text-slate-500">Tạo {formatDateTime(account.created_at)} · dùng lần cuối {account.last_used_at ? timeAgo(account.last_used_at) : 'chưa dùng'}</p>
+                  <p className="text-xs text-slate-500">Tạo {formatDateTime(account.created_at)}, dùng lần cuối {account.last_used_at ? timeAgo(account.last_used_at) : 'chưa dùng'}</p>
                 </div>
                 {account.permissions.map((p) => <Badge key={p}>{p}</Badge>)}
                 {account.revoked_at ? <Badge tone="red">Đã thu hồi</Badge> : (

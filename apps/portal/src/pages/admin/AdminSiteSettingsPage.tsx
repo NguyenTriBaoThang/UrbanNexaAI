@@ -41,7 +41,7 @@ export function AdminSiteSettingsPage() {
           <CardHeader title="Thông báo toàn site" description="Một dòng hiển thị phía trên mọi trang của website. Để trống để ẩn." />
           <div className="space-y-4 p-5">
             <Field label="Nội dung thông báo" hint={`${draft.site_announcement.length}/${MAX_LENGTH} ký tự`}>
-              <Textarea rows={2} maxLength={MAX_LENGTH} value={draft.site_announcement} onChange={(e) => setDraft({ ...draft, site_announcement: e.target.value })} placeholder="Ví dụ: Lễ hội áo dài 9–11/03, một số tuyến đường tạm đóng." />
+              <Textarea rows={2} maxLength={MAX_LENGTH} value={draft.site_announcement} onChange={(e) => setDraft({ ...draft, site_announcement: e.target.value })} placeholder="Ví dụ: Lễ hội áo dài 9-11/03, một số tuyến đường tạm đóng." />
             </Field>
             {draft.site_announcement.trim() && (
               <div className="flex items-start gap-2 rounded-lg bg-brand-50 px-3 py-2 text-sm text-brand-800"><Megaphone size={16} className="mt-0.5 shrink-0" /><span>{draft.site_announcement.trim()}</span></div>

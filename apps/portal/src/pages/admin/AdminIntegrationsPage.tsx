@@ -173,7 +173,7 @@ export function AdminIntegrationsPage() {
                       <p className="mt-0.5 text-sm text-slate-500">{item.description}</p>
                       <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
                         {providerLabel && <><dt className="text-slate-500">Nhà cung cấp</dt><dd className="font-medium text-slate-900">{providerLabel}</dd></>}
-                        <dt className="text-slate-500">Khóa đã cấu hình</dt><dd className="text-slate-900">{set}/{relevant.length}{item.admin_overrides > 0 && ` · ${item.admin_overrides} do admin đặt`}</dd>
+                        <dt className="text-slate-500">Khóa đã cấu hình</dt><dd className="text-slate-900">{set}/{relevant.length}{item.admin_overrides > 0 && `, ${item.admin_overrides} do admin đặt`}</dd>
                         <dt className="text-slate-500">Cập nhật</dt><dd className="text-slate-900">{item.updated_at ? formatDate(item.updated_at) : 'Dùng biến môi trường'}</dd>
                       </dl>
                       {item.status !== 'active' && item.missing.length > 0 && (
@@ -244,7 +244,7 @@ export function AdminIntegrationsPage() {
                         type={inputType}
                         autoComplete={field.secret ? 'new-password' : 'off'}
                         value={drafts[key] ?? ''}
-                        placeholder={field.secret && field.configured ? 'Đã có khóa · để trống để giữ nguyên' : field.secret ? 'Nhập khóa' : 'Chưa cấu hình'}
+                        placeholder={field.secret && field.configured ? 'Đã có khóa, để trống để giữ nguyên' : field.secret ? 'Nhập khóa' : 'Chưa cấu hình'}
                         onChange={(e) => setDrafts({ ...drafts, [key]: e.target.value })}
                       />
                     )}

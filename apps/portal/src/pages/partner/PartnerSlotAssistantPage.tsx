@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
-import { MessageSquareText, ShieldCheck } from 'lucide-react'
-import { Alert, Badge, Button, Card, CardHeader, EmptyState, Field, Input, PageHeader, Spinner, StatusBadge, Textarea, useToast } from '../../components/ui'
+import { CalendarPlus, MessageSquareText, ShieldCheck } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { Change, Composer, Proposal, Working } from '../../components/agent'
+import { Alert, Button, Card, CardHeader, EmptyState, Field, Input, PageHeader, Spinner, StatusBadge, useToast } from '../../components/ui'
 import { errorMessage, partnerApi } from '../../lib/api'
 import { localInputToIso } from '../../lib/format'
 import type { Experience } from '../../lib/types'
@@ -8,7 +10,12 @@ import { slotAssistantApi, type SlotAssistantPreview } from '../../lib/partnerTo
 
 const TZ = 'Asia/Ho_Chi_Minh'
 const dayFmt = new Intl.DateTimeFormat('sv-SE', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' })
+const longDay = new Intl.DateTimeFormat('vi-VN', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'numeric' })
 const timeFmt = new Intl.DateTimeFormat('vi-VN', { timeZone: TZ, hour: '2-digit', minute: '2-digit' })
+
+const ACTION: Record<string, string> = { CANCEL_SLOT: 'Hủy ca', UPDATE_CAPACITY: 'Cập nhật số chỗ', PAUSE_DAY: 'Nghỉ cả ngày hôm nay' }
+const EXAMPLES = ['Hủy ca này giúp tôi, máy hỏng.', 'Ca này còn 4 chỗ thôi.', 'Hôm nay cơ sở nghỉ, dừng nhận khách.']
+const seats = (count: number | null) => (count === null ? 'chưa rõ số chỗ' : `còn ${count} chỗ`)
 
 type SlotChoice = {
   id: string
@@ -55,7 +62,7 @@ export function PartnerSlotAssistantPage() {
     setNotice('')
     setPreview(null)
     if (checked && selectedDay && selectedDay !== slot.local_date) {
-      setError('API chỉ cho xử lý một ngày mỗi lần. Hãy bỏ chọn các ca ngày khác trước.')
+      setError('Mỗi lần chỉ cập nhật được các ca trong cùng một ngày. Hãy bỏ chọn ca của ngày khác trước.')
       return
     }
     setSelectedIds((current) => (checked ? [...new Set([...current, slot.id])] : current.filter((id) => id !== slot.id)))
@@ -75,14 +82,13 @@ export function PartnerSlotAssistantPage() {
 
   async function confirm() {
     if (!preview) return
-    if (needsExpiry && !expiresAt) { setError('Hãy nhập thời điểm hết hạn xác nhận sức chứa.'); return }
-    if (!window.confirm('Xác nhận áp dụng chính xác thay đổi trong bản xem trước?')) return
+    if (needsExpiry && !expiresAt) { setError('Hãy nhập thời điểm số chỗ này hết đúng.'); return }
     setError('')
     setNotice('')
     setLoading(true)
     try {
       const result = await slotAssistantApi.confirm(providerId, preview.confirmation_token, needsExpiry ? localInputToIso(expiresAt) : undefined)
-      setNotice(`Đã xác nhận ${result.action} cho ${result.updated_slot_ids.length} ca. Bản xem trước đã hết hiệu lực.`)
+      setNotice(`Đã xong: ${ACTION[result.action] ?? result.action}, ${result.updated_slot_ids.length} ca.`)
       setPreview(null)
       setExpiresAt('')
       setMessage('')
@@ -96,92 +102,80 @@ export function PartnerSlotAssistantPage() {
     finally { setLoading(false) }
   }
 
+  const days = [...new Set(slots.map((slot) => slot.local_date))].sort()
+  const plan = preview?.action_preview
+
   return (
     <>
-      <PageHeader title="Trợ lý cập nhật ca" description="Chọn ca trong cùng một ngày, nhập tin nhắn của cơ sở, xem trước rồi xác nhận. AI không tự ghi thay đổi nếu bạn chưa bấm xác nhận." />
-      {!experiences ? <Spinner /> : (
-        <div className="space-y-5">
-          <Alert tone="brand" title="Lệnh xác nhận có hiệu lực 5 phút">Hệ thống kiểm tra phiên bản ca để tránh ghi đè dữ liệu mới.</Alert>
-          {notice && <Alert tone="green">{notice}</Alert>}
-          {error && <Alert tone="red">{error}</Alert>}
-
+      <PageHeader title="Trợ lý cập nhật ca" description="Chọn ca, nhắn như đang nói với nhân viên. Trợ lý soạn thay đổi, chỉ lưu khi bạn duyệt." />
+      {!experiences ? <Spinner /> : slots.length === 0 ? (
+        <Card><EmptyState icon={CalendarPlus} title="Chưa có ca để cập nhật" description="Tạo ca cho trải nghiệm trước, rồi quay lại đây để cập nhật bằng tin nhắn."
+          action={<Link to="/partner/experiences"><Button>Mở trải nghiệm</Button></Link>} /></Card>
+      ) : (
+        <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
           <Card>
-            <CardHeader
-              title="1. Chọn ca"
-              description={`Đã chọn ${selected.length} ca${selectedDay ? ` · ngày ${selectedDay}` : ''}.`}
-              actions={(
-                <div className="flex flex-wrap gap-2">
-                  <Button size="sm" variant="secondary" disabled={!todaySlots.length} onClick={() => { setSelectedIds(todaySlots.map((slot) => slot.id)); setPreview(null); setError('') }}>
-                    Chọn toàn bộ ca hôm nay ({todaySlots.length})
-                  </Button>
-                  <Button size="sm" variant="ghost" onClick={() => { setSelectedIds([]); setPreview(null) }}>Bỏ chọn tất cả</Button>
-                </div>
-              )}
-            />
-            {slots.length === 0 ? <EmptyState icon={MessageSquareText} title="Chưa có ca để cập nhật" /> : (
-              <ul className="max-h-80 divide-y divide-slate-100 overflow-y-auto">
-                {slots.map((slot) => (
-                  <li key={slot.id}>
-                    <label className="flex cursor-pointer items-center gap-3 px-5 py-3 hover:bg-slate-50">
-                      <input type="checkbox" className="h-4 w-4 rounded border-slate-300" checked={selectedIds.includes(slot.id)} onChange={(e) => toggleSlot(slot, e.target.checked)} />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-medium text-slate-900">{slot.experience_title}</span>
-                        <span className="block text-xs text-slate-500">
-                          {slot.local_date} · {timeFmt.format(new Date(slot.start_at))}–{timeFmt.format(new Date(slot.end_at))} · còn {slot.available_reported ?? 'chưa rõ'} chỗ
-                        </span>
-                      </span>
-                      <StatusBadge status={slot.status} />
-                    </label>
-                  </li>
-                ))}
-              </ul>
-            )}
+            <CardHeader title="Ca cần cập nhật" description={selectedDay ? `Đã chọn ${selected.length} ca, ${longDay.format(new Date(selected[0].start_at))}` : 'Chọn các ca trong cùng một ngày'}
+              actions={selected.length > 0
+                ? <Button size="sm" variant="ghost" onClick={() => { setSelectedIds([]); setPreview(null) }}>Bỏ chọn</Button>
+                : todaySlots.length > 0 && <Button size="sm" variant="secondary" onClick={() => { setSelectedIds(todaySlots.map((slot) => slot.id)); setPreview(null); setError('') }}>Chọn {todaySlots.length} ca hôm nay</Button>} />
+            <div className="max-h-[60vh] space-y-4 overflow-y-auto px-3 pb-4">
+              {days.map((day) => {
+                const list = slots.filter((slot) => slot.local_date === day)
+                return (
+                  <fieldset key={day}>
+                    <legend className="px-2 pb-1.5 text-sm font-semibold text-slate-600 first-letter:uppercase">{day === todayHcm ? 'Hôm nay' : longDay.format(new Date(list[0].start_at))}</legend>
+                    <div className="grid gap-1.5">
+                      {list.map((slot) => (
+                        <label key={slot.id} className="slot-pick">
+                          <input type="checkbox" checked={selectedIds.includes(slot.id)} disabled={loading} onChange={(e) => toggleSlot(slot, e.target.checked)} />
+                          <b>{timeFmt.format(new Date(slot.start_at))}</b>
+                          <span className="min-w-0 flex-1">{slot.experience_title}<small>đến {timeFmt.format(new Date(slot.end_at))}, {seats(slot.available_reported)}</small></span>
+                          <StatusBadge status={slot.status} />
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
+                )
+              })}
+            </div>
           </Card>
 
-          <Card className="p-5">
-            <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void createPreview() }}>
-              <Field label="Tin nhắn của cơ sở" required>
-                <Textarea required minLength={2} maxLength={2000} rows={3} value={message} onChange={(e) => { setMessage(e.target.value); setPreview(null) }}
-                  placeholder="Ví dụ: Ca 14 giờ hôm nay hủy giúp tôi; khách đã gọi báo máy hỏng." />
-              </Field>
-              <Button type="submit" loading={loading} disabled={loading || !providerId || !selectedIds.length || !message.trim()}>
-                {loading ? 'Đang phân tích…' : 'Phân tích và xem trước'}
-              </Button>
-            </form>
-          </Card>
-
-          {preview && (
-            <Card className="space-y-4 p-5">
-              <div>
-                <h2 className="text-base font-semibold text-slate-900">Xem trước: {preview.action_preview.action}</h2>
-                <p className="mt-1 text-sm text-slate-500">{preview.action_preview.target_time_window} · {preview.action_preview.new_status} · Prompt {preview.prompt_version}</p>
-              </div>
-              <div className="flex flex-wrap gap-2 text-xs">
-                <Badge tone="brand">Sức chứa được báo: {preview.action_preview.available_reported ?? 'không thay đổi'}</Badge>
-                <Badge tone="gray">Lý do: {preview.action_preview.reason_note || 'không nêu'}</Badge>
-                <Badge tone="amber">Token còn hiệu lực tối đa {Math.floor(preview.token_expires_in_seconds / 60)} phút</Badge>
-              </div>
-              <p className="text-sm text-slate-700"><strong>Tin nhắn xác nhận:</strong> {preview.action_preview.confirmation_sms_for_artisan_vi}</p>
-              {preview.target_slots.length > 0 && (
-                <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 text-sm">
+          <div className="space-y-4 xl:sticky xl:top-20">
+            <Composer label="Nhắn cho trợ lý" value={message} onChange={(value) => { setMessage(value); setPreview(null) }} onSubmit={() => void createPreview()}
+              busy={loading && !preview} disabled={!providerId || !selectedIds.length} minLength={2} submit="Soạn thay đổi" placeholder="Ví dụ: Ca 14 giờ hủy giúp tôi, khách báo bận">
+              {selectedIds.length === 0 && 'Chọn ít nhất một ca trước khi gửi.'}
+            </Composer>
+            {!message && <div className="flex flex-wrap gap-2">{EXAMPLES.map((text) => <button key={text} type="button" className="pick" onClick={() => setMessage(text)}><MessageSquareText />{text}</button>)}</div>}
+            {notice && <Alert tone="green">{notice}</Alert>}
+            {error && <Alert tone="red">{error}</Alert>}
+            {loading && !preview && <Working>Đang đọc tin nhắn và soạn thay đổi</Working>}
+            {preview && plan && (
+              <Proposal title={ACTION[plan.action] ?? plan.action} description={`${preview.target_slots.length} ca, ${plan.target_time_window}`}
+                actions={<>
+                  <Button icon={ShieldCheck} loading={loading} onClick={() => void confirm()}>Tôi xác nhận thay đổi này</Button>
+                  <Button variant="ghost" disabled={loading} onClick={() => { setPreview(null); setExpiresAt('') }}>Bỏ</Button>
+                  <span className="text-sm text-slate-500">Đề xuất có hiệu lực {Math.floor(preview.token_expires_in_seconds / 60)} phút.</span>
+                </>}>
+                <ul className="grid gap-2">
                   {preview.target_slots.map((slot) => (
-                    <li key={slot.slot_id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
-                      <span className="font-medium text-slate-800">{slot.experience_title}</span>
-                      <span className="text-xs text-slate-500">
-                        {dayFmt.format(new Date(slot.start_at))} {timeFmt.format(new Date(slot.start_at))}–{timeFmt.format(new Date(slot.end_at))} · hiện {slot.current_status} · còn {slot.current_available_reported ?? 'chưa rõ'}
-                      </span>
+                    <li key={slot.slot_id} className="rounded-lg bg-slate-50 p-3.5 text-sm">
+                      <p className="font-semibold">{timeFmt.format(new Date(slot.start_at))}, {slot.experience_title}</p>
+                      {plan.new_status !== slot.current_status && <p className="mt-2"><Change from={<StatusBadge status={slot.current_status} />} to={<StatusBadge status={plan.new_status} />} /></p>}
+                      {plan.available_reported !== null && plan.available_reported !== slot.current_available_reported &&
+                        <p className="mt-1.5"><Change from={seats(slot.current_available_reported)} to={<b>{seats(plan.available_reported)}</b>} /></p>}
                     </li>
                   ))}
                 </ul>
-              )}
-              {needsExpiry && (
-                <Field label="Thời điểm hết hạn xác nhận sức chứa" required hint="Nhập theo múi giờ máy; hạn phải trước giờ bắt đầu ca và còn trong tương lai.">
-                  <Input type="datetime-local" required value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} />
-                </Field>
-              )}
-              <Button icon={ShieldCheck} loading={loading} disabled={loading} onClick={() => void confirm()}>Tôi xác nhận thay đổi này</Button>
-            </Card>
-          )}
+                {plan.reason_note && <p className="text-sm"><b>Lý do:</b> {plan.reason_note}</p>}
+                {plan.confirmation_sms_for_artisan_vi && <div><p className="mb-1.5 text-sm font-semibold">Nội dung xác nhận</p><p className="said">{plan.confirmation_sms_for_artisan_vi}</p></div>}
+                {needsExpiry && (
+                  <Field label="Số chỗ này đúng đến khi nào?" required hint="Phải trước giờ bắt đầu ca và còn ở phía trước.">
+                    <Input type="datetime-local" required value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} />
+                  </Field>
+                )}
+              </Proposal>
+            )}
+          </div>
         </div>
       )}
     </>

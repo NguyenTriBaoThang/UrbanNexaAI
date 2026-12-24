@@ -6,7 +6,7 @@ import { errorMessage, partnerApi } from '../../lib/api'
 import { formatDateTime, isoToLocalInput, localInputToIso } from '../../lib/format'
 import type { Experience, Poi } from '../../lib/types'
 import {
-  EVIDENCE_FIELDS, EVIDENCE_SOURCE_TYPES, evidenceLink, partnerEvidenceApi,
+  EVIDENCE_FIELD_LABEL, EVIDENCE_FIELDS, EVIDENCE_SOURCE_TYPES, evidenceLink, partnerEvidenceApi,
   type EvidenceOutcome, type EvidenceSourceType, type InlineEvidence, type EvidenceTargetType, type PartnerEvidence,
 } from '../../lib/partnerTools'
 
@@ -128,10 +128,10 @@ export function PartnerEvidencePage() {
                       <h3 className="mt-2 truncate font-medium text-slate-900">{source.source_label || EVIDENCE_SOURCE_TYPES[source.source_type as EvidenceSourceType] || source.source_type}</h3>
                       <p className="truncate text-xs text-slate-500">{names.get(source.target_id) ?? source.target_id}</p>
                     </div>
-                    <Badge tone="brand">{source.target_type === 'experience' ? 'Trải nghiệm' : 'Địa điểm POI'}</Badge>
+                    <Badge tone="brand">{source.target_type === 'experience' ? 'Trải nghiệm' : 'Địa điểm'}</Badge>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
-                    {source.fields_covered.map((field) => <span key={field} className="rounded-md bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600">{field}</span>)}
+                    {source.fields_covered.map((field) => <span key={field} className="rounded-md bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600">{EVIDENCE_FIELD_LABEL[field] ?? field}</span>)}
                   </div>
                   <div className="text-xs text-slate-500">
                     <p>Quan sát: {formatDateTime(source.observed_at)}</p>
@@ -164,7 +164,7 @@ export function PartnerEvidencePage() {
             </Field>
             <Field label="Đối tượng" required>
               <Select required value={form.target_id} onChange={(e) => set('target_id', e.target.value)}>
-                <option value="">— Chọn —</option>
+                <option value="">Chọn</option>
                 {targets.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
               </Select>
             </Field>
@@ -186,9 +186,9 @@ export function PartnerEvidencePage() {
               {fieldOptions.map((field) => {
                 const on = form.fields.includes(field)
                 return (
-                  <label key={field} className={`cursor-pointer rounded-full border px-3 py-1 text-xs ${on ? 'border-brand-500 bg-brand-50 text-brand-700' : 'border-slate-300 text-slate-600'}`}>
+                  <label key={field} className="pick cursor-pointer">
                     <input type="checkbox" className="sr-only" checked={on} onChange={(e) => set('fields', e.target.checked ? [...form.fields, field] : form.fields.filter((f) => f !== field))} />
-                    {field}
+                    {EVIDENCE_FIELD_LABEL[field] ?? field}
                   </label>
                 )
               })}
@@ -220,11 +220,11 @@ export function InlineEvidenceBlock({ targetType, value, onChange }: {
   return (
     <details className="rounded-xl border border-slate-200 p-4 sm:col-span-2" open={value.source_uri.trim() !== ''}>
       <summary className="cursor-pointer text-sm font-medium text-slate-700">
-        Nguồn xác minh <span className="font-normal text-slate-500">(tùy chọn — cần để hiển thị công khai)</span>
+        Nguồn xác minh <span className="font-normal text-slate-500">(tùy chọn, cần có để hiển thị công khai)</span>
       </summary>
       <div className="mt-4 space-y-4">
         {targetType === 'both' && (
-          <p className="text-xs text-slate-500">Địa điểm mới và trải nghiệm là hai bản ghi riêng: nguồn này sẽ được gửi cho từng bản ghi với các trường tương ứng bạn chọn (name, address, latitude, longitude, category thuộc địa điểm; các trường còn lại thuộc trải nghiệm).</p>
+          <p className="text-xs text-slate-500">Địa điểm mới và trải nghiệm là hai bản ghi riêng: nguồn này sẽ được gửi cho từng bản ghi với các trường tương ứng bạn chọn (tên, địa chỉ, vĩ độ, kinh độ và danh mục thuộc địa điểm, phần còn lại thuộc trải nghiệm).</p>
         )}
         <p className="text-xs text-slate-500">Mỗi lần sửa nội dung, nguồn cũ bị vô hiệu. Gửi nguồn mới tại đây để quản trị viên xác minh ngay.</p>
         <Field label="Đường dẫn nguồn (https)">
@@ -243,9 +243,9 @@ export function InlineEvidenceBlock({ targetType, value, onChange }: {
             {options.map((field) => {
               const on = value.fields.includes(field)
               return (
-                <label key={field} className={`cursor-pointer rounded-full border px-3 py-1 text-xs ${on ? 'border-brand-500 bg-brand-50 text-brand-700' : 'border-slate-300 text-slate-600'}`}>
+                <label key={field} className="pick cursor-pointer">
                   <input type="checkbox" className="sr-only" checked={on} onChange={(e) => set('fields', e.target.checked ? [...value.fields, field] : value.fields.filter((f) => f !== field))} />
-                  {field}
+                  {EVIDENCE_FIELD_LABEL[field] ?? field}
                 </label>
               )
             })}
@@ -273,7 +273,7 @@ export function EvidenceNotice({ outcome, onDismiss }: { outcome: EvidenceOutcom
         action={<button type="button" aria-label="Đóng" onClick={onDismiss} className="text-amber-700 hover:text-amber-900"><X className="h-4 w-4" /></button>}>
         {failed
           ? 'Mục đã được lưu nhưng chưa hiển thị công khai vì chưa có nguồn xác minh. '
-          : 'Đã lưu. Mục này chưa hiển thị công khai cho tới khi có nguồn xác minh — thêm ở Nguồn xác minh. '}
+          : 'Đã lưu. Mục này chưa hiển thị công khai cho tới khi có nguồn xác minh. Thêm nguồn ở trang Nguồn xác minh. '}
         <Link to={evidenceLink(outcome.targetType, outcome.targetId)} className="font-medium underline">
           {failed ? 'Gửi lại nguồn xác minh' : 'Thêm nguồn xác minh'}
         </Link>

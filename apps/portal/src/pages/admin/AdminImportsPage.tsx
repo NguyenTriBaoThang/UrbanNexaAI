@@ -162,13 +162,13 @@ function PlaceImports() {
       ) : (
         <>
           <Card>
-            <CardHeader title="Danh sách địa điểm chờ bổ sung" description={`${batch.source_name} · Sheet ${batch.worksheet_name} · ${batch.record_count} dòng`} />
+            <CardHeader title="Danh sách địa điểm chờ bổ sung" description={`${batch.source_name}, Sheet ${batch.worksheet_name}, ${batch.record_count} dòng`} />
             <div className="space-y-5 p-5">
               <Field label="Lô dữ liệu">
                 <Select value={batchId} onChange={(event) => setBatchId(event.target.value)}>
                   {batches.map((item) => (
                     <option key={item.id} value={item.id}>
-                      {item.source_name} ({item.record_count}) · {new Date(item.created_at).toLocaleString('vi-VN')} · {item.source_sha256.slice(0, 8)}
+                      {item.source_name} ({item.record_count}), {new Date(item.created_at).toLocaleString('vi-VN')}, {item.source_sha256.slice(0, 8)}
                     </option>
                   ))}
                 </Select>
@@ -232,7 +232,7 @@ function CandidateRow({ candidate, onPromote }: { candidate: PlaceImportCandidat
   const lines: string[] = [
     `ID nguồn: ${candidate.external_id}`,
     `Tọa độ trong file: ${String(raw.lat ?? 'trống')}, ${String(raw.lon ?? 'trống')}`,
-    `Giá trong file: ${String(raw.price_vnd ?? 'trống')} VND · cơ sở: ${String(raw.price_basis || 'chưa có')} · đơn vị: ${String(raw.price_unit || 'chưa rõ')}`,
+    `Giá trong file: ${String(raw.price_vnd ?? 'trống')} VND, cơ sở: ${String(raw.price_basis || 'chưa có')}, đơn vị: ${String(raw.price_unit || 'chưa rõ')}`,
   ]
   if (raw.address) lines.push(`Địa chỉ Goong gợi ý: ${String(raw.address)}`)
   if (raw.address_source_reference) lines.push(`Nguồn địa chỉ: ${String(raw.address_source_reference)}`)
@@ -252,7 +252,7 @@ function CandidateRow({ candidate, onPromote }: { candidate: PlaceImportCandidat
   )
   if (raw.description) lines.push(String(raw.description))
   if (raw.note) lines.push(`Ghi chú nguồn: ${String(raw.note)}`)
-  if (raw.photo_url) lines.push(`Ảnh ghi trong file: ${String(raw.photo_url)} · ghi công: ${String(raw.photo_credit || 'chưa có')} · giấy phép ảnh: ${String(raw.photo_license || 'chưa có')}`)
+  if (raw.photo_url) lines.push(`Ảnh ghi trong file: ${String(raw.photo_url)}, ghi công: ${String(raw.photo_credit || 'chưa có')}, giấy phép ảnh: ${String(raw.photo_license || 'chưa có')}`)
 
   return (
     <div className="px-5 py-4">

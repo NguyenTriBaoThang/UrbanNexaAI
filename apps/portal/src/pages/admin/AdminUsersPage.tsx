@@ -170,7 +170,7 @@ function UserDrawer({ detail, isSelf, onClose, onChanged }: { detail: AdminUserD
       <div className="space-y-6">
         {isSelf && <Alert tone="brand">Đây là tài khoản của bạn. Bạn không thể tự đổi vai trò hoặc khóa chính mình.</Alert>}
         <section>
-          <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Thông tin</h4>
+          <h4 className="text-xs font-semibold text-slate-500">Thông tin</h4>
           <DescriptionList items={[
             ['Điện thoại', detail.phone],
             ['Email', detail.email_verified_at ? `Đã xác minh ${formatDate(detail.email_verified_at)}` : 'Chưa xác minh'],
@@ -180,7 +180,7 @@ function UserDrawer({ detail, isSelf, onClose, onChanged }: { detail: AdminUserD
           ]} />
         </section>
         <section className="space-y-4">
-          <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Phân quyền</h4>
+          <h4 className="text-xs font-semibold text-slate-500">Phân quyền</h4>
           <Field label="Vai trò">
             <Select value={role} disabled={isSelf} onChange={(e) => setRole(e.target.value as Role)}>
               {Object.entries(ROLES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
@@ -189,7 +189,7 @@ function UserDrawer({ detail, isSelf, onClose, onChanged }: { detail: AdminUserD
           {role === 'operator' && (
             <Field label="Đơn vị điều hành" required>
               <Select value={orgId} onChange={(e) => setOrgId(e.target.value)}>
-                <option value="">— Chọn đơn vị —</option>
+                <option value="">Chọn đơn vị</option>
                 {orgs.map((org) => <option key={org.id} value={org.id}>{org.name}</option>)}
               </Select>
             </Field>
@@ -197,7 +197,7 @@ function UserDrawer({ detail, isSelf, onClose, onChanged }: { detail: AdminUserD
           {role === 'provider' && (
             <Field label="Thuộc đối tác" required hint="Tài khoản đối tác phải gắn với một hồ sơ đối tác.">
               <Select value={providerId} onChange={(e) => setProviderId(e.target.value)}>
-                <option value="">— Chọn đối tác —</option>
+                <option value="">Chọn đối tác</option>
                 {providers.map((provider) => <option key={provider.id} value={provider.id}>{provider.name}</option>)}
               </Select>
             </Field>
@@ -209,14 +209,14 @@ function UserDrawer({ detail, isSelf, onClose, onChanged }: { detail: AdminUserD
         </section>
         <CustomerHistory userId={detail.id} />
         <section>
-          <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Hoạt động gần đây</h4>
+          <h4 className="mb-2 text-xs font-semibold text-slate-500">Hoạt động gần đây</h4>
           {detail.audit.length === 0 ? <p className="text-sm text-slate-500">Chưa có hoạt động.</p> : (
             <ol className="relative space-y-4 border-l border-slate-200 pl-5">
               {detail.audit.map((entry, index) => (
                 <li key={index} className="relative">
                   <span className="absolute -left-[25px] top-1.5 h-2 w-2 rounded-full bg-slate-300 ring-4 ring-white" />
                   <p className="font-mono text-xs text-slate-700">{entry.action}</p>
-                  <p className="text-xs text-slate-500">{entry.target_type} · {timeAgo(entry.created_at)}{entry.actor_id && entry.actor_id !== detail.id ? ' · bởi quản trị viên' : ''}</p>
+                  <p className="text-xs text-slate-500">{entry.target_type}, {timeAgo(entry.created_at)}{entry.actor_id && entry.actor_id !== detail.id ? ', bởi quản trị viên' : ''}</p>
                 </li>
               ))}
             </ol>

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { CircleMarker, MapContainer, Popup, useMap } from 'react-leaflet'
 import { GoongTileLayer } from '../../components/GoongTileLayer'
 import 'leaflet/dist/leaflet.css'
-import { AlertTriangle, Download, MapPinned, RefreshCw, Upload } from 'lucide-react'
+import { Download, MapPinned, RefreshCw, Upload } from 'lucide-react'
 import { Alert, Badge, Button, Card, CardHeader, EmptyState, PageHeader } from '../../components/ui'
 import { errorMessage } from '../../lib/api'
 import { adminAiApi, type FloodModelStatus, type FloodPrediction, type FloodSample, modelMessage } from '../../lib/adminAi'
@@ -58,7 +58,7 @@ function normalizeRow(value: Record<string, unknown>, index: number): GeoSample 
   if (!decisionTime || !/(Z|[+-]\d{2}:?\d{2})$/i.test(decisionTime) || Number.isNaN(Date.parse(decisionTime))) {
     throw new Error(`Dòng ${index + 1}: decision_time phải là ngày giờ ISO có múi giờ, ví dụ 2026-10-04T10:00:00+07:00.`)
   }
-  if (!Number.isInteger(horizon) || horizon < 1 || horizon > 1440) throw new Error(`Dòng ${index + 1}: horizon_min phải trong khoảng 1–1440.`)
+  if (!Number.isInteger(horizon) || horizon < 1 || horizon > 1440) throw new Error(`Dòng ${index + 1}: horizon_min phải trong khoảng 1-1440.`)
   if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90 || !Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
     throw new Error(`Dòng ${index + 1}: cần latitude/longitude hợp lệ để đặt kết quả lên bản đồ.`)
   }
@@ -73,10 +73,12 @@ function normalizeRow(value: Record<string, unknown>, index: number): GeoSample 
   return { latitude, longitude, sample }
 }
 
+const RISK_LABEL: Record<string, string> = { predicted_high_risk: 'Nguy cơ ngập cao', predicted_lower_risk: 'Nguy cơ thấp hơn' }
+
 function riskColor(state: string): string {
-  if (state === 'predicted_high_risk') return '#f43f5e'
-  if (state === 'predicted_lower_risk') return '#34d399'
-  return '#94a3b8'
+  if (state === 'predicted_high_risk') return '#d4342a'
+  if (state === 'predicted_lower_risk') return '#0b8f5a'
+  return '#64748b'
 }
 
 function FitRiskBounds({ positions }: { positions: Array<[number, number]> }) {
@@ -174,7 +176,7 @@ export function AdminFloodRiskPage() {
 
   return (
     <>
-      <PageHeader title="Lớp bản đồ rủi ro ngập" description="Dự đoán theo mẫu đường có tọa độ do bạn cung cấp; lớp này không phải báo cáo ngập hay xác nhận đóng đường."
+      <PageHeader title="Lớp bản đồ rủi ro ngập" description="Dự đoán cho các đoạn đường bạn nạp vào. Đây không phải báo cáo ngập hay xác nhận đóng đường."
         actions={<Button variant="secondary" icon={RefreshCw} loading={modelLoading} onClick={() => void refreshModel()}>Kiểm tra model</Button>} />
 
       <div className="space-y-6">
@@ -184,7 +186,7 @@ export function AdminFloodRiskPage() {
             {modelError}
           </Alert>
         ) : (
-        <Alert tone={model?.deployment_allowed ? 'green' : 'amber'} title={<span className="inline-flex items-center gap-2"><AlertTriangle className="h-4 w-4" /> Trạng thái model</span>}>
+        <Alert tone={model?.deployment_allowed ? 'green' : 'amber'} title="Trạng thái mô hình dự báo">
           {model?.deployment_allowed ? `Model ${model.model_version || 'đã tải'} sẵn sàng${model.loaded ? ' và đã nạp' : ''}. Kết quả chỉ là xác suất dự đoán.` : modelMessage(model?.block_reason) || (modelLoading || !model ? 'Đang kiểm tra artifact model…' : 'Model chưa được phép triển khai.')}
         </Alert>
         )}
@@ -200,13 +202,13 @@ export function AdminFloodRiskPage() {
             <Button onClick={() => void predict()} loading={loading} disabled={!rows.length || !model?.deployment_allowed}>
               {loading ? 'Đang dự đoán…' : `Chạy dự đoán (${rows.length})`}
             </Button>
-            {fileName && <span className="text-sm text-slate-600">{fileName} · {rows.length} mẫu đã kiểm tra</span>}
+            {fileName && <span className="text-sm text-slate-600">{fileName}, {rows.length} mẫu đã kiểm tra</span>}
           </div>
         </Card>
 
         <Card>
           <CardHeader title="Kết quả dự đoán"
-            description={mapped.length ? `${mapped.length} điểm dự đoán · model ${mapped[0]?.prediction.model_version}` : 'Chưa có kết quả. Đây không phải dữ liệu quan trắc.'}
+            description={mapped.length ? `${mapped.length} điểm dự đoán, model ${mapped[0]?.prediction.model_version}` : 'Chưa có kết quả. Đây không phải dữ liệu quan trắc.'}
             actions={<span className="flex gap-2"><Badge tone="red" dot>Rủi ro dự đoán cao</Badge><Badge tone="green" dot>Rủi ro dự đoán thấp hơn</Badge><Badge tone="gray" dot>Chưa đủ độ phủ</Badge></span>} />
           {mapped.length === 0 ? (
             <EmptyState icon={MapPinned} title="Chưa có kết quả" description="Nạp file mẫu và chạy dự đoán để xem rủi ro theo từng đoạn đường." />
@@ -222,9 +224,9 @@ export function AdminFloodRiskPage() {
                     <CircleMarker key={`${row.prediction.edge_id}-${index}`} center={[row.latitude, row.longitude]} radius={10}
                       pathOptions={{ color, fillColor: color, fillOpacity: 0.72, weight: 2 }}>
                       <Popup>
-                        <strong>{row.prediction.edge_id}</strong><br />{row.prediction.risk_state}<br />
+                        <strong>{row.prediction.edge_id}</strong><br />{RISK_LABEL[row.prediction.risk_state] ?? row.prediction.risk_state}<br />
                         Xác suất: {(row.prediction.probability * 100).toFixed(1)}%<br />
-                        Chân trời: {row.prediction.horizon_min} phút<br />
+                        Dự báo trước: {row.prediction.horizon_min} phút<br />
                         Độ phủ dữ liệu: {row.prediction.coverage_ratio == null ? 'chưa cung cấp' : `${(row.prediction.coverage_ratio * 100).toFixed(0)}%`}<br />
                         Model: {row.prediction.model_version}<br /><em>Không phải quan trắc đã xác minh.</em>
                       </Popup>
@@ -235,10 +237,10 @@ export function AdminFloodRiskPage() {
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500">
+                <thead className="table-head">
                   <tr>
-                    <th className="px-4 py-3">Edge</th><th className="px-4 py-3">Tọa độ</th><th className="px-4 py-3">Rủi ro</th>
-                    <th className="px-4 py-3">Xác suất</th><th className="px-4 py-3">Chân trời</th><th className="px-4 py-3">Độ phủ dữ liệu</th>
+                    <th className="px-4 py-3">Mã đoạn đường</th><th className="px-4 py-3">Tọa độ</th><th className="px-4 py-3">Rủi ro</th>
+                    <th className="px-4 py-3">Xác suất</th><th className="px-4 py-3">Dự báo trước</th><th className="px-4 py-3">Độ phủ dữ liệu</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -246,7 +248,7 @@ export function AdminFloodRiskPage() {
                     <tr key={`${row.prediction.edge_id}-${index}`}>
                       <td className="px-4 py-3 font-medium text-slate-900">{row.prediction.edge_id}</td>
                       <td className="px-4 py-3 text-slate-600">{row.latitude?.toFixed(5)}, {row.longitude?.toFixed(5)}</td>
-                      <td className="px-4 py-3"><Badge tone={riskTone(row.prediction.risk_state)} dot>{row.prediction.risk_state}</Badge></td>
+                      <td className="px-4 py-3"><Badge tone={riskTone(row.prediction.risk_state)} dot>{RISK_LABEL[row.prediction.risk_state] ?? row.prediction.risk_state}</Badge></td>
                       <td className="px-4 py-3">{(row.prediction.probability * 100).toFixed(1)}%</td>
                       <td className="px-4 py-3">{row.prediction.horizon_min} phút</td>
                       <td className="px-4 py-3">{row.prediction.coverage_ratio == null ? 'chưa cung cấp' : `${(row.prediction.coverage_ratio * 100).toFixed(0)}%`}</td>

@@ -100,7 +100,7 @@ export function PartnerProfilePage() {
             <div className="flex items-center justify-between"><span className="text-slate-500">Ngày duyệt</span><span className="text-slate-900">{formatDateTime(profile.reviewed_at)}</span></div>
             {profile.review_note && (
               <div className="rounded-lg bg-slate-50 p-3">
-                <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Ghi chú từ quản trị viên</p>
+                <p className="text-xs font-medium text-slate-500">Ghi chú từ quản trị viên</p>
                 <p className="mt-1 text-slate-700">{profile.review_note}</p>
               </div>
             )}

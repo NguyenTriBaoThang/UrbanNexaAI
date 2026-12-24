@@ -155,7 +155,7 @@ function ExperienceCard({ experience, filter, canPublish, onEdit, onHide, onAddS
       {experience.verification_status === 'pending' && (
         <p className="mx-5 mb-4 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">Trải nghiệm đang chờ quản trị viên kiểm duyệt nội dung trước khi hiển thị công khai. Bạn vẫn có thể mở slot trước.</p>
       )}
-      <div role="region" tabIndex={0} aria-label={"Khung giờ · " + experience.title} className="overflow-x-auto border-t border-slate-100">
+      <div role="region" tabIndex={0} aria-label={"Khung giờ: " + experience.title} className="overflow-x-auto border-t border-slate-100">
         {slots.length === 0 ? (
           <p className="px-5 py-6 text-center text-sm text-slate-500">{filter === 'upcoming' ? 'Chưa có slot sắp tới.' : 'Không có slot.'}</p>
         ) : (
@@ -318,7 +318,7 @@ function ExperienceModal({ experience, pois, onClose, onSaved }: { experience: E
             </div>
           ) : (
             <Select value={draft.poi_id} onChange={(e) => set('poi_id', e.target.value)} required>
-              {pois.map((poi) => <option key={poi.id} value={poi.id}>{poi.name} — {poi.address}</option>)}
+              {pois.map((poi) => <option key={poi.id} value={poi.id}>{poi.name}, {poi.address}</option>)}
             </Select>
           )}
         </div>

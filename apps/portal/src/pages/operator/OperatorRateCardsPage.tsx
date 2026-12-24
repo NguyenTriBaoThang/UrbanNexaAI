@@ -210,7 +210,7 @@ export function OperatorRateCardsPage() {
             {requote.quotes.map((q) => (
               <li key={q.quote_id}>
                 <Link className="font-medium underline" to={`/operator/quotes/${q.quote_id}`}>{q.code}</Link>: giá vốn {q.old_cost_vnd.toLocaleString('vi-VN')}đ → {q.new_cost_vnd.toLocaleString('vi-VN')}đ
-                {requote.alerts.some((a) => a.quote_id === q.quote_id) && <b> · dưới sàn, cần xử lý</b>}
+                {requote.alerts.some((a) => a.quote_id === q.quote_id) && <b>, dưới sàn, cần xử lý</b>}
               </li>
             ))}
           </ul>
@@ -258,7 +258,7 @@ export function OperatorRateCardsPage() {
             <li key={item.id} className="flex items-start justify-between gap-3 py-2">
               <div>
                 <div className="font-medium text-slate-800">{item.label}</div>
-                <div className="text-xs text-slate-500">{item.code}{item.seats ? ` · ${item.seats} chỗ` : ''}{Object.keys(item.conditions).length ? ` · ${JSON.stringify(item.conditions)}` : ''}</div>
+                <div className="text-xs text-slate-500">{item.code}{item.seats ? `, ${item.seats} chỗ` : ''}{Object.keys(item.conditions).length ? `, ${JSON.stringify(item.conditions)}` : ''}</div>
               </div>
               <div className="whitespace-nowrap font-medium">{money(item.amount_vnd, item.unit)} <span className="text-xs font-normal text-slate-500">{UNIT_LABEL[item.unit]}</span></div>
             </li>
@@ -276,8 +276,8 @@ export function OperatorRateCardsPage() {
                 <Badge tone={c.delta_vnd > 0 ? 'red' : 'green'}>{c.delta_vnd > 0 ? '+' : ''}{c.delta_pct ?? '—'}%</Badge></span>
             </li>
           ))}
-          {diff?.added.map((c) => <li key={c.code} className="flex justify-between py-2"><span>{c.label}</span><Badge tone="green">Mới · {money(c.new_vnd)}</Badge></li>)}
-          {diff?.removed.map((c) => <li key={c.code} className="flex justify-between py-2"><span>{c.label}</span><Badge tone="gray">Bỏ · {money(c.old_vnd)}</Badge></li>)}
+          {diff?.added.map((c) => <li key={c.code} className="flex justify-between py-2"><span>{c.label}</span><Badge tone="green">Mới {money(c.new_vnd)}</Badge></li>)}
+          {diff?.removed.map((c) => <li key={c.code} className="flex justify-between py-2"><span>{c.label}</span><Badge tone="gray">Bỏ {money(c.old_vnd)}</Badge></li>)}
         </ul>
         {diff && !diff.changed.length && !diff.added.length && !diff.removed.length && <p className="text-sm text-slate-500">Hai phiên bản giống nhau.</p>}
       </Modal>

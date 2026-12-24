@@ -78,7 +78,7 @@ export function PartnerPlacesPage() {
         <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
           {pois.map((poi) => (
             <Card key={poi.id} className="overflow-hidden">
-              <iframe title={poi.name} className="pointer-events-none h-36 w-full" loading="lazy"
+              <iframe title={poi.name} tabIndex={-1} className="pointer-events-none h-36 w-full bg-slate-100" loading="lazy"
                 src={`https://www.openstreetmap.org/export/embed.html?bbox=${poi.longitude - 0.004},${poi.latitude - 0.0025},${poi.longitude + 0.004},${poi.latitude + 0.0025}&layer=mapnik&marker=${poi.latitude},${poi.longitude}`} />
               <div className="p-4">
                 <div className="flex items-start justify-between gap-2">
@@ -88,7 +88,7 @@ export function PartnerPlacesPage() {
                   </div>
                   <IconButton icon={Pencil} label="Sửa" disabled={!profile.can_publish} onClick={() => { setError(''); setEvidence(blankInlineEvidence()); setEditing({ id: poi.id, draft: { name: poi.name, description: poi.description, district: poi.district ?? '', latitude: poi.latitude, longitude: poi.longitude, category: poi.category, address: poi.address } }) }} />
                 </div>
-                <div className="mt-3 flex items-center justify-between text-xs text-slate-500"><span>{categoryLabel(poi.category)}{poi.district && ` · ${poi.district}`}</span><StatusBadge status={poi.verification_status} /></div>
+                <div className="mt-3 flex items-center justify-between text-xs text-slate-500"><span>{categoryLabel(poi.category)}{poi.district && `, ${poi.district}`}</span><StatusBadge status={poi.verification_status} /></div>
               </div>
             </Card>
           ))}
@@ -109,7 +109,7 @@ export function PartnerPlacesPage() {
             </div>
             <Field label="Mô tả" className="sm:col-span-2"><Textarea value={draft.description} onChange={(e) => set('description', e.target.value)} /></Field>
             <InlineEvidenceBlock targetType="poi" value={evidence} onChange={setEvidence} />
-            {mapSrc && <iframe title="Bản đồ" src={mapSrc} className="h-52 w-full rounded-lg border border-slate-200 sm:col-span-2" loading="lazy" />}
+            {mapSrc && <iframe title="Bản đồ" src={mapSrc} tabIndex={-1} className="bg-slate-100 h-52 w-full rounded-lg border border-slate-200 sm:col-span-2" loading="lazy" />}
           </form>
         )}
       </Modal>

@@ -35,16 +35,16 @@ export function OperatorLayout() {
 
   const groups: Array<{ title?: string; items: Array<NavGroup['items'][number] & { perm?: string }> }> = [
     { items: [
-      { to: '/operator', label: 'Tổng quan', icon: LayoutDashboard, end: true },
-      { to: '/operator/quotes', label: 'Báo giá', icon: FileText, perm: 'operator:quote' },
-      { to: '/operator/rate-cards', label: 'Bảng giá', icon: Table2, perm: 'operator:rate_card' },
-      { to: '/operator/reconcile', label: 'Đối chiếu', icon: ReceiptText, perm: 'operator:reconcile' },
-      { to: '/operator/margin', label: 'Biên lợi nhuận', icon: Percent, perm: 'operator:analytics' },
-      { to: '/operator/roi', label: 'ROI', icon: BarChart3, perm: 'operator:analytics' },
+      { to: '/operator', hue: 'cobalt', label: 'Tổng quan', icon: LayoutDashboard, end: true },
+      { to: '/operator/quotes', hue: 'orange', label: 'Báo giá', icon: FileText, perm: 'operator:quote' },
+      { to: '/operator/rate-cards', hue: 'teal', label: 'Bảng giá', icon: Table2, perm: 'operator:rate_card' },
+      { to: '/operator/reconcile', hue: 'plum', label: 'Đối chiếu', icon: ReceiptText, perm: 'operator:reconcile' },
+      { to: '/operator/margin', hue: 'green', label: 'Biên lợi nhuận', icon: Percent, perm: 'operator:analytics' },
+      { to: '/operator/roi', hue: 'gold', label: 'ROI', icon: BarChart3, perm: 'operator:analytics' },
     ] },
     { title: 'Tài khoản', items: [
-      { to: '/operator/module-hub', label: 'Trung tâm Tính năng GeoAI', icon: Layers },
-      { to: '/operator/settings', label: 'Cài đặt', icon: Settings, perm: 'operator:settings' },
+      { to: '/operator/module-hub', hue: 'pink', label: 'Trung tâm Tính năng GeoAI', icon: Layers },
+      { to: '/operator/settings', hue: 'cobalt', label: 'Cài đặt', icon: Settings, perm: 'operator:settings' },
     ] },
   ]
   const nav = groups
@@ -56,7 +56,7 @@ export function OperatorLayout() {
       <PortalShell
         area="Portal Điều hành tour"
         nav={nav}
-        sidebarFooter={<div className="rounded-lg bg-slate-50 p-3"><p className="truncate text-sm font-medium text-slate-900">{org.name}</p></div>}
+        sidebarFooter={<div><p className="truncate text-sm font-bold text-slate-900">{org.name}</p></div>}
       />
     </OperatorContext.Provider>
   )

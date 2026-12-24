@@ -40,18 +40,18 @@ export function CustomerHistory({ userId }: { userId: string }) {
         ]} />
         <HistoryList title="Lịch trình gần đây" items={data.itineraries.map((item) => ({
           id: item.id, title: item.city || 'Lịch trình',
-          detail: `${item.planned_date || formatDateTime(item.created_at)} · ${item.status} · ${item.group_size} người · ${money(item.estimated_cost_vnd)}`,
+          detail: `${item.planned_date || formatDateTime(item.created_at)}, ${item.status}, ${item.group_size} người, ${money(item.estimated_cost_vnd)}`,
         }))} />
         <HistoryList title="Đặt chỗ gần đây" items={data.bookings.map((item) => ({
           id: item.id, title: item.experience_name,
-          detail: `${formatDateTime(item.created_at)} · ${item.status} · ${item.quantity} khách · ${money(item.amount_vnd)}`,
+          detail: `${formatDateTime(item.created_at)}, ${item.status}, ${item.quantity} khách, ${money(item.amount_vnd)}`,
         }))} />
         <HistoryList title="Đánh giá" items={data.feedback.map((item) => ({
           id: item.id, title: item.rating == null ? 'Chưa chấm sao' : `${item.rating}/5 sao`, detail: formatDateTime(item.created_at),
         }))} />
         {data.behavior_history_visible ? <HistoryList title="Lịch sử Khám phá" items={data.behavior_events.map((item) => ({
           id: item.id, title: item.experience_name || 'Trải nghiệm không còn trong danh mục',
-          detail: `${formatDateTime(item.created_at)} · ${{ selected: 'Đã chọn', dismissed: 'Đã bỏ qua', impression: 'Đã hiển thị' }[item.event_type]}${item.position != null ? ` · vị trí ${item.position + 1}` : ''}${Array.isArray(item.context.intent_tags) ? ` · ${item.context.intent_tags.join(', ')}` : ''}`,
+          detail: `${formatDateTime(item.created_at)}, ${{ selected: 'Đã chọn', dismissed: 'Đã bỏ qua', impression: 'Đã hiển thị' }[item.event_type]}${item.position != null ? `, vị trí ${item.position + 1}` : ''}${Array.isArray(item.context.intent_tags) ? `, ${item.context.intent_tags.join(', ')}` : ''}`,
         }))} /> : <p className="text-sm text-slate-500">Khách chưa đồng ý cho admin xem lịch sử Khám phá.</p>}
         <p className="text-xs text-slate-400">Tối đa {data.limit} bản ghi mỗi mục. Không hiển thị nội dung bình luận và mã giao dịch.</p>
       </div>}
@@ -61,7 +61,7 @@ export function CustomerHistory({ userId }: { userId: string }) {
 
 function HistoryList({ title, items }: { title: string; items: Array<{ id: string; title: string; detail: string }> }) {
   return <section>
-    <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">{title}</h4>
+    <h4 className="mb-2 text-xs font-semibold text-slate-500">{title}</h4>
     {items.length ? <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
       {items.map((item) => <li key={item.id} className="px-3 py-2 text-sm">
         <p className="font-medium text-slate-800">{item.title}</p><p className="text-xs text-slate-500">{item.detail}</p>

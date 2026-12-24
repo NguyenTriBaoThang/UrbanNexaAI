@@ -41,7 +41,7 @@ export default function MeshyModelPreview({ jobId, name }: { jobId: string; name
     let frame = 0
     let model: THREE.Object3D | undefined
     const scene = new THREE.Scene()
-    scene.background = new THREE.Color('#f4f2ed')
+    scene.background = new THREE.Color('#e9eff8')
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
     renderer.outputColorSpace = THREE.SRGBColorSpace
     renderer.toneMapping = THREE.ACESFilmicToneMapping
@@ -124,8 +124,8 @@ export default function MeshyModelPreview({ jobId, name }: { jobId: string; name
   }, [jobId, name, attempt])
   const button = 'rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 disabled:opacity-40'
   return <section className="overflow-hidden rounded-xl border border-slate-200" aria-label={`Xem trực tiếp ${name}`}>
-    <div className="flex flex-wrap items-center justify-between gap-2 bg-stone-50 px-4 py-3"><strong className="text-sm">Xem mô hình 3D trực tiếp</strong><div className="flex gap-2"><button type="button" className={button} disabled={loading || !!error} onClick={() => zoomCamera.current(0.8)} aria-label="Phóng to mô hình">+</button><button type="button" className={button} disabled={loading || !!error} onClick={() => zoomCamera.current(1.25)} aria-label="Thu nhỏ mô hình">−</button><button type="button" className={button} disabled={loading || !!error} onClick={() => resetCamera.current()}>Góc nhìn ban đầu</button></div></div>
-    <div className="relative"><div ref={host} className="h-[340px] w-full sm:h-[440px]" />{loading && <p role="status" className="absolute inset-0 flex items-center justify-center bg-stone-50/90 text-sm">Đang tải mô hình 3D…</p>}{error && <div role="alert" className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-stone-50/95 p-6 text-center text-sm text-red-800"><p>{error}</p><button type="button" className={button} onClick={() => setAttempt(value => value + 1)}>Tải lại mô hình</button></div>}</div>
-    <p className="bg-stone-50 px-4 py-3 text-xs text-slate-600">Kéo để xoay · Cuộn hoặc chụm hai ngón để phóng to · Chuột phải để dịch chuyển. Đây là bản xem hình dáng; dùng nút căn vị trí trên bản đồ trước khi xuất bản.</p>
+    <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 px-4 py-3"><strong className="text-sm">Xem mô hình 3D trực tiếp</strong><div className="flex gap-2"><button type="button" className={button} disabled={loading || !!error} onClick={() => zoomCamera.current(0.8)} aria-label="Phóng to mô hình">+</button><button type="button" className={button} disabled={loading || !!error} onClick={() => zoomCamera.current(1.25)} aria-label="Thu nhỏ mô hình">−</button><button type="button" className={button} disabled={loading || !!error} onClick={() => resetCamera.current()}>Góc nhìn ban đầu</button></div></div>
+    <div className="relative"><div ref={host} className="h-[340px] w-full sm:h-[440px]" />{loading && <p role="status" className="absolute inset-0 flex items-center justify-center bg-slate-50/90 text-sm">Đang tải mô hình 3D…</p>}{error && <div role="alert" className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-slate-50/95 p-6 text-center text-sm text-red-800"><p>{error}</p><button type="button" className={button} onClick={() => setAttempt(value => value + 1)}>Tải lại mô hình</button></div>}</div>
+    <p className="bg-slate-50 px-4 py-3 text-xs text-slate-600">Kéo để xoay, cuộn hoặc chụm hai ngón để phóng to, nhấn chuột phải để dịch chuyển. Đây là bản xem hình dáng; dùng nút căn vị trí trên bản đồ trước khi xuất bản.</p>
   </section>
 }

@@ -55,7 +55,7 @@ export function LoginPage() {
         <form onSubmit={submitCode} className="space-y-5">
           {error && <Alert tone="red">{error}</Alert>}
           <Field label="Mã xác thực">
-            <Input value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" placeholder="123456" required minLength={6} autoFocus className="text-center font-mono text-lg tracking-[0.4em]" />
+            <Input value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" placeholder="123456" required minLength={6} autoFocus className="text-center font-mono text-lg" />
           </Field>
           <Button type="submit" size="lg" icon={ShieldCheck} loading={busy} className="w-full">Xác nhận</Button>
           <button type="button" onClick={() => { setMfaTicket(null); setCode(''); setError('') }} className="mx-auto flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-slate-700">

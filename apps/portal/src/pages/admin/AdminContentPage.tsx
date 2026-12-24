@@ -76,7 +76,7 @@ function ReviewQueue() {
             rows={queue.evidence.map((item) => ({
               id: item.id, status: item.status, actions: status === 'pending' && actions('evidence', item.id),
               main: <a href={item.source_uri} target="_blank" rel="noreferrer" className="text-brand-600 hover:underline">{item.source_label || item.source_uri}</a>,
-              sub: `${item.target_type ?? '—'} · ${item.fields_covered.length} trường · hết hạn ${formatDate(item.expires_at)}`,
+              sub: `${item.target_type ?? '—'}, ${item.fields_covered.length} trường, hết hạn ${formatDate(item.expires_at)}`,
             }))} />
         </>
       )}
@@ -134,17 +134,13 @@ function Banners() {
         <div className="grid gap-5 md:grid-cols-2">
           {items.map((banner) => (
             <Card key={banner.id} className="overflow-hidden">
-              <div className="relative h-40 bg-slate-100">
-                {banner.image_url && <img src={banner.image_url} alt="" className="h-full w-full object-cover" />}
-                <div className="absolute inset-0 bg-gradient-to-t from-slate-900/70 via-slate-900/10 to-transparent" />
-                <div className="absolute bottom-3 left-4 right-4 text-white">
-                  <p className="font-semibold">{banner.title}</p>
-                  <p className="text-sm text-white/80">{banner.subtitle}</p>
-                </div>
-                <span className="absolute left-3 top-3">{banner.is_active ? <Badge tone="green" dot>Đang hiển thị</Badge> : <Badge dot>Tắt</Badge>}</span>
+              <div className="h-40 bg-slate-100">{banner.image_url && <img src={banner.image_url} alt="" className="h-full w-full object-cover" />}</div>
+              <div className="flex items-start justify-between gap-3 px-4 pt-4">
+                <div className="min-w-0"><p className="font-bold">{banner.title}</p><p className="text-sm text-slate-600">{banner.subtitle}</p></div>
+                {banner.is_active ? <Badge tone="green" dot>Đang hiển thị</Badge> : <Badge dot>Tắt</Badge>}
               </div>
               <div className="flex items-center justify-between px-4 py-3 text-sm">
-                <span className="truncate text-slate-500">#{banner.sort_order + 1} · Liên kết: {banner.link_url}</span>
+                <span className="truncate text-slate-500">Thứ {banner.sort_order + 1}, dẫn tới {banner.link_url}</span>
                 <div className="flex gap-1">
                   <IconButton icon={Pencil} label="Sửa" onClick={() => setEditing(banner)} />
                   <IconButton icon={Trash2} label="Xóa" className="text-rose-600" onClick={async () => { await adminApi.deleteBanner(banner.id).catch((err) => toast.error(errorMessage(err))); void load() }} />
@@ -217,7 +213,7 @@ function Articles() {
                 <div className="h-14 w-20 shrink-0 overflow-hidden rounded-lg bg-slate-100">{article.cover_url && <img src={article.cover_url} alt="" className="h-full w-full object-cover" />}</div>
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium text-slate-900">{article.title}</p>
-                  <p className="truncate text-xs text-slate-500">{article.category} · /{article.slug} · cập nhật {formatDateTime(article.updated_at)}</p>
+                  <p className="truncate text-xs text-slate-500">{article.category}, /{article.slug}, cập nhật {formatDateTime(article.updated_at)}</p>
                 </div>
                 <StatusBadge status={article.status} />
                 <IconButton icon={Pencil} label="Sửa" onClick={() => void open(article)} />
@@ -306,7 +302,7 @@ function Collections() {
                   <label key={place.id} className="flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm hover:bg-slate-50">
                     <input type="checkbox" className="h-4 w-4 rounded border-slate-300 text-brand-600" checked={editing.place_ids.includes(place.id)}
                       onChange={(e) => setEditing({ ...editing, place_ids: e.target.checked ? [...editing.place_ids, place.id] : editing.place_ids.filter((id) => id !== place.id) })} />
-                    {place.name} <span className="text-slate-400">· {place.district ?? '—'}</span> <StatusBadge status={place.status} />
+                    {place.name} <span className="text-slate-500">{place.district ?? '—'}</span> <StatusBadge status={place.status} />
                   </label>
                 ))}
               </div>

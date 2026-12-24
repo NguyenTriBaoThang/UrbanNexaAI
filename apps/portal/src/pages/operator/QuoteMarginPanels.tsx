@@ -1,3 +1,4 @@
+import { decimal } from '../../components/charts'
 import { useEffect, useState } from 'react'
 import { LifeBuoy, Pencil } from 'lucide-react'
 import { Alert, Badge, Button, Card, CardHeader, Field, Input, Select, Spinner, useToast } from '../../components/ui'
@@ -97,7 +98,7 @@ export function RescuePanel({ quote, onApplied }: { quote: Quote; onApplied: () 
                 {o.code === 'raise_price'
                   ? <><dt className="text-slate-500">Giá mới</dt><dd className="text-right">{vnd(o.new_price_vnd)}</dd><dt className="text-slate-500">P(chốt)</dt><dd className="text-right">{Math.round((o.p_win ?? 0) * 100)}%</dd></>
                   : <><dt className="text-slate-500">Tiết kiệm</dt><dd className="text-right font-medium text-emerald-700">{vnd(o.savings_vnd)}</dd><dt className="text-slate-500">Giá vốn mới</dt><dd className="text-right">{vnd(o.new_cost_vnd)}</dd></>}
-                <dt className="text-slate-500">Biên mới</dt><dd className="text-right">{o.new_margin_pct?.toFixed(1)}%</dd>
+                <dt className="text-slate-500">Biên mới</dt><dd className="text-right">{o.new_margin_pct === null ? '—' : decimal(o.new_margin_pct)}%</dd>
               </dl>
               <Button size="sm" icon={LifeBuoy} loading={busy === o.code} onClick={() => apply(o.code, o.customer_visible)}>Áp dụng</Button>
             </div>
@@ -119,8 +120,8 @@ export function RevisionList({ quote }: { quote: Quote }) {
       <ul className="divide-y divide-slate-100 text-sm">
         {rows.map((r) => (
           <li key={r.revision} className="flex flex-wrap items-center justify-between gap-2 px-5 py-2">
-            <span><b>v{r.revision}</b> · {r.reason ?? 'Tạo báo giá'}</span>
-            <span className="text-slate-500">{r.price_vnd ? vnd(r.price_vnd) : '—'} · biên {r.margin_pct?.toFixed(1) ?? '—'}% · {formatDateTime(r.created_at)}</span>
+            <span><b>v{r.revision}</b>, {r.reason ?? 'Tạo báo giá'}</span>
+            <span className="text-slate-500">{r.price_vnd ? vnd(r.price_vnd) : '—'}, biên {r.margin_pct === null ? '—' : decimal(r.margin_pct)}%, {formatDateTime(r.created_at)}</span>
           </li>
         ))}
       </ul>

@@ -1,22 +1,14 @@
-export function BrandMark({ className = 'h-9 w-9' }: { className?: string }) {
-  return <img src="/logo-mark.png" alt="UrbanNexaAI" className={`${className} object-contain`} />
+export function BrandMark({ className = 'h-10 w-10' }: { className?: string }) {
+  return <img src="/logo-mark.png" alt="" className={`${className} object-contain`} />
 }
 
-export function BrandLogo({
-  subtitle = 'Intelligent GeoAI Platform',
-  dark = false,
-}: {
-  subtitle?: string
-  dark?: boolean
-}) {
+export function BrandLogo({ subtitle, dark = false }: { subtitle?: string; dark?: boolean }) {
   return (
-    <div className="flex items-center gap-2.5">
+    <div className="flex items-center gap-3">
       <BrandMark />
       <div className="leading-tight">
-        <p className={`text-sm font-bold tracking-tight ${dark ? 'text-white' : 'text-ink'}`}>
-          UrbanNexa<span className={dark ? 'text-emerald-400' : 'text-brand-500'}>AI</span>
-        </p>
-        <p className={`text-[11px] font-medium ${dark ? 'text-slate-300' : 'text-slate-500'}`}>{subtitle}</p>
+        <p className={`text-lg font-extrabold tracking-tight ${dark ? 'text-white' : 'text-ink'}`}>UrbanNexaAI</p>
+        {subtitle && <p className={`text-xs font-medium ${dark ? 'text-white' : 'text-muted'}`}>{subtitle}</p>}
       </div>
     </div>
   )

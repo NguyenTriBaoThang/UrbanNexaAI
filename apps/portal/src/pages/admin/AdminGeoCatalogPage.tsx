@@ -316,7 +316,7 @@ export function AdminGeoCatalogPage() {
     try {
       const res = await adminGeoCatalogApi.processOutbox()
       toast.success(
-        `Đã phát tán ${res.processed_count} sự kiện · làm mới ${res.affected_itinerary_ids.length} lịch trình · bảo toàn ${res.preserved_confirmed_booking_ids.length} booking.`,
+        `Đã phát tán ${res.processed_count} sự kiện, làm mới ${res.affected_itinerary_ids.length} lịch trình, bảo toàn ${res.preserved_confirmed_booking_ids.length} booking.`,
       )
       await loadWorkspace()
     } catch (error) {
@@ -476,7 +476,7 @@ export function AdminGeoCatalogPage() {
         min_score: 0.45,
       })
       toast.success(
-        `Đã quét ${res.pairs_evaluated} cặp lân cận · phát hiện ${res.candidates_created} cặp mới (${res.cross_border_candidates} cặp xuyên ranh giới).`,
+        `Đã quét ${res.pairs_evaluated} cặp lân cận, phát hiện ${res.candidates_created} cặp mới (${res.cross_border_candidates} cặp xuyên ranh giới).`,
       )
       const list = await adminGeoCatalogApi.listDuplicates({ cross_border_only: crossBorderOnly })
       setDuplicates(list.items)
@@ -651,7 +651,7 @@ export function AdminGeoCatalogPage() {
             value={dashboard.poi_counts.total_published}
             icon={MapPin}
             tone="brand"
-            hint={`${dashboard.poi_counts.real_verified} đã xác minh · ${dashboard.poi_counts.simulated_or_demo} dữ liệu mô phỏng`}
+            hint={`${dashboard.poi_counts.real_verified} đã xác minh, ${dashboard.poi_counts.simulated_or_demo} dữ liệu mô phỏng`}
           />
           <StatCard
             label="Độ phủ không gian (R9)"
@@ -665,7 +665,7 @@ export function AdminGeoCatalogPage() {
             value={`${Math.round(dashboard.missing_field_rates.missing_hours_rate * 100)}%`}
             icon={Activity}
             tone="amber"
-            hint={`Thiếu giờ mở cửa: ${dashboard.missing_field_rates.missing_hours_count} · Thiếu cổng vào: ${dashboard.missing_field_rates.missing_entrance_count}`}
+            hint={`Thiếu giờ mở cửa: ${dashboard.missing_field_rates.missing_hours_count}, thiếu cổng vào: ${dashboard.missing_field_rates.missing_entrance_count}`}
           />
           <StatCard
             label="Hàng đợi kiểm duyệt"
@@ -676,7 +676,7 @@ export function AdminGeoCatalogPage() {
             }
             icon={ShieldCheck}
             tone="violet"
-            hint={`${dashboard.queues.pending_poi_versions} bản nháp · ${dashboard.queues.pending_duplicate_candidates} cặp nghi trùng · ${dashboard.queues.open_mapops_tasks} gói việc`}
+            hint={`${dashboard.queues.pending_poi_versions} bản nháp, ${dashboard.queues.pending_duplicate_candidates} cặp nghi trùng, ${dashboard.queues.open_mapops_tasks} gói việc`}
           />
         </div>
       )}
@@ -821,7 +821,7 @@ export function AdminGeoCatalogPage() {
                     pathOptions={{
                       color: '#ffffff',
                       weight: 1.5,
-                      fillColor: poi.verification_status === 'verified' ? '#0f766e' : '#6366f1',
+                      fillColor: poi.verification_status === 'verified' ? '#0f766e' : '#b4236b',
                       fillOpacity: 0.95,
                     }}
                   >
@@ -830,7 +830,7 @@ export function AdminGeoCatalogPage() {
                         <p className="font-semibold text-slate-900">{poi.name}</p>
                         <p className="text-slate-500">{poi.address || 'Chưa có địa chỉ'}</p>
                         <p className="text-slate-500">
-                          Mã phường: {poi.ward_code || '—'} · Ô H3: {poi.h3_r9}
+                          Mã phường: {poi.ward_code || '—'}, ô H3: {poi.h3_r9}
                         </p>
                         <button
                           type="button"
@@ -848,20 +848,24 @@ export function AdminGeoCatalogPage() {
             </MapContainer>
 
             {/* Legend overlay */}
-            <div className="pointer-events-auto absolute bottom-4 left-4 z-[400] rounded-xl border border-slate-200 bg-white/95 p-3 text-xs shadow-pop backdrop-blur">
-              <p className="mb-2 font-semibold text-slate-800">Chú giải không gian lai (R{effectiveRes})</p>
+            <div className="pointer-events-auto absolute bottom-4 left-4 z-[400] rounded-xl border border-slate-200 bg-white p-3 text-xs shadow-pop ">
+              <p className="mb-2 font-semibold text-slate-800">Chú giải, ô lục giác cấp {effectiveRes}</p>
               <div className="space-y-1.5 text-slate-600">
                 <div className="flex items-center gap-2">
                   <span className="inline-block h-3 w-3 rounded-sm border border-emerald-600 bg-emerald-400/50" />
-                  <span>Ô Core (nằm trọn trong 1 phường)</span>
+                  <span>Ô nằm trọn trong một phường</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="inline-block h-3 w-3 rounded-sm border border-amber-600 bg-amber-400/50" />
-                  <span>Ô Border (cắt biên hoặc giao nhiều phường)</span>
+                  <span>Ô cắt ranh giới nhiều phường</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="inline-block h-2.5 w-2.5 rounded-full bg-teal-700" />
-                  <span>Tọa độ thực của POI (tách biệt tâm ô H3)</span>
+                  <span className="inline-block h-2.5 w-2.5 rounded-full bg-[#0f766e]" />
+                  <span>Địa điểm đã xác minh</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="inline-block h-2.5 w-2.5 rounded-full bg-[#b4236b]" />
+                  <span>Địa điểm chưa xác minh</span>
                 </div>
               </div>
             </div>
@@ -896,7 +900,7 @@ export function AdminGeoCatalogPage() {
                     <div className="min-w-0">
                       <p className="truncate font-medium text-slate-900">{poi.name}</p>
                       <p className="truncate text-xs text-slate-500">
-                        {poi.category} · Phường {poi.ward_code || '—'} · v{poi.published_version}
+                        {poi.category}, Phường {poi.ward_code || '—'}, v{poi.published_version}
                       </p>
                     </div>
                     <StatusBadge status={poi.verification_status} />
@@ -912,7 +916,7 @@ export function AdminGeoCatalogPage() {
                 title={editingPoi ? `Biên tập: ${editingPoi.name}` : 'Khởi tạo bản nháp POI mới'}
                 description={
                   editingPoi
-                    ? `Mã ổn định: ${editingPoi.stable_key || editingPoi.id} · Revision hiện tại: ${editingPoi.data_revision} · Ô H3: ${editingPoi.h3_r9}`
+                    ? `Mã ổn định: ${editingPoi.stable_key || editingPoi.id}, phiên bản ${editingPoi.data_revision}, ô H3: ${editingPoi.h3_r9}`
                     : 'Bản nháp mới hoàn toàn tách biệt với API công khai cho tới khi được duyệt phát hành.'
                 }
               />
@@ -992,9 +996,9 @@ export function AdminGeoCatalogPage() {
             {draftPreview && (
               <Alert tone="brand" title="Đối chiếu không gian bản nháp vừa lưu">
                 <p>
-                  Dịch chuyển tọa độ: <strong>{String(draftPreview.coordinate_shift_m ?? 0)} m</strong> · Ô H3 cũ:{' '}
+                  Dịch chuyển tọa độ: <strong>{String(draftPreview.coordinate_shift_m ?? 0)} m</strong>, ô H3 cũ:{' '}
                   <code>{String(draftPreview.old_h3_r9 ?? '—')}</code> → Ô H3 mới:{' '}
-                  <code>{String(draftPreview.new_h3_r9 ?? '—')}</code> · Mã phường:{' '}
+                  <code>{String(draftPreview.new_h3_r9 ?? '—')}</code>, Mã phường:{' '}
                   <strong>{String(draftPreview.new_ward_code ?? 'Ngoài vùng')}</strong>
                 </p>
               </Alert>
@@ -1197,17 +1201,17 @@ export function AdminGeoCatalogPage() {
 
                     <div className="grid gap-4 md:grid-cols-2">
                       <div className="rounded-lg border border-slate-200 p-3.5 text-sm">
-                        <p className="font-semibold text-slate-900">A · {cand.poi_a.name}</p>
+                        <p className="font-semibold text-slate-900">A: {cand.poi_a.name}</p>
                         <p className="mt-1 text-xs text-slate-500">
-                          Loại: {cand.poi_a.category} · Phường: {cand.poi_a.ward_code || '—'}
+                          Loại: {cand.poi_a.category}, Phường: {cand.poi_a.ward_code || '—'}
                         </p>
                         <p className="mt-0.5 text-xs text-slate-500">Địa chỉ: {cand.poi_a.address || '—'}</p>
                         <p className="mt-0.5 text-xs text-slate-400">Ô H3: {cand.poi_a.h3_r9}</p>
                       </div>
                       <div className="rounded-lg border border-slate-200 p-3.5 text-sm">
-                        <p className="font-semibold text-slate-900">B · {cand.poi_b.name}</p>
+                        <p className="font-semibold text-slate-900">B: {cand.poi_b.name}</p>
                         <p className="mt-1 text-xs text-slate-500">
-                          Loại: {cand.poi_b.category} · Phường: {cand.poi_b.ward_code || '—'}
+                          Loại: {cand.poi_b.category}, Phường: {cand.poi_b.ward_code || '—'}
                         </p>
                         <p className="mt-0.5 text-xs text-slate-500">Địa chỉ: {cand.poi_b.address || '—'}</p>
                         <p className="mt-0.5 text-xs text-slate-400">Ô H3: {cand.poi_b.h3_r9}</p>
@@ -1320,7 +1324,7 @@ export function AdminGeoCatalogPage() {
                         <div>
                           <p className="font-semibold text-slate-900">{task.title}</p>
                           <p className="text-xs text-slate-500">
-                            {task.h3_cells.length} ô H3 · Ưu tiên: <strong>{task.priority}</strong> · Quy tắc biên:{' '}
+                            {task.h3_cells.length} ô H3, ưu tiên: <strong>{task.priority}</strong>, quy tắc biên:{' '}
                             {task.border_rule}
                           </p>
                         </div>
@@ -1511,10 +1515,10 @@ export function AdminGeoCatalogPage() {
       <Drawer
         open={cellLoading || selectedCell !== null}
         onClose={() => setSelectedCell(null)}
-        title={selectedCell ? `Ô lục giác H3 · ${selectedCell.cell.h3_cell}` : 'Đang tải thông tin ô H3…'}
+        title={selectedCell ? `Ô lục giác H3 ${selectedCell.cell.h3_cell}` : 'Đang tải thông tin ô H3…'}
         subtitle={
           selectedCell
-            ? `Cấp độ phân giải R${selectedCell.cell.resolution} · Tâm ô: (${selectedCell.cell.center_lat.toFixed(5)}, ${selectedCell.cell.center_lon.toFixed(5)})`
+            ? `Cấp độ phân giải R${selectedCell.cell.resolution}, tâm ô: (${selectedCell.cell.center_lat.toFixed(5)}, ${selectedCell.cell.center_lon.toFixed(5)})`
             : undefined
         }
         footer={
@@ -1585,7 +1589,7 @@ export function AdminGeoCatalogPage() {
                         <div>
                           <p className="font-semibold text-slate-900">{poi.name}</p>
                           <p className="text-xs text-slate-500">
-                            {poi.category} · Phường chính thức (theo tọa độ POI):{' '}
+                            {poi.category}, phường chính thức (theo tọa độ POI):{' '}
                             <strong>{poi.ward_code || '—'}</strong>
                           </p>
                           <p className="text-xs text-slate-400">

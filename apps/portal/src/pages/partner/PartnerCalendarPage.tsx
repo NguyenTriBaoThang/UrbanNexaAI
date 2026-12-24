@@ -26,7 +26,7 @@ export function PartnerCalendarPage() {
 
   const days = Array.from({ length: 7 }, (_, i) => new Date(weekStart.getTime() + i * 86_400_000))
   const slots = useMemo(() => (experiences ?? []).flatMap((experience) => experience.slots.map((slot) => ({ ...slot, title: experience.title }))), [experiences])
-  // 07:00–21:00 by default, widened so early or late slots are never hidden.
+  // 07:00-21:00 by default, widened so early or late slots are never hidden.
   const HOURS = useMemo(() => {
     const week = slots.filter((slot) => { const t = new Date(slot.start_at).getTime(); return t >= weekStart.getTime() && t < weekStart.getTime() + 7 * 86_400_000 })
     const first = Math.min(7, ...week.map((slot) => new Date(slot.start_at).getHours()))
@@ -59,11 +59,11 @@ export function PartnerCalendarPage() {
               {days.map((day, i) => (
                 <div key={i} className={cx('border-l border-slate-100 py-2.5 text-center', day.toDateString() === today && 'bg-brand-50/60')}>
                   <p className="text-xs text-slate-500">{WEEKDAYS[i]}</p>
-                  <p className={cx('mx-auto mt-0.5 flex h-7 w-7 items-center justify-center rounded-full text-sm font-semibold', day.toDateString() === today ? 'bg-brand-600 text-white' : 'text-slate-900')}>{day.getDate()}</p>
+                  <p className={cx('mx-auto mt-0.5 flex h-7 w-7 items-center justify-center rounded-lg text-sm font-semibold', day.toDateString() === today ? 'bg-brand-600 text-white' : 'text-slate-900')}>{day.getDate()}</p>
                 </div>
               ))}
               <div className="relative border-t border-slate-100">
-                {HOURS.map((hour) => <div key={hour} style={{ height: ROW }} className="pr-2 text-right text-[11px] text-slate-400"><span className="relative -top-2">{hour}:00</span></div>)}
+                {HOURS.map((hour) => <div key={hour} style={{ height: ROW }} className="pr-2 text-right text-xs text-slate-400"><span className="relative -top-2">{hour}:00</span></div>)}
               </div>
               {days.map((day, i) => {
                 const daySlots = slots.filter((slot) => new Date(slot.start_at).toDateString() === day.toDateString())
@@ -77,11 +77,11 @@ export function PartnerCalendarPage() {
                       const height = Math.max(((end.getTime() - start.getTime()) / 3_600_000) * ROW - 3, 26)
                       if (top < 0 || top > HOURS.length * ROW) return null
                       return (
-                        <div key={slot.id} title={`${slot.title} · ${slot.available_reported ?? '?'}/${slot.capacity_total ?? '?'} chỗ`}
-                          className={cx('absolute inset-x-1 overflow-hidden rounded-md border px-2 py-1 text-xs shadow-sm', TONE[slot.status] ?? 'border-slate-200 bg-white')}
+                        <div key={slot.id} title={`${slot.title}, ${slot.available_reported ?? '?'}/${slot.capacity_total ?? '?'} chỗ`}
+                          className={cx('absolute inset-x-1 overflow-hidden rounded-md border px-2 py-1 text-xs', TONE[slot.status] ?? 'border-slate-200 bg-white')}
                           style={{ top: top + 1, height }}>
                           <p className="truncate font-semibold">{slot.title}</p>
-                          <p className="flex items-center gap-1 opacity-80">{start.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })} · <Users className="h-3 w-3" />{slot.available_reported ?? '?'}/{slot.capacity_total ?? '?'}</p>
+                          <p className="flex items-center gap-1 opacity-80">{start.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}, <Users className="h-3 w-3" />{slot.available_reported ?? '?'}/{slot.capacity_total ?? '?'}</p>
                         </div>
                       )
                     })}
@@ -93,9 +93,9 @@ export function PartnerCalendarPage() {
         )}
       </Card>
       <div className="mt-3 flex flex-wrap gap-4 text-xs text-slate-500">
-        <span className="inline-flex items-center gap-1.5"><StatusBadge status="open" /> còn chỗ</span>
-        <span className="inline-flex items-center gap-1.5"><StatusBadge status="full" /> hết chỗ</span>
-        <span className="inline-flex items-center gap-1.5"><StatusBadge status="cancelled" /> đã hủy</span>
+        <span className="inline-flex items-center gap-1.5"><StatusBadge status="open" /></span>
+        <span className="inline-flex items-center gap-1.5"><StatusBadge status="full" /></span>
+        <span className="inline-flex items-center gap-1.5"><StatusBadge status="cancelled" /></span>
       </div>
     </>
   )

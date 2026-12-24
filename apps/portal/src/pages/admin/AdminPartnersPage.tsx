@@ -161,7 +161,7 @@ export function AdminPartnersPage() {
           <div className="space-y-6">
             {detail.review_note && <Alert tone={detail.verification_status === 'verified' ? 'brand' : 'amber'} title="Ghi chú xét duyệt gần nhất">{detail.review_note}</Alert>}
             <section>
-              <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Thông tin cơ sở</h4>
+              <h4 className="text-xs font-semibold text-slate-500">Thông tin cơ sở</h4>
               <DescriptionList items={[
                 ['Loại hình', detail.business_type ? BUSINESS_TYPES[detail.business_type] : ''],
                 ['Điện thoại', detail.contact_phone],
@@ -173,7 +173,7 @@ export function AdminPartnersPage() {
               ]} />
             </section>
             <section>
-              <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Pháp lý</h4>
+              <h4 className="text-xs font-semibold text-slate-500">Pháp lý</h4>
               <DescriptionList items={[
                 ['Mã số thuế', detail.tax_code],
                 ['Giấy phép KD', detail.business_license_no],
@@ -188,7 +188,7 @@ export function AdminPartnersPage() {
               ]} />
             </section>
             <section>
-              <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Tài khoản ({detail.users.length})</h4>
+              <h4 className="mb-2 text-xs font-semibold text-slate-500">Tài khoản ({detail.users.length})</h4>
               <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
                 {detail.users.map((member) => (
                   <li key={member.id} className="flex items-center gap-3 px-3 py-2.5">
@@ -203,14 +203,14 @@ export function AdminPartnersPage() {
               </ul>
             </section>
             <section>
-              <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Trải nghiệm ({detail.experiences.length})</h4>
+              <h4 className="mb-2 text-xs font-semibold text-slate-500">Trải nghiệm ({detail.experiences.length})</h4>
               {detail.experiences.length === 0 ? <p className="text-sm text-slate-500">Chưa có trải nghiệm.</p> : (
                 <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
                   {detail.experiences.map((item) => (
                     <li key={item.id} className="flex items-center justify-between gap-3 px-3 py-2.5">
                       <div className="min-w-0">
                         <p className="truncate text-sm font-medium text-slate-900">{item.title}</p>
-                        <p className="text-xs text-slate-500">{formatMoney(item.price_vnd)} · {item.duration_min} phút · {item.open_slot_count}/{item.slot_count} slot mở</p>
+                        <p className="text-xs text-slate-500">{formatMoney(item.price_vnd)}, {item.duration_min} phút, {item.open_slot_count}/{item.slot_count} slot mở</p>
                       </div>
                       <StatusBadge status={item.verification_status} />
                     </li>

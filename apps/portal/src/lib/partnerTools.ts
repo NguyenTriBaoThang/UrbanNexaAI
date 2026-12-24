@@ -77,6 +77,12 @@ export const EVIDENCE_FIELDS: Record<EvidenceTargetType, string[]> = {
   experience: ['title', 'description', 'primary_intent', 'intent_tags', 'is_hands_on', 'duration_min', 'price_vnd', 'price_basis'],
 }
 
+export const EVIDENCE_FIELD_LABEL: Record<string, string> = {
+  name: 'Tên', address: 'Địa chỉ', latitude: 'Vĩ độ', longitude: 'Kinh độ', category: 'Danh mục',
+  title: 'Tên trải nghiệm', description: 'Mô tả', primary_intent: 'Loại hình', intent_tags: 'Chủ đề', is_hands_on: 'Tự tay làm',
+  duration_min: 'Thời lượng', price_vnd: 'Giá', price_basis: 'Cách tính giá',
+}
+
 export const EVIDENCE_SOURCE_TYPES: Record<EvidenceSourceType, string> = {
   official_website: 'Website chính thức',
   provider_confirmation: 'Cơ sở tự xác nhận',

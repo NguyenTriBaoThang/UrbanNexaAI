@@ -43,8 +43,8 @@ type TwinAdminTab = 'assets' | 'footprints' | 'entrances' | 'preview'
 
 const IOU_TIER_BADGE: Record<FootprintQcRow['tier'], [string, 'green' | 'brand' | 'amber' | 'red' | 'gray']> = {
   excellent: ['Rất khớp (≥ 0.85)', 'green'],
-  good: ['Khớp tốt (0.70–0.85)', 'brand'],
-  fair: ['Trung bình (0.50–0.70)', 'amber'],
+  good: ['Khớp tốt (0.70-0.85)', 'brand'],
+  fair: ['Trung bình (0.50-0.70)', 'amber'],
   poor: ['Lệch cao (< 0.50)', 'red'],
   unknown: ['Chưa có mẫu độc lập (Unknown)', 'gray'],
 }
@@ -303,7 +303,7 @@ export function AdminDigitalTwinPage() {
                       <div className="min-w-0">
                         <p className="font-semibold text-slate-900">{asset.display_name}</p>
                         <p className="truncate font-mono text-xs text-slate-500">
-                          {asset.glb_id} · v{asset.version} · {mb} MB
+                          {asset.glb_id}, v{asset.version}, {mb} MB
                         </p>
                         <p className="mt-0.5 truncate text-xs text-slate-500">
                           POI: {asset.poi_id || 'Ngoài vùng lập lịch'}
@@ -328,7 +328,7 @@ export function AdminDigitalTwinPage() {
                 <Card>
                   <CardHeader
                     title={`Hiệu chỉnh Transform 3D: ${selectedAsset.display_name}`}
-                    description={`URI có phiên bản: ${selectedAsset.versioned_uri} · Bản quyền: ${selectedAsset.license}`}
+                    description={`URI có phiên bản: ${selectedAsset.versioned_uri}. Bản quyền: ${selectedAsset.license}`}
                   />
                   <div className="grid gap-4 p-5 sm:grid-cols-2">
                     <Field label="Vĩ độ điểm neo (Anchor Latitude)" required>
@@ -381,10 +381,10 @@ export function AdminDigitalTwinPage() {
                         <div key={ver.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm">
                           <div>
                             <p className="font-semibold text-slate-900">
-                              v{ver.version_number} · Cao {ver.scale_m} m · Góc {ver.heading_deg}°
+                              v{ver.version_number}, cao {ver.scale_m} m, góc {ver.heading_deg}°
                             </p>
                             <p className="text-xs text-slate-500">
-                              ({ver.anchor_lat.toFixed(6)}, {ver.anchor_lon.toFixed(6)}) · {ver.reason}
+                              ({ver.anchor_lat.toFixed(6)}, {ver.anchor_lon.toFixed(6)}), {ver.reason}
                             </p>
                           </div>
                           {ver.version_number !== selectedAsset.version && (
@@ -544,9 +544,9 @@ export function AdminDigitalTwinPage() {
             <Card className="overflow-hidden">
               <CardHeader
                 title={`Đối chiếu Trước / Sau: ${overlayData.poi_name}`}
-                description={`Độ lệch cổng: ${overlayData.after_target.shift_meters} m · Chênh lệch ETA: ${
+                description={`Độ lệch cổng: ${overlayData.after_target.shift_meters} m, chênh lệch ETA: ${
                   overlayData.routes.eta_delta_sec !== null ? `${overlayData.routes.eta_delta_sec} giây` : '0 giây'
-                } · Bản đồ chỉ hiển thị bản xem trước, thao tác phát hành thực hiện tại trình quản trị danh mục.`}
+                }. Bản đồ chỉ hiển thị bản xem trước, thao tác phát hành thực hiện tại trình quản trị danh mục.`}
               />
               <div className="h-[460px] w-full">
                 <MapContainer
