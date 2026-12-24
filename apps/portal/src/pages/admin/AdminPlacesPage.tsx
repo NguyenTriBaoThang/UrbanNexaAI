@@ -57,8 +57,8 @@ export function AdminPlacesPage() {
           ...(counts.simulated ? [{ value: 'simulated' as const, label: 'Dữ liệu demo', count: counts.simulated }] : []),
         ]} />
         <div className="ml-auto flex rounded-lg bg-slate-100 p-1">
-          <IconButton icon={LayoutGrid} label="Dạng lưới" onClick={() => setView('grid')} className={cx('h-7 w-7', view === 'grid' && 'bg-white text-slate-900 shadow-sm')} />
-          <IconButton icon={List} label="Dạng bảng" onClick={() => setView('table')} className={cx('h-7 w-7', view === 'table' && 'bg-white text-slate-900 shadow-sm')} />
+          <IconButton icon={LayoutGrid} label="Dạng lưới" aria-pressed={view === 'grid'} onClick={() => setView('grid')} className={cx(view === 'grid' && 'bg-plate text-plate-ink hover:bg-plate hover:text-plate-ink')} />
+          <IconButton icon={List} label="Dạng bảng" aria-pressed={view === 'table'} onClick={() => setView('table')} className={cx(view === 'table' && 'bg-plate text-plate-ink hover:bg-plate hover:text-plate-ink')} />
         </div>
       </div>
       <div className="mb-5 flex flex-wrap gap-3">
@@ -81,22 +81,22 @@ export function AdminPlacesPage() {
       ) : view === 'grid' ? (
         <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
           {pageRows.map((place) => (
-            <Link key={place.id} to={`/admin/places/${place.id}`} className="group overflow-hidden rounded-xl border border-slate-200 bg-white shadow-card transition hover:-translate-y-0.5 hover:shadow-pop">
-              <div className="relative h-40 bg-slate-100">
+            <Link key={place.id} to={`/admin/places/${place.id}`} className="group overflow-hidden rounded-xl border border-slate-200 bg-white shadow-card transition hover:shadow-pop">
+              <div className="h-40 overflow-hidden bg-slate-100">
                 {place.image_urls[0]
                   ? <img src={place.image_urls[0]} alt="" className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" />
                   : <div className="flex h-full items-center justify-center text-slate-300"><ImageOff className="h-8 w-8" /></div>}
-                <div className="absolute left-3 top-3 flex gap-1.5">
-                  <StatusBadge status={place.status} />
-                  {place.is_landmark && <Badge tone="amber"><Star className="h-3 w-3" /> Danh thắng</Badge>}
-                </div>
               </div>
               <div className="p-4">
                 <p className="font-semibold text-slate-900">{place.name}</p>
-                <p className="mt-0.5 truncate text-sm text-slate-500">{categoryLabel(place.category)}{place.district && ` · ${place.district}`}</p>
+                <p className="mt-0.5 truncate text-sm text-slate-500">{categoryLabel(place.category)}{place.district && `, ${place.district}`}</p>
                 <div className="mt-3 flex items-center gap-4 text-xs text-slate-500">
                   <span className="inline-flex items-center gap-1"><Eye className="h-3.5 w-3.5" />{number.format(place.views_30d)} / 30 ngày</span>
                   <span className="inline-flex items-center gap-1"><Clock className="h-3.5 w-3.5" />{place.opening_hours || '—'}</span>
+                </div>
+                <div className="mt-3 flex gap-1.5">
+                  <StatusBadge status={place.status} />
+                  {place.is_landmark && <Badge tone="amber"><Star className="h-3 w-3" /> Danh thắng</Badge>}
                 </div>
               </div>
             </Link>

@@ -91,7 +91,7 @@ export function OperatorReconcilePage() {
             <label className="mb-1.5 block text-sm font-medium text-slate-700">Báo giá đã chốt</label>
             <Select value={quoteId} onChange={(e) => void select(e.target.value)}>
               <option value="">Chọn báo giá…</option>
-              {quotes?.map((q) => <option key={q.id} value={q.id}>{q.code} · {q.customer_name ?? 'Khách lẻ'} · {q.start_date ? formatDate(q.start_date) : ''}</option>)}
+              {quotes?.map((q) => <option key={q.id} value={q.id}>{q.code}, {q.customer_name ?? 'Khách lẻ'}, {q.start_date ? formatDate(q.start_date) : ''}</option>)}
             </Select>
           </div>
           <input ref={input} type="file" hidden accept=".csv,.xlsx,.png,.jpg,.jpeg,.webp,.pdf" onChange={(e) => void pick(e.target.files?.[0])} />
@@ -103,9 +103,9 @@ export function OperatorReconcilePage() {
       </Card>
 
       {rec && (
-        <Card>
+        <Card className="overflow-hidden">
           <CardHeader title={`Báo giá ${rec.code}: báo giá so với hóa đơn`}
-            description={`Báo giá ${vnd(rec.totals.quoted_vnd)} · thực tế ${vnd(rec.totals.actual_vnd)} · chênh ${signed(rec.totals.variance_vnd)}`}
+            description={`Báo giá ${vnd(rec.totals.quoted_vnd)}, thực tế ${vnd(rec.totals.actual_vnd)}, chênh ${signed(rec.totals.variance_vnd)}`}
             actions={rec.finalized ? <Badge tone="green">Đã xác nhận</Badge> : <Button icon={CheckCircle2} loading={step === 'Đang xác nhận…'} onClick={confirm}>Xác nhận chi phí thực tế</Button>} />
           <div className="overflow-x-auto">
             <table className="min-w-full text-sm">

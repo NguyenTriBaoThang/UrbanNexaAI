@@ -3,18 +3,18 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#FAF7F0" />
+    <meta name="theme-color" content="#fdfefe" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <script>
-      // Apply saved theme (defaulting to warm light Saigon guidebook theme) before first paint.
+      // Apply saved theme (light by default) before first paint.
       try {
         var t = localStorage.getItem('urbannexa_theme') || 'light'
       } catch (e) { t = 'light' }
       document.documentElement.dataset.theme = t
-      document.querySelector('meta[name="theme-color"]').setAttribute('content', t === 'dark' ? '#06101E' : '#FAF7F0')
+      document.querySelector('meta[name="theme-color"]').setAttribute('content', t === 'dark' ? '#17212b' : '#fdfefe')
     </script>
     <meta name="description" content="UrbanNexaAI: An Intelligent GeoAI Platform for Urban Discovery, Context-Aware Recommendations, and Slot-Aware Itinerary Optimization." />
     <link rel="icon" type="image/x-icon" href="/favicon.ico" />
@@ -28,14 +28,14 @@
 
 
 <title>UrbanNexaAI: Intelligent GeoAI Platform</title>
-      <link rel="preload" href="/fonts/manrope-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="/fonts/manrope-vietnamese-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/archivo-vietnamese-wdth-normal.woff2" as="font" type="font/woff2" crossorigin />
     <script>
       if (location.pathname === '/') {
         const cover = document.createElement('link')
         cover.rel = 'preload'
         cover.as = 'image'
-        cover.href = matchMedia('(max-width: 760px)').matches ? '/cinema/saigon-sm.webp' : '/cinema/saigon.webp'
+        cover.href = '/cinema/hoang-hon.webp'
         document.head.append(cover)
       }
     </script>

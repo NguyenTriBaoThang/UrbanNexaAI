@@ -1,17 +1,13 @@
 import { EmailVerificationBanner } from '../components/account/EmailVerificationBanner'
 import { Suspense, useState, useRef, useEffect } from 'react'
 import {
-  Sparkles,
   Menu,
   X,
-  MapPin,
-  Heart,
   User,
   LogOut,
   GitCompare,
   History,
   ChevronDown,
-  CheckCircle2,
   Sun,
   Moon,
 } from 'lucide-react'
@@ -23,6 +19,7 @@ import { useTranslation } from '../i18n'
 import { LanguageSwitcher } from '../components/common/LanguageSwitcher'
 import { SiteNotice } from '../components/common/SiteNotice'
 import { usePageViewTracking } from '../analytics'
+import { sectionHue } from '../categories'
 
 export function AppLayout() {
   const [open, setOpen] = useState(false)
@@ -89,6 +86,8 @@ export function AppLayout() {
     }
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
+        // Focus inside a menu that closes would fall back to the page, so hand it to the menu's button.
+        for (const menu of [moreRef.current, dropdownRef.current]) if (menu?.contains(document.activeElement)) menu.querySelector('button')?.focus()
         setOpen(false)
         setMoreOpen(false)
         setUserDropdown(false)
@@ -133,21 +132,20 @@ export function AppLayout() {
         {t('common.skipToContent')}
       </a>
       {user && logoutState === 'error' && (
-        <div role="alert" style={{ position: 'fixed', top: 12, left: '50%', transform: 'translateX(-50%)', zIndex: 2100, padding: '10px 16px', background: '#fff4d6', color: '#654a00', borderRadius: 8 }}>
+        <div role="alert" className="verify-bar" style={{ position: 'fixed', inset: '0 0 auto', zIndex: 2100 }}>
           {locale === 'vi' ? 'Chưa thể đăng xuất.' : 'Could not sign out.'}{' '}
           <button type="button" style={{ textDecoration: 'underline', color: 'inherit' }} onClick={handleLogout}>
             {locale === 'vi' ? 'Thử lại' : 'Retry'}
           </button>
         </div>
       )}
-      {!isOnline && <div role="status" aria-live="polite" style={{ position: 'sticky', top: 0, zIndex: 2000, padding: '8px 16px', textAlign: 'center', background: '#fff4d6', color: '#654a00', fontSize: 13 }}>
+      {!isOnline && <div role="status" aria-live="polite" className="verify-bar">
         {t('common.offlineBanner')}
       </div>}
-      {/* Compact Saigon Guidebook Navigation Header */}
       <div className="header-outer-sticky">
         <header className="site-header-3d">
         <div className="header-inner">
-          <NavLink to="/" className="brand-3d" aria-label={locale === "vi" ? "UrbanNexaAI · Trang chủ" : "UrbanNexaAI · Home"} onClick={() => setOpen(false)}>
+          <NavLink to="/" className="brand-3d" aria-label={locale === "vi" ? "UrbanNexaAI, Trang chủ" : "UrbanNexaAI, Home"} onClick={() => setOpen(false)}>
             <div className="brand-gem-3d">
               <svg viewBox="0 0 44 44" width="40" height="40" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
                 <path d="M22 2 40 12.5v19L22 42 4 31.5v-19Z" />
@@ -167,6 +165,8 @@ export function AppLayout() {
               <NavLink
                 key={link.to}
                 to={link.to}
+                viewTransition
+                data-hue={sectionHue(link.to)}
                 className={({ isActive }) =>
                   isActive ? 'nav-link-3d nav-link-active-3d' : 'nav-link-3d'
                 }
@@ -195,6 +195,8 @@ export function AppLayout() {
                         key={link.to}
                         to={link.to}
                         role="menuitem"
+                        viewTransition
+                        data-hue={sectionHue(link.to)}
                         onClick={() => setMoreOpen(false)}
                         className={({ isActive }) =>
                           isActive ? 'nav-more-item nav-more-item-active' : 'nav-more-item'
@@ -211,11 +213,9 @@ export function AppLayout() {
 
           {/* Header Action / User Menu Area */}
           <div className="header-actions-area">
-            {/* Quick CTA: AI Chat */}
             {!loading && (!user || user.role === 'traveler') && (
               <NavLink to="/chat" className="header-cta-3d">
-                <Sparkles size={14} />
-                <span>{t('nav.chat')}</span>
+                {t('nav.chat')}
               </NavLink>
             )}
 
@@ -321,8 +321,7 @@ export function AppLayout() {
             ) : (
               <div className="guest-action-group">
                 <NavLink to="/login" className="btn-login-ghost">
-                  <User size={15} />
-                  <span>{t('nav.login')}</span>
+                  {t('nav.login')}
                 </NavLink>
               </div>
             )}
@@ -362,6 +361,7 @@ export function AppLayout() {
                 <NavLink
                   key={link.to}
                   to={link.to}
+                  data-hue={sectionHue(link.to)}
                   onClick={() => setOpen(false)}
                   className={({ isActive }) =>
                     isActive ? 'mobile-nav-item mobile-nav-active' : 'mobile-nav-item'
@@ -379,8 +379,7 @@ export function AppLayout() {
                     isActive ? 'mobile-nav-item mobile-nav-active' : 'mobile-nav-item'
                   }
                 >
-                  <Sparkles size={15} />
-                  <span>{t('nav.chat')}</span>
+                  {t('nav.chat')}
                 </NavLink>
               )}
 
@@ -469,33 +468,19 @@ export function AppLayout() {
       </div>
 
       {/* Main Content Area */}
-      <main id="main-content" className="main-content-3d">
+      <main id="main-content" className="main-content-3d" data-hue={sectionHue(location.pathname)}>
         {location.pathname !== '/' && <><SiteNotice /><EmailVerificationBanner /></>}
         <Suspense fallback={<div className="nx-skeleton nx-route-load" role="status" aria-label={locale === 'vi' ? 'Đang tải' : 'Loading'} />}>
           <Outlet />
         </Suspense>
       </main>
 
-      {/* Modern Footer */}
       <footer className="site-footer-3d">
         <div className="footer-wrap">
           <div className="footer-top">
             <div className="footer-brand-col">
-              <NavLink to="/" className="footer-brand-title">
-                <img src="/logo-icon.png" alt="UrbanNexaAI" className="footer-logo-img" />
-                <span>UrbanNexaAI</span>
-              </NavLink>
-              <p className="footer-desc">
-                {t('footer.desc')}
-              </p>
-              <div className="footer-live-status">
-                <span className="live-dot-glow" />
-                <span>{t('footer.onlineStatus')}</span>
-              </div>
-              <div className="footer-coords">
-                <MapPin size={13} className="text-amber" />
-                <span>{t('footer.coords')}</span>
-              </div>
+              <NavLink to="/" className="footer-brand-title">UrbanNexaAI</NavLink>
+              <p className="footer-desc">{t('footer.desc')}</p>
             </div>
 
             <div className="footer-links-col">
@@ -504,6 +489,7 @@ export function AppLayout() {
                 <>
                   <NavLink to="/explore">{t('nav.explore')}</NavLink>
                   <NavLink to="/chat">{t('nav.chat')}</NavLink>
+                  <NavLink to="/guides">{t('nav.guides')}</NavLink>
                   <NavLink to="/modules">{t('nav.modules')}</NavLink>
                   <NavLink to="/provider">{t('nav.provider')}</NavLink>
                   <NavLink to="/about">{t('nav.about')}</NavLink>
@@ -518,31 +504,17 @@ export function AppLayout() {
 
             <div className="footer-links-col">
               <span className="footer-col-title">{t('footer.colPolicy')}</span>
-              <div className="footer-policy-item">
-                <CheckCircle2 size={14} className="text-emerald" />
-                <span>{t('footer.noHallucination')}</span>
-              </div>
-              <div className="footer-policy-item">
-                <CheckCircle2 size={14} className="text-emerald" />
-                <span>{t('footer.timeTransparency')}</span>
-              </div>
-              <div className="footer-policy-item">
-                <CheckCircle2 size={14} className="text-emerald" />
-                <span>{t('footer.noMiddleman')}</span>
-              </div>
-              <div className="footer-policy-item">
-                <CheckCircle2 size={14} className="text-emerald" />
-                <span>{t('footer.instantSpeed')}</span>
-              </div>
+              <ul>
+                <li>{t('footer.noHallucination')}</li>
+                <li>{t('footer.timeTransparency')}</li>
+                <li>{t('footer.noMiddleman')}</li>
+              </ul>
             </div>
           </div>
 
           <div className="footer-bottom">
             <span>{t('footer.copyright')}</span>
-            <div className="footer-credits">
-              <span>{t('footer.builtWith')} <Heart size={12} className="inline text-rose-500 fill-rose-500" /></span>
-              <span className="footer-version-tag">{t('footer.version')}</span>
-            </div>
+            <span>{t('footer.coords')}</span>
           </div>
         </div>
       </footer>

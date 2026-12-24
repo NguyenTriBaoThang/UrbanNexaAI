@@ -1,4 +1,4 @@
-import { ArrowRight, CalendarDays, CheckCircle2, Clock3, MapPin, Navigation, Plane, Sparkles, Users, Wallet } from 'lucide-react'
+import { Check, Circle } from 'lucide-react'
 import type { Locale } from '../../i18n'
 import type { ChatTripContext } from '../../journey'
 
@@ -41,83 +41,49 @@ export function PlannerChatBrief({ context, locale, date, endDate, durationDays,
     : (en ? 'Choose a date' : 'Chọn ngày đi')
   const label = (tag: string) => tagLabels[tag]?.[locale] ?? tag
   const groups = [
-    { title: en ? 'Must include' : 'Bắt buộc', tags: context.requiredTags, tone: 'required' },
-    { title: en ? 'Also interested in' : 'Sở thích thêm', tags: context.preferredTags, tone: 'preferred' },
-    { title: en ? 'Avoid' : 'Muốn tránh', tags: context.avoidedTags, tone: 'avoided' },
+    { title: en ? 'Must include' : 'Bắt buộc', tags: context.requiredTags },
+    { title: en ? 'Also interested in' : 'Sở thích thêm', tags: context.preferredTags },
+    { title: en ? 'Avoid' : 'Muốn tránh', tags: context.avoidedTags },
   ]
   const pace = paceLabels[context.pace]?.[locale] ?? context.pace
   const arrival = context.arrivalMode ? arrivalLabels[context.arrivalMode]?.[locale] ?? context.arrivalMode : null
 
-  return <section className="planner-chat-board" aria-labelledby="planner-chat-title">
-    <div className="planner-chat-board-main">
-      <div className="planner-chat-board-topline">
-        <span className="planner-chat-source"><Sparkles size={14} /> {en ? 'Synced from AI Chat' : 'Đã đồng bộ từ AI Chat'}</span>
-        <button type="button" className="planner-chat-return" onClick={onReturnChat}>{en ? 'Edit in chat' : 'Sửa trong Chat'} <ArrowRight size={14} /></button>
-      </div>
-      <div className="planner-chat-heading">
-        <div>
-          <span className="planner-chat-eyebrow">{en ? 'YOUR TRIP BRIEF' : 'THÔNG TIN CHUYẾN ĐI'}</span>
-          <h2 id="planner-chat-title">{context.destinationName}</h2>
-          <p>{en ? 'Review the details AI understood. Add only what is needed to check a route.' : 'Thông tin AI đã hiểu được điền sẵn. Bạn chỉ cần bổ sung dữ liệu để kiểm tra tuyến.'}</p>
-        </div>
-        <span className="planner-chat-source-id">{en ? `Chat trip #${context.tripId}` : `Chuyến Chat #${context.tripId}`}</span>
-      </div>
+  const facts: [string, string, string][] = [
+    [en ? 'Travel dates' : 'Ngày đi', formatDate(date),
+      date ? `${durationDays} ${en ? 'days' : 'ngày'}, ${en ? 'until' : 'đến'} ${formatDate(endDate)}` : (en ? 'Choose a date below' : 'Chọn ngày ở bên dưới')],
+    [en ? 'Hours' : 'Khung giờ', `${startTime} – ${endTime}`, [
+      context.arrivalTime && `${en ? 'Arrival' : 'Đến nơi'} ${context.arrivalTime}`,
+      context.lastDayEnd && `${en ? 'activities finish' : 'xong hoạt động'} ${context.lastDayEnd}`,
+      context.departureTime && `${en ? 'leaving city' : 'rời thành phố'} ${context.departureTime}`,
+    ].filter(Boolean).join(', ') || durationLabel],
+    [en ? 'Travelers' : 'Số người', `${groupSize} ${en ? (groupSize === 1 ? 'person' : 'people') : 'người'}`, (en ? 'Pace: ' : 'Nhịp đi: ') + pace],
+    [en ? 'Group budget' : 'Ngân sách nhóm', `${budget.toLocaleString('vi-VN')} ₫`,
+      `${Math.floor(budget / Math.max(groupSize, 1)).toLocaleString('vi-VN')} ₫ / ${en ? 'person' : 'người'}`],
+    [en ? 'Travel mode' : 'Phương tiện', travelModeLabel || (en ? 'Choose below' : 'Chọn bên dưới'), [
+      arrival && `${en ? 'Arriving by ' : 'Đến bằng '}${arrival}`,
+      context.originCity && `${en ? 'from ' : 'từ '}${context.originCity}`,
+    ].filter(Boolean).join(', ')],
+  ]
 
-      <div className="planner-chat-stats">
-        <article className="planner-chat-stat"><CalendarDays size={16} /><span>{en ? 'Travel dates' : 'Ngày đi'}</span>
-          <strong>{formatDate(date)}</strong><small>{date ? `${durationDays} ${en ? 'days' : 'ngày'} · ${formatDate(endDate)}` : (en ? 'Choose a date below' : 'Chọn ngày ở bên dưới')}</small></article>
-        <article className="planner-chat-stat"><Users size={16} /><span>{en ? 'Travelers' : 'Số người'}</span>
-          <strong>{groupSize} {en ? (groupSize === 1 ? 'person' : 'people') : 'người'}</strong><small>{(en ? 'Pace: ' : 'Nhịp đi: ') + pace}</small></article>
-        <article className="planner-chat-stat"><Wallet size={16} /><span>{en ? 'Group budget' : 'Ngân sách nhóm'}</span>
-          <strong>{budget.toLocaleString('vi-VN')} ₫</strong><small>~{Math.floor(budget / Math.max(groupSize, 1)).toLocaleString('vi-VN')} ₫ / {en ? 'person' : 'người'}</small></article>
-        <article className="planner-chat-stat"><Navigation size={16} /><span>{en ? 'Travel mode' : 'Phương tiện'}</span>
-          <strong>{travelModeLabel || (en ? 'Choose below' : 'Chọn bên dưới')}</strong>
-          <small>{arrival && <><Plane size={12} /> {en ? 'Arriving by ' : 'Đến bằng '}{arrival}</>}
-            {arrival && context.originCity && ' · '}
-            {context.originCity ? `${en ? 'From ' : 'Đi từ '}${context.originCity}` : !arrival ? (en ? 'Within the destination' : 'Di chuyển trong thành phố') : null}
-          </small></article>
-      </div>
-
-      <div className="planner-chat-time-window">
-        <div className="planner-chat-time-icon"><Clock3 size={17} /></div>
-        <div className="planner-chat-time-copy"><strong>{en ? 'Planning time window' : 'Khung giờ lập lịch'}</strong>
-          <span>{startTime}–{endTime} · {durationLabel}</span>
-          <small>{[
-            context.arrivalTime && `${en ? 'Arrival' : 'Đến nơi'} ${context.arrivalTime}`,
-            context.lastDayEnd && `${en ? 'Activities finish' : 'Xong hoạt động'} ${context.lastDayEnd}`,
-            context.departureTime && `${en ? 'Leaving city' : 'Rời thành phố'} ${context.departureTime}`,
-          ].filter(Boolean).join(' · ') || (en ? 'Based on your chat pace. You can adjust the times below.' : 'Theo nhịp đi trong Chat; bạn có thể chỉnh giờ bên dưới.')}</small>
-        </div>
-        <span className="planner-chat-window-note">{en ? 'Editable below' : 'Có thể chỉnh bên dưới'}</span>
-      </div>
-
-      <div className="planner-chat-preferences">
-        {groups.map((group) => <div key={group.tone} className="planner-chat-tag-group">
-          <span className={`planner-chat-tag-title planner-chat-tag-title-${group.tone}`}>{group.title}</span>
-          <div className="planner-chat-tag-list">{group.tags.length
-            ? group.tags.map((tag) => <span key={tag} className={`planner-chat-tag planner-chat-tag-${group.tone}`}>{label(tag)}</span>)
-            : <span className="planner-chat-empty">{en ? 'None specified' : 'Chưa nêu'}</span>}</div>
-        </div>)}
-      </div>
+  return <section className="chat-brief" aria-labelledby="planner-chat-title">
+    <div className="chat-brief-main">
+      <h2 id="planner-chat-title">{en ? 'What AI Chat understood' : 'Thông tin AI Chat đã hiểu'}</h2>
+      <p>{en ? `Chat trip #${context.tripId}. Check the details and add what is missing.` : `Chuyến Chat #${context.tripId}. Xem lại và bổ sung phần còn thiếu.`}{' '}
+        <button type="button" className="link-btn" onClick={onReturnChat}>{en ? 'Edit in chat' : 'Sửa trong Chat'}</button></p>
+      <dl>{facts.map(([term, value, note]) => <div key={term}><dt>{term}</dt><dd>{value}{note && <small>{note}</small>}</dd></div>)}
+        {groups.filter((group) => group.tags.length > 0).map((group) => <div key={group.title}><dt>{group.title}</dt>
+          <dd>{group.tags.map(label).join(', ')}</dd></div>)}</dl>
     </div>
-
-    <aside className="planner-chat-board-side">
-      <div className="planner-readiness-heading"><div><span className="planner-chat-eyebrow">{en ? 'ROUTE READINESS' : 'SẴN SÀNG LẬP TUYẾN'}</span>
-        <h3>{complete}/{requirements.length} {en ? 'details complete' : 'thông tin đã có'}</h3></div>
-        <span className={`planner-readiness-count ${next ? 'is-pending' : 'is-ready'}`}>{next ? (en ? `${requirements.length - complete} left` : `Còn ${requirements.length - complete}`) : (en ? 'Ready' : 'Sẵn sàng')}</span></div>
-      <div className="planner-readiness-track"><span style={{ width: `${complete / requirements.length * 100}%` }} /></div>
-      <div className="planner-readiness-list">{requirements.map((item) => <button key={item.id} type="button"
-        className={`planner-readiness-item ${item.complete ? 'is-complete' : 'is-pending'}`} onClick={() => onGoTo(item)}>
-        <CheckCircle2 size={16} /><span>{item.label}</span><small>{item.complete ? (en ? 'Done' : 'Đã có') : (en ? 'Add' : 'Bổ sung')}</small>
-      </button>)}</div>
-      <div className="planner-chat-area-note"><MapPin size={15} /><span>{en
-        ? 'Suggestions use the District 1 pilot catalog and selected interest categories. Required and avoided tags are carried over, but the planner does not yet enforce each tag as a hard filter. Exact start and return points are needed for route checks.'
-        : 'Gợi ý dùng danh mục pilot Quận 1 và nhóm sở thích đã chọn. Tag bắt buộc/tránh được giữ từ Chat; bộ máy hiện chưa lọc cứng theo từng tag. Cần điểm xuất phát và điểm quay về để kiểm tra tuyến.'}</span></div>
-      {next ? <button type="button" className="planner-chat-primary" onClick={() => onGoTo(next)}>
-        {en ? `Add ${next.label.toLowerCase()}` : `Bổ sung ${next.label.toLowerCase()}`} <ArrowRight size={16} />
-      </button> : <p className="planner-chat-ready-note" role="status">{en
-        ? 'Your details are ready. Use the single route button below the form to search.'
-        : 'Thông tin đã sẵn sàng. Dùng nút tìm tuyến duy nhất bên dưới biểu mẫu để tiếp tục.'}</p>}
+    <aside className="chat-brief-ready">
+      <h3>{next ? (en ? `${requirements.length - complete} details left` : `Còn thiếu ${requirements.length - complete} thông tin`) : (en ? 'Ready to find routes' : 'Đủ thông tin để tìm tuyến')}</h3>
+      <ul>{requirements.map((item) => <li key={item.id}>
+        {item.complete ? <Check size={18} aria-hidden="true" /> : <Circle size={18} aria-hidden="true" />}
+        <span>{item.label}</span>
+        <button type="button" className="link-btn" onClick={() => onGoTo(item)}>{item.complete ? (en ? 'Change' : 'Đổi') : (en ? 'Add' : 'Bổ sung')}</button>
+      </li>)}</ul>
+      <p>{en
+        ? 'Suggestions use the District 1 pilot catalog. Required and avoided tags are kept, but are not yet applied as hard filters.'
+        : 'Gợi ý dùng danh mục thí điểm Quận 1. Mục bắt buộc và mục muốn tránh được giữ lại nhưng chưa lọc cứng.'}</p>
     </aside>
   </section>
 }

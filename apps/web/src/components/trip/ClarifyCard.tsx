@@ -8,7 +8,7 @@ export default function ClarifyCard({ questions, busy, onSubmit }: {
   const set = (k: string, v: string) => setForm((f) => ({ ...f, [k]: v }))
   const chip = (k: string, v: string, label: string) => (
     <button key={v} type="button" aria-pressed={form[k] === v} onClick={() => set(k, form[k] === v ? '' : v)}
-      className={`rounded-full border px-3 py-1 text-xs ${form[k] === v
+      className={`min-h-10 rounded-md border px-3 text-sm ${form[k] === v
         ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-stone-300 bg-[var(--bg-surface)]'}`}>{label}</button>
   )
   return (
@@ -20,24 +20,24 @@ export default function ClarifyCard({ questions, busy, onSubmit }: {
             {q.options.map((o) => chip(q.field === 'arrival' ? 'arrival_mode' : q.field, o.value, o.label))}
           </div>
           {q.field === 'arrival' && (
-            <div className="flex gap-3 text-xs">
+            <div className="flex flex-wrap gap-3 text-sm">
               <label className="flex items-center gap-1">Tới lúc
-                <input type="time" className="rounded border border-stone-300 px-1"
+                <input type="time" className="min-h-10 rounded border border-stone-300 bg-[var(--bg-surface)] px-2"
                   value={form.arrival_time ?? ''} onChange={(e) => set('arrival_time', e.target.value)} />
               </label>
               <label className="flex items-center gap-1">Về lúc
-                <input type="time" className="rounded border border-stone-300 px-1"
+                <input type="time" className="min-h-10 rounded border border-stone-300 bg-[var(--bg-surface)] px-2"
                   value={form.departure_time ?? ''} onChange={(e) => set('departure_time', e.target.value)} />
               </label>
             </div>
           )}
         </fieldset>
       ))}
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <button disabled={busy} onClick={() => onSubmit(toAnswers(form))}
-          className="rounded-lg bg-emerald-700 px-3 py-1.5 text-white disabled:opacity-50">Lên lịch</button>
+          className="btn-plate">Lên lịch</button>
         <button disabled={busy} onClick={() => onSubmit({})}
-          className="rounded-lg border border-stone-300 px-3 py-1.5 disabled:opacity-50">Bỏ qua, cứ lên lịch</button>
+          className="btn-line">Bỏ qua, cứ lên lịch</button>
       </div>
     </div>
   )

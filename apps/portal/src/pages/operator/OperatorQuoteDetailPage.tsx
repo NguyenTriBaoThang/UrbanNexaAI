@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, CheckCircle2, Copy, Send, XCircle } from 'lucide-react'
 import { Alert, Badge, Button, Card, CardHeader, DescriptionList, Input, Modal, PageHeader, Spinner, StatusBadge, useToast } from '../../components/ui'
-import { Legend, LineChart } from '../../components/charts'
+import { decimal, Legend, LineChart } from '../../components/charts'
 import { errorMessage } from '../../lib/api'
 import { formatDate, formatDateTime } from '../../lib/format'
 import { quoteApi, type PriceMode, type PricingCurve, type Quote, type QuoteSent } from '../../lib/operatorApi'
@@ -23,7 +23,7 @@ function PriceChart({ curve }: { curve: PricingCurve }) {
     <div className="space-y-3 p-5">
       <Legend series={series} />
       <LineChart labels={curve.points.map((p) => `${(p.price_per_pax / 1e6).toLocaleString('vi-VN', { maximumFractionDigits: 2 })}tr`)}
-        series={series} format={(v) => `${v.toFixed(0)}%`} />
+        series={series} format={(v) => `${decimal(v, 0)}%`} />
       <p className="text-xs text-slate-500">
         Trục ngang: giá/khách. Mức đang chọn ({MODE_LABEL[curve.selected_mode]}): {vnd(selected.price_per_pax)}/khách. Giá vốn {vnd(curve.cost_per_pax)}/khách.
         {curve.source === 'heuristic' && ' Xác suất chốt đang dùng công thức ước lượng chung, chưa phải mô hình đã huấn luyện.'} Dữ liệu huấn luyện là giả lập.
@@ -80,7 +80,7 @@ export function OperatorQuoteDetailPage() {
 
   return (
     <>
-      <PageHeader title={`Báo giá ${quote.code}`} description={`${quote.itinerary.template_name} · phiên bản ${quote.revision}`}
+      <PageHeader title={`Báo giá ${quote.code}`} description={`${quote.itinerary.template_name}, phiên bản ${quote.revision}`}
         actions={<>
           <StatusBadge status={quote.status} />
           <Link to="/operator/quotes"><Button variant="secondary" icon={ArrowLeft}>Danh sách</Button></Link>
@@ -101,7 +101,7 @@ export function OperatorQuoteDetailPage() {
         )}
         {quote.sent_at && (
           <Card>
-            <CardHeader title="Tiến trình" description={quote.expires_at ? `Hiệu lực đến ${formatDateTime(quote.expires_at)} · khách mở link ${quote.view_count} lần` : undefined} />
+            <CardHeader title="Tiến trình" description={quote.expires_at ? `Hiệu lực đến ${formatDateTime(quote.expires_at)}, khách mở link ${quote.view_count} lần` : undefined} />
             <ol className="grid gap-3 p-5 text-sm sm:grid-cols-4">
               {timeline.map(([label, at]) => (
                 <li key={label} className={at ? 'text-slate-900' : 'text-slate-400'}>
@@ -113,7 +113,7 @@ export function OperatorQuoteDetailPage() {
         )}
         {quote.margin_alert && (
           <Alert tone="red" title="Biên lợi nhuận dưới mức sàn">
-            Biên hiện tại {quote.margin_alert.margin_pct.toFixed(1)}% so với sàn {quote.margin_alert.floor_pct}%. Giá bán cần tăng thêm {vnd(quote.margin_alert.shortfall_vnd)} để về sàn,
+            Biên hiện tại {decimal(quote.margin_alert.margin_pct)}% so với sàn {quote.margin_alert.floor_pct}%. Giá bán cần tăng thêm {vnd(quote.margin_alert.shortfall_vnd)} để về sàn,
             hoặc giảm chi phí theo các phương án bên dưới.
           </Alert>
         )}
@@ -126,7 +126,7 @@ export function OperatorQuoteDetailPage() {
             <div className="px-5 pb-3">
               <DescriptionList items={[
                 ['Khách', quote.customer_name], ['Liên hệ', quote.customer_contact],
-                ['Đoàn', `${r.pax} khách, ${r.days} ngày${r.segment ? ` · ${SEGMENT_LABEL[r.segment]}` : ''}`],
+                ['Đoàn', `${r.pax} khách, ${r.days} ngày${r.segment ? `, ${SEGMENT_LABEL[r.segment]}` : ''}`],
                 ['Khởi hành', formatDate(r.start_date)], ['Điểm đến', r.destinations.map((d) => DESTINATION_LABEL[d] ?? d).join(', ')],
                 ['Ngân sách / khách', r.budget_per_pax ? vnd(r.budget_per_pax) : null], ['Tin nhắn gốc', quote.raw_message],
               ]} />
@@ -138,7 +138,7 @@ export function OperatorQuoteDetailPage() {
               {quote.itinerary.days.map((d, i) => (
                 <li key={i}>
                   <p className="font-medium text-slate-900">Ngày {i + 1}: {d.title}</p>
-                  <p className="text-slate-500">{d.stops.map((s) => s.name).join(' · ')} · {d.legs.reduce((n, l) => n + l.distance_km, 0)} km</p>
+                  <p className="text-slate-500">{d.stops.map((s) => s.name).join(', ')}, {d.legs.reduce((n, l) => n + l.distance_km, 0)} km</p>
                 </li>
               ))}
             </ol>
@@ -149,7 +149,7 @@ export function OperatorQuoteDetailPage() {
         {open && <RescuePanel quote={quote} onApplied={load} />}
 
         <Card>
-          <CardHeader title="Chi phí" description={`Giá vốn ${vnd(quote.cost.total)} · cố định ${vnd(quote.cost.fixed_total)} · biến đổi ${vnd(quote.cost.variable_total)}`} />
+          <CardHeader title="Chi phí" description={`Giá vốn ${vnd(quote.cost.total)}, cố định ${vnd(quote.cost.fixed_total)}, biến đổi ${vnd(quote.cost.variable_total)}`} />
           <div className="overflow-x-auto">
             <table className="min-w-full text-sm">
               <thead className="table-head">
@@ -186,7 +186,7 @@ export function OperatorQuoteDetailPage() {
                   <p className="text-slate-500">{MODE_HINT[m]}</p>
                   <dl className="grid grid-cols-2 gap-y-1">
                     <dt className="text-slate-500">Tổng</dt><dd className="text-right">{vnd(p.total)}</dd>
-                    <dt className="text-slate-500">Biên lợi nhuận</dt><dd className="text-right">{p.margin_pct.toFixed(1)}%</dd>
+                    <dt className="text-slate-500">Biên lợi nhuận</dt><dd className="text-right">{decimal(p.margin_pct)}%</dd>
                     <dt className="text-slate-500">P(chốt)</dt><dd className="text-right">{Math.round(p.p_win * 100)}%</dd>
                     <dt className="text-slate-500">Lãi kỳ vọng</dt><dd className="text-right">{vnd(p.expected_profit)}</dd>
                   </dl>

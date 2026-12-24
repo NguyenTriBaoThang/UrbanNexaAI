@@ -1,131 +1,66 @@
-/* Vietnamese Cuisine Explorer — harmonized with UrbanNexaAI (--nx-*) editorial system */
+.dish { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); gap: 20px clamp(24px, 3vw, 48px); padding-block: clamp(32px, 4vw, 56px); }
+.dish + .dish { border-top: 1px solid var(--nx-line); }
+.dish-stage { position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: #101418; border-radius: var(--nx-radius); }
+/* The source renders carry a corner mark; the crop keeps it out of frame. */
+.dish-photo { width: 100%; height: 100%; object-fit: cover; transform: scale(1.14); transform-origin: 40% 40%; transition: transform .5s var(--nx-ease); }
+.dish-stage .group:hover .dish-photo { transform: scale(1.18); }
+.dish-stage svg { position: absolute; inset: 0; z-index: 20; width: 100%; height: 100%; pointer-events: none; }
+.dish-stage path { fill: none; stroke: #ffffffb3; stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+.dish-stage path.is-active { stroke: var(--nx-mark); stroke-width: 3px; }
+.dish-stage .plate { position: absolute; z-index: 30; max-width: 210px; border: 0; transform: translate(-50%, -50%); font-size: 15px; text-align: left; }
+.dish-stage .plate[aria-pressed="true"] { background: var(--nx-mark); color: var(--nx-mark-ink); box-shadow: inset 0 0 0 2px var(--nx-mark), inset 0 0 0 3.5px var(--nx-mark-ink); }
+.dish-side { display: grid; align-content: center; justify-items: start; gap: 14px; }
+.dish-side p, .dish-side h2, .dish-side h3 { margin: 0; }
+.dish-side h2 { font-size: clamp(2rem, 3.4vw, 3.25rem); }
+.dish-side > p { color: var(--nx-muted); font-size: 16px; }
+.dish-side .dish-price, .dish-price { color: var(--nx-ink); font-weight: 650; }
+.dish-layer { display: grid; gap: 6px; padding-left: 16px; border-left: 4px solid var(--nx-mark); }
+.dish-layer h3 { font-size: 18px; }
+.dish-notes { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 0 clamp(24px, 3vw, 48px); align-items: start; }
+.dish-notes summary { min-height: 44px; padding: 10px 0; color: var(--nx-accent); font-weight: 650; cursor: pointer; }
+.dish-notes p { max-width: 68ch; margin: 0 0 10px; }
+.dish-notes dl, .dish-layers { display: grid; gap: 8px; margin: 0 0 12px; }
+.dish-notes dl > div { display: grid; grid-template-columns: 130px 1fr; gap: 12px; }
+.dish-notes dt, .dish-layers dt { font-weight: 650; }
+.dish-notes dd, .dish-layers dd { margin: 0; color: var(--nx-muted); }
+.dish-notes .dish-taste { grid-template-columns: repeat(5, auto); justify-content: start; gap: 24px; }
+.dish-notes .dish-taste > div { display: block; }
+.dish-taste dd { color: var(--nx-ink); font: 700 condensed 28px/1.2 var(--nx-sans); }
+.dish-menu { display: grid; gap: 18px; padding-top: clamp(48px, 6vw, 80px); border-top: 1px solid var(--nx-line); }
+.dish-menu h2 { margin: 0; font-size: clamp(2rem, 3.4vw, 3.25rem); }
+.dish-menu .category-pills-strip { margin: 0; }
+.dish-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 32px 24px; }
+.dish-grid button { display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 0; background: none; border: 0; color: var(--nx-ink); text-align: left; }
+.dish-grid strong { font: 700 condensed 25px/1.2 var(--nx-sans); }
+.dish-grid button:hover strong { color: var(--nx-accent); }
+.dish-grid span, .dish-sub { color: var(--nx-muted); }
+.dish-grid small { font-size: 14px; font-weight: 600; }
+.dish-thumb { display: block; aspect-ratio: 16 / 10; margin-bottom: 8px; overflow: hidden; border-radius: var(--nx-radius); background: #101418; }
+.dish-thumb img { width: 100%; height: 100%; object-fit: cover; transform: scale(1.14); transform-origin: 40% 40%; }
 
-.cuisine-page {
-  min-height: 100vh;
-  background: var(--nx-paper);
-  color: var(--nx-ink);
-  font-family: var(--nx-sans);
+.dish-drawer { width: min(620px, 100%); max-width: none; height: 100dvh; max-height: none; margin: 0 0 0 auto; padding: 0; overflow-y: auto; background: var(--nx-sheet); color: var(--nx-ink); border: 0; }
+.dish-drawer::backdrop { background: rgb(17 26 36 / .65); }
+.dish-drawer > div { position: relative; padding: 32px clamp(20px, 4vw, 36px) 48px; }
+.dish-drawer h2 { margin: 0; padding-right: 52px; font-size: 40px; }
+.dish-drawer h3 { margin: 28px 0 10px; font-size: 19px; font-weight: 700; }
+.dish-drawer p { margin: 4px 0; }
+.dish-drawer .dish-notes { grid-template-columns: 1fr; margin-top: 20px; }
+.dish-close { position: absolute; top: 24px; right: 20px; display: grid; place-items: center; width: 44px; height: 44px; background: none; border: 0; border-radius: var(--nx-control); color: inherit; }
+.dish-close:hover { background: var(--nx-paper); }
+.dish-places { margin: 0 0 16px; padding: 0; list-style: none; }
+.dish-places li { display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: center; padding: 8px 0; }
+.dish-places li + li { border-top: 1px solid var(--nx-line); }
+.dish-places a:first-child { font-weight: 650; }
+.dish-places a:hover { color: var(--nx-accent); }
+.dish-places span { grid-row: 2; color: var(--nx-muted); font-size: 14px; }
+.dish-places a:last-child { grid-area: 1 / 2 / 3; display: grid; place-items: center; height: 44px; color: var(--nx-accent); }
+
+@media (max-width: 900px) {
+  .dish { grid-template-columns: 1fr; }
+  .dish-notes { grid-template-columns: 1fr; }
+  .dish-notes .dish-taste { gap: 16px; }
+  .dish-stage .plate { max-width: 132px; padding: 6px 9px; font-size: 13px; }
 }
-
-.cuisine-serif {
-  font-family: var(--nx-serif);
-}
-
-.cuisine-hero {
-  border-bottom: 1px solid var(--nx-line);
-  background: var(--nx-sheet);
-}
-
-.cuisine-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 5px 12px;
-  border-radius: 999px;
-  border: 1px solid var(--nx-line);
-  background: var(--nx-paper);
-  color: var(--nx-gold);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-
-.cuisine-marquee {
-  border-bottom: 1px solid var(--nx-line);
-  background: var(--nx-forest);
-  color: var(--nx-sand);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-}
-
-.cuisine-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 7px 14px;
-  border-radius: var(--nx-control);
-  border: 1px solid var(--nx-line);
-  background: var(--nx-paper);
-  color: var(--nx-ink);
-  font-size: 13px;
-  font-weight: 600;
-  transition: background var(--nx-micro) var(--nx-ease), border-color var(--nx-micro) var(--nx-ease), color var(--nx-micro) var(--nx-ease);
-}
-
-.cuisine-pill:hover {
-  border-color: var(--nx-accent);
-  color: var(--nx-accent);
-}
-
-.cuisine-pill-primary {
-  background: var(--nx-accent);
-  border-color: var(--nx-accent);
-  color: var(--nx-contrast);
-}
-
-.cuisine-pill-primary:hover {
-  opacity: 0.92;
-  color: var(--nx-contrast);
-}
-
-.cuisine-stage-card {
-  border: 1px solid var(--nx-line);
-  border-radius: var(--nx-radius);
-  background: var(--nx-sheet);
-  box-shadow: var(--nx-shadow);
-  overflow: hidden;
-}
-
-.cuisine-canvas-frame {
-  position: relative;
-  border-radius: calc(var(--nx-radius) - 2px);
-  overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-}
-
-.cuisine-menu-card {
-  border: 1px solid var(--nx-line);
-  border-radius: var(--nx-radius);
-  background: var(--nx-sheet);
-  transition: transform var(--nx-micro) var(--nx-ease), border-color var(--nx-micro) var(--nx-ease), box-shadow var(--nx-micro) var(--nx-ease);
-}
-
-.cuisine-menu-card:hover {
-  transform: translateY(-2px);
-  border-color: var(--nx-accent);
-  box-shadow: var(--nx-shadow);
-}
-
-.cuisine-input {
-  width: 100%;
-  border-radius: var(--nx-control);
-  border: 1px solid var(--nx-line);
-  background: var(--nx-sheet);
-  color: var(--nx-ink);
-  font-size: 13px;
-  transition: border-color var(--nx-micro) var(--nx-ease);
-}
-
-.cuisine-input::placeholder {
-  color: var(--nx-muted);
-}
-
-.cuisine-input:focus {
-  outline: none;
-  border-color: var(--nx-accent);
-}
-
-.cuisine-drawer {
-  background: var(--nx-paper);
-  color: var(--nx-ink);
-  border-left: 1px solid var(--nx-line);
-}
-
-.cuisine-subcard {
-  border: 1px solid var(--nx-line);
-  border-radius: var(--nx-radius);
-  background: var(--nx-sheet);
+@media (max-width: 560px) {
+  .dish-stage { aspect-ratio: 4 / 3; margin-inline: calc(-1 * var(--gutter)); border-radius: 0; }
 }

@@ -17,14 +17,14 @@ function FloodRouteNotice({ day, places }: { day: Day; places: Record<string, Pl
 
   const segments = day.legs.map((leg, index) => {
     const from = leg.from_place_id == null ? (index === 0 ? t('tripChat.originPoint') : t('tripChat.connectionPoint'))
-      : places[leg.from_place_id]?.name ?? `Stop ${leg.from_place_id}`
+      : places[leg.from_place_id]?.name ?? t('tripChat.connectionPoint')
     const to = leg.to_place_id == null ? t('tripChat.destinationPoint')
-      : places[leg.to_place_id]?.name ?? `Stop ${leg.to_place_id}`
-    return `${from} → ${to}`
+      : places[leg.to_place_id]?.name ?? t('tripChat.connectionPoint')
+    return locale === 'en' ? `${from} to ${to}` : `${from} đến ${to}`
   })
 
   return (
-    <div className="mt-2 rounded-lg border border-amber-500/25 bg-amber-500/5 p-2.5 text-xs">
+    <div className="mt-3 border-t border-[var(--border)] pt-3 text-xs">
       <div className="font-semibold text-[var(--text-main)]">{t('weather.rainRoadTitle')}</div>
       {!forecastKnown ? (
         <p className="mt-1 text-[var(--text-muted)]">{t('weather.rainRoadNoForecast')}</p>
@@ -38,21 +38,21 @@ function FloodRouteNotice({ day, places }: { day: Day; places: Record<string, Pl
           <div className="mt-2 space-y-1">
             {segments.length ? segments.map((segment, index) => (
               <div key={`${index}-${segment}`} className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-[var(--bg-elevated)] px-2 py-1.5">
-                <span>{segment}</span><span className="text-amber-700">{locale === 'en' ? 'Unverified' : 'Chưa thể dự đoán'}</span>
+                <span>{segment}</span><span className="text-amber-700">{locale === 'en' ? 'Not known' : 'Chưa rõ'}</span>
               </div>
             )) : <p className="text-[var(--text-muted)]">{locale === 'en' ? 'No travel segments in itinerary to inspect.' : 'Lịch trình chưa có đoạn đường để kiểm tra.'}</p>}
           </div>
           <p className="mt-2 text-[var(--text-muted)]">
             {locale === 'en'
-              ? 'The flood model is trained on simulation data without per-segment ground truth verification. Flooded vs non-flooded status cannot be definitively confirmed.'
-              : 'Mô hình Flood hiện có được huấn luyện từ dữ liệu mô phỏng và chưa có dữ liệu đã xác minh theo từng chặng. Vì vậy chưa thể kết luận đoạn nào ngập hoặc nói rằng không có đoạn ngập.'}
+              ? 'There is no verified flood data for these roads yet, so flooding can be neither confirmed nor ruled out.'
+              : 'Chưa có dữ liệu ngập đã xác minh cho từng chặng, nên chưa thể nói đoạn nào ngập hay không ngập.'}
           </p>
         </>
       ) : (
         <p className="mt-1 text-[var(--text-muted)]">
           {locale === 'en'
-            ? 'No rain forecast for this date. However, route safety during sudden rain cannot be guaranteed.'
-            : 'Dự báo ngày này không có mưa. Điều đó không chứng minh tuyến đường sẽ an toàn nếu thời tiết chuyển mưa.'}
+            ? 'No rain is forecast for this date. Check again before you leave, as the weather can change.'
+            : 'Dự báo ngày này không mưa. Hãy xem lại trước khi đi vì thời tiết có thể đổi.'}
         </p>
       )}
     </div>
@@ -98,12 +98,11 @@ export default function Timeline({ itinerary, places, budget, busy = false, chan
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           {versions.length > 1 && (
             <nav aria-label={t('itinerary.versionHistory')} className="flex flex-wrap items-center gap-1 text-xs">
-              {versions.map((v, i) => (
+              {versions.map((v) => (
                 <span key={v} className="flex items-center gap-1">
-                  {i > 0 && <span className="text-stone-400">·</span>}
                   <button disabled={busy} aria-current={v === version ? 'true' : undefined} onClick={() => onView?.(v)}
-                    className={`rounded px-1.5 py-0.5 ${v === version ? 'bg-emerald-700 text-white' : 'hover:bg-stone-200'}`}>
-                    v{v}
+                    className={`rounded px-2 py-1.5 ${v === version ? 'bg-emerald-700 text-white' : 'hover:bg-stone-200'}`}>
+                    {locale === 'en' ? `Version ${v}` : `Bản ${v}`}
                   </button>
                 </span>
               ))}
@@ -132,8 +131,8 @@ export default function Timeline({ itinerary, places, budget, busy = false, chan
       )}
       <div className="mb-3 rounded-xl bg-[var(--bg-surface)] p-3 shadow-sm">
         <div className="text-sm text-[var(--text-muted)]">{t('chat.estTotalCost')}</div>
-        <div className="text-2xl font-semibold">{formatCurrency(itinerary.total_cost)}</div>
-        {budget != null && <div className="text-xs text-[var(--text-muted)]">{t('tripChat.budget', { amount: formatCurrency(budget) })} · {locale === 'en' ? 'excludes city transit' : 'chưa gồm vé đến/rời thành phố'}</div>}
+        <div className="trip-total">{formatCurrency(itinerary.total_cost)}</div>
+        {budget != null && <div className="text-xs text-[var(--text-muted)]">{t('tripChat.budget', { amount: formatCurrency(budget) })}, {locale === 'en' ? 'excludes city transit' : 'chưa gồm vé đến/rời thành phố'}</div>}
         {budget != null && budget > 0 && (
           <meter className="journal-budget" min={0} max={budget} value={Math.min(budget, itinerary.total_cost)}
             aria-label={locale === 'en' ? 'Estimated group cost' : 'Chi phí dự kiến của nhóm'}
@@ -164,8 +163,8 @@ export default function Timeline({ itinerary, places, budget, busy = false, chan
           <div className="mt-2 flex flex-wrap items-center gap-1 text-xs">
             {intentChips(itinerary).map((c) => (
               <span key={c.label}
-                className={`rounded-full px-2 py-0.5 ${c.ok ? 'bg-emerald-100 text-emerald-800' : 'bg-stone-200 text-[var(--text-muted)]'}`}>
-                {c.ok ? '✓' : '✗'} {c.label}
+                className={`rounded-md px-2 py-0.5 ${c.ok ? 'bg-emerald-100 text-emerald-800' : 'bg-stone-200 text-[var(--text-muted)]'}`}>
+                {c.ok ? c.label : (locale === 'en' ? `Missing: ${c.label}` : `Chưa có: ${c.label}`)}
               </span>
             ))}
             {itinerary.retention != null && (
@@ -189,7 +188,7 @@ export default function Timeline({ itinerary, places, budget, busy = false, chan
         <section key={i} className="mb-4">
           <div className="mb-2 flex items-center justify-between gap-2">
             <h2 className="font-semibold">
-              {t('tripChat.dayTitle', { day: i + 1 })}{day.date && ` · ${day.date}`}{day.rain_chance != null && ` · ${locale === 'en' ? `rain ${day.rain_chance}%` : `mưa ${day.rain_chance}%`}`}
+              {t('tripChat.dayTitle', { day: i + 1 })}{day.date && `, ${day.date}`}{day.rain_chance != null && `, ${locale === 'en' ? `rain ${day.rain_chance}%` : `mưa ${day.rain_chance}%`}`}
             </h2>
             {!old && onDisrupt && rainable(day, places, pins) && (
               <button type="button" disabled={busy} onClick={() => onDisrupt({ kind: 'rain', day_index: i })}
@@ -202,15 +201,15 @@ export default function Timeline({ itinerary, places, budget, busy = false, chan
             <div className="flex items-start justify-between gap-2">
               <div>
                 <div className="font-semibold text-[var(--text-main)]">
-                  {t('weather.forecastTitle')}{day.weather_forecast?.location && ` · ${day.weather_forecast.location}`}
+                  {t('weather.forecastTitle')}{day.weather_forecast?.location && `, ${day.weather_forecast.location}`}
                 </div>
                 {day.weather_forecast ? (
                   <p className="mt-1 text-[var(--text-muted)]">
                     {getWeatherLabel(day.weather_forecast.weather_code)}
                     {day.weather_forecast.temperature_2m_min_c != null && day.weather_forecast.temperature_2m_max_c != null
-                      && ` · ${Math.round(day.weather_forecast.temperature_2m_min_c)}–${Math.round(day.weather_forecast.temperature_2m_max_c)}°C`}
-                    {' · '}{locale === 'en' ? `rain ${day.weather_forecast.precipitation_probability_pct}%` : `mưa ${day.weather_forecast.precipitation_probability_pct}%`}
-                    {day.weather_forecast.precipitation_sum_mm != null && (locale === 'en' ? ` · approx ${day.weather_forecast.precipitation_sum_mm.toFixed(1)} mm` : ` · khoảng ${day.weather_forecast.precipitation_sum_mm.toFixed(1)} mm`)}
+                      && `, ${Math.round(day.weather_forecast.temperature_2m_min_c)}–${Math.round(day.weather_forecast.temperature_2m_max_c)}°C`}
+                    {', '}{locale === 'en' ? `rain ${day.weather_forecast.precipitation_probability_pct}%` : `mưa ${day.weather_forecast.precipitation_probability_pct}%`}
+                    {day.weather_forecast.precipitation_sum_mm != null && (locale === 'en' ? `, about ${day.weather_forecast.precipitation_sum_mm.toFixed(1)} mm` : `, khoảng ${day.weather_forecast.precipitation_sum_mm.toFixed(1)} mm`)}
                   </p>
                 ) : !day.date ? (
                   <p className="mt-1 text-[var(--text-muted)]">
@@ -243,19 +242,13 @@ export default function Timeline({ itinerary, places, budget, busy = false, chan
                   <div className="flex justify-between gap-2">
                     <button type="button" className="min-w-0 truncate text-left font-semibold"
                       onClick={(e) => { e.stopPropagation(); onSelect?.({ day: i, stop: j }) }}>
-                      {s.start_time} · {p?.name}
+                      <span className="tabular-nums">{s.start_time}</span> {p?.name}
                     </button>
                     <span className="shrink-0 tabular-nums">{formatCurrency(s.est_cost)}</span>
                   </div>
                   <p className="mt-0.5 text-xs text-[var(--text-muted)]">{s.reason}</p>
-                  {p && (
-                    <div className="mt-2">
-                      <span className="inline-flex rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-semibold text-emerald-700">
-                        Ranker: {p.rank_position != null
-                          ? t('tripChat.rankPosition', { rank: p.rank_position, total: p.rank_candidate_count ?? '—' })
-                          : t('tripChat.unranked')}
-                      </span>
-                    </div>
+                  {p?.rank_position != null && (
+                    <p className="mt-1 text-sm text-[var(--text-muted)]">{t('tripChat.rankPosition', { rank: p.rank_position, total: p.rank_candidate_count ?? '?' })}</p>
                   )}
                   {!old && (onPin || (onDisrupt && on)) && (
                     <div className="mt-2 flex flex-wrap gap-2 text-xs" onClick={(e) => e.stopPropagation()}>
@@ -263,7 +256,7 @@ export default function Timeline({ itinerary, places, budget, busy = false, chan
                         <button type="button" disabled={busy} aria-pressed={pinned}
                           title={pinned ? t('tripChat.unpinTooltip') : t('tripChat.pinTooltip')}
                           onClick={() => onPin(s.place_id, !pinned)}
-                          className={`rounded border px-2 py-0.5 disabled:opacity-40 ${
+                          className={`inline-flex items-center gap-1 rounded border px-2.5 py-1.5 disabled:opacity-40 ${
                             pinned ? 'border-[var(--border)] bg-emerald-700 text-white' : 'border-stone-300 hover:bg-[var(--bg-elevated)]'}`}>
                           <Pin size={13} aria-hidden="true" /> {pinned ? t('tripChat.pinned') : t('tripChat.pin')}
                         </button>
@@ -272,7 +265,7 @@ export default function Timeline({ itinerary, places, budget, busy = false, chan
                         <button key={k} type="button" disabled={busy || pinned}
                           title={pinned ? (locale === 'en' ? 'Unpin to swap' : 'Bỏ ghim để đổi') : undefined}
                           onClick={() => onDisrupt({ kind: k, day_index: i, stop_index: j })}
-                          className="rounded border border-stone-300 px-2 py-0.5 hover:bg-[var(--bg-elevated)] disabled:opacity-40">
+                          className="rounded border border-stone-300 px-2.5 py-1.5 hover:bg-[var(--bg-elevated)] disabled:opacity-40">
                           {k === 'closed' ? t('tripChat.reportClosed') : t('tripChat.swapPlace')}
                         </button>
                       ))}
@@ -282,8 +275,8 @@ export default function Timeline({ itinerary, places, budget, busy = false, chan
                           {[15, 30, 60].map((m) => (
                             <button key={m} type="button" disabled={busy}
                               onClick={() => onDisrupt({ kind: 'late', day_index: i, stop_index: j, minutes: m })}
-                              className="rounded border border-stone-300 px-1.5 py-0.5 hover:bg-[var(--bg-elevated)] disabled:opacity-40">
-                              {m}′
+                              className="rounded border border-stone-300 px-2.5 py-1.5 hover:bg-[var(--bg-elevated)] disabled:opacity-40">
+                              {m} {locale === 'en' ? 'min' : 'phút'}
                             </button>
                           ))}
                         </span>

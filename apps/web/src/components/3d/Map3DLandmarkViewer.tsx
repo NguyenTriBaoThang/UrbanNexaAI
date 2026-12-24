@@ -6,11 +6,12 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import goongjs from '@goongmaps/goong-js'
 import '@goongmaps/goong-js/dist/goong-js.css'
 import axios from 'axios'
+import { useTranslation } from '../../i18n'
 import {
   AlertCircle,
   Compass,
-  DoorOpen,
-  Layers,
+  Moon,
+  Sun,
   RotateCcw,
   Save,
   Settings,
@@ -164,7 +165,6 @@ export function Map3DLandmarkViewer({
   readOnly = false,
   className = '',
   onEnterInside,
-  insideLabel,
 }: {
   modelId?: string
   previewJobId?: string
@@ -172,7 +172,6 @@ export function Map3DLandmarkViewer({
   readOnly?: boolean
   className?: string
   onEnterInside?: () => void
-  insideLabel?: string
 }) {
   const { user } = useAuth()
   const canEdit = !readOnly && (
@@ -203,7 +202,8 @@ export function Map3DLandmarkViewer({
   const [loadError, setLoadError] = useState<string | null>(null)
   const [editMode, setEditMode] = useState(false)
   const [nudgeStep, setNudgeStep] = useState(1)
-  const [styleMode, setStyleMode] = useState<'streets' | 'dark'>('streets')
+  const isVi = useTranslation().locale === 'vi'
+  const [styleMode, setStyleMode] = useState<'streets' | 'dark'>(() => document.documentElement.dataset.theme === 'dark' ? 'dark' : 'streets')
   const [saving, setSaving] = useState(false)
   const [statusMessage, setStatusMessage] = useState<{ kind: 'success' | 'error' | 'info'; text: string } | null>(null)
   const [modelCardVisible, setModelCardVisible] = useState(false)
@@ -662,10 +662,10 @@ export function Map3DLandmarkViewer({
     }
   }
 
-  const btnNudge = 'px-2 py-1 bg-slate-800 hover:bg-slate-700 rounded text-slate-200 font-bold transition-colors'
+  const btnNudge = 'px-2 py-1 bg-paper hover:bg-paper rounded text-ink font-bold transition-colors'
 
   return (
-    <div className={`relative w-full h-full min-h-[640px] bg-slate-950 overflow-hidden select-none ${className}`}>
+    <div className={`relative w-full h-full min-h-[640px] bg-sheet overflow-hidden select-none ${className}`}>
       {/* Goong Map Base Container */}
       <div
         ref={mapContainerRef}
@@ -678,99 +678,43 @@ export function Map3DLandmarkViewer({
 
       {/* Loading Overlay */}
       {loading && !loadError && (
-        <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-slate-950/80 backdrop-blur-sm pointer-events-none">
-          <div className="w-14 h-14 border-4 border-emerald-500/20 border-t-emerald-500 rounded-full animate-spin mb-4" />
-          <h3 className="text-base font-bold text-white mb-1">
+        <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-sheet  pointer-events-none">
+          <div className="w-14 h-14 border-4 border-line border-t-plate rounded-full animate-spin mb-4" />
+          <h3 className="text-base font-bold text-ink mb-1">
             Đang tải mô hình 3D {calibration.display_name}...
           </h3>
-          <p className="text-xs text-slate-400 mb-3">
+          <p className="text-xs text-muted mb-3">
             {calibrationReady
               ? 'Đang tải cấu trúc 3D & khớp tọa độ Goong Map Sài Gòn'
               : 'Đang đọc tọa độ đã lưu...'}
           </p>
-          <div className="w-64 h-2 bg-slate-800 rounded-full overflow-hidden">
+          <div className="w-64 h-2 bg-paper rounded-full overflow-hidden">
             <div
-              className="h-full bg-gradient-to-r from-emerald-500 to-cyan-400 transition-all duration-300"
+              className="h-full bg-plate transition-all duration-300"
               style={{ width: `${Math.max(5, loadingProgress)}%` }}
             />
           </div>
-          <span className="text-xs text-slate-500 mt-2">{loadingProgress}% hoàn tất</span>
+          <span className="text-xs text-muted mt-2">{loadingProgress}% hoàn tất</span>
         </div>
       )}
 
       {/* Error Banner */}
       {loadError && (
-        <div className="absolute top-20 left-1/2 -translate-x-1/2 z-40 max-w-xl bg-rose-950/90 border border-rose-500/40 text-rose-200 px-5 py-3 rounded-xl shadow-2xl flex items-start gap-3">
-          <AlertCircle size={20} className="text-rose-400 shrink-0 mt-0.5" />
+        <div className="absolute top-20 left-1/2 -translate-x-1/2 z-40 max-w-xl bg-paper border border-bad text-bad px-5 py-3 rounded-xl shadow-2xl flex items-start gap-3">
+          <AlertCircle size={20} className="text-bad shrink-0 mt-0.5" />
           <span className="text-sm">{loadError}</span>
         </div>
       )}
 
       {/* Top Header Badge & Camera Controls */}
-      <div className="absolute top-4 left-4 z-20 flex items-center gap-2 flex-wrap">
-        <div className="flex items-center gap-2 bg-slate-900/90 border border-slate-700/60 backdrop-blur-md px-3.5 py-1.5 rounded-xl shadow-xl">
-          <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
-          <span className="text-xs font-bold tracking-wider text-slate-200 uppercase">
-            GOONG MAPS 3D · {calibration.display_name.toUpperCase()}
-          </span>
+      <div className="map-cam absolute top-4 left-4 z-20 flex items-center gap-2 flex-wrap">
+        <div className="segmented">
+          {([['front', 'Mặt tiền', 'Front'], ['top', 'Từ trên cao', 'From above'], ['park', 'Công viên', 'Park side'], ['cinematic', 'Toàn cảnh', 'Wide']] as const).map(([preset, vi, en]) =>
+            <button key={preset} type="button" onClick={() => setCameraPreset(preset)}>{isVi ? vi : en}</button>)}
         </div>
-
-        {/* Camera Preset Quick Buttons */}
-        <div className="flex items-center gap-1 bg-slate-900/85 border border-slate-800 backdrop-blur-md p-1 rounded-xl shadow">
-          <button
-            type="button"
-            onClick={() => setCameraPreset('front')}
-            className="px-2.5 py-1 text-xs text-slate-300 hover:text-white hover:bg-slate-800 rounded-lg transition-all"
-            title="Góc nhìn mặt tiền chính diện từ Công xã Paris"
-          >
-            Mặt tiền
-          </button>
-          <button
-            type="button"
-            onClick={() => setCameraPreset('top')}
-            className="px-2.5 py-1 text-xs text-slate-300 hover:text-white hover:bg-slate-800 rounded-lg transition-all"
-            title="Góc nhìn trên cao bao quát Sài Gòn"
-          >
-            Fly-over
-          </button>
-          <button
-            type="button"
-            onClick={() => setCameraPreset('park')}
-            className="px-2.5 py-1 text-xs text-slate-300 hover:text-white hover:bg-slate-800 rounded-lg transition-all"
-            title="Góc nhìn từ công viên Bưu điện / Nhà hát"
-          >
-            Công viên
-          </button>
-          <button
-            type="button"
-            onClick={() => setCameraPreset('cinematic')}
-            className="px-2.5 py-1 text-xs text-slate-300 hover:text-white hover:bg-slate-800 rounded-lg transition-all"
-            title="Góc nhìn 3D nghệ thuật"
-          >
-            Cinematic
-          </button>
-          {onEnterInside && (
-            <button
-              type="button"
-              onClick={onEnterInside}
-              className="flex items-center gap-1 px-2.5 py-1 text-xs font-bold bg-emerald-500 text-slate-950 hover:bg-emerald-400 rounded-lg transition-all shadow"
-              title={insideLabel || 'Vào bên trong mô hình 3D'}
-            >
-              <DoorOpen size={13} />
-              <span>Inside</span>
-            </button>
-          )}
-        </div>
-
-        {/* Layer style toggle */}
-        <button
-          type="button"
-          onClick={() => setStyleMode((m) => (m === 'streets' ? 'dark' : 'streets'))}
-          className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-900/85 border border-slate-800 backdrop-blur-md rounded-xl text-xs text-slate-300 hover:text-white transition-all"
-          title="Chuyển đổi giao diện bản đồ Goong Sáng / Tối"
-        >
-          <Layers size={13} />
-          <span>{styleMode === 'streets' ? 'Goong Sáng' : 'Goong Đêm'}</span>
+        <button type="button" className="map-tool" onClick={() => setStyleMode((m) => (m === 'streets' ? 'dark' : 'streets'))}>
+          {styleMode === 'streets' ? <Moon size={17} aria-hidden="true" /> : <Sun size={17} aria-hidden="true" />}
+          {styleMode === 'streets' ? (isVi ? 'Bản đồ tối' : 'Dark map') : (isVi ? 'Bản đồ sáng' : 'Light map')}
         </button>
 
         {/* On phones the admin toggle joins this wrapping toolbar; on wider screens it sits top-right. */}
@@ -779,10 +723,10 @@ export function Map3DLandmarkViewer({
             <button
               type="button"
               onClick={() => setEditMode((v) => !v)}
-              className={`flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold backdrop-blur-md border transition-all ${
+              className={`flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold  border transition-all ${
                 editMode
-                  ? 'bg-amber-500/20 border-amber-500/50 text-amber-300 shadow-lg shadow-amber-500/10'
-                  : 'bg-slate-900/80 border-slate-700/60 text-slate-300 hover:text-white'
+                  ? 'bg-paper border-mark text-warn'
+                  : 'bg-sheet border-line text-ink hover:text-accent'
               }`}
             >
               <Settings size={14} />
@@ -798,10 +742,10 @@ export function Map3DLandmarkViewer({
           <button
             type="button"
             onClick={() => setEditMode((v) => !v)}
-            className={`flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold backdrop-blur-md border transition-all ${
+            className={`flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold  border transition-all ${
               editMode
-                ? 'bg-amber-500/20 border-amber-500/50 text-amber-300 shadow-lg shadow-amber-500/10'
-                : 'bg-slate-900/80 border-slate-700/60 text-slate-300 hover:text-white'
+                ? 'bg-paper border-mark text-warn'
+                : 'bg-sheet border-line text-ink hover:text-accent'
             }`}
           >
             <Settings size={14} />
@@ -812,33 +756,33 @@ export function Map3DLandmarkViewer({
 
       {/* Admin 3D Floating Calibrator HUD Panel */}
       {canEdit && editMode && (
-        <div className="absolute bottom-4 right-4 z-20 w-80 sm:w-96 max-h-[82vh] overflow-y-auto bg-slate-900/95 border border-slate-700/80 backdrop-blur-xl p-4 rounded-2xl shadow-2xl text-slate-200 text-xs">
-          <div className="flex items-center justify-between pb-3 mb-3 border-b border-slate-800">
+        <div className="absolute bottom-4 right-4 z-20 w-80 sm:w-96 max-h-[82vh] overflow-y-auto bg-sheet border border-line  p-4 rounded-2xl shadow-2xl text-ink text-xs">
+          <div className="flex items-center justify-between pb-3 mb-3 border-b border-line">
             <div className="flex items-center gap-2">
-              <Compass size={18} className="text-amber-400" />
-              <strong className="text-sm font-bold text-white">Hiệu Chỉnh Tọa Độ 3D</strong>
+              <Compass size={18} className="text-warn" />
+              <strong className="text-sm font-bold text-ink">Hiệu Chỉnh Tọa Độ 3D</strong>
             </div>
             <span
               className={`text-xs px-2 py-0.5 rounded font-mono font-bold ${
-                dirty ? 'bg-amber-500/20 text-amber-300' : 'bg-emerald-500/20 text-emerald-300'
+                dirty ? 'bg-paper text-warn' : 'bg-paper text-accent'
               }`}
             >
-              {dirty ? 'CHƯA LƯU' : 'ĐÃ LƯU'}
+              {dirty ? 'Chưa lưu' : 'Đã lưu'}
             </span>
           </div>
 
-          <p className="text-xs text-slate-400 mb-3">
+          <p className="text-xs text-muted mb-3">
             Dùng các nút điều hướng bên dưới để khớp mô hình 3D với mặt đường và vị trí thực tế trên Goong Map.
           </p>
 
           {/* Quick Nudge Matrix */}
           <div className="mb-4">
             <div className="flex justify-between items-center mb-1.5">
-              <span className="text-slate-400">Dịch chuyển nhanh</span>
+              <span className="text-muted">Dịch chuyển nhanh</span>
               <select
                 value={nudgeStep}
                 onChange={(e) => setNudgeStep(Number(e.target.value))}
-                className="bg-slate-950 border border-slate-700 rounded px-1.5 py-0.5 text-white"
+                className="bg-sheet border border-line rounded px-1.5 py-0.5 text-ink"
               >
                 {[0.5, 1, 2, 5, 10].map((m) => (
                   <option key={m} value={m}>
@@ -872,7 +816,7 @@ export function Map3DLandmarkViewer({
                 title="Đặt lại về tọa độ gốc Nhà thờ Đức Bà"
                 onClick={() => patch({ latitude: NOTRE_DAME_ORIGIN.lat, longitude: NOTRE_DAME_ORIGIN.lng })}
               >
-                <Crosshair size={13} className="mx-auto text-rose-400" />
+                <Crosshair size={13} className="mx-auto text-bad" />
               </button>
               <button
                 type="button"
@@ -905,23 +849,23 @@ export function Map3DLandmarkViewer({
           <div className="space-y-2.5">
             <div className="grid grid-cols-2 gap-2">
               <label className="block">
-                <span className="text-slate-400">Vĩ độ (Latitude WGS84)</span>
+                <span className="text-muted">Vĩ độ (Latitude WGS84)</span>
                 <input
                   type="number"
                   step="0.000005"
                   value={calibration.latitude}
                   onChange={(e) => patch({ latitude: toNumber(e.target.value, calibration.latitude) })}
-                  className="w-full mt-1 bg-slate-950/80 border border-slate-800 rounded-lg px-2 py-1 font-mono text-white focus:outline-none focus:border-amber-500"
+                  className="w-full mt-1 bg-sheet border border-line rounded-lg px-2 py-1 font-mono text-ink focus:outline-none focus:border-mark"
                 />
               </label>
               <label className="block">
-                <span className="text-slate-400">Kinh độ (Longitude WGS84)</span>
+                <span className="text-muted">Kinh độ (Longitude WGS84)</span>
                 <input
                   type="number"
                   step="0.000005"
                   value={calibration.longitude}
                   onChange={(e) => patch({ longitude: toNumber(e.target.value, calibration.longitude) })}
-                  className="w-full mt-1 bg-slate-950/80 border border-slate-800 rounded-lg px-2 py-1 font-mono text-white focus:outline-none focus:border-amber-500"
+                  className="w-full mt-1 bg-sheet border border-line rounded-lg px-2 py-1 font-mono text-ink focus:outline-none focus:border-mark"
                 />
               </label>
             </div>
@@ -929,8 +873,8 @@ export function Map3DLandmarkViewer({
             {/* Heading */}
             <div>
               <div className="flex justify-between items-center mb-1">
-                <span className="text-slate-400">Góc xoay mặt tiền (Heading):</span>
-                <span className="font-mono font-bold text-emerald-300">{calibration.heading.toFixed(1)}°</span>
+                <span className="text-muted">Góc xoay mặt tiền (Heading):</span>
+                <span className="font-mono font-bold text-accent">{calibration.heading.toFixed(1)}°</span>
               </div>
               <div className="flex gap-1.5 items-center">
                 <input
@@ -940,7 +884,7 @@ export function Map3DLandmarkViewer({
                   step="0.5"
                   value={calibration.heading}
                   onChange={(e) => patch({ heading: toNumber(e.target.value, calibration.heading) })}
-                  className="flex-1 accent-emerald-400"
+                  className="flex-1 accent-plate"
                 />
                 <button
                   type="button"
@@ -964,8 +908,8 @@ export function Map3DLandmarkViewer({
             {/* Height / Scale */}
             <div>
               <div className="flex justify-between items-center mb-1">
-                <span className="text-slate-400">Chiều cao thực tế (Scale):</span>
-                <span className="font-mono font-bold text-purple-300">{calibration.scale.toFixed(1)} mét</span>
+                <span className="text-muted">Chiều cao thực tế (Scale):</span>
+                <span className="font-mono font-bold text-accent">{calibration.scale.toFixed(1)} mét</span>
               </div>
               <div className="flex gap-1.5 items-center">
                 <input
@@ -975,14 +919,14 @@ export function Map3DLandmarkViewer({
                   step="0.5"
                   value={calibration.scale}
                   onChange={(e) => patch({ scale: Math.max(1, toNumber(e.target.value, calibration.scale)) })}
-                  className="flex-1 accent-purple-400"
+                  className="flex-1 accent-plate"
                 />
                 <input
                   type="number"
                   step="0.5"
                   value={calibration.scale}
                   onChange={(e) => patch({ scale: Math.max(1, toNumber(e.target.value, calibration.scale)) })}
-                  className="w-16 bg-slate-950/80 border border-slate-800 rounded px-1.5 py-0.5 font-mono text-center text-white"
+                  className="w-16 bg-sheet border border-line rounded px-1.5 py-0.5 font-mono text-center text-ink"
                 />
               </div>
             </div>
@@ -990,8 +934,8 @@ export function Map3DLandmarkViewer({
             {/* Altitude */}
             <div>
               <div className="flex justify-between items-center mb-1">
-                <span className="text-slate-400">Cao độ mặt đất (Altitude):</span>
-                <span className="font-mono font-bold text-cyan-300">{calibration.altitude.toFixed(1)}m</span>
+                <span className="text-muted">Cao độ mặt đất (Altitude):</span>
+                <span className="font-mono font-bold text-accent">{calibration.altitude.toFixed(1)}m</span>
               </div>
               <div className="flex gap-1.5 items-center">
                 <input
@@ -1001,30 +945,30 @@ export function Map3DLandmarkViewer({
                   step="0.2"
                   value={calibration.altitude}
                   onChange={(e) => patch({ altitude: toNumber(e.target.value, calibration.altitude) })}
-                  className="flex-1 accent-cyan-400"
+                  className="flex-1 accent-plate"
                 />
                 <input
                   type="number"
                   step="0.2"
                   value={calibration.altitude}
                   onChange={(e) => patch({ altitude: toNumber(e.target.value, calibration.altitude) })}
-                  className="w-16 bg-slate-950/80 border border-slate-800 rounded px-1.5 py-0.5 font-mono text-center text-white"
+                  className="w-16 bg-sheet border border-line rounded px-1.5 py-0.5 font-mono text-center text-ink"
                 />
               </div>
             </div>
           </div>
 
           {/* Action Buttons */}
-          <div className="pt-4 mt-3 border-t border-slate-800 flex gap-2">
+          <div className="pt-4 mt-3 border-t border-line flex gap-2">
             <button
               type="button"
               onClick={handleSave}
               disabled={saving || !dirty}
-              className="flex-1 flex items-center justify-center gap-2 py-2 px-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl transition-all shadow-lg shadow-emerald-900/30 disabled:opacity-50"
+              className="flex-1 flex items-center justify-center gap-2 py-2 px-3 bg-plate hover:bg-plate-deep text-plate-ink font-bold rounded-xl transition-all shadow-lg disabled:opacity-50"
             >
               {saving ? (
                 <>
-                  <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  <span className="w-3.5 h-3.5 border-2 border-line border-t-white rounded-full animate-spin" />
                   Đang lưu...
                 </>
               ) : (
@@ -1040,7 +984,7 @@ export function Map3DLandmarkViewer({
                 setStatusMessage(null)
               }}
               disabled={!dirty}
-              className="py-2 px-3 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-xl transition-all disabled:opacity-40"
+              className="py-2 px-3 bg-paper hover:bg-paper text-ink rounded-xl transition-all disabled:opacity-40"
               title="Hoàn tác về lần lưu gần nhất"
             >
               <RotateCcw size={14} />
@@ -1052,10 +996,10 @@ export function Map3DLandmarkViewer({
             <div
               className={`mt-2.5 p-2 border rounded-lg text-xs ${
                 statusMessage.kind === 'success'
-                  ? 'bg-emerald-950/80 border-emerald-500/40 text-emerald-300'
+                  ? 'bg-paper border-accent text-accent'
                   : statusMessage.kind === 'error'
-                  ? 'bg-rose-950/80 border-rose-500/40 text-rose-300'
-                  : 'bg-slate-800/80 border-slate-600 text-slate-200'
+                  ? 'bg-paper border-bad text-bad'
+                  : 'bg-paper border-line text-ink'
               }`}
             >
               {statusMessage.text}

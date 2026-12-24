@@ -1,3 +1,4 @@
+import { RouteProblem } from './pages/RouteProblem'
 import { lazy } from 'react'
 import { createBrowserRouter } from 'react-router-dom'
 import { AppLayout } from './layouts/AppLayout'
@@ -34,7 +35,7 @@ const CuisinePage = lazy(() => import('./pages/CuisinePage').then(m => ({ defaul
 
 export const router = createBrowserRouter([{
   element: <AppLayout />,
-  children: [
+  children: [{ errorElement: <RouteProblem crashed />, children: [
     { path: '/', element: <RoleHome><HomePage /></RoleHome> },
     { path: '/map-3d', element: <Map3DPage /> },
     // Public pages: anyone may read them, staff included.
@@ -81,7 +82,8 @@ export const router = createBrowserRouter([{
     { element: <RoleRoute roles={['admin']} />, children: [
       { path: '/admin', element: <PortalRedirect area="admin" /> },
     ] },
-  ],
+    { path: '*', element: <RouteProblem /> },
+  ] }],
 }], {
   future: {
     v7_relativeSplatPath: true,

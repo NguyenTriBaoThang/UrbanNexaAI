@@ -1,23 +1,10 @@
+import { useTheme } from '../theme'
+import { areaLabel } from '../categories'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { MapContainer, Marker, Polyline, Popup, useMap } from 'react-leaflet'
 import { GoongTileLayer } from '../components/map/GoongTileLayer'
 import L from 'leaflet'
-import {
-  AlertTriangle,
-  ArrowLeftRight,
-  ArrowRight,
-  Bike,
-  Car,
-  Clock3,
-  Compass,
-  Footprints,
-  LocateFixed,
-  MapPin,
-  Navigation,
-  Route,
-  Search,
-  Sparkles,
-} from 'lucide-react'
+import { Bike, Car, Footprints, ArrowUpDown } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
   apiErrorMessage,
@@ -30,7 +17,6 @@ import {
   searchRoutingCorridor,
   selectPoiEntrance,
 } from '../api/client'
-import { TiltCard3D } from '../components/3d/TiltCard3D'
 import {
   buildPlannerHref,
   filterSelectableModes,
@@ -69,6 +55,7 @@ function defaultDepartureLocal(): string {
 }
 
 export function DirectionsPage() {
+  const theme = useTheme()
   const { locale } = useTranslation()
   const isVi = locale === 'vi'
   const [searchParams] = useSearchParams()
@@ -332,373 +319,237 @@ export function DirectionsPage() {
   const routeData = detailed?.route
   const warnings: string[] = Array.isArray(detailed?.warnings) ? detailed.warnings : []
 
+  const entranceNote = (e: typeof originEntrance) => e && (
+    <small>
+      {e.used_poi_center_fallback
+        ? (isVi ? `Dùng tâm địa điểm (${e.warning})` : `Using the place centre (${e.warning})`)
+        : `${isVi ? 'Lối vào' : 'Entrance'}: ${e.label || e.entrance_id}`}
+    </small>
+  )
+
   return (
-    <div className="page-wrap travel-route-studio">
-      <header className="travel-route-banner">
-        <div style={{ maxWidth: 740 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 8 }}>
-            <span className="saigon-eyebrow" style={{ marginBottom: 0 }}>
-              <Navigation size={13} style={{ display: 'inline', marginRight: 6 }} aria-hidden="true" />
-              {isVi ? 'Lộ trình & Chỉ đường Sài Gòn' : 'Saigon Directions & Route Studio'}
-            </span>
-            <span className="travel-pilot-pill">
-              <Compass size={11} aria-hidden="true" />
-              <span>{isVi ? 'Mạng giao thông thật' : 'Real Street Network'}</span>
-            </span>
+    <div className="page-wrap dir-page">
+      <form onSubmit={handleSubmit} className="dir-form">
+        <h1>{isVi ? 'Tìm đường' : 'Directions'}</h1>
+        <div className="dir-ends">
+          <div className="field-group-3d">
+            <label htmlFor="dir-origin">{isVi ? 'Từ' : 'From'}</label>
+            <select id="dir-origin" value={originId} disabled={Boolean(gpsCoords)} onChange={(e) => setOriginId(e.target.value)}>
+              {pois.map((p) => <option key={p.id} value={p.id}>{p.name} ({areaLabel(p.district) || 'TP. Hồ Chí Minh'})</option>)}
+            </select>
+            {entranceNote(originEntrance)}
           </div>
-          <h1 className="page-heading-3d">
-            {isVi ? 'Tìm đường & Khám phá điểm ghé dọc hành trình' : 'Smart Directions & Along-the-Way Stops'}
-          </h1>
-          <p className="page-subtext-3d" style={{ marginTop: 8, color: 'var(--sg-ink-secondary)' }}>
-            {isVi
-              ? 'Toàn bộ quãng đường, thời gian di chuyển (ETA), lối vào cổng địa điểm và gợi ý ghé ngang đều được tính trực tiếp từ mạng lưới giao thông thực tế.'
-              : 'All distances, ETAs, entrance selections, and corridor detour suggestions come straight from the verified street network.'}
-          </p>
+          <button type="button" className="dir-swap" onClick={swapOriginAndDest} aria-label={isVi ? 'Đổi chiều đi và đến' : 'Swap origin and destination'}>
+            <ArrowUpDown size={18} aria-hidden="true" />
+          </button>
+          <div className="field-group-3d">
+            <label htmlFor="dir-dest">{isVi ? 'Đến' : 'To'}</label>
+            <select id="dir-dest" value={destId} onChange={(e) => setDestId(e.target.value)}>
+              {pois.map((p) => <option key={p.id} value={p.id}>{p.name} ({areaLabel(p.district) || 'TP. Hồ Chí Minh'})</option>)}
+            </select>
+            {entranceNote(destEntrance)}
+          </div>
         </div>
 
-        <Link to="/map-3d" className="saigon-section-link">
-          <Compass size={15} aria-hidden="true" />
-          <span>{isVi ? 'Xem Bản đồ 3D' : 'Open 3D Map'}</span>
-        </Link>
-      </header>
-
-      <div className="travel-route-studio-grid">
-        <form onSubmit={handleSubmit} className="travel-route-panel">
-          <div className="travel-field-group">
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-              <label htmlFor="dir-origin" className="travel-field-label">
-                <MapPin size={14} style={{ color: 'var(--sg-primary)' }} aria-hidden="true" />
-                {isVi ? 'Điểm xuất phát' : 'Origin'}
-              </label>
-              <button
-                type="button"
-                onClick={swapOriginAndDest}
-                className="text-xs font-bold inline-flex items-center gap-1 hover:underline"
-                style={{ color: 'var(--sg-primary)', background: 'transparent', border: 0, cursor: 'pointer' }}
-                title={isVi ? 'Đổi chiều đi / đến' : 'Swap origin and destination'}
-              >
-                <ArrowLeftRight size={13} />
-                <span>{isVi ? 'Đổi chiều' : 'Swap'}</span>
-              </button>
-            </div>
-            <select
-              id="dir-origin"
-              className="travel-select"
-              value={originId}
-              disabled={Boolean(gpsCoords)}
-              onChange={(e) => setOriginId(e.target.value)}
-            >
-              {pois.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name} ({p.district || 'TP.HCM'})
-                </option>
-              ))}
-            </select>
-            {originEntrance && (
-              <small style={{ color: originEntrance.used_poi_center_fallback ? 'var(--sg-accent)' : 'var(--sg-ink-muted)', fontSize: 12 }}>
-                {originEntrance.used_poi_center_fallback
-                  ? (isVi ? `Dùng tâm địa điểm (${originEntrance.warning})` : `POI center fallback (${originEntrance.warning})`)
-                  : (isVi ? `Cổng đón: ${originEntrance.label || originEntrance.entrance_id}` : `Entrance: ${originEntrance.label || originEntrance.entrance_id}`)}
-              </small>
-            )}
-          </div>
-
-          <div className="travel-gps-box">
-            <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 12.5, cursor: 'pointer', color: 'var(--sg-ink)' }}>
-              <input
-                type="checkbox"
-                checked={gpsConsent}
-                onChange={(e) => {
-                  setGpsConsent(e.target.checked)
-                  if (!e.target.checked) setGpsCoords(null)
-                }}
-              />
-              <span>{isVi ? 'Đồng ý dùng vị trí GPS tạm thời (không lưu)' : 'Consent to temporary browser GPS (not stored)'}</span>
-            </label>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <button type="button" className="btn-secondary-3d" onClick={requestGpsPosition} style={{ fontSize: 12, padding: '6px 11px', minHeight: 34 }}>
-                <LocateFixed size={13} /> {isVi ? 'Lấy vị trí hiện tại' : 'Use GPS'}
-              </button>
-              {gpsCoords && (
-                <button type="button" className="btn-secondary-3d" onClick={() => setGpsCoords(null)} style={{ fontSize: 12, padding: '6px 11px', minHeight: 34 }}>
-                  {isVi ? 'Hủy GPS' : 'Clear GPS'}
-                </button>
-              )}
-            </div>
-            {gpsNote && <small style={{ color: 'var(--sg-ink-muted)', fontSize: 12 }}>{gpsNote}</small>}
-          </div>
-
-          <div className="travel-field-group">
-            <label htmlFor="dir-dest" className="travel-field-label">
-              <Navigation size={14} style={{ color: 'var(--sg-accent)' }} aria-hidden="true" />
-              {isVi ? 'Điểm đến' : 'Destination'}
-            </label>
-            <select
-              id="dir-dest"
-              className="travel-select"
-              value={destId}
-              onChange={(e) => setDestId(e.target.value)}
-            >
-              {pois.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name} ({p.district || 'TP.HCM'})
-                </option>
-              ))}
-            </select>
-            {destEntrance && (
-              <small style={{ color: destEntrance.used_poi_center_fallback ? 'var(--sg-accent)' : 'var(--sg-ink-muted)', fontSize: 12 }}>
-                {destEntrance.used_poi_center_fallback
-                  ? (isVi ? `Dùng tâm địa điểm (${destEntrance.warning})` : `POI center fallback (${destEntrance.warning})`)
-                  : (isVi ? `Cổng vào: ${destEntrance.label || destEntrance.entrance_id}` : `Entrance: ${destEntrance.label || destEntrance.entrance_id}`)}
-              </small>
-            )}
-          </div>
-
-          <div className="travel-field-group">
-            <span className="travel-field-label">{isVi ? 'Phương tiện di chuyển' : 'Travel mode'}</span>
-            <div className="travel-mode-grid">
-              {(['walking', 'motorcycle', 'car'] as SupportedUiMode[]).map((m) => {
-                const enabled = selectableModes.includes(m)
-                const { Icon } = MODE_META[m]
-                const active = mode === m
-                return (
-                  <button
-                    key={m}
-                    type="button"
-                    disabled={!enabled}
-                    onClick={() => setMode(m)}
-                    className={`travel-mode-btn ${active ? 'active' : ''}`}
-                    title={enabled ? undefined : (isVi ? 'Provider hiện tại chưa hỗ trợ phương tiện này' : 'Not supported by active provider')}
-                  >
-                    <Icon size={17} />
-                    <span>{isVi ? MODE_META[m].vi : MODE_META[m].en}</span>
-                  </button>
-                )
-              })}
-            </div>
-            {capabilities && !selectableModes.includes('walking') && (
-              <small style={{ color: 'var(--sg-ink-muted)', fontSize: 12 }}>
-                {isVi
-                  ? 'Đồ thị đi bộ Valhalla đang tắt — không tự động chuyển đi bộ sang xe máy/ô tô.'
-                  : 'Valhalla walking graph offline — walking never falls back to driving.'}
-              </small>
-            )}
-          </div>
-
-          <div className="travel-field-group">
-            <label htmlFor="dir-depart" className="travel-field-label">
-              <Clock3 size={14} style={{ color: 'var(--sg-gold)' }} aria-hidden="true" />
-              {isVi ? 'Giờ xuất phát (GMT+7)' : 'Departure (GMT+7)'}
-            </label>
+        <div className="dir-gps">
+          <label className="check-row">
             <input
-              id="dir-depart"
-              className="travel-datetime-input"
-              type="datetime-local"
-              value={departureLocal}
-              onChange={(e) => setDepartureLocal(e.target.value)}
+              type="checkbox"
+              checked={gpsConsent}
+              onChange={(e) => {
+                setGpsConsent(e.target.checked)
+                if (!e.target.checked) setGpsCoords(null)
+              }}
             />
-          </div>
-
-          <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 12.5, cursor: 'pointer', color: 'var(--sg-ink-secondary)' }}>
-            <input type="checkbox" checked={requireWheelchair} onChange={(e) => setRequireWheelchair(e.target.checked)} />
-            <span>{isVi ? 'Ưu tiên lối vào thân thiện xe lăn' : 'Require wheelchair-accessible entrance'}</span>
+            <span>{isVi ? 'Cho phép dùng vị trí hiện tại, không lưu lại' : 'Allow my current location, not stored'}</span>
           </label>
+          {gpsCoords
+            ? <button type="button" className="link-btn" onClick={() => setGpsCoords(null)}>{isVi ? 'Bỏ vị trí hiện tại' : 'Clear location'}</button>
+            : <button type="button" className="link-btn" onClick={requestGpsPosition}>{isVi ? 'Xuất phát từ chỗ tôi đứng' : 'Start from where I am'}</button>}
+          {gpsNote && <small role="status">{gpsNote}</small>}
+        </div>
 
-          <button type="submit" className="place-action-btn-route" style={{ minHeight: 46, fontSize: 14 }} disabled={loading || selectableModes.length === 0}>
-            <Route size={16} />
-            <span>{loading ? (isVi ? 'Đang tìm lộ trình…' : 'Routing…') : (isVi ? 'Khám phá lộ trình' : 'Get route')}</span>
-          </button>
-
-          {error && (
-            <div role="alert" style={{ padding: 12, borderRadius: 12, border: '1px solid rgba(244,63,94,0.35)', background: 'rgba(244,63,94,0.09)', fontSize: 13 }}>
-              {error}
-            </div>
+        <fieldset className="dir-modes">
+          <legend>{isVi ? 'Di chuyển bằng' : 'Travel by'}</legend>
+          {(['walking', 'motorcycle', 'car'] as SupportedUiMode[]).map((m) => {
+            const enabled = selectableModes.includes(m)
+            const { Icon } = MODE_META[m]
+            return (
+              <button
+                key={m}
+                type="button"
+                className="chip"
+                disabled={!enabled}
+                aria-pressed={mode === m}
+                onClick={() => setMode(m)}
+                title={enabled ? undefined : (isVi ? 'Dịch vụ chỉ đường hiện chưa hỗ trợ' : 'Not supported by the routing service')}
+              >
+                <Icon size={17} aria-hidden="true" />
+                {isVi ? MODE_META[m].vi : MODE_META[m].en}
+              </button>
+            )
+          })}
+          {capabilities && !selectableModes.includes('walking') && (
+            <small>{isVi ? 'Chỉ đường đi bộ đang tạm tắt. Hệ thống không tự đổi sang xe.' : 'Walking directions are offline. They never switch to driving.'}</small>
           )}
+        </fieldset>
 
-          <div style={{ borderTop: '1.5px dashed var(--sg-border-strong)', paddingTop: 14, display: 'grid', gap: 9 }}>
-            <strong style={{ fontSize: 13, color: 'var(--sg-ink)' }}>
-              {isVi ? 'Gợi ý điểm ghé ngang & Khung giờ đẹp' : 'Along-the-Way Stops & Departure Windows'}
-            </strong>
-            <label htmlFor="dir-cand" style={{ fontSize: 12, color: 'var(--sg-ink-muted)' }}>
-              {isVi ? 'Thử chèn thêm một điểm dừng:' : 'Test adding a stop (Detour):'}
-            </label>
-            <select
-              id="dir-cand"
-              className="travel-select"
-              style={{ minHeight: 38, fontSize: 12.5 }}
-              value={candidateId}
-              onChange={(e) => setCandidateId(e.target.value)}
-            >
-              {pois.map((p) => (
-                <option key={p.id} value={p.id}>{p.name}</option>
-              ))}
+        <div className="field-group-3d">
+          <label htmlFor="dir-depart">{isVi ? 'Giờ xuất phát (GMT+7)' : 'Departure (GMT+7)'}</label>
+          <input id="dir-depart" type="datetime-local" value={departureLocal} onChange={(e) => setDepartureLocal(e.target.value)} />
+        </div>
+
+        <label className="check-row">
+          <input type="checkbox" checked={requireWheelchair} onChange={(e) => setRequireWheelchair(e.target.checked)} />
+          <span>{isVi ? 'Cần lối vào cho xe lăn' : 'Wheelchair-accessible entrance needed'}</span>
+        </label>
+
+        <button type="submit" className="btn-planner-submit" disabled={loading || selectableModes.length === 0}>
+          {loading ? (isVi ? 'Đang tìm đường…' : 'Finding the way…') : (isVi ? 'Tìm đường' : 'Get directions')}
+        </button>
+        {error && <div role="alert" className="form-alert-3d">{error}</div>}
+
+        <details className="dir-more">
+          <summary>{isVi ? 'Ghé thêm dọc đường, so sánh giờ đi' : 'Add a stop, compare departure times'}</summary>
+          <div className="field-group-3d">
+            <label htmlFor="dir-cand">{isVi ? 'Điểm muốn ghé thêm' : 'Extra stop'}</label>
+            <select id="dir-cand" value={candidateId} onChange={(e) => setCandidateId(e.target.value)}>
+              {pois.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-              <button type="button" className="btn-secondary-3d" disabled={Boolean(toolBusy)} onClick={() => void runCorridor()} style={{ fontSize: 12, padding: '6px 11px', minHeight: 36 }}>
-                <Search size={13} /> {toolBusy === 'corridor' ? '…' : (isVi ? 'Điểm ghé dọc tuyến' : 'Corridor stops')}
-              </button>
-              <button type="button" className="btn-secondary-3d" disabled={Boolean(toolBusy)} onClick={() => void runInsertion()} style={{ fontSize: 12, padding: '6px 11px', minHeight: 36 }}>
-                <Sparkles size={13} /> {toolBusy === 'insertion' ? '…' : (isVi ? 'Độ lệch thời gian' : 'Detour cost')}
-              </button>
-              <button type="button" className="btn-secondary-3d" disabled={Boolean(toolBusy)} onClick={() => void runDepartureGrid()} style={{ fontSize: 12, padding: '6px 11px', minHeight: 36 }}>
-                <Compass size={13} /> {toolBusy === 'windows' ? '…' : (isVi ? 'So sánh giờ đi' : 'Departures')}
-              </button>
-            </div>
           </div>
+          <div className="dir-tools">
+            <button type="button" className="btn-line btn-sm" disabled={Boolean(toolBusy)} onClick={() => void runInsertion()}>
+              {toolBusy === 'insertion' ? (isVi ? 'Đang tính…' : 'Working…') : (isVi ? 'Ghé thì trễ bao lâu' : 'Cost of this stop')}
+            </button>
+            <button type="button" className="btn-line btn-sm" disabled={Boolean(toolBusy)} onClick={() => void runCorridor()}>
+              {toolBusy === 'corridor' ? (isVi ? 'Đang tìm…' : 'Searching…') : (isVi ? 'Gợi ý điểm ghé' : 'Suggest stops')}
+            </button>
+            <button type="button" className="btn-line btn-sm" disabled={Boolean(toolBusy)} onClick={() => void runDepartureGrid()}>
+              {toolBusy === 'windows' ? (isVi ? 'Đang so sánh…' : 'Comparing…') : (isVi ? 'So sánh giờ đi' : 'Compare times')}
+            </button>
+          </div>
+        </details>
 
-          <Link
-            to={buildPlannerHref({
-              mode,
-              originName: originPoi?.name,
-              destinationName: destPoi?.name,
-              departureIso,
-            })}
-            className="place-action-btn-secondary"
-          >
-            <span>{isVi ? 'Đưa chặng này vào Bộ lập lịch trình' : 'Open in Trip Planner'}</span>
-            <ArrowRight size={15} />
+        <p className="dir-links">
+          <Link to={buildPlannerHref({ mode, originName: originPoi?.name, destinationName: destPoi?.name, departureIso })}>
+            {isVi ? 'Đưa chặng này vào lịch trình' : 'Add this leg to a trip plan'}
           </Link>
-        </form>
+          <Link to="/map-3d">{isVi ? 'Xem bản đồ 3D' : 'Open the 3D map'}</Link>
+        </p>
+      </form>
 
-        <div style={{ display: 'grid', gap: 18 }}>
-          <div className="travel-map-card-3d">
-            <MapContainer center={mapCenter} zoom={13} style={{ width: '100%', height: '100%' }}>
-              <GoongTileLayer styleKey="streets" />
-              <FitBounds positions={fitPoints} />
-              {originPoi && !gpsCoords && (
-                <Marker position={[originPoi.latitude, originPoi.longitude]}>
-                  <Popup>{isVi ? `Điểm đi: ${originPoi.name}` : `Origin: ${originPoi.name}`}</Popup>
-                </Marker>
-              )}
-              {gpsCoords && (
-                <Marker position={gpsCoords}>
-                  <Popup>{isVi ? 'Vị trí GPS tạm thời' : 'Temporary GPS position'}</Popup>
-                </Marker>
-              )}
-              {destPoi && (
-                <Marker position={[destPoi.latitude, destPoi.longitude]}>
-                  <Popup>{isVi ? `Điểm đến: ${destPoi.name}` : `Destination: ${destPoi.name}`}</Popup>
-                </Marker>
-              )}
-              {routePositions.length >= 2 && (
-                <Polyline positions={routePositions} pathOptions={{ color: '#08705C', weight: 5, opacity: 0.92 }} />
-              )}
-            </MapContainer>
-          </div>
+      <div className="dir-result">
+        <div className="dir-map">
+          <MapContainer center={mapCenter} zoom={13} style={{ width: '100%', height: '100%' }}>
+            <GoongTileLayer styleKey={theme === 'dark' ? 'dark' : 'streets'} />
+            <FitBounds positions={fitPoints} />
+            {originPoi && !gpsCoords && (
+              <Marker position={[originPoi.latitude, originPoi.longitude]}>
+                <Popup>{isVi ? `Điểm đi: ${originPoi.name}` : `Origin: ${originPoi.name}`}</Popup>
+              </Marker>
+            )}
+            {gpsCoords && (
+              <Marker position={gpsCoords}>
+                <Popup>{isVi ? 'Vị trí GPS tạm thời' : 'Temporary GPS position'}</Popup>
+              </Marker>
+            )}
+            {destPoi && (
+              <Marker position={[destPoi.latitude, destPoi.longitude]}>
+                <Popup>{isVi ? `Điểm đến: ${destPoi.name}` : `Destination: ${destPoi.name}`}</Popup>
+              </Marker>
+            )}
+            {routePositions.length >= 2 && (
+              <Polyline positions={routePositions} pathOptions={{ color: '#2a639c', weight: 5, opacity: 0.92 }} />
+            )}
+          </MapContainer>
+        </div>
 
-          {routeData && (
-            <TiltCard3D maxTilt={4} scale={1.006} elevation="postcard">
-              <section className="travel-boarding-ticket-3d">
-                <div className="travel-ticket-metrics">
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}>
-                    <strong className="travel-eta-big">{formatDurationSeconds(routeData.duration_sec)}</strong>
-                    <span className="travel-distance-pill">{formatDistanceMeters(routeData.distance_m)}</span>
-                  </div>
-                  <span className="travel-pilot-pill">
-                    {routeData.status} · cache: {detailed.cache_status}
-                  </span>
-                </div>
-
-                <div style={{ fontSize: 12.5, color: 'var(--sg-ink-muted)', display: 'flex', flexWrap: 'wrap', gap: 14 }}>
-                  <span>Provider: <strong style={{ color: 'var(--sg-ink)' }}>{routeData.source}</strong></span>
-                  <span>Network: <code>{routeData.network_version || 'unknown'}</code></span>
-                  <span>Realtime traffic: {routeData.is_realtime ? 'yes' : 'no'}</span>
-                  {routeData.reason_code && <span>Reason: <code>{routeData.reason_code}</code></span>}
-                </div>
-
-                {(detailed.stale || warnings.length > 0) && (
-                  <div role="status" style={{ display: 'flex', gap: 8, alignItems: 'flex-start', padding: 11, borderRadius: 12, background: 'rgba(245,158,11,0.12)', border: '1px solid rgba(245,158,11,0.35)', fontSize: 12.5 }}>
-                    <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 2 }} />
-                    <div>
-                      {detailed.stale && <div>{isVi ? 'Cảnh báo: phiên bản đồ thị cũ (stale), nên tính lại tuyến.' : 'Warning: stale network version.'}</div>}
-                      {warnings.map((w) => <div key={w}>{w}</div>)}
-                    </div>
-                  </div>
-                )}
-
-                {detailed.eta_interval && (
-                  <div style={{ fontSize: 12.5, color: 'var(--sg-ink-secondary)' }}>
-                    <strong>ETA:</strong>{' '}
-                    {detailed.eta_interval.calibrated
-                      ? `P10 ${formatDurationSeconds(detailed.eta_interval.p10_sec)} · P50 ${formatDurationSeconds(detailed.eta_interval.p50_sec)} · P90 ${formatDurationSeconds(detailed.eta_interval.p90_sec)}`
-                      : detailed.eta_interval.note}
-                  </div>
-                )}
-
-                {Array.isArray(detailed.maneuvers) && detailed.maneuvers.length > 0 && (
-                  <details>
-                    <summary style={{ cursor: 'pointer', fontSize: 13.5, fontWeight: 700, color: 'var(--sg-primary)' }}>
-                      {isVi ? `Chỉ dẫn rẽ từng chặng (${detailed.maneuvers.length} bước)` : `Turn-by-turn steps (${detailed.maneuvers.length})`}
-                    </summary>
-                    <ol style={{ margin: '10px 0 0', paddingLeft: 20, fontSize: 13, display: 'grid', gap: 6, color: 'var(--sg-ink-secondary)' }}>
-                      {detailed.maneuvers.map((step: any, idx: number) => (
-                        <li key={idx}>
-                          {step.instruction} <span style={{ color: 'var(--sg-ink-muted)' }}>({formatDistanceMeters(step.distance_m)}, {formatDurationSeconds(step.duration_sec)})</span>
-                        </li>
-                      ))}
-                    </ol>
-                  </details>
-                )}
-              </section>
-            </TiltCard3D>
-          )}
-
-          {contextSnap && (
-            <section className="travel-info-card">
-              <strong style={{ color: 'var(--sg-ink)' }}>{isVi ? 'Thời tiết & Ngữ cảnh đường phố:' : 'Street Context Snapshot:'}</strong>{' '}
-              Weather: <code>{contextSnap.status}</code>
-              {contextSnap.weather?.temperature_c != null ? ` (${contextSnap.weather.temperature_c}°C)` : ''} ·
-              Traffic: <code>{contextSnap.traffic?.status ?? 'unknown'}</code> (realtime: no) ·
-              Flood: <code>{contextSnap.flood?.risk_state ?? 'unknown'}</code>
-            </section>
-          )}
-
-          {corridorResult && (
-            <section className="travel-info-card">
-              <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-                <strong style={{ color: 'var(--sg-ink)' }}>
-                  {isVi ? 'Điểm ghé thú vị dọc hành trình (xếp theo độ lệch thực):' : 'Along-the-way stops (ranked by real detour):'}
-                </strong>
-                <span style={{ fontSize: 12, color: 'var(--sg-ink-muted)' }}>
-                  Index: <code>{corridorResult.spatial_index_mode}</code> · Excluded: {corridorResult.excluded?.length ?? 0}
-                </span>
+        {routeData && (
+          <section className="dir-answer" aria-live="polite">
+            <p className="dir-time"><strong>{formatDurationSeconds(routeData.duration_sec)}</strong> {formatDistanceMeters(routeData.distance_m)}</p>
+            {(detailed.stale || warnings.length > 0) && (
+              <div role="status" className="form-alert-3d">
+                {detailed.stale && <div>{isVi ? 'Bản đồ đường đã cũ, nên tính lại tuyến.' : 'The street network is out of date. Recalculate the route.'}</div>}
+                {warnings.map((w) => <div key={w}>{w}</div>)}
               </div>
-              <div className="travel-corridor-chips">
-                {(corridorResult.candidates ?? []).map((c: any) => (
-                  <Link key={c.poi_id} to={`/places/${encodeURIComponent(c.poi_id)}`} className="travel-corridor-item">
-                    <strong style={{ fontSize: 13.5 }}>{c.name}</strong>
-                    <span style={{ fontSize: 12, color: 'var(--sg-primary)', fontWeight: 700 }}>
-                      +{formatDurationSeconds(c.detour_duration_sec)} · {formatDistanceMeters(c.detour_distance_m)}
-                    </span>
-                  </Link>
-                ))}
-              </div>
-            </section>
-          )}
+            )}
+            {detailed.eta_interval && (
+              <p>
+                {detailed.eta_interval.calibrated
+                  ? `${isVi ? 'Thường mất' : 'Usually'} ${formatDurationSeconds(detailed.eta_interval.p50_sec)}, ${isVi ? 'nhanh nhất' : 'fastest'} ${formatDurationSeconds(detailed.eta_interval.p10_sec)}, ${isVi ? 'chậm nhất' : 'slowest'} ${formatDurationSeconds(detailed.eta_interval.p90_sec)}`
+                  : detailed.eta_interval.note}
+              </p>
+            )}
+            {Array.isArray(detailed.maneuvers) && detailed.maneuvers.length > 0 && (
+              <details>
+                <summary>{isVi ? `Từng ngã rẽ (${detailed.maneuvers.length})` : `Turn by turn (${detailed.maneuvers.length})`}</summary>
+                <ol>
+                  {detailed.maneuvers.map((step: any, idx: number) => (
+                    <li key={idx}>{step.instruction} <span>{formatDistanceMeters(step.distance_m)}, {formatDurationSeconds(step.duration_sec)}</span></li>
+                  ))}
+                </ol>
+              </details>
+            )}
+            <p className="dir-source">
+              {isVi ? 'Nguồn' : 'Source'}: {routeData.source}, {isVi ? 'bản đồ đường' : 'network'} {routeData.network_version || (isVi ? 'không rõ' : 'unknown')}.{' '}
+              {routeData.is_realtime ? (isVi ? 'Có giao thông thời gian thực.' : 'Includes live traffic.') : (isVi ? 'Chưa tính giao thông thời gian thực.' : 'Live traffic is not included.')}{' '}
+              {isVi ? 'Trạng thái' : 'Status'}: {routeData.status}{routeData.reason_code && ` (${routeData.reason_code})`}, cache {detailed.cache_status}.
+            </p>
+          </section>
+        )}
 
-          {insertionResult && (
-            <section className="travel-info-card">
-              <strong style={{ color: 'var(--sg-ink)' }}>{isVi ? 'Độ lệch khi ghé thêm điểm:' : 'Detour insertion impact:'}</strong>{' '}
-              Δtravel = <code>{formatDurationSeconds(insertionResult.delta_travel_sec)}</code> ·
-              wait = <code>{formatDurationSeconds(insertionResult.wait_sec)}</code> ·
-              total impact = <code>{formatDurationSeconds(insertionResult.total_impact_sec)}</code> ·
-              feasible = <code>{String(insertionResult.downstream_feasible ?? insertionResult.status)}</code>
-            </section>
-          )}
+        {insertionResult && (
+          <section className="dir-block">
+            <h2>{isVi ? 'Nếu ghé thêm điểm này' : 'If you add this stop'}</h2>
+            <p>
+              {isVi ? 'Đi thêm' : 'Extra travel'} {formatDurationSeconds(insertionResult.delta_travel_sec)}, {isVi ? 'chờ' : 'wait'} {formatDurationSeconds(insertionResult.wait_sec)}, {isVi ? 'tổng cộng trễ' : 'total delay'} <strong>{formatDurationSeconds(insertionResult.total_impact_sec)}</strong>.{' '}
+              {insertionResult.downstream_feasible === true
+                ? (isVi ? 'Vẫn kịp các chặng sau.' : 'Later legs still work.')
+                : insertionResult.downstream_feasible === false
+                  ? (isVi ? 'Không kịp các chặng sau.' : 'Later legs no longer work.')
+                  : insertionResult.status}
+            </p>
+          </section>
+        )}
 
-          {windowsResult && (
-            <section className="travel-info-card">
-              <strong style={{ color: 'var(--sg-ink)' }}>{isVi ? 'So sánh khung giờ khởi hành (tham khảo):' : 'Departure window probe (not a guarantee):'}</strong>
-              <ul style={{ margin: '8px 0 0', paddingLeft: 18, display: 'grid', gap: 4 }}>
-                {(windowsResult.candidates ?? []).map((w: any) => (
-                  <li key={w.departure_at}>
-                    <strong>{String(w.departure_at).slice(11, 16)}</strong> — {w.feasible ? formatDurationSeconds(w.total_travel_sec) : w.reason_code}
+        {corridorResult && (
+          <section className="dir-block">
+            <h2>{isVi ? 'Điểm ghé dọc đường' : 'Stops along the way'}</h2>
+            {(corridorResult.candidates ?? []).length === 0
+              ? <p>{isVi ? 'Không có điểm nào gần tuyến này.' : 'Nothing close to this route.'}</p>
+              : <ul className="dir-stops">
+                {corridorResult.candidates.map((c: any) => (
+                  <li key={c.poi_id}>
+                    <Link to={`/places/${encodeURIComponent(c.poi_id)}`}>{c.name}</Link>
+                    <span>+{formatDurationSeconds(c.detour_duration_sec)}, {formatDistanceMeters(c.detour_distance_m)}</span>
                   </li>
                 ))}
-              </ul>
-            </section>
-          )}
-        </div>
+              </ul>}
+          </section>
+        )}
+
+        {windowsResult && (
+          <section className="dir-block">
+            <h2>{isVi ? 'Đi lúc nào thì nhanh' : 'When to leave'}</h2>
+            <ul className="dir-stops">
+              {(windowsResult.candidates ?? []).map((w: any) => (
+                <li key={w.departure_at}>
+                  <strong>{String(w.departure_at).slice(11, 16)}</strong>
+                  <span>{w.feasible ? formatDurationSeconds(w.total_travel_sec) : w.reason_code}</span>
+                </li>
+              ))}
+            </ul>
+            <p>{isVi ? 'Số liệu tham khảo, không phải cam kết.' : 'For reference, not a guarantee.'}</p>
+          </section>
+        )}
+
+        {contextSnap && (
+          <p className="dir-source">
+            {isVi ? 'Thời tiết' : 'Weather'}: {contextSnap.weather?.temperature_c != null ? `${contextSnap.weather.temperature_c}°C` : contextSnap.status}.{' '}
+            {isVi ? 'Giao thông' : 'Traffic'}: {contextSnap.traffic?.status ?? (isVi ? 'chưa rõ' : 'unknown')}.{' '}
+            {isVi ? 'Ngập nước' : 'Flooding'}: {contextSnap.flood?.risk_state ?? (isVi ? 'chưa rõ' : 'unknown')}.
+          </p>
+        )}
       </div>
     </div>
   )

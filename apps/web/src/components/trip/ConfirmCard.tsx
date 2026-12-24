@@ -6,9 +6,9 @@ export default function ConfirmCard({ text, busy, onYes, onNo }: {
       <p>{text}</p>
       <div className="flex gap-2">
         <button type="button" disabled={busy} onClick={onYes}
-          className="rounded bg-emerald-700 px-3 py-1 text-xs text-white disabled:opacity-50">Lập lại</button>
+          className="btn-plate">Lập lại</button>
         <button type="button" disabled={busy} onClick={onNo}
-          className="rounded border border-stone-300 px-3 py-1 text-xs disabled:opacity-50">Giữ nguyên</button>
+          className="btn-line">Giữ nguyên</button>
       </div>
     </div>
   )

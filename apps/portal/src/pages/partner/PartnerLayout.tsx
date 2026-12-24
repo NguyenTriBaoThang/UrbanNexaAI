@@ -41,29 +41,29 @@ export function PartnerLayout() {
         area="Portal Đối tác"
         nav={visibleNav(can, [
           { items: [
-            { to: '/partner', label: 'Tổng quan', icon: LayoutDashboard, end: true },
-            { to: '/partner/analytics', label: 'Thống kê', icon: BarChart3, perm: 'provider:analytics' },
+            { to: '/partner', hue: 'cobalt', label: 'Tổng quan', icon: LayoutDashboard, end: true },
+            { to: '/partner/analytics', hue: 'plum', label: 'Thống kê', icon: BarChart3, perm: 'provider:analytics' },
           ] },
           { title: 'Kinh doanh', items: [
-            { to: '/partner/experiences', label: 'Trải nghiệm & Slot', icon: Compass, perm: 'provider:experience' },
-            { to: '/partner/calendar', label: 'Lịch slot', icon: CalendarDays, perm: 'provider:experience' },
-            { to: '/partner/bookings', label: 'Đặt chỗ', icon: CalendarCheck, perm: 'provider:booking_read' },
-            { to: '/partner/places', label: 'Địa điểm của tôi', icon: MapPin, perm: 'provider:poi' },
-            { to: '/partner/reviews', label: 'Đánh giá', icon: Star, perm: 'provider:reviews' },
-            { to: '/partner/evidence', label: 'Nguồn xác minh', icon: FileCheck2, perm: 'provider:evidence' },
-            { to: '/partner/slot-assistant', label: 'Trợ lý cập nhật ca', icon: Sparkles, perm: 'provider:slot_assist' },
+            { to: '/partner/experiences', hue: 'orange', label: 'Trải nghiệm & Slot', icon: Compass, perm: 'provider:experience' },
+            { to: '/partner/calendar', hue: 'teal', label: 'Lịch slot', icon: CalendarDays, perm: 'provider:experience' },
+            { to: '/partner/bookings', hue: 'green', label: 'Đặt chỗ', icon: CalendarCheck, perm: 'provider:booking_read' },
+            { to: '/partner/places', hue: 'pink', label: 'Địa điểm của tôi', icon: MapPin, perm: 'provider:poi' },
+            { to: '/partner/reviews', hue: 'gold', label: 'Đánh giá', icon: Star, perm: 'provider:reviews' },
+            { to: '/partner/evidence', hue: 'teal', label: 'Nguồn xác minh', icon: FileCheck2, perm: 'provider:evidence' },
+            { to: '/partner/slot-assistant', hue: 'plum', label: 'Trợ lý cập nhật ca', icon: Sparkles, perm: 'provider:slot_assist' },
           ] },
           { title: 'Tài khoản', items: [
-            { to: '/partner/module-hub', label: 'Trung tâm Tính năng GeoAI', icon: Layers },
-            { to: '/partner/profile', label: 'Hồ sơ đối tác', icon: UserRound, perm: 'provider:profile' },
-            { to: '/partner/activity', label: 'Nhật ký hoạt động', icon: History, perm: 'provider:audit' },
-            { to: '/partner/account', label: 'Tài khoản', icon: UserCog },
+            { to: '/partner/module-hub', hue: 'orange', label: 'Trung tâm Tính năng GeoAI', icon: Layers },
+            { to: '/partner/profile', hue: 'pink', label: 'Hồ sơ đối tác', icon: UserRound, perm: 'provider:profile' },
+            { to: '/partner/activity', hue: 'teal', label: 'Nhật ký hoạt động', icon: History, perm: 'provider:audit' },
+            { to: '/partner/account', hue: 'cobalt', label: 'Tài khoản', icon: UserCog },
           ] },
         ])}
         banner={!profile.can_publish && location.pathname !== '/partner/profile' ? <StatusBanner profile={profile} /> : undefined}
         sidebarFooter={
-          <div className="rounded-lg bg-slate-50 p-3">
-            <p className="truncate text-sm font-medium text-slate-900">{profile.name}</p>
+          <div>
+            <p className="truncate text-sm font-bold text-slate-900">{profile.name}</p>
             <div className="mt-1.5"><StatusBadge status={profile.verification_status} /></div>
           </div>
         }

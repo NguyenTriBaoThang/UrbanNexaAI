@@ -8,7 +8,7 @@ import { Alert, Button, cx, DescriptionList, Field, Input } from '../../componen
 import { authApi, errorMessage } from '../../lib/api'
 import { BUSINESS_TYPES } from '../../lib/format'
 
-const STEPS = ['Tài khoản', 'Cơ sở kinh doanh', 'Pháp lý', 'Xác nhận']
+const STEPS = ['Tài khoản', 'Cơ sở', 'Pháp lý', 'Xác nhận']
 
 export function RegisterPage() {
   const { setUser } = useAuth()
@@ -50,7 +50,7 @@ export function RegisterPage() {
       <ol className="mb-8 flex items-center gap-2">
         {STEPS.map((label, index) => (
           <li key={label} className="flex flex-1 items-center gap-2">
-            <span className={cx('flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold transition',
+            <span className={cx('flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-semibold transition',
               index < step ? 'bg-brand-600 text-white' : index === step ? 'bg-brand-50 text-brand-700 ring-2 ring-brand-600' : 'bg-slate-100 text-slate-500')}>
               {index < step ? <Check className="h-3.5 w-3.5" /> : index + 1}
             </span>
@@ -101,7 +101,7 @@ export function RegisterPage() {
               <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500" required />
               Tôi xác nhận thông tin trên là chính xác và đồng ý với điều khoản hợp tác của UrbanNexaAI.
             </label>
-            <Alert tone="brand">Sau khi gửi, bạn có thể đăng nhập ngay. Hồ sơ sẽ được duyệt trong 1–2 ngày làm việc; bạn chỉ mở được slot sau khi hồ sơ được duyệt.</Alert>
+            <Alert tone="brand">Sau khi gửi, bạn có thể đăng nhập ngay. Hồ sơ sẽ được duyệt trong 1-2 ngày làm việc; bạn chỉ mở được slot sau khi hồ sơ được duyệt.</Alert>
           </div>
         )}
 

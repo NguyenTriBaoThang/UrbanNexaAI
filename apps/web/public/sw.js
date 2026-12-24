@@ -1,7 +1,7 @@
 /* UrbanNexaAI: cache the app shell and public reference data only. */
-const SHELL_CACHE = 'urbannexa-shell-v1.1'
-const ASSET_CACHE = 'urbannexa-assets-v1.1'
-const CATALOG_CACHE = 'urbannexa-catalog-v1.1'
+const SHELL_CACHE = 'urbannexa-shell-v1.2'
+const ASSET_CACHE = 'urbannexa-assets-v1.2'
+const CATALOG_CACHE = 'urbannexa-catalog-v1.2'
 const CURRENT_CACHES = [SHELL_CACHE, ASSET_CACHE, CATALOG_CACHE]
 const APP_SHELL = ['/', '/offline.html', '/manifest.webmanifest', '/logo-icon.png', '/pwa-icon-192.png', '/apple-touch-icon.png']
 

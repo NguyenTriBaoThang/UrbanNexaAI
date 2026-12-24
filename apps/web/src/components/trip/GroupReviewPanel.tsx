@@ -9,11 +9,11 @@ export default function GroupReviewPanel({ review, busy, stale = false, onApply,
   const changedStops = review.changed.map(([dayIndex, stopIndex]) => {
     const stop = review.itinerary.days[dayIndex]?.stops[stopIndex]
     const place = stop ? review.places[stop.place_id] : undefined
-    return stop ? `${t('tripChat.dayTitle', { day: dayIndex + 1 })} · ${stop.start_time} · ${place?.name ?? `Stop ${stop.place_id}`}` : null
+    return stop ? `${t('tripChat.dayTitle', { day: dayIndex + 1 })}, ${stop.start_time}: ${place?.name ?? t('tripChat.connectionPoint')}` : null
   }).filter((label): label is string => label != null)
 
   return (
-    <section aria-label={t('tripChat.groupReviewTitle')} className="rounded-xl border border-[var(--border)] bg-[var(--bg-surface)]/50 p-3 text-sm">
+    <section aria-label={t('tripChat.groupReviewTitle')} className="rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] p-3 text-sm">
       <div className="flex items-start justify-between gap-2">
         <div>
           <h3 className="font-semibold text-[var(--text-main)]">{t('tripChat.groupReviewTitle')}</h3>
@@ -21,7 +21,7 @@ export default function GroupReviewPanel({ review, busy, stale = false, onApply,
             {t('tripChat.sourceBase', { source: review.source_version, base: review.base_version })}
           </p>
         </div>
-        {review.source_is_old && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] text-amber-900">{t('tripChat.outdatedBase')}</span>}
+        {review.source_is_old && <span className="rounded-md bg-amber-100 px-2 py-0.5 text-xs text-amber-900">{t('tripChat.outdatedBase')}</span>}
       </div>
       {stale && (
         <p role="status" className="mt-2 rounded-lg bg-amber-50 p-2 text-xs text-amber-900">
@@ -49,7 +49,7 @@ export default function GroupReviewPanel({ review, busy, stale = false, onApply,
             <span>{t('tripChat.projectedTotalCost')}</span><span className="font-semibold text-[var(--text-main)]">{formatCurrency(review.itinerary.total_cost)}</span>
           </div>
           <div className="mt-2 text-xs">
-            <h4 className="font-semibold text-[var(--text-muted)]">Conflict</h4>
+            <h4 className="font-semibold text-[var(--text-muted)]">{t('tripChat.conflicts')}</h4>
             {review.itinerary.conflicts.length > 0
               ? <ul className="mt-1 list-disc pl-5 text-red-700">
                 {review.itinerary.conflicts.map((conflict, index) => <li key={`${index}-${conflict.message}`}>{conflict.message}</li>)}
@@ -60,11 +60,11 @@ export default function GroupReviewPanel({ review, busy, stale = false, onApply,
       </div>
       <div className="mt-3 flex justify-end gap-2">
         <button type="button" disabled={busy} onClick={onCancel}
-          className="rounded-lg border border-stone-300 bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold disabled:opacity-50">
+          className="btn-line">
           {t('common.cancel')}
         </button>
         <button type="button" disabled={busy || stale} onClick={onApply}
-          className="rounded-lg bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">
+          className="btn-plate">
           {t('itinerary.applyProposal')}
         </button>
       </div>

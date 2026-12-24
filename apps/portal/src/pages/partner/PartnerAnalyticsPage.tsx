@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Banknote, Eye, MousePointerClick, Star } from 'lucide-react'
-import { BarList, Legend, LineChart, ShareBar } from '../../components/charts'
+import { BarList, Legend, LineChart, ShareBar, decimal } from '../../components/charts'
 import { Card, CardHeader, EmptyState, PageHeader, Spinner, StatCard, Tabs } from '../../components/ui'
 import { partnerApi } from '../../lib/api'
 import { formatMoney } from '../../lib/format'
@@ -41,9 +41,9 @@ export function PartnerAnalyticsPage() {
         <>
           <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
             <StatCard label="Lượt xem trải nghiệm" value={traffic.totals.views.toLocaleString('vi-VN')} icon={Eye} hint="Lượt xem trang trải nghiệm trên web" />
-            <StatCard label="Yêu cầu đặt chỗ" value={traffic.totals.booking_requests} icon={MousePointerClick} tone="violet" hint={`Tỷ lệ chuyển đổi ${traffic.totals.conversion.toFixed(1)}%`} />
+            <StatCard label="Yêu cầu đặt chỗ" value={traffic.totals.booking_requests} icon={MousePointerClick} tone="violet" hint={`Tỷ lệ chuyển đổi ${decimal(traffic.totals.conversion)}%`} />
             <StatCard label="Doanh thu" value={formatMoney(revenue)} icon={Banknote} tone="green" hint="Từ booking đã xác nhận" />
-            <StatCard label="Đánh giá trung bình" value={traffic.totals.rating === null ? '—' : `${traffic.totals.rating} ★`} icon={Star} tone="amber" hint={`${traffic.totals.reviews} đánh giá`} />
+            <StatCard label="Đánh giá trung bình" value={traffic.totals.rating === null ? '—' : `${decimal(traffic.totals.rating)}/5`} icon={Star} tone="amber" hint={`${traffic.totals.reviews} đánh giá`} />
           </div>
           <Card className="mt-6">
             <CardHeader title="Lượt xem & yêu cầu đặt chỗ"

@@ -11,7 +11,7 @@
 
 ## Khi màn hình hẹp
 
-- Ưu tiên một hàng điều hướng chính, menu phụ và CTA ngắn có tên hỗ trợ. Ở độ rộng 360–390 px, phần nhập có thể dùng Enter và biểu tượng gửi. Ảnh có vị trí cắt riêng.
+- Ưu tiên một hàng điều hướng chính, menu phụ và CTA ngắn có tên hỗ trợ. Ảnh có vị trí cắt riêng.
 - Không thu thông tin giá và khung giờ xuống cỡ khó đọc để nhét thêm cột. Cho cuộn nội bộ bảng dữ liệu khi cần, hỗ trợ tab và phím mũi tên. Mục tiêu thao tác chính 44 px, tránh mục tiêu dưới 24 px.
 - Tôn trọng zoom, thiết lập giảm chuyển động, tiêu điểm thấy được và thứ tự tài liệu. Bài dài ưu tiên dòng ngắn, tiêu đề không tách riêng dấu. Tránh tự chuyển cảnh khi đang nhập.
 

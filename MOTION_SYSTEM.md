@@ -1,17 +1,23 @@
-# Chuyển động và điều khiển
+# Chuyển động
 
-| Cấp | Mốc thời gian | Việc cần làm | Khi dừng |
-|---|---|---|---|
-| 1 · Phản hồi | 160 ms | Đổi màu nút, gạch chân liên kết, báo vị trí focus và trạng thái được chọn | Khi rời điều khiển. Focus phải hiện ngay |
-| 2 · Chuyển vùng | 320 ms | Chuyển nền thanh điều hướng khi rời ảnh bìa. Làm rõ trạng thái mở bảng và đổi thẻ | Khi bảng đóng hoặc điều hướng |
-| 3 · Khung cảnh | 950 ms | Giới thiệu tên thành phố, chuyển khung ảnh, xuất hiện tuần tự và điều chỉnh góc nhìn mô hình theo cuộn | Khi ra khỏi vùng xem, chuyển tab, tự xoay mô hình hoặc bật giảm chuyển động |
+Chuyển động lấy từ thành phố: phim, mặt nước, đèn, mưa. Chữ, số tiền, bảng, ô nhập và biểu đồ đứng yên.
 
-Các mốc trong [token](DESIGN_TOKENS.json) là chuẩn tham chiếu cho thành phần mới. Một số chuyển cảnh trong CSS và animation cũ có thời gian riêng. Cảnh nội dung vào trong 780 ms, lệch 90 ms giữa các mục. Không chờ animation để cho phép thao tác. Ảnh đổi thủ công. Các điều khiển luôn ở trong luồng tab.
+| Cấp | Thời gian | Dùng cho |
+|---|---|---|
+| Phản hồi | 140 ms (`--nx-micro`) | Đổi màu nút, gạch chân, trạng thái chọn. Focus hiện ngay |
+| Bảng và thẻ | 260 ms (`--nx-panel`) | Mở menu, đổi thẻ, chuyển trang bằng View Transitions |
+| Theo cuộn | Theo vị trí cuộn | CSS `animation-timeline: view()`, không có trình nghe sự kiện cuộn. Trình duyệt chưa hỗ trợ thì nội dung hiện sẵn |
+| Khung cảnh | Liên tục | Phim và ảnh sống, chỉ chạy khi nằm trong màn hình |
 
-## Kỹ thuật
+## Thành phần
 
-- AppLayout theo dõi điều hướng. HomePage dùng một requestAnimationFrame cho mỗi nhịp cuộn, đặt biến CSS cho khung ảnh và đánh dấu phần tử đã vào vùng nhìn bằng IntersectionObserver. Không chặn wheel, phím hay thao tác kéo dọc của trang.
-- Exhibit chỉ yêu cầu vẽ lại khi camera, kích thước hoặc ánh sáng thay đổi. Sau thao tác xoay chủ động, cuộn dọc không giành lại quyền điều khiển camera. Khi đóng, hủy tác vụ còn chờ và giải phóng WebGL.
-- Ưu tiên transform và opacity cho cảnh. Không gắn chuyển động liên tục lên chữ, số tiền, bảng, ô nhập hoặc biểu đồ quản trị. Điểm, đường và camera bản đồ do các thành phần bản đồ điều khiển.
-- prefers-reduced-motion rút thời gian CSS về gần 0, bỏ hiệu ứng cuộn tự động và góc xoay theo cuộn. Ảnh tĩnh và điều khiển chủ động vẫn có thể dùng. Không cần WebGL để đi tới danh mục.
-- Chưa triển khai đổi trang bằng shared elements, hiệu ứng hút con trỏ, làm mờ theo tiêu cự hay animation dựa trên chuyển động thiết bị. Cần kiểm tra riêng các camera và biểu đồ thư viện bên thứ ba trước khi cam kết giảm chuyển động trên toàn hệ thống.
+- `Film` (apps/web/src/components/cinema/Film.tsx) phát phim nền không tiếng, luôn có nút dừng. Màn hình tối đa 600 px nhận tệp `-sm.mp4` nhẹ hơn, nên mỗi phim nền cần cả hai tệp và một ảnh `.webp`.
+- `CityAtHour` dời phim ngày/đêm tới giờ đang chọn. Đổi phim thì chỉnh bảng `moments` cho khớp.
+- `LivingPhoto` thêm gợn nước, đèn nhấp nháy hoặc mưa trên kính cho một ảnh thật bằng WebGL2. Hàm vẽ dùng chung ở packages/shared/src/livingPhoto.ts. Không có WebGL2 thì ảnh gốc vẫn hiển thị.
+- `Exhibit` chỉ vẽ lại khi camera, kích thước hoặc ánh sáng đổi, và giải phóng WebGL khi đóng.
+
+## Khi người dùng muốn ít hơn
+
+- `prefers-reduced-motion`: phim không tự phát, ảnh sống không vẽ, hiệu ứng cuộn tắt, thời gian CSS gần 0. Kéo giờ vẫn đổi cảnh, nhưng nhảy thẳng tới khung hình.
+- Chế độ tiết kiệm dữ liệu: phim không tự phát, chỉ tải ảnh tĩnh.
+- Chỉ dùng transform và opacity. Không chặn thao tác để chờ hiệu ứng.

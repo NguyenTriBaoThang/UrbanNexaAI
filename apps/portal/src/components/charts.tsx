@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { cx } from './ui'
 
-/* Validated categorical order (light surface): blue, orange, green. Max three series per chart. */
-export const SERIES_COLORS = ['#2a78d6', '#eb6834', '#0f9a63'] as const
+/* Validated categorical order, stepped per theme in signs.css: blue, orange, green. Max three series per chart. */
+export const SERIES_COLORS = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)'] as const
 
 export type Series = { name: string; values: number[]; color?: string }
 
 const compact = new Intl.NumberFormat('vi-VN', { notation: 'compact', maximumFractionDigits: 1 })
 const full = new Intl.NumberFormat('vi-VN')
+export const decimal = (value: number, digits = 1) => value.toLocaleString('vi-VN', { minimumFractionDigits: digits, maximumFractionDigits: digits })
 export const formatCompact = (value: number) => compact.format(value)
 
 function useWidth<T extends HTMLElement>() {
@@ -30,6 +31,9 @@ function niceMax(value: number) {
   return Math.ceil(value / (step * magnitude)) * step * magnitude
 }
 
+/** Every nth label plus the last one; a label too close to the last is dropped so they never overlap. */
+const showTick = (i: number, every: number, count: number) => i === count - 1 || (i % every === 0 && count - 1 - i >= every * 0.75)
+
 export function Legend({ series, shape = 'line' }: { series: Series[]; shape?: 'line' | 'rect' }) {
   if (series.length < 2) return null
   return (
@@ -47,7 +51,7 @@ export function Legend({ series, shape = 'line' }: { series: Series[]; shape?: '
 function Tooltip({ x, y, width, children }: { x: number; y: number; width: number; children: ReactNode }) {
   const left = Math.min(Math.max(x - 80, 0), Math.max(width - 168, 0))
   return (
-    <div className="pointer-events-none absolute z-10 w-[168px] rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs shadow-pop" style={{ left, top: Math.max(y - 8, 0), transform: 'translateY(-100%)' }}>
+    <div className="pointer-events-none absolute z-10 w-[168px] rounded-lg bg-white px-3 py-2 text-xs shadow-pop" style={{ left, top: Math.max(y - 8, 0), transform: 'translateY(-100%)' }}>
       {children}
     </div>
   )
@@ -80,12 +84,12 @@ export function LineChart({ labels, series, height = 240, format = (v: number) =
         <svg width={width} height={height} role="img" aria-label={series.map((s) => s.name).join(', ')}>
           {ticks.map((tick) => (
             <g key={tick}>
-              <line x1={pad.left} x2={width - pad.right} y1={y(tick)} y2={y(tick)} stroke="#e2e8f0" strokeDasharray={tick === 0 ? undefined : '3 4'} />
-              <text x={pad.left - 8} y={y(tick)} dy="0.32em" textAnchor="end" className="fill-slate-400 text-[11px]">{formatCompact(tick)}</text>
+              <line x1={pad.left} x2={width - pad.right} y1={y(tick)} y2={y(tick)} stroke="var(--nx-line)" />
+              <text x={pad.left - 8} y={y(tick)} dy="0.32em" textAnchor="end" className="fill-slate-500 text-xs">{formatCompact(tick)}</text>
             </g>
           ))}
-          {labels.map((label, i) => (i % every === 0 || i === labels.length - 1) && (
-            <text key={label + i} x={x(i)} y={height - 6} textAnchor="middle" className="fill-slate-400 text-[11px]">{label}</text>
+          {labels.map((label, i) => showTick(i, every, labels.length) && (
+            <text key={label + i} x={x(i)} y={height - 6} textAnchor={i === labels.length - 1 && i > 0 ? 'end' : 'middle'} className="fill-slate-500 text-xs">{label}</text>
           ))}
           {series.map((item, index) => {
             const color = item.color ?? SERIES_COLORS[index]
@@ -99,9 +103,9 @@ export function LineChart({ labels, series, height = 240, format = (v: number) =
           })}
           {hover !== null && (
             <g>
-              <line x1={x(hover)} x2={x(hover)} y1={pad.top} y2={pad.top + innerH} stroke="#94a3b8" strokeWidth={1} />
+              <line x1={x(hover)} x2={x(hover)} y1={pad.top} y2={pad.top + innerH} stroke="var(--nx-field)" strokeWidth={1} />
               {series.map((item, index) => (
-                <circle key={item.name} cx={x(hover)} cy={y(item.values[hover] ?? 0)} r={4} fill={item.color ?? SERIES_COLORS[index]} stroke="#fff" strokeWidth={2} />
+                <circle key={item.name} cx={x(hover)} cy={y(item.values[hover] ?? 0)} r={4} fill={item.color ?? SERIES_COLORS[index]} stroke="var(--nx-sheet)" strokeWidth={2} />
               ))}
             </g>
           )}
@@ -144,8 +148,8 @@ export function BarChart({ labels, values, height = 220, color = SERIES_COLORS[0
         <svg width={width} height={height} role="img" aria-label={name}>
           {[0, 0.5, 1].map((t) => t * max).map((tick) => (
             <g key={tick}>
-              <line x1={pad.left} x2={width - pad.right} y1={y(tick)} y2={y(tick)} stroke="#e2e8f0" strokeDasharray={tick === 0 ? undefined : '3 4'} />
-              <text x={pad.left - 8} y={y(tick)} dy="0.32em" textAnchor="end" className="fill-slate-400 text-[11px]">{formatCompact(tick)}</text>
+              <line x1={pad.left} x2={width - pad.right} y1={y(tick)} y2={y(tick)} stroke="var(--nx-line)" />
+              <text x={pad.left - 8} y={y(tick)} dy="0.32em" textAnchor="end" className="fill-slate-500 text-xs">{formatCompact(tick)}</text>
             </g>
           ))}
           {values.map((value, i) => {
@@ -159,8 +163,8 @@ export function BarChart({ labels, values, height = 220, color = SERIES_COLORS[0
                 {/* rounded data end, square at the baseline */}
                 <path d={`M${cx0},${top + h} V${top + r} Q${cx0},${top} ${cx0 + r},${top} H${cx0 + barW - r} Q${cx0 + barW},${top} ${cx0 + barW},${top + r} V${top + h} Z`}
                   fill={color} opacity={hover === null || hover === i ? 1 : 0.55} />
-                {(i % every === 0 || i === values.length - 1) && (
-                  <text x={cx0 + barW / 2} y={height - 6} textAnchor="middle" className="fill-slate-400 text-[11px]">{labels[i]}</text>
+                {showTick(i, every, values.length) && (
+                  <text x={cx0 + barW / 2} y={height - 6} textAnchor="middle" className="fill-slate-500 text-xs">{labels[i]}</text>
                 )}
               </g>
             )
@@ -191,8 +195,8 @@ export function BarList({ items, format = (v: number) => full.format(v), color =
             <span className="min-w-0 truncate text-slate-700">{item.label}</span>
             <span className="shrink-0 font-medium text-slate-900">{format(item.value)}{item.hint && <span className="ml-1.5 text-xs font-normal text-slate-500">{item.hint}</span>}</span>
           </div>
-          <div className="h-1.5 rounded-full bg-slate-100">
-            <div className="h-full rounded-full" style={{ width: `${(item.value / max) * 100}%`, background: color }} />
+          <div className="h-2">
+            <div className="h-full rounded-r" style={{ width: `${(item.value / max) * 100}%`, background: color }} />
           </div>
         </li>
       ))}
@@ -200,21 +204,21 @@ export function BarList({ items, format = (v: number) => full.format(v), color =
   )
 }
 
-/** Share-of-total strip for 2–3 parts; every part is labeled with its value, so color is never the only key. */
+/** Share-of-total strip for 2-3 parts; every part is labeled with its value, so color is never the only key. */
 export function ShareBar({ parts, showCounts = true }: { parts: Array<{ label: string; value: number }>; showCounts?: boolean }) {
   const total = Math.max(1, parts.reduce((sum, part) => sum + part.value, 0))
   return (
     <div>
-      <div className="flex h-2.5 gap-0.5 overflow-hidden rounded-full">
+      <div className="flex h-2.5 gap-0.5 overflow-hidden rounded">
         {parts.map((part, index) => (
-          <div key={part.label} style={{ width: `${(part.value / total) * 100}%`, background: SERIES_COLORS[index] }} className={cx(index === 0 && 'rounded-l-full', index === parts.length - 1 && 'rounded-r-full')} />
+          <div key={part.label} style={{ width: `${(part.value / total) * 100}%`, background: SERIES_COLORS[index] }} />
         ))}
       </div>
       <div className="mt-3 grid gap-2" style={{ gridTemplateColumns: `repeat(${parts.length}, minmax(0, 1fr))` }}>
         {parts.map((part, index) => (
           <div key={part.label}>
             <p className="flex items-center gap-1.5 text-xs text-slate-500"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: SERIES_COLORS[index] }} />{part.label}</p>
-            <p className="mt-0.5 text-sm font-semibold text-slate-900">{Math.round((part.value / total) * 100)}%{showCounts && <span className="font-normal text-slate-500"> · {full.format(part.value)}</span>}</p>
+            <p className="mt-0.5 text-sm font-semibold text-slate-900">{Math.round((part.value / total) * 100)}%{showCounts && <span className="font-normal text-slate-500"> ({full.format(part.value)})</span>}</p>
           </div>
         ))}
       </div>
@@ -223,11 +227,11 @@ export function ShareBar({ parts, showCounts = true }: { parts: Array<{ label: s
 }
 
 export function Delta({ value, suffix = 'so với kỳ trước' }: { value: number | null; suffix?: string }) {
-  if (value === null) return <span className="text-xs text-slate-400">Chưa có dữ liệu kỳ trước</span>
+  if (value === null) return <span className="text-xs text-slate-500">Chưa có dữ liệu kỳ trước</span>
   const up = value >= 0
   return (
     <span className="text-xs text-slate-500">
-      <span className={cx('font-semibold', up ? 'text-emerald-600' : 'text-rose-600')}>{up ? '▲' : '▼'} {Math.abs(value).toFixed(1)}%</span> {suffix}
+      <span className={cx('font-semibold', up ? 'text-emerald-600' : 'text-rose-600')}>{up ? '▲' : '▼'} {decimal(Math.abs(value))}%</span> {suffix}
     </span>
   )
 }

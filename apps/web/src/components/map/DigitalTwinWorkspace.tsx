@@ -2,25 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { CircleMarker, MapContainer, Polygon, Popup } from 'react-leaflet'
 import { GoongTileLayer } from './GoongTileLayer'
 import 'leaflet/dist/leaflet.css'
-import {
-  AlertTriangle,
-  Box,
-  CalendarClock,
-  CheckCircle2,
-  CloudRain,
-  Compass,
-  DoorOpen,
-  Hexagon,
-  Layers,
-  LocateFixed,
-  Map as MapIcon,
-  Pause,
-  Play,
-  RefreshCw,
-  RotateCcw,
-  Route,
-  Sparkles,
-} from 'lucide-react'
+import { DoorOpen, LocateFixed, Pause, Play } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { api, getRoutingContext } from '../../api/client'
 import { useTranslation } from '../../i18n'
@@ -33,9 +15,7 @@ import {
   MODE_ROUTE_STYLE,
   resolvePoiTargetEntrance,
   sanitizeMapText,
-  shouldStreamGlbAsset,
   type SynchronizedJourneyPlan,
-  type TwinAsset,
   type TwinPOI,
 } from '../../lib/digitalTwinEngine'
 
@@ -86,7 +66,7 @@ const DEFAULT_BBOX = {
 const TOP_5_DEMO_PLANS: SynchronizedJourneyPlan[] = [
   {
     itinerary_id: 'plan-heritage-walk-01',
-    title: 'Phương án 1 · Trục Di sản Sài Gòn – Bến Thành',
+    title: 'Trục Di sản Sài Gòn, Bến Thành',
     version: 1,
     catalog_version: 'v1',
     network_version: 'goong-hcmc-2026.12',
@@ -212,7 +192,7 @@ const TOP_5_DEMO_PLANS: SynchronizedJourneyPlan[] = [
   },
   {
     itinerary_id: 'plan-skydeck-sunset-02',
-    title: 'Phương án 2 · Dinh Độc Lập – Hoàng hôn Skydeck Bitexco',
+    title: 'Dinh Độc Lập, Hoàng hôn Skydeck Bitexco',
     version: 1,
     catalog_version: 'v1',
     network_version: 'goong-hcmc-2026.12',
@@ -302,7 +282,7 @@ const TOP_5_DEMO_PLANS: SynchronizedJourneyPlan[] = [
   },
   {
     itinerary_id: 'plan-tan-dinh-coffee-03',
-    title: 'Phương án 3 · Cà phê Hẻm Tân Định – Kiến trúc Cổ',
+    title: 'Cà phê Hẻm Tân Định, Kiến trúc Cổ',
     version: 1,
     catalog_version: 'v1',
     network_version: 'goong-hcmc-2026.12',
@@ -361,7 +341,7 @@ const TOP_5_DEMO_PLANS: SynchronizedJourneyPlan[] = [
   },
   {
     itinerary_id: 'plan-rain-indoor-04',
-    title: 'Phương án 4 · Lộ trình Trong nhà Tránh mưa Chiều',
+    title: 'Lộ trình Trong nhà Tránh mưa Chiều',
     version: 1,
     catalog_version: 'v1',
     network_version: 'goong-hcmc-2026.12',
@@ -420,7 +400,7 @@ const TOP_5_DEMO_PLANS: SynchronizedJourneyPlan[] = [
   },
   {
     itinerary_id: 'plan-budget-walk-05',
-    title: 'Phương án 5 · Đi bộ Tiết kiệm Quanh Trung tâm',
+    title: 'Đi bộ Tiết kiệm Quanh Trung tâm',
     version: 1,
     catalog_version: 'v1',
     network_version: 'goong-hcmc-2026.12',
@@ -515,7 +495,6 @@ export function DigitalTwinWorkspace({
   // Scene state from `/api/digital-twin/scene`
   const [catalogVersion, setCatalogVersion] = useState('v1')
   const [loadedVersion, setLoadedVersion] = useState('v1')
-  const [assets, setAssets] = useState<TwinAsset[]>([])
   const [footprints, setFootprints] = useState<FootprintFeature[]>([])
   const [pois, setPois] = useState<TwinPOI[]>([])
   const [h3Cells, setH3Cells] = useState<PublicH3Cell[]>([])
@@ -530,7 +509,7 @@ export function DigitalTwinWorkspace({
   const weatherLabel = [
     typeof weather?.temperature_c === 'number' && weather.temperature_c + ' °C',
     typeof weather?.precipitation_mm === 'number' && (vi ? 'Mưa ' : 'Rain ') + weather.precipitation_mm + ' mm',
-  ].filter(Boolean).join(' · ')
+  ].filter(Boolean).join(', ')
   const flood = routingContext?.flood
 
   const [searchText, setSearchText] = useState('')
@@ -563,7 +542,6 @@ export function DigitalTwinWorkspace({
       const bboxStr = `${DEFAULT_BBOX.minLat},${DEFAULT_BBOX.minLon},${DEFAULT_BBOX.maxLat},${DEFAULT_BBOX.maxLon}`
       const { data } = await api.get<{
         catalog_version: string
-        assets: TwinAsset[]
         footprints: { features: FootprintFeature[] }
         pois: TwinPOI[]
         h3_cells: PublicH3Cell[]
@@ -572,7 +550,6 @@ export function DigitalTwinWorkspace({
       })
       setCatalogVersion(data.catalog_version)
       setLoadedVersion(data.catalog_version)
-      setAssets(data.assets || [])
       setFootprints(data.footprints?.features || [])
       setPois(data.pois || [])
       setH3Cells(data.h3_cells || [])
@@ -645,18 +622,6 @@ export function DigitalTwinWorkspace({
     )
   }, [pois, searchText])
 
-  const eligibleGlbCount = useMemo(
-    () =>
-      assets.filter((a) =>
-        shouldStreamGlbAsset(
-          a,
-          { ...DEFAULT_BBOX, zoom: 15.6 },
-          { mapMode: activeMode, reducedMotion },
-        ),
-      ).length,
-    [activeMode, assets, reducedMotion],
-  )
-
   const handleConfirmGps = () => {
     setGpsAskModal(false)
     if (!navigator.geolocation) {
@@ -669,7 +634,7 @@ export function DigitalTwinWorkspace({
         setGpsNote(`Đã định vị: ${pos.coords.latitude.toFixed(4)}, ${pos.coords.longitude.toFixed(4)}`)
       },
       () => {
-        setGpsNote('Không lấy được vị trí GPS — bạn vẫn xem bản đồ và chọn cổng bình thường.')
+        setGpsNote('Không lấy được vị trí GPS. Bạn vẫn xem bản đồ và chọn cổng bình thường.')
       },
       { timeout: 6000 },
     )
@@ -678,246 +643,76 @@ export function DigitalTwinWorkspace({
   const isCatalogStale = staleSimulated || catalogVersion !== loadedVersion || Boolean(activePlan.catalog_stale)
 
   return (
-    <div className="twin-explorer flex flex-col bg-slate-950 text-slate-100">
-      <p className="twin-note">
-        {vi ? '5 hành trình mô phỏng để thử bản đồ. Giờ và chi phí chỉ minh họa.' : 'The five sample routes illustrate map controls. Times and costs are illustrative.'}
-        {' '}<Link to="/planner">{vi ? 'Lập lịch theo dữ liệu hiện có' : 'Plan with available data'}</Link>
-      </p>
-      {/* Stale Catalog / Route Invalidation Banner */}
+    <div className="twin">
       {isCatalogStale && (
-        <div
-          role="status"
-          className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-500/40 bg-amber-950/80 px-4 py-2.5 text-xs text-amber-200"
-        >
-          <div className="flex items-center gap-2">
-            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" />
-            <span>
-              Dữ liệu cổng tiếp cận hoặc phiên bản danh mục vừa được quản trị viên cập nhật. Vui lòng làm mới để đồng bộ tuyến đường chính xác.
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={() => void fetchScene()}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-3 py-1 font-bold text-slate-950 hover:bg-amber-300"
-          >
-            <RefreshCw className="h-3.5 w-3.5" /> Làm mới phiên bản ({catalogVersion})
-          </button>
+        <div role="status" className="twin-note">
+          {vi ? 'Lối vào hoặc danh mục vừa được cập nhật.' : 'Entrances or the catalog were just updated.'}{' '}
+          <button type="button" className="link-btn" onClick={() => void fetchScene()}>{vi ? 'Tải lại dữ liệu' : 'Reload data'}</button>
         </div>
       )}
 
-      {/* Control Bar: 2D/3D Mode Adapter, Layers, Context, GPS Consent & Accessibility */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-800 bg-slate-900/95 px-4 py-2.5 text-xs">
-        <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label="Điều khiển chế độ bản đồ 2D và 3D">
-          <div className="inline-flex rounded-xl border border-slate-700 bg-slate-800/90 p-0.5">
-            <button
-              type="button"
-              aria-pressed={activeMode === '3d'}
-              disabled={reducedMotion}
-              onClick={() => setMapMode('3d')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold transition ${
-                activeMode === '3d' ? 'bg-emerald-500 text-slate-950' : 'text-slate-300 hover:text-white disabled:opacity-40'
-              }`}
-            >
-              <Box className="h-3.5 w-3.5" /> 3D Bản sao số ({eligibleGlbCount} GLB)
-            </button>
-            <button
-              type="button"
-              aria-pressed={activeMode === '2d'}
-              onClick={() => setMapMode('2d')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold transition ${
-                activeMode === '2d' ? 'bg-emerald-500 text-slate-950' : 'text-slate-300 hover:text-white'
-              }`}
-            >
-              <MapIcon className="h-3.5 w-3.5" /> 2D Nhẹ & Tiếp cận
-            </button>
-          </div>
-
-          <button
-            type="button"
-            aria-pressed={showFootprints}
-            onClick={() => setShowFootprints((v) => !v)}
-            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 ${
-              showFootprints ? 'border-emerald-500/60 bg-emerald-950/60 text-emerald-300' : 'border-slate-700 text-slate-400'
-            }`}
-          >
-            <Layers className="h-3.5 w-3.5" /> Khối công trình ({footprints.length})
-          </button>
-
-          <button
-            type="button"
-            aria-pressed={showH3Overlay}
-            onClick={() => setShowH3Overlay((v) => !v)}
-            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 ${
-              showH3Overlay ? 'border-cyan-500/60 bg-cyan-950/60 text-cyan-300' : 'border-slate-700 text-slate-400'
-            }`}
-          >
-            <Hexagon className="h-3.5 w-3.5" /> Lưới H3 công khai
-          </button>
-
-          {showH3Overlay && (
-            <label className="inline-flex items-center gap-1.5 text-slate-300">
-              <span>Độ mờ:</span>
-              <input
-                type="range"
-                aria-label="Độ mờ lưới H3"
-                min={0.1}
-                max={0.65}
-                step={0.05}
-                value={h3Opacity}
-                onChange={(e) => setH3Opacity(Number(e.target.value))}
-                className="w-16 accent-cyan-400"
-              />
-            </label>
-          )}
-
-          <button
-            type="button"
-            aria-pressed={showContextLayer}
-            onClick={() => setShowContextLayer((v) => !v)}
-            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 ${
-              showContextLayer ? 'twin-layer border-sky-500/60 bg-sky-950/60 text-sky-300' : 'border-slate-700 text-slate-400'
-            }`}
-          >
-            <CloudRain className="h-3.5 w-3.5" /> Thời tiết & Giao thông
-          </button>
+      <div className="twin-bar" role="toolbar" aria-label={vi ? 'Điều khiển bản đồ' : 'Map controls'}>
+        <div className="segmented-control">
+          <button type="button" className={`seg-btn ${activeMode === '3d' ? 'seg-active' : ''}`} aria-pressed={activeMode === '3d'} disabled={reducedMotion} onClick={() => setMapMode('3d')}>3D</button>
+          <button type="button" className={`seg-btn ${activeMode === '2d' ? 'seg-active' : ''}`} aria-pressed={activeMode === '2d'} onClick={() => setMapMode('2d')}>2D</button>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <input
-            type="search"
-            aria-label="Tìm kiếm địa điểm hoặc cổng vào"
-            value={searchText}
-            onChange={(e) => setSearchText(e.target.value)}
-            placeholder="Tìm địa điểm, cổng vào…"
-            className="rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 py-1.5 text-xs text-white placeholder:text-slate-400 focus:border-emerald-400 focus:outline-none"
-          />
-
-          <button
-            type="button"
-            onClick={() => setGpsAskModal(true)}
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-slate-200 hover:border-emerald-400"
-          >
-            <LocateFixed className="h-3.5 w-3.5 text-emerald-400" /> Vị trí của tôi
-          </button>
-
-          <button
-            type="button"
-            aria-pressed={reducedMotion}
-            onClick={() => setReducedMotion((v) => !v)}
-            className={`rounded-lg border px-2.5 py-1.5 ${
-              reducedMotion ? 'border-amber-400 bg-amber-950/60 text-amber-200' : 'border-slate-700 text-slate-400'
-            }`}
-          >
-            Giảm hiệu ứng
-          </button>
-
-          {/* Mobile view toggle */}
-          <div className="inline-flex rounded-lg border border-slate-700 bg-slate-800 p-0.5 lg:hidden">
-            <button
-              type="button"
-              onClick={() => setMobilePane('map')}
-              className={`rounded-md px-2.5 py-1 font-semibold ${mobilePane === 'map' ? 'bg-emerald-500 text-slate-950' : 'text-slate-300'}`}
-            >
-              Bản đồ
-            </button>
-            <button
-              type="button"
-              onClick={() => setMobilePane('timeline')}
-              className={`rounded-md px-2.5 py-1 font-semibold ${mobilePane === 'timeline' ? 'bg-emerald-500 text-slate-950' : 'text-slate-300'}`}
-            >
-              Lịch trình
-            </button>
-          </div>
+        {activeMode === '2d' && (
+          <>
+            <input
+              type="search"
+              aria-label={vi ? 'Tìm địa điểm trên bản đồ' : 'Find a place on the map'}
+              value={searchText}
+              onChange={(e) => setSearchText(e.target.value)}
+              placeholder={vi ? 'Tìm địa điểm' : 'Find a place'}
+            />
+            <button type="button" className="chip" aria-pressed={showFootprints} onClick={() => setShowFootprints((v) => !v)}>{vi ? 'Khối nhà' : 'Buildings'}</button>
+            <button type="button" className="chip" aria-pressed={showH3Overlay} onClick={() => setShowH3Overlay((v) => !v)}>{vi ? 'Mật độ địa điểm' : 'Place density'}</button>
+            {showH3Overlay && (
+              <input type="range" className="accent-plate" aria-label={vi ? 'Độ đậm của lớp mật độ' : 'Density layer opacity'} min={0.1} max={0.65} step={0.05} value={h3Opacity} onChange={(e) => setH3Opacity(Number(e.target.value))} />
+            )}
+          </>
+        )}
+        <button type="button" className="chip" aria-pressed={showContextLayer} onClick={() => setShowContextLayer((v) => !v)}>{vi ? 'Thời tiết' : 'Weather'}</button>
+        <button type="button" className="chip" onClick={() => setGpsAskModal(true)}><LocateFixed size={16} aria-hidden="true" /> {vi ? 'Vị trí của tôi' : 'My location'}</button>
+        <button type="button" className="chip" aria-pressed={reducedMotion} onClick={() => setReducedMotion((v) => !v)}>{vi ? 'Giảm hiệu ứng' : 'Less motion'}</button>
+        <div className="segmented-control twin-pane-switch">
+          <button type="button" className={`seg-btn ${mobilePane === 'map' ? 'seg-active' : ''}`} aria-pressed={mobilePane === 'map'} onClick={() => setMobilePane('map')}>{vi ? 'Bản đồ' : 'Map'}</button>
+          <button type="button" className={`seg-btn ${mobilePane === 'timeline' ? 'seg-active' : ''}`} aria-pressed={mobilePane === 'timeline'} onClick={() => setMobilePane('timeline')}>{vi ? 'Hành trình' : 'Journey'}</button>
         </div>
       </div>
 
-      {/* Weather / Traffic / Flood Context Strip with Honest Timestamp & Stale Status */}
-      {showContextLayer && routingContext && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 bg-slate-900/60 px-4 py-1.5 text-[11px] text-slate-300">
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="inline-flex items-center gap-1 font-semibold text-sky-300">
-              <CloudRain className="h-3.5 w-3.5" />
-              {weatherLabel || (vi ? 'Chưa có dữ liệu thời tiết' : 'Weather unavailable')}
-            </span>
-            {flood?.status === 'ok' && flood.risk_state && flood.risk_state !== 'unknown' && (
-              <span>{vi ? 'Mức ngập dự báo' : 'Flood risk'} <strong>{sanitizeMapText(flood.risk_state)}</strong></span>
-            )}
-            {gpsNote && <span className="text-emerald-300">{sanitizeMapText(gpsNote)}</span>}
-          </div>
-          <div className="flex items-center gap-2 text-slate-400">
-            {routingContext.source && <span>{vi ? 'Nguồn' : 'Source'} · {sanitizeMapText(routingContext.source)}</span>}
-            {routingContext.observed_at && <span>{vi ? 'Cập nhật' : 'Observed'} · {sanitizeMapText(routingContext.observed_at)}</span>}
-            {routingContext.status === 'stale' && <span className="text-amber-300">{vi ? 'Dữ liệu đã cũ' : 'Outdated data'}</span>}
-          </div>
-        </div>
+      {(gpsNote || (showContextLayer && routingContext)) && (
+        <p className="twin-note is-info" role="status">
+          {showContextLayer && routingContext && (
+            <>
+              {weatherLabel || (vi ? 'Chưa có dữ liệu thời tiết' : 'Weather unavailable')}.{' '}
+              {flood?.status === 'ok' && flood.risk_state && flood.risk_state !== 'unknown' && <>{vi ? 'Mức ngập dự báo' : 'Flood risk'}: {sanitizeMapText(flood.risk_state)}. </>}
+              {routingContext.source && <>{vi ? 'Nguồn' : 'Source'}: {vi ? sanitizeMapText(routingContext.source).replace('model forecast, not live road sensor', 'dự báo, không đo trực tiếp') : sanitizeMapText(routingContext.source)}. </>}
+              {routingContext.observed_at && <>{vi ? 'Cập nhật' : 'Observed'}: {new Date(routingContext.observed_at).toLocaleTimeString(vi ? 'vi-VN' : 'en-GB', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit' })}. </>}
+              {routingContext.status === 'stale' && <strong>{vi ? 'Dữ liệu đã cũ. ' : 'Outdated data. '}</strong>}
+            </>
+          )}
+          {gpsNote && sanitizeMapText(gpsNote)}
+        </p>
       )}
 
-      {/* GPS Consent Modal */}
       {gpsAskModal && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Xác nhận quyền truy cập vị trí GPS"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4"
-        >
-          <div className="max-w-md rounded-2xl border border-slate-700 bg-slate-900 p-5 text-sm shadow-2xl">
-            <h2 className="text-base font-bold text-white">Cho phép dùng vị trí hiện tại?</h2>
-            <p className="mt-2 text-xs text-slate-300">
-              UrbanNexaAI chỉ đọc tọa độ một lần trên trình duyệt của bạn để gợi ý cổng tiếp cận gần nhất, không lưu lịch sử vị trí cá nhân. Bạn hoàn toàn có thể bỏ qua để tiếp tục dùng bản đồ.
-            </p>
-            <div className="mt-4 flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setGpsAskModal(false)}
-                className="rounded-xl border border-slate-700 px-3.5 py-1.5 text-xs text-slate-300 hover:bg-slate-800"
-              >
-                Không dùng GPS
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmGps}
-                className="rounded-xl bg-emerald-500 px-3.5 py-1.5 text-xs font-bold text-slate-950 hover:bg-emerald-400"
-              >
-                Đồng ý định vị
-              </button>
-            </div>
+        <div role="dialog" aria-modal="true" aria-labelledby="twin-gps-title" className="twin-dialog" onKeyDown={(e) => { if (e.key === 'Escape') setGpsAskModal(false) }}>
+          <div>
+            <h2 id="twin-gps-title">{vi ? 'Dùng vị trí hiện tại?' : 'Use your current location?'}</h2>
+            <p>{vi
+              ? 'Trình duyệt đọc vị trí một lần để hiện bạn trên bản đồ. Vị trí không được lưu lại.'
+              : 'Your browser reads the position once to show you on the map. It is not stored.'}</p>
+            <button type="button" autoFocus className="btn-plate" onClick={handleConfirmGps}>{vi ? 'Đồng ý' : 'Allow'}</button>
+            <button type="button" className="btn-line" onClick={() => setGpsAskModal(false)}>{vi ? 'Không dùng' : 'Not now'}</button>
           </div>
         </div>
       )}
 
-      {/* Main Split Workspace: Left/Center 2D or 3D Map + Right/Bottom Synchronized Journey Timeline */}
-      <div className="grid flex-1 lg:grid-cols-12">
-        {/* MAP VIEWPORT */}
-        <div
-          className={`relative min-h-[540px] lg:col-span-8 ${
-            mobilePane === 'timeline' ? 'hidden lg:block' : 'block'
-          }`}
-        >
-          {activeMode === '3d' ? (
-            <div className="relative h-full min-h-[640px] w-full">
-              {render3DCanvas()}
-
-              {/* Floating Live Cursor Status Overlay on 3D Canvas */}
-              <div className="twin-cursor pointer-events-auto absolute left-4 z-20 max-w-md rounded-2xl border border-slate-700/80 bg-slate-900/90 p-3.5 text-xs shadow-xl backdrop-blur">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="inline-flex items-center gap-1.5 font-bold text-emerald-400">
-                    <Compass className="h-4 w-4" /> Mốc thời gian {formatClock(cursorIso)}
-                  </span>
-                  {cursorSnap.isEstimatedPosition && (
-                    <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
-                      Vị trí ước tính
-                    </span>
-                  )}
-                </div>
-                <p className="mt-1 text-slate-200">{cursorSnap.statusLabelVi}</p>
-                <p className="mt-0.5 font-mono text-[11px] text-slate-400">
-                  Tọa độ: ({cursorSnap.latitude.toFixed(5)}, {cursorSnap.longitude.toFixed(5)}) · Chế độ 3D giữ nguyên điểm chọn khi chuyển 2D
-                </p>
-              </div>
-            </div>
-          ) : (
-            <div className="relative h-full min-h-[640px] w-full">
-              <MapContainer center={[10.7765, 106.6995]} zoom={15} className="h-full min-h-[640px] w-full z-0">
+      <div className="twin-split" data-pane={mobilePane}>
+        <div className="twin-map">
+          {activeMode === '3d' ? render3DCanvas() : (
+              <MapContainer center={[10.7765, 106.6995]} zoom={15} className="h-full twin-canvas w-full z-0">
                 <GoongTileLayer styleKey="streets" />
 
                 {/* Public H3 Overlay (never shows private/draft counts) */}
@@ -931,17 +726,15 @@ export function DigitalTwinWorkspace({
                         key={cell.h3_cell}
                         positions={ring}
                         pathOptions={{
-                          color: '#06b6d4',
+                          color: '#2a639c',
                           weight: 1.5,
-                          fillColor: '#06b6d4',
+                          fillColor: '#2a639c',
                           fillOpacity: h3Opacity,
                         }}
                       >
                         <Popup>
-                          <div className="text-xs text-slate-800">
-                            <p className="font-bold">Ô H3 R{cell.resolution}</p>
-                            <p className="font-mono text-[11px]">{sanitizeMapText(cell.h3_cell)}</p>
-                            <p>{cell.published_poi_count} điểm tham quan công khai</p>
+                          <div className="text-xs text-ink">
+                                                        <p>{cell.published_poi_count} {vi ? 'địa điểm trong ô này' : 'places in this cell'}</p>
                           </div>
                         </Popup>
                       </Polygon>
@@ -960,9 +753,9 @@ export function DigitalTwinWorkspace({
                         key={fp.id}
                         positions={ring}
                         pathOptions={{
-                          color: isSel ? '#10b981' : '#0f766e',
+                          color: '#2a639c',
                           weight: isSel ? 3 : 1.8,
-                          fillColor: fp.properties.height_estimated ? '#f59e0b' : '#14b8a6',
+                          fillColor: fp.properties.height_estimated ? '#9fb0c0' : '#2a639c',
                           fillOpacity: isSel ? 0.45 : 0.25,
                         }}
                         eventHandlers={{
@@ -977,7 +770,7 @@ export function DigitalTwinWorkspace({
                         }}
                       >
                         <Popup>
-                          <div className="space-y-1 text-xs text-slate-800">
+                          <div className="space-y-1 text-xs text-ink">
                             <p className="font-bold">{sanitizeMapText(fp.properties.poi_name || 'Khối công trình')}</p>
                             <p>
                               Chiều cao:{' '}
@@ -986,7 +779,7 @@ export function DigitalTwinWorkspace({
                                 {fp.properties.height_estimated ? '(Ước tính từ số tầng)' : '(Đo đạc thực tế)'}
                               </strong>
                             </p>
-                            <p className="text-slate-500">Nguồn: {sanitizeMapText(fp.properties.source_ref)}</p>
+                            <p className="text-muted">Nguồn: {sanitizeMapText(fp.properties.source_ref)}</p>
                           </div>
                         </Popup>
                       </Polygon>
@@ -1003,9 +796,9 @@ export function DigitalTwinWorkspace({
                       center={[target.latitude, target.longitude]}
                       radius={isSelected ? 9 : 6}
                       pathOptions={{
-                        color: '#ffffff',
+                        color: isSelected ? '#111a24' : '#ffffff',
                         weight: 2,
-                        fillColor: isSelected ? '#10b981' : '#0f766e',
+                        fillColor: isSelected ? '#ecc37c' : '#2a639c',
                         fillOpacity: 0.95,
                       }}
                       eventHandlers={{
@@ -1013,16 +806,16 @@ export function DigitalTwinWorkspace({
                       }}
                     >
                       <Popup>
-                        <div className="space-y-1 text-xs text-slate-800">
+                        <div className="space-y-1 text-xs text-ink">
                           <p className="font-bold">{sanitizeMapText(poi.name)}</p>
-                          <p className="text-slate-600">
+                          <p className="text-muted">
                             Cổng đích: <strong>{sanitizeMapText(target.label)}</strong>
                           </p>
-                          <p className="text-slate-500">
-                            Giờ mở cửa: {sanitizeMapText(poi.opening_hours || 'Chưa công bố (Unknown)')}
+                          <p className="text-muted">
+                            Giờ mở cửa: {sanitizeMapText(poi.opening_hours || 'Chưa rõ')}
                           </p>
-                          <Link to={`/places/${poi.id}`} className="inline-block font-semibold text-teal-700 underline">
-                            Xem trang địa điểm →
+                          <Link to={`/places/${poi.id}`} className="inline-block font-semibold text-accent underline">
+                            {vi ? 'Xem trang địa điểm' : 'Open place page'}
                           </Link>
                         </div>
                       </Popup>
@@ -1038,158 +831,71 @@ export function DigitalTwinWorkspace({
                   />
                 )}
               </MapContainer>
-            </div>
           )}
         </div>
 
-        {/* SYNCHRONIZED JOURNEY TIMELINE, TOP-5 COMPARISON, GATE PICKER & REPLAN */}
-        <aside
-          aria-label="Bảng lịch trình đồng bộ theo thời gian và chọn cổng tiếp cận"
-          className={`flex max-h-[calc(100vh-150px)] flex-col overflow-y-auto border-l border-slate-800 bg-slate-900/95 p-4 lg:col-span-4 ${
-            mobilePane === 'map' ? 'hidden lg:flex' : 'flex'
-          }`}
-        >
-          {/* Selected POI & Gate Selector */}
+        <aside className="twin-side" aria-label={vi ? 'Hành trình theo giờ' : 'Journey by time'}>
           {selectedPoiObj && (
-            <div className="mb-4 rounded-2xl border border-emerald-500/40 bg-emerald-950/30 p-3.5 text-xs">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-400">
-                    Địa điểm & Cổng tiếp cận đang chọn
-                  </span>
-                  <h3 className="mt-0.5 text-sm font-bold text-white">{selectedPoiObj.name}</h3>
-                  <p className="text-slate-300">{selectedPoiObj.address || 'Trung tâm Sài Gòn'}</p>
-                </div>
-                <Link
-                  to={`/places/${selectedPoiObj.id}`}
-                  className="rounded-lg bg-emerald-500/20 px-2.5 py-1 font-semibold text-emerald-300 hover:bg-emerald-500/30"
-                >
-                  Chi tiết
-                </Link>
-              </div>
-              <div className="mt-2 flex flex-wrap gap-2 text-[11px] text-slate-300">
-                <span>Giờ mở: {selectedPoiObj.opening_hours || 'Chưa rõ (Unknown)'}</span>
-                {selectedPoiObj.min_price_vnd != null && (
-                  <span>· Giá từ: {selectedPoiObj.min_price_vnd.toLocaleString('vi-VN')} đ</span>
-                )}
-              </div>
+            <section>
+              <h2>{selectedPoiObj.name}</h2>
+              <p>{selectedPoiObj.address || (vi ? 'Chưa có địa chỉ' : 'No address yet')}</p>
+              <p>
+                {vi ? 'Giờ mở cửa' : 'Opening hours'}: {selectedPoiObj.opening_hours || (vi ? 'chưa rõ' : 'unknown')}
+                {selectedPoiObj.min_price_vnd != null && <>, {vi ? 'giá từ' : 'from'} {selectedPoiObj.min_price_vnd.toLocaleString('vi-VN')} ₫</>}
+              </p>
               {selectedPoiObj.entrances.length > 0 && (
-                <div className="mt-2.5 space-y-1.5">
-                  <p className="font-semibold text-slate-200">Chọn đúng cổng vào cho định tuyến:</p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {selectedPoiObj.entrances.map((ent) => {
-                      const activeGate =
-                        selection.selectedEntranceId === ent.id ||
-                        (!selection.selectedEntranceId && ent.is_primary)
-                      return (
-                        <button
-                          key={ent.id}
-                          type="button"
-                          onClick={() => selectEntrance(ent.id)}
-                          className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-medium ${
-                            activeGate
-                              ? 'border-emerald-400 bg-emerald-500 text-slate-950 font-bold'
-                              : 'border-slate-700 bg-slate-800 text-slate-200 hover:border-slate-500'
-                          }`}
-                        >
-                          <DoorOpen className="h-3 w-3" /> {ent.label}
-                        </button>
-                      )
-                    })}
-                  </div>
+                <div className="twin-gates" role="group" aria-label={vi ? 'Chọn lối vào' : 'Choose an entrance'}>
+                  {selectedPoiObj.entrances.map((ent) => (
+                    <button key={ent.id} type="button" className="chip" onClick={() => selectEntrance(ent.id)}
+                      aria-pressed={selection.selectedEntranceId === ent.id || (!selection.selectedEntranceId && ent.is_primary)}>
+                      <DoorOpen size={16} aria-hidden="true" /> {ent.label}
+                    </button>
+                  ))}
                 </div>
               )}
-            </div>
+              <Link to={`/places/${selectedPoiObj.id}`}>{vi ? 'Xem trang địa điểm' : 'Open place page'}</Link>
+            </section>
           )}
 
-          {/* Top-5 Plan Switcher */}
-          <div className="mb-4">
-            <div className="mb-2 flex items-center justify-between">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-300">
-                {vi ? 'So sánh 5 hành trình mô phỏng' : 'Compare five sample routes'}
-              </h2>
-              <span className="text-[11px] text-emerald-400">
-                {activePlan.estimated_cost_vnd.toLocaleString('vi-VN')} đ
-              </span>
-            </div>
-            <div className="space-y-1.5">
-              {TOP_5_DEMO_PLANS.map((plan) => {
-                const isSelected = plan.itinerary_id === activePlan.itinerary_id
-                return (
-                  <button
-                    key={plan.itinerary_id}
-                    type="button"
-                    onClick={() => {
-                      setProposedReplanId(null)
-                      selectPlan(plan.itinerary_id, plan.version)
-                    }}
-                    className={`w-full rounded-xl border px-3 py-2 text-left text-xs transition ${
-                      isSelected
-                        ? 'border-emerald-400 bg-emerald-500/15 text-white'
-                        : 'border-slate-800 bg-slate-800/50 text-slate-300 hover:border-slate-700'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold">{plan.title}</span>
-                      <span className="shrink-0 font-mono text-[11px] text-emerald-300">
-                        {(plan.estimated_cost_vnd / 1000).toFixed(0)}k
-                      </span>
-                    </div>
-                  </button>
-                )
-              })}
-            </div>
-
-            {activePlan.itinerary_id !== baselinePlan.itinerary_id && (
-              <div className="mt-2 rounded-xl border border-slate-700/80 bg-slate-800/70 px-3 py-2 text-[11px] text-slate-300">
-                So với Phương án 1:{' '}
-                <strong>
-                  {planDiff.costDeltaVnd >= 0 ? '+' : ''}
-                  {planDiff.costDeltaVnd.toLocaleString('vi-VN')} đ
-                </strong>{' '}
-                · Thời gian di chuyển:{' '}
-                <strong>
-                  {planDiff.travelDeltaMin >= 0 ? '+' : ''}
-                  {planDiff.travelDeltaMin} phút
-                </strong>{' '}
-                · Điểm bắt buộc: <strong>{planDiff.mandatoryPreserved ? 'Đảm bảo đủ' : 'Thay đổi'}</strong>
-              </div>
-            )}
-          </div>
-
-          {/* Time-of-Day Playback Slider */}
-          <div className="mb-4 rounded-2xl border border-slate-800 bg-slate-800/60 p-3.5 text-xs">
-            <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 font-bold text-white">
-                <CalendarClock className="h-4 w-4 text-amber-400" /> Mô phỏng vị trí theo giờ:{' '}
-                <span className="font-mono text-amber-300">{formatClock(cursorIso)}</span>
-              </span>
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  aria-label={isPlaying ? 'Tạm dừng mô phỏng' : 'Phát mô phỏng theo giờ'}
-                  onClick={() => setIsPlaying((v) => !v)}
-                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-2.5 py-1 font-bold text-slate-950 hover:bg-emerald-400"
-                >
-                  {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-                  {isPlaying ? 'Dừng' : 'Chạy'}
-                </button>
-                <button
-                  type="button"
-                  aria-label="Đặt về 12:00 trưa"
+          <section>
+            <h2>{vi ? 'Hành trình mẫu' : 'Sample journeys'}</h2>
+            <p>
+              {vi ? 'Giờ và chi phí chỉ để minh họa.' : 'Times and costs are illustrative.'}{' '}
+              <Link to="/planner">{vi ? 'Lập lịch thật' : 'Plan a real trip'}</Link>
+            </p>
+            <div className="twin-plans">
+              {TOP_5_DEMO_PLANS.map((plan) => (
+                <button key={plan.itinerary_id} type="button" aria-pressed={plan.itinerary_id === activePlan.itinerary_id}
                   onClick={() => {
-                    setIsPlaying(false)
-                    setSliderMinutes(12 * 60)
-                  }}
-                  className="rounded-lg border border-slate-700 px-2 py-1 text-[11px] text-slate-300 hover:bg-slate-700"
-                >
-                  12:00
+                    setProposedReplanId(null)
+                    selectPlan(plan.itinerary_id, plan.version)
+                  }}>
+                  <span>{plan.title}</span>
+                  <span>{plan.estimated_cost_vnd.toLocaleString('vi-VN')} ₫</span>
                 </button>
-              </div>
+              ))}
+            </div>
+            {activePlan.itinerary_id !== baselinePlan.itinerary_id && (
+              <p>
+                {vi ? 'So với hành trình đầu' : 'Against the first journey'}: {planDiff.costDeltaVnd >= 0 ? '+' : ''}{planDiff.costDeltaVnd.toLocaleString('vi-VN')} ₫, {vi ? 'di chuyển' : 'travel'} {planDiff.travelDeltaMin >= 0 ? '+' : ''}{planDiff.travelDeltaMin} {vi ? 'phút' : 'min'}.{' '}
+                {!planDiff.mandatoryPreserved && (vi ? 'Có điểm bắt buộc bị thay đổi.' : 'Some required stops change.')}
+              </p>
+            )}
+          </section>
+
+          <section>
+            <div className="twin-clock">
+              <time>{formatClock(cursorIso)}</time>
+              <button type="button" className="btn-line btn-sm" onClick={() => setIsPlaying((v) => !v)}>
+                {isPlaying ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
+                {isPlaying ? (vi ? 'Dừng' : 'Pause') : (vi ? 'Chạy theo giờ' : 'Play the day')}
+              </button>
             </div>
             <input
               type="range"
-              aria-label="Thanh trượt thời gian trong ngày"
+              className="accent-plate"
+              aria-label={vi ? 'Giờ trong ngày' : 'Time of day'}
+              aria-valuetext={formatClock(cursorIso)}
               min={8 * 60}
               max={16 * 60 + 30}
               step={5}
@@ -1198,144 +904,71 @@ export function DigitalTwinWorkspace({
                 setIsPlaying(false)
                 setSliderMinutes(Number(e.target.value))
               }}
-              className="mt-2.5 w-full accent-amber-400"
             />
-            <p className="mt-1.5 text-[11px] text-slate-300">{cursorSnap.statusLabelVi}</p>
-          </div>
+            <p>{cursorSnap.statusLabelVi}{cursorSnap.isEstimatedPosition && (vi ? ' (vị trí ước tính)' : ' (estimated position)')}</p>
+          </section>
 
-          {/* Delay & Replan Proposal Control (never auto-confirms, preserves booked slots!) */}
-          <div className="mb-4 rounded-2xl border border-slate-800 bg-slate-800/40 p-3.5 text-xs">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-semibold text-slate-200">Xử lý trễ giờ / Mưa bất chợt</span>
-              <div className="flex gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setProposedReplanId('plan-rain-indoor-04')}
-                  className="twin-layer inline-flex items-center gap-1 rounded-lg border border-violet-500/50 bg-violet-950/60 px-2.5 py-1 text-[11px] font-semibold text-violet-200 hover:bg-violet-900/60"
-                >
-                  <Sparkles className="h-3 w-3" /> Đề xuất đổi lịch tránh mưa
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setStaleSimulated(true)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-700 px-2 py-1 text-[11px] text-slate-400 hover:text-white"
-                  title="Kiểm tra luồng thông báo khi Admin vừa sửa cổng vào"
-                >
-                  <RotateCcw className="h-3 w-3" /> Thử cờ Stale
-                </button>
-              </div>
-            </div>
-
-            {proposedPlan && replanDiff && (
-              <div className="mt-3 space-y-2 rounded-xl border border-violet-500/40 bg-violet-950/30 p-3 text-[11px]">
-                <p className="font-bold text-violet-200">Đề xuất: {proposedPlan.title}</p>
-                <p className="text-emerald-300">
-                  <CheckCircle2 className="mr-1 inline h-3.5 w-3.5" />
-                  Bảo toàn ca đã đặt chỗ: {replanDiff.allBookedPreserved ? 'Giữ nguyên 100% booking đã xác nhận' : 'Cần kiểm tra'}
-                </p>
-                <p className="text-slate-300">
-                  Chặng đã đi qua: {replanDiff.completedStopIds.length} điểm · Bỏ điểm tùy chọn ngoài trời:{' '}
-                  {replanDiff.droppedOptionalStops.map((s) => s.name).join(', ') || 'Không'}
-                </p>
-                <div className="flex justify-end gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => setProposedReplanId(null)}
-                    className="rounded-lg border border-slate-700 px-2.5 py-1 text-slate-300"
-                  >
-                    Giữ lịch hiện tại
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      selectPlan(proposedPlan.itinerary_id, proposedPlan.version)
-                      setProposedReplanId(null)
-                    }}
-                    className="rounded-lg bg-violet-500 px-2.5 py-1 font-bold text-white hover:bg-violet-400"
-                  >
-                    Xác nhận áp dụng
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Detailed Stop & Leg Timeline */}
-          <div className="space-y-2.5">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
-              Dòng thời gian Điểm dừng & Cổng tiếp cận
-            </h3>
-            {activePlan.stops.map((stop, idx) => {
-              const isCurrent = cursorSnap.activeStopId === stop.id
-              const isDone = cursorSnap.completedStopIds.includes(stop.id)
-              const nextLeg = activePlan.legs[idx]
-              return (
-                <div key={stop.id} className="space-y-2">
-                  <button
-                    type="button"
-                    onClick={() => selectPOI(stop.poi_id, stop.entrance_id)}
-                    className={`twin-stop w-full rounded-xl border p-3 text-left text-xs transition ${
-                      isCurrent
-                        ? 'border-amber-400 bg-amber-500/15'
-                        : isDone
-                          ? 'border-slate-800 bg-slate-900/50'
-                          : 'border-slate-800 bg-slate-800/60 hover:border-slate-700'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[11px] text-emerald-300">
-                        {formatClock(stop.arrival_at)} – {formatClock(stop.departure_at)}
+          <section>
+            <ol className="route-line">
+              {activePlan.stops.map((stop, idx) => {
+                const nextLeg = activePlan.legs[idx]
+                const legActive = nextLeg && (selection.selectedLegId === nextLeg.id || cursorSnap.activeLegId === nextLeg.id)
+                return (
+                  <li key={stop.id} className={`is-stop ${cursorSnap.activeStopId === stop.id ? 'is-now' : ''} ${cursorSnap.completedStopIds.includes(stop.id) ? 'is-done' : ''}`}>
+                    <button type="button" onClick={() => selectPOI(stop.poi_id, stop.entrance_id)}>
+                      <time>{formatClock(stop.arrival_at)} – {formatClock(stop.departure_at)}</time>
+                      <strong>{stop.name}</strong>
+                      <span>
+                        {[
+                          stop.entrance_label,
+                          `${stop.cost_vnd.toLocaleString('vi-VN')} ₫`,
+                          stop.wait_duration_min > 0 && `${vi ? 'chờ' : 'wait'} ${stop.wait_duration_min} ${vi ? 'phút' : 'min'}`,
+                          stop.has_confirmed_booking && (vi ? 'đã đặt chỗ' : 'booked'),
+                          stop.is_mandatory && (vi ? 'bắt buộc' : 'required'),
+                        ].filter(Boolean).join(', ')}
                       </span>
-                      <div className="flex items-center gap-1">
-                        {stop.is_mandatory && (
-                          <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
-                            Bắt buộc
-                          </span>
-                        )}
-                        {stop.has_confirmed_booking && (
-                          <span className="rounded bg-sky-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-sky-300">
-                            Ca cố định đã đặt
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                    <p className="mt-1 font-bold text-white">{stop.name}</p>
-                    <p className="mt-0.5 text-[11px] text-slate-400">
-                      Cổng vào: {stop.entrance_label || 'Cổng chính'} · Chi phí:{' '}
-                      {stop.cost_vnd.toLocaleString('vi-VN')} đ
-                      {stop.wait_duration_min > 0 ? ` · Đệm chờ ca: ${stop.wait_duration_min} phút` : ''}
-                    </p>
-                  </button>
-
-                  {nextLeg && (
-                    <button
-                      type="button"
-                      onClick={() => selectLeg(nextLeg.id)}
-                      className={`flex w-full items-center justify-between rounded-lg border px-3 py-1.5 text-[11px] ${
-                        selection.selectedLegId === nextLeg.id || cursorSnap.activeLegId === nextLeg.id
-                          ? 'border-cyan-400 bg-cyan-950/50 text-cyan-200'
-                          : 'border-slate-800/90 bg-slate-900/80 text-slate-400'
-                      }`}
-                    >
-                      <span className="inline-flex items-center gap-1.5">
-                        <Route className="h-3.5 w-3.5" />
-                        {MODE_ROUTE_STYLE[nextLeg.mode]?.labelVi ?? nextLeg.mode} · {nextLeg.distance_m ?? 0} m (
-                        {nextLeg.duration_sec ? Math.round(nextLeg.duration_sec / 60) : 0} phút)
-                      </span>
-                      {isLegEstimated(nextLeg) && (
-                        <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] text-amber-300">
-                          Ước tính
-                        </span>
-                      )}
                     </button>
-                  )}
+                    {nextLeg && (
+                      <button type="button" className={`twin-leg ${legActive ? 'is-active' : ''}`} onClick={() => selectLeg(nextLeg.id)}>
+                        {[
+                          MODE_ROUTE_STYLE[nextLeg.mode]?.labelVi ?? nextLeg.mode,
+                          nextLeg.distance_m != null && `${nextLeg.distance_m} m`,
+                          nextLeg.duration_sec != null && `${Math.round(nextLeg.duration_sec / 60)} ${vi ? 'phút' : 'min'}`,
+                          isLegEstimated(nextLeg) && (vi ? 'ước tính' : 'estimated'),
+                        ].filter(Boolean).join(', ')}
+                      </button>
+                    )}
+                  </li>
+                )
+              })}
+            </ol>
+            <p>{vi ? 'Kết thúc trước' : 'Finish by'} {formatClock(activePlan.return_deadline)}</p>
+          </section>
+
+          <section>
+            <h3>{vi ? 'Trời mưa hoặc trễ giờ' : 'Rain or running late'}</h3>
+            {proposedPlan && replanDiff ? (
+              <>
+                <p><strong>{proposedPlan.title}</strong></p>
+                <p>
+                  {replanDiff.allBookedPreserved
+                    ? (vi ? 'Giữ nguyên các ca đã đặt.' : 'Booked sessions stay as they are.')
+                    : (vi ? 'Có ca đã đặt cần kiểm tra lại.' : 'Some booked sessions need checking.')}{' '}
+                  {replanDiff.droppedOptionalStops.length > 0 && <>{vi ? 'Bỏ' : 'Drops'}: {replanDiff.droppedOptionalStops.map((s) => s.name).join(', ')}.</>}
+                </p>
+                <div className="twin-gates">
+                  <button type="button" className="btn-plate btn-sm" onClick={() => {
+                    selectPlan(proposedPlan.itinerary_id, proposedPlan.version)
+                    setProposedReplanId(null)
+                  }}>{vi ? 'Đổi sang lịch này' : 'Switch to this'}</button>
+                  <button type="button" className="btn-line btn-sm" onClick={() => setProposedReplanId(null)}>{vi ? 'Giữ lịch cũ' : 'Keep current'}</button>
                 </div>
-              )
-            })}
-            <p className="pt-1 text-[11px] text-slate-400">
-              Hạn kết thúc hành trình: <strong>{formatClock(activePlan.return_deadline)}</strong>
-            </p>
-          </div>
+              </>
+            ) : (
+              <button type="button" className="btn-line btn-sm" onClick={() => setProposedReplanId('plan-rain-indoor-04')}>{vi ? 'Xem lịch tránh mưa' : 'See a rainy-day plan'}</button>
+            )}
+            {import.meta.env.DEV && <button type="button" className="link-btn" onClick={() => setStaleSimulated(true)}>DEV: stale</button>}
+          </section>
         </aside>
       </div>
     </div>

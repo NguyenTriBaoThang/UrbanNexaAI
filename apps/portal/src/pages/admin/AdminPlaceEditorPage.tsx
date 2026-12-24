@@ -78,7 +78,7 @@ export function AdminPlaceEditorPage() {
               <h1 className="text-2xl font-semibold tracking-tight text-slate-900">{isNew ? 'Thêm địa điểm' : place?.name}</h1>
               {place && <StatusBadge status={place.status} />}
             </div>
-            {place && <p className="text-sm text-slate-500">Cập nhật {formatDateTime(place.updated_at)} · phiên bản dữ liệu {place.data_revision}</p>}
+            {place && <p className="text-sm text-slate-500">Cập nhật {formatDateTime(place.updated_at)}, phiên bản dữ liệu {place.data_revision}</p>}
           </div>
         </div>
         <div className="flex gap-2">
@@ -105,7 +105,7 @@ export function AdminPlaceEditorPage() {
               </Field>
               <Field label="Quận/Huyện">
                 <Select value={draft.district ?? ''} onChange={(e) => set('district', e.target.value)}>
-                  <option value="">— Chưa chọn —</option>
+                  <option value="">Chưa chọn</option>
                   {DISTRICTS.map((d) => <option key={d}>{d}</option>)}
                   {draft.district && !DISTRICTS.includes(draft.district) && <option>{draft.district}</option>}
                 </Select>
@@ -148,7 +148,7 @@ export function AdminPlaceEditorPage() {
               <Field label="Địa chỉ" required className="sm:col-span-2"><Input value={draft.address} onChange={(e) => set('address', e.target.value)} required minLength={5} /></Field>
               <Field label="Vĩ độ"><Input type="number" step="any" value={draft.latitude} onChange={(e) => set('latitude', Number(e.target.value))} /></Field>
               <Field label="Kinh độ"><Input type="number" step="any" value={draft.longitude} onChange={(e) => set('longitude', Number(e.target.value))} /></Field>
-              <div className="overflow-hidden rounded-lg border border-slate-200 sm:col-span-2"><iframe title="Bản đồ" src={mapSrc} className="h-64 w-full" loading="lazy" /></div>
+              <div className="overflow-hidden rounded-lg border border-slate-200 sm:col-span-2"><iframe title="Bản đồ" src={mapSrc} tabIndex={-1} className="h-64 w-full bg-slate-100" loading="lazy" /></div>
             </div>
           </Card>
         </div>
@@ -157,7 +157,7 @@ export function AdminPlaceEditorPage() {
           <Card>
             <CardHeader title="Thông tin tham quan" />
             <div className="space-y-4 p-5">
-              <Field label="Giờ mở cửa"><Input value={draft.opening_hours ?? ''} onChange={(e) => set('opening_hours', e.target.value)} placeholder="07:00 – 17:00" /></Field>
+              <Field label="Giờ mở cửa"><Input value={draft.opening_hours ?? ''} onChange={(e) => set('opening_hours', e.target.value)} placeholder="07:00-17:00" /></Field>
               <Field label="Giá vé"><Input value={draft.ticket_info ?? ''} onChange={(e) => set('ticket_info', e.target.value)} placeholder="Miễn phí / 40.000đ" /></Field>
             </div>
           </Card>

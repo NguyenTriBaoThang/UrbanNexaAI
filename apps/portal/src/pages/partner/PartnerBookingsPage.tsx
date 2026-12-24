@@ -120,7 +120,7 @@ export function PartnerBookingsPage() {
 
       <Modal open={!!decision} onClose={() => setDecision(null)} size="sm"
         title={decision?.kind === 'booking' ? (decision.approve ? 'Nhận yêu cầu đặt chỗ?' : 'Từ chối yêu cầu đặt chỗ?') : (decision?.approve ? 'Đồng ý hủy?' : 'Từ chối yêu cầu hủy?')}
-        description={decision ? `${decision.booking.experience_title} · ${decision.booking.quantity} khách` : undefined}
+        description={decision ? `${decision.booking.experience_title}, ${decision.booking.quantity} khách` : undefined}
         footer={<><Button variant="secondary" onClick={() => setDecision(null)}>Đóng</Button><Button variant={decision?.approve ? 'success' : 'danger'} loading={busy} onClick={decide}>Xác nhận</Button></>}>
         <div className="space-y-4">
           {decision?.kind === 'booking' && decision.approve && <Alert tone="brand">Hãy chắc chắn slot vẫn còn đủ chỗ. Với booking có phí, khách sẽ được chuyển sang bước thanh toán.</Alert>}

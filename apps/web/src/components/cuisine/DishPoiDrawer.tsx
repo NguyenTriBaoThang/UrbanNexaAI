@@ -1,19 +1,9 @@
-import { useMemo } from 'react'
-import {
-  Clock,
-  Flame,
-  History,
-  Info,
-  Leaf,
-  MapPin,
-  Navigation,
-  Search,
-  Sparkles,
-  UtensilsCrossed,
-  X,
-} from 'lucide-react'
+import { areaLabel } from '../../categories'
+import { useEffect, useMemo, useRef } from 'react'
+import { Navigation, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import type { TasteProfile, VietnameseDish } from '../../data/vietnameseCuisine'
+import { useTranslation } from '../../i18n'
 
 export interface PublicPoiSummary {
   id: string
@@ -54,42 +44,41 @@ export function matchPoisForDish(
   return { exact, suggested }
 }
 
-const TASTE_LABELS: Array<{ key: keyof TasteProfile; label: string }> = [
-  { key: 'umami', label: 'Đậm đà (Umami)' },
-  { key: 'aroma', label: 'Hương thơm thảo mộc / nướng' },
-  { key: 'richness', label: 'Độ béo ngậy' },
-  { key: 'sweetness', label: 'Ngọt thanh' },
-  { key: 'acidity', label: 'Chua dịu cân bằng' },
+const TASTE_LABELS: Array<{ key: keyof TasteProfile; vi: string; en: string }> = [
+  { key: 'umami', vi: 'Đậm đà', en: 'Savoury' },
+  { key: 'aroma', vi: 'Thơm', en: 'Aromatic' },
+  { key: 'richness', vi: 'Béo', en: 'Rich' },
+  { key: 'sweetness', vi: 'Ngọt', en: 'Sweet' },
+  { key: 'acidity', vi: 'Chua', en: 'Sour' },
 ]
 
-export function TasteProfileBars({ profile }: { profile: TasteProfile }) {
+/** History, taste and practical notes. Shared by the dish stage and the drawer. */
+export function DishNotes({ dish }: { dish: VietnameseDish }) {
+  const vi = useTranslation().locale === 'vi'
   return (
-    <div className="space-y-2">
-      {TASTE_LABELS.map(({ key, label }) => {
-        const val = profile[key]
-        return (
-          <div key={key} className="grid grid-cols-12 items-center gap-2 text-xs">
-            <span className="col-span-5 font-medium" style={{ color: 'var(--nx-ink)' }}>
-              {label}
-            </span>
-            <div
-              className="col-span-5 h-2 overflow-hidden rounded-full"
-              style={{ background: 'var(--nx-line)' }}
-            >
-              <div
-                className="h-full rounded-full transition-all duration-500"
-                style={{
-                  width: `${(val / 5) * 100}%`,
-                  background: 'var(--nx-accent)',
-                }}
-              />
-            </div>
-            <span className="col-span-2 text-right font-mono text-[11px]" style={{ color: 'var(--nx-muted)' }}>
-              {val}/5
-            </span>
-          </div>
-        )
-      })}
+    <div className="dish-notes">
+      <details>
+        <summary>{vi ? 'Lịch sử và vùng miền' : 'History and regions'}</summary>
+        <p>{dish.description}</p>
+        <p>{dish.origin}</p>
+        <p>{dish.regionalIdentity}</p>
+        <dl>
+          {dish.historyMilestones.map((m) => <div key={m.period}><dt>{m.period}</dt><dd>{m.note}</dd></div>)}
+        </dl>
+      </details>
+      <details>
+        <summary>{vi ? 'Hương vị và cách ăn' : 'Taste and how to eat it'}</summary>
+        <dl className="dish-taste">
+          {TASTE_LABELS.map((taste) => (
+            <div key={taste.key}><dt>{vi ? taste.vi : taste.en}</dt><dd>{dish.tasteProfile[taste.key]}/5</dd></div>
+          ))}
+        </dl>
+        <p>{dish.eatingTip}</p>
+        <p><strong>{vi ? 'Giờ ăn:' : 'When:'}</strong> {dish.bestTimeToEat}</p>
+        <p><strong>{vi ? 'Biến thể:' : 'Variants:'}</strong> {dish.variants.join(', ')}</p>
+        <p><strong>{vi ? 'Dinh dưỡng tham khảo:' : 'Nutrition (estimate):'}</strong> {dish.nutritionSummary}</p>
+        <p><strong>{vi ? 'Dị ứng:' : 'Allergens:'}</strong> {dish.allergens.join(', ')}</p>
+      </details>
     </div>
   )
 }
@@ -102,280 +91,63 @@ interface DishPoiDrawerProps {
 }
 
 export function DishPoiDrawer({ dish, pois, loadingPois, onClose }: DishPoiDrawerProps) {
+  const vi = useTranslation().locale === 'vi'
+  const ref = useRef<HTMLDialogElement>(null)
   const matched = useMemo(
     () => (dish ? matchPoisForDish(dish, pois) : { exact: [], suggested: [] }),
     [dish, pois],
   )
+  useEffect(() => { if (dish) ref.current?.showModal() }, [dish])
 
   if (!dish) return null
 
-  const displayPois = matched.exact.length > 0 ? matched.exact.slice(0, 12) : matched.suggested.slice(0, 8)
   const isExact = matched.exact.length > 0
+  const shown = isExact ? matched.exact.slice(0, 12) : matched.suggested.slice(0, 8)
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex justify-end bg-black/55 backdrop-blur-sm"
-      role="dialog"
-      aria-modal="true"
-      aria-label={`Chi tiết món ${dish.name}`}
-      onClick={onClose}
+    <dialog
+      ref={ref}
+      className="dish-drawer"
+      aria-label={dish.name}
+      onClose={onClose}
+      onClick={(event) => { if (event.target === event.currentTarget) event.currentTarget.close() }}
     >
-      <div
-        className="cuisine-drawer flex h-full w-full max-w-2xl flex-col overflow-y-auto shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Editorial Colored Header */}
-        <div
-          className="relative px-6 pb-6 pt-7 text-white"
-          style={{
-            background: `linear-gradient(135deg, ${dish.backdropStart}, ${dish.backdropEnd})`,
-          }}
-        >
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Đóng bảng chi tiết món ăn"
-            className="absolute right-4 top-4 rounded-lg bg-black/25 p-2 text-white transition hover:bg-black/45"
-          >
-            <X className="h-5 w-5" />
-          </button>
+      <div>
+        <button type="button" className="dish-close" onClick={() => ref.current?.close()} aria-label={vi ? 'Đóng' : 'Close'}><X size={22} /></button>
+        <h2>{dish.name}</h2>
+        <p className="dish-sub">{dish.englishName}, {dish.portion}</p>
+        <p className="dish-price">{dish.priceRangeVnd}{dish.vegFriendly && (vi ? ', có bản chay' : ', vegetarian option')}{dish.spice > 0 && (vi ? `, cay ${dish.spice}/3` : `, spice ${dish.spice}/3`)}</p>
 
-          <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
-            <span
-              className="rounded-md px-2.5 py-0.5 font-bold text-[#102722]"
-              style={{ backgroundColor: dish.accent }}
-            >
-              {dish.sticker}
-            </span>
-            <span className="rounded-md bg-black/25 px-2.5 py-0.5">{dish.priceRangeVnd}</span>
-            {dish.vegFriendly && (
-              <span className="inline-flex items-center gap-1 rounded-md bg-white/15 px-2.5 py-0.5 text-white">
-                <Leaf className="h-3.5 w-3.5" /> Có bản chay
-              </span>
-            )}
-            {dish.spice > 0 && (
-              <span className="inline-flex items-center gap-0.5 rounded-md bg-black/25 px-2.5 py-0.5 text-amber-200">
-                {Array.from({ length: dish.spice }).map((_, i) => (
-                  <Flame key={i} className="h-3.5 w-3.5" />
-                ))}
-                Độ cay {dish.spice}/3
-              </span>
-            )}
-          </div>
-
-          <h2 className="cuisine-serif mt-3 text-3xl font-semibold tracking-tight">{dish.name}</h2>
-          <p className="text-sm text-white/80">
-            {dish.englishName} · {dish.portion}
-          </p>
-          <p className="mt-3 text-sm leading-relaxed text-white/95">{dish.description}</p>
+        <h3>{isExact ? (vi ? `Quán có ${dish.name.toLowerCase()} (${matched.exact.length})` : `Places serving it (${matched.exact.length})`) : (vi ? 'Quán ăn gợi ý' : 'Suggested places')}</h3>
+        {!isExact && !loadingPois && shown.length > 0 && <p className="dish-sub">{vi ? 'Chưa có quán nào ghi rõ món này, đây là các quán cùng nhóm.' : 'No place lists this dish by name yet. These are in the same category.'}</p>}
+        {loadingPois ? <div className="nx-skeleton" role="status" aria-label={vi ? 'Đang tải' : 'Loading'} /> : shown.length === 0 ? (
+          <p>{vi ? 'Chưa có quán phù hợp trong danh mục.' : 'Nothing in the catalogue matches yet.'}</p>
+        ) : (
+          <ul className="dish-places">
+            {shown.map((poi) => (
+              <li key={poi.id}>
+                <Link to={`/places/${poi.id}`}>{poi.name}</Link>
+                <span>{poi.address || areaLabel(poi.district) || 'TP. Hồ Chí Minh'}{poi.opening_hours && `, ${poi.opening_hours}`}</span>
+                <Link to={`/directions?dest=${encodeURIComponent(poi.id)}`} aria-label={vi ? `Chỉ đường tới ${poi.name}` : `Directions to ${poi.name}`}><Navigation size={18} aria-hidden="true" /></Link>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="action-row">
+          <Link to={`/places?q=${encodeURIComponent(dish.poiKeywords[0] || dish.name)}`} className="btn-line">{vi ? 'Tìm trong Địa điểm' : 'Search all places'}</Link>
         </div>
 
-        {/* Body using UrbanNexaAI Paper/Sheet/Ink Tokens */}
-        <div className="space-y-6 p-6">
-          {/* History & Cultural Identity */}
-          <div className="cuisine-subcard space-y-3 p-4 text-xs">
-            <h3 className="flex items-center gap-2 font-bold uppercase tracking-[0.14em]" style={{ color: 'var(--nx-gold)' }}>
-              <History className="h-4 w-4" /> Lịch sử & Bản sắc Văn hóa
-            </h3>
-            <p className="leading-relaxed" style={{ color: 'var(--nx-ink)' }}>
-              <strong>Nguồn gốc:</strong> {dish.origin}
-            </p>
-            <p className="leading-relaxed" style={{ color: 'var(--nx-muted)' }}>
-              <strong>Dấu ấn Sài Gòn:</strong> {dish.regionalIdentity}
-            </p>
-            {dish.historyMilestones.length > 0 && (
-              <ol className="space-y-2 border-l-2 pl-3" style={{ borderColor: 'var(--nx-line)' }}>
-                {dish.historyMilestones.map((m, idx) => (
-                  <li key={idx}>
-                    <span className="font-bold" style={{ color: 'var(--nx-accent)' }}>
-                      {m.period}:
-                    </span>{' '}
-                    <span style={{ color: 'var(--nx-muted)' }}>{m.note}</span>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </div>
-
-          {/* Taste Profile & Eating Tips */}
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="cuisine-subcard p-4 text-xs">
-              <p className="mb-3 font-bold uppercase tracking-wider" style={{ color: 'var(--nx-accent)' }}>
-                Biểu đồ 5 tầng hương vị
-              </p>
-              <TasteProfileBars profile={dish.tasteProfile} />
+        <h3>{vi ? 'Thành phần' : 'Ingredients'}</h3>
+        <dl className="dish-layers">
+          {dish.layers.map((layer) => (
+            <div key={layer.id}>
+              <dt>{vi ? layer.label : layer.englishLabel}</dt>
+              <dd>{layer.detail} {layer.composition} {layer.preparation} {layer.flavorNote}</dd>
             </div>
-            <div className="cuisine-subcard space-y-2.5 p-4 text-xs">
-              <div>
-                <p className="flex items-center gap-1.5 font-bold uppercase tracking-wider" style={{ color: 'var(--nx-gold)' }}>
-                  <Clock className="h-3.5 w-3.5" /> Khung giờ ngon nhất
-                </p>
-                <p className="mt-1 leading-relaxed" style={{ color: 'var(--nx-muted)' }}>
-                  {dish.bestTimeToEat}
-                </p>
-              </div>
-              <div>
-                <p className="font-bold uppercase tracking-wider" style={{ color: 'var(--nx-accent)' }}>
-                  Mẹo thưởng thức chuẩn vị
-                </p>
-                <p className="mt-1 leading-relaxed" style={{ color: 'var(--nx-muted)' }}>
-                  {dish.eatingTip}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* Popular Variants, Nutrition & Allergens */}
-          <div className="cuisine-subcard space-y-3 p-4 text-xs">
-            <p className="flex items-center gap-1.5 font-bold uppercase tracking-wider" style={{ color: 'var(--nx-ink)' }}>
-              <Info className="h-3.5 w-3.5" style={{ color: 'var(--nx-accent)' }} /> Biến thể phổ biến & Dinh dưỡng
-            </p>
-            <div className="flex flex-wrap gap-1.5">
-              {dish.variants.map((v) => (
-                <span
-                  key={v}
-                  className="rounded-md px-2.5 py-1 text-[11px] font-medium"
-                  style={{ border: '1px solid var(--nx-line)', background: 'var(--nx-paper)', color: 'var(--nx-ink)' }}
-                >
-                  {v}
-                </span>
-              ))}
-            </div>
-            <p style={{ color: 'var(--nx-muted)' }}>
-              <strong style={{ color: 'var(--nx-ink)' }}>Dinh dưỡng tham khảo:</strong> {dish.nutritionSummary}
-            </p>
-            <p style={{ color: 'var(--nx-muted)' }}>
-              <strong style={{ color: 'var(--nx-ink)' }}>Lưu ý dị ứng / chế độ ăn:</strong> {dish.allergens.join(' · ')}
-            </p>
-          </div>
-
-          {/* Internal Ingredients Breakdown */}
-          <div>
-            <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em]" style={{ color: 'var(--nx-ink)' }}>
-              <UtensilsCrossed className="h-4 w-4" style={{ color: 'var(--nx-gold)' }} />
-              Chi tiết từng thành phần nguyên liệu ({dish.layers.length} lớp)
-            </h3>
-            <div className="mt-3 space-y-2.5">
-              {dish.layers.map((layer, idx) => (
-                <div key={layer.id} className="cuisine-subcard space-y-1.5 p-4 text-xs">
-                  <span className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--nx-accent)' }}>
-                    Lớp {idx + 1} · {layer.role}
-                  </span>
-                  <h4 className="cuisine-serif text-base font-semibold" style={{ color: 'var(--nx-ink)' }}>
-                    {layer.label}
-                  </h4>
-                  <p className="text-[11px]" style={{ color: 'var(--nx-muted)' }}>
-                    {layer.englishLabel}
-                  </p>
-                  <p className="leading-relaxed" style={{ color: 'var(--nx-ink)' }}>
-                    {layer.detail}
-                  </p>
-                  {layer.composition && (
-                    <p className="leading-relaxed" style={{ color: 'var(--nx-muted)' }}>
-                      <strong style={{ color: 'var(--nx-ink)' }}>Thành phần:</strong> {layer.composition}
-                    </p>
-                  )}
-                  {layer.preparation && (
-                    <p className="leading-relaxed" style={{ color: 'var(--nx-muted)' }}>
-                      <strong style={{ color: 'var(--nx-ink)' }}>Kỹ thuật chế biến:</strong> {layer.preparation}
-                    </p>
-                  )}
-                  {layer.flavorNote && (
-                    <p className="leading-relaxed" style={{ color: 'var(--nx-muted)' }}>
-                      <strong style={{ color: 'var(--nx-gold)' }}>Cảm quan hương vị:</strong> {layer.flavorNote}
-                    </p>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Live Matching POIs from UrbanNexaAI Database */}
-          <div>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em]" style={{ color: 'var(--nx-ink)' }}>
-                <MapPin className="h-4 w-4" style={{ color: 'var(--nx-accent)' }} />
-                {isExact
-                  ? `Địa điểm bán ${dish.name} tại TP.HCM (${matched.exact.length} POI)`
-                  : `Quán ẩm thực Sài Gòn gợi ý (${matched.suggested.length} POI)`}
-              </h3>
-              <Link
-                to={`/explore?q=${encodeURIComponent(dish.poiKeywords[0] || dish.name)}`}
-                className="cuisine-pill text-xs"
-              >
-                <Search className="h-3.5 w-3.5" /> Mở trên Explore →
-              </Link>
-            </div>
-
-            {loadingPois ? (
-              <p className="mt-3 text-xs" style={{ color: 'var(--nx-muted)' }}>
-                Đang truy vấn danh sách POI thực tế từ hệ thống…
-              </p>
-            ) : displayPois.length === 0 ? (
-              <p className="cuisine-subcard mt-3 p-4 text-xs" style={{ color: 'var(--nx-muted)' }}>
-                Chưa tìm thấy quán khớp trong bộ dữ liệu hiện tại. Bạn có thể bấm nút Explore bên trên để khám phá thêm.
-              </p>
-            ) : (
-              <div className="mt-3 space-y-2.5">
-                {displayPois.map((poi) => (
-                  <div
-                    key={poi.id}
-                    className="cuisine-subcard flex flex-wrap items-center justify-between gap-3 p-3.5"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <h4 className="truncate text-sm font-bold" style={{ color: 'var(--nx-ink)' }}>
-                          {poi.name}
-                        </h4>
-                        {isExact && (
-                          <span
-                            className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold"
-                            style={{
-                              backgroundColor: 'var(--nx-accent)',
-                              color: 'var(--nx-contrast)',
-                            }}
-                          >
-                            Khớp món
-                          </span>
-                        )}
-                      </div>
-                      <p className="mt-0.5 truncate text-xs" style={{ color: 'var(--nx-muted)' }}>
-                        {poi.address || poi.district || 'TP. Hồ Chí Minh'}
-                      </p>
-                      {poi.opening_hours && (
-                        <p className="mt-0.5 text-[11px]" style={{ color: 'var(--nx-muted)' }}>
-                          Giờ mở cửa: {poi.opening_hours}
-                        </p>
-                      )}
-                    </div>
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      <Link to={`/places/${poi.id}`} className="cuisine-pill text-xs">
-                        Chi tiết POI
-                      </Link>
-                      <Link
-                        to={`/directions?destLat=${poi.latitude}&destLon=${poi.longitude}&destName=${encodeURIComponent(poi.name)}`}
-                        className="cuisine-pill cuisine-pill-primary text-xs"
-                      >
-                        <Navigation className="h-3.5 w-3.5" /> Chỉ đường
-                      </Link>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          <div className="cuisine-subcard flex flex-wrap items-center justify-between gap-3 p-4 text-xs">
-            <span className="inline-flex items-center gap-2" style={{ color: 'var(--nx-ink)' }}>
-              <Sparkles className="h-4 w-4 shrink-0" style={{ color: 'var(--nx-gold)' }} />
-              Muốn ghép món <strong>{dish.name}</strong> vào lịch trình du lịch Sài Gòn tự động?
-            </span>
-            <Link to="/chat" className="cuisine-pill cuisine-pill-primary text-xs">
-              Hỏi AI Concierge
-            </Link>
-          </div>
-        </div>
+          ))}
+        </dl>
+        <DishNotes dish={dish} />
       </div>
-    </div>
+    </dialog>
   )
 }

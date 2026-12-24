@@ -1,5 +1,5 @@
+import { landmarkHue } from '../categories'
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowLeft, Building2, Compass } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Map3DLandmarkViewer } from '../components/3d/Map3DLandmarkViewer'
 import { Map3DGuidePanel } from '../components/3d/Map3DGuidePanel'
@@ -136,6 +136,7 @@ export function Map3DPage() {
     [approvedAssets],
   )
 
+  const selectedAsset = linkedLandmarks.find((a) => a.glb_id === selectedLandmark)
   const selectedCalibration = landmarks[selectedLandmark] ?? DEFAULT_CALIBRATIONS.nhathoducba
 
   const handleChooseLandmark = (glbId: string) => {
@@ -151,7 +152,7 @@ export function Map3DPage() {
   if (previewJobId) {
     return (
       <div className="p-3">
-        <p className="rounded-lg bg-amber-50 p-3 text-amber-900">{t('map3d.draftNotice')}</p>
+        <p className="form-alert-3d">{t('map3d.draftNotice')}</p>
         {authLoading ? (
           <p>{t('map3d.authChecking')}</p>
         ) : (
@@ -185,92 +186,24 @@ export function Map3DPage() {
   }
 
   return (
-    <div className="map3d-page flex min-h-[calc(100vh-64px)] w-full flex-col">
-      {/* Top Banner Navigation */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 bg-slate-900/95 px-4 py-3.5 backdrop-blur-md sm:px-8">
-        <div className="flex items-center gap-3">
-          <Link
-            to="/explore"
-            className="flex items-center gap-1.5 rounded-xl bg-slate-800/80 px-3 py-1.5 text-xs font-semibold text-slate-300 transition-all hover:bg-slate-700 hover:text-white"
-          >
-            <ArrowLeft size={14} /> {t('map3d.backToExplore')}
-          </Link>
-
-          <div className="hidden h-4 w-px bg-slate-700 sm:block" />
-
-          <div className="flex items-center gap-2">
-            <span className="rounded-lg bg-emerald-500/20 p-1.5 text-emerald-400">
-              <Compass size={18} />
-            </span>
-            <div>
-              <h1 className="flex items-center gap-2 text-sm font-bold text-white">
-                {t('map3d.title')}
-                <span className="whitespace-nowrap rounded-full bg-gradient-to-r from-emerald-500 to-cyan-500 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-slate-950">
-                  2D / 3D Digital Twin
-                </span>
-              </h1>
-              <p className="hidden text-[11px] text-slate-400 md:block">{t('map3d.subtitle')}</p>
-            </div>
-          </div>
-        </div>
-
-        {/* Landmark Quick-Fly Selector Pills */}
-        <div className="flex max-w-full items-center gap-1.5 overflow-x-auto py-1">
+    <div className="map3d-page">
+      <header className="map3d-head">
+        <h1>{t('map3d.title')}</h1>
+        <div className="map3d-signs" role="group" aria-label={t('map3d.landmarks')}>
           {landmarkIds.map((id) => {
             const landmark = landmarks[id] ?? DEFAULT_CALIBRATIONS[id]
-            if (!landmark) return null
-            const isSelected = selectedLandmark === id
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => handleChooseLandmark(id)}
-                className={`flex items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-medium transition-all ${
-                  isSelected
-                    ? 'bg-emerald-500 font-bold text-slate-950 shadow-lg shadow-emerald-500/20'
-                    : 'border border-slate-700/50 bg-slate-800/60 text-slate-300 hover:bg-slate-800'
-                }`}
-              >
-                <Building2 size={13} />
-                <span>{landmark.display_name}</span>
+            return landmark && (
+              <button key={id} type="button" className="plate" data-hue={landmarkHue[id]} aria-pressed={selectedLandmark === id} onClick={() => handleChooseLandmark(id)}>
+                {landmark.display_name}
               </button>
             )
           })}
         </div>
-      </div>
-
-      {/* Deterministic ID-Linked Landmarks (no fuzzy name guessing) */}
-      {linkedLandmarks.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 bg-slate-900/70 px-4 py-2 sm:px-8">
-          <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-            {t('map3d.landmarks')}
-          </span>
-          {linkedLandmarks.map((asset) => (
-            <span
-              key={asset.glb_id}
-              className="inline-flex items-center overflow-hidden rounded-lg border border-slate-700/60 text-xs"
-            >
-              <Link
-                to={`/places/${asset.poi_id}`}
-                className="px-2.5 py-1 text-slate-200 hover:bg-slate-800"
-              >
-                {asset.display_name}
-              </Link>
-              <button
-                type="button"
-                onClick={() => handleChooseLandmark(asset.glb_id)}
-                className="border-l border-slate-700/60 px-2 py-1 text-emerald-400 hover:bg-slate-800"
-                title="Xem mô hình 3D"
-              >
-                3D · v{asset.version}
-              </button>
-            </span>
-          ))}
-        </div>
-      )}
+        {selectedAsset && <Link to={`/places/${selectedAsset.poi_id}`}>{t('map3d.placePage')}</Link>}
+      </header>
 
       {selectedLandmark.startsWith('meshy-') && (
-        <p className="bg-amber-50 px-4 py-2 text-sm text-amber-900">{t('map3d.modelCalibrating')}</p>
+        <p className="twin-note">{t('map3d.modelCalibrating')}</p>
       )}
 
       <DigitalTwinWorkspace
@@ -281,7 +214,7 @@ export function Map3DPage() {
               <button
                 type="button"
                 onClick={() => setWalkOpen(true)}
-                className="absolute right-4 top-4 z-30 rounded-xl bg-emerald-500 px-4 py-2 text-sm font-bold text-slate-950 shadow-lg hover:bg-emerald-400"
+                className="btn-mark map-enter absolute right-4 top-4 z-30"
               >
                 {selectedLandmark === 'nhathoducba'
                   ? t('map3d.walkthroughCathedral')
@@ -295,11 +228,6 @@ export function Map3DPage() {
                 selectedLandmark === 'nhathoducba' || selectedLandmark === 'gyeongbokgung'
                   ? () => setWalkOpen(true)
                   : undefined
-              }
-              insideLabel={
-                selectedLandmark === 'nhathoducba'
-                  ? t('map3d.walkthroughCathedral')
-                  : t('map3d.walkthroughPalace')
               }
               className="h-full min-h-[640px] w-full"
             />

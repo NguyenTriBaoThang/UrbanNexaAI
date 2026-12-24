@@ -81,25 +81,26 @@ export function AdminOverviewPage() {
           </div>
 
           <Card className="mt-6">
-            <CardHeader title="Đặt chỗ theo thứ và giờ" description={`Số booking được tạo trong ${range} ngày gần nhất · giờ Việt Nam (UTC+7)`} />
+            <CardHeader title="Đặt chỗ theo thứ và giờ" description={`Số đặt chỗ được tạo trong ${range} ngày gần nhất, theo giờ Việt Nam`} />
             <div className="overflow-x-auto px-5 pb-5" role="region" tabIndex={0} aria-label="Đặt chỗ theo thứ và giờ">
               <div className="min-w-[650px]">
                 <div className="grid gap-1" style={{ gridTemplateColumns: '42px repeat(24, minmax(18px, 1fr))' }}>
                   <span aria-hidden="true" />
-                  {Array.from({ length: 24 }, (_, hour) => <span key={hour} className="text-center text-[10px] text-slate-500">{hour % 3 === 0 ? `${String(hour).padStart(2, '0')}h` : ''}</span>)}
+                  {Array.from({ length: 24 }, (_, hour) => <span key={hour} className="text-center text-xs text-slate-500">{hour % 3 === 0 ? `${String(hour).padStart(2, '0')}h` : ''}</span>)}
                   {analytics.booking_heatmap.map((hours, weekday) => <Fragment key={`day-${weekday}`}>
                     <span className="flex items-center text-xs font-medium text-slate-500">{WEEKDAYS[weekday]}</span>
                     {hours.map((count, hour) => {
                       const intensity = analytics.booking_heatmap_max ? count / analytics.booking_heatmap_max : 0
-                      return <span role="img" key={`${weekday}-${hour}`} title={`${WEEKDAYS[weekday]} ${String(hour).padStart(2, '0')}:00 · ${number.format(count)} booking`} aria-label={`${WEEKDAYS[weekday]} ${hour}:00, ${count} booking`}
-                        className="h-6 rounded-sm border border-white/5"
-                        style={{ backgroundColor: count === 0 ? 'rgba(148, 163, 184, 0.08)' : `rgba(16, 185, 129, ${0.2 + intensity * 0.75})` }} />
+                      return <span role="img" key={`${weekday}-${hour}`} title={`${WEEKDAYS[weekday]} ${String(hour).padStart(2, '0')}:00, ${number.format(count)} đặt chỗ`} aria-label={`${WEEKDAYS[weekday]} ${hour}:00, ${count} đặt chỗ`}
+                        className="h-6 rounded"
+                        style={{ backgroundColor: count === 0 ? 'var(--slate-100)' : `color-mix(in srgb, var(--chart-1) ${Math.round(18 + intensity * 82)}%, var(--nx-sheet))` }} />
                     })}
                   </Fragment>)}
                 </div>
-                <div className="mt-3 flex items-center justify-between text-[11px] text-slate-500">
-                  <span>Ít booking</span>
-                  <span>Nhiều booking</span>
+                <div className="mt-3 flex items-center gap-3 text-xs text-slate-500">
+                  <span>Ít đặt chỗ</span>
+                  <span className="h-2 w-40 rounded" style={{ background: 'linear-gradient(90deg, color-mix(in srgb, var(--chart-1) 18%, var(--nx-sheet)), var(--chart-1))' }} />
+                  <span>Nhiều đặt chỗ</span>
                 </div>
               </div>
             </div>
@@ -112,7 +113,7 @@ export function AdminOverviewPage() {
             </Card>
             <Card>
               <CardHeader title="Địa điểm được xem nhiều" actions={<Link to="/admin/places" className="text-sm font-medium text-brand-600 hover:text-brand-700">Quản lý</Link>} />
-              <div className="p-5">{analytics.top_places.length === 0 ? <p className="py-6 text-center text-sm text-slate-500">Chưa có lượt xem địa điểm nào.</p> : <BarList color={SERIES_COLORS[1]} items={analytics.top_places.map((place) => ({ label: <><span className="font-medium">{place.name}</span> <span className="text-slate-400">· {place.district}</span></>, value: place.views }))} />}</div>
+              <div className="p-5">{analytics.top_places.length === 0 ? <p className="py-6 text-center text-sm text-slate-500">Chưa có lượt xem địa điểm nào.</p> : <BarList color={SERIES_COLORS[1]} items={analytics.top_places.map((place) => ({ label: <><span className="font-medium">{place.name}</span> <span className="text-slate-500">{place.district}</span></>, value: place.views }))} />}</div>
             </Card>
           </div>
         </>
@@ -132,9 +133,9 @@ export function AdminOverviewPage() {
                     <Avatar name={provider.name} />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium text-slate-900">{provider.name}</p>
-                      <p className="truncate text-xs text-slate-500">{provider.business_type ? BUSINESS_TYPES[provider.business_type] : 'Đối tác'} · {provider.contact_email}</p>
+                      <p className="truncate text-xs text-slate-500">{provider.business_type ? BUSINESS_TYPES[provider.business_type] : 'Đối tác'}, {provider.contact_email}</p>
                     </div>
-                    <span className="hidden text-xs text-slate-500 sm:block">Gửi {timeAgo(provider.applied_at)}</span>
+                    <span className="hidden text-xs text-slate-500 sm:block">Gửi {timeAgo(provider.applied_at).toLowerCase()}</span>
                     <ArrowRight className="h-4 w-4 text-slate-400" />
                   </Link>
                 </li>

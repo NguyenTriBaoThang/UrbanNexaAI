@@ -1,4 +1,7 @@
 import { useState } from 'react'
+import { ImagePlus } from 'lucide-react'
+import { Composer, Working } from '../../components/agent'
+import { Alert, Button, Card, CardHeader, cx } from '../../components/ui'
 import { http, errorMessage } from '../../lib/api'
 type Message = { role: 'user' | 'assistant'; content: string }
 export type ModelBrief = { reply: string; display_name: string; prompt: string; ready: boolean }
@@ -17,20 +20,23 @@ export function MeshyChat({ images, reading, disabled, placeName, onImages, onBr
       setMessages([...next, { role: 'assistant', content: data.reply }]); setInput(''); onBrief(data)
     } catch (e) { setError(errorMessage(e)) } finally { setSending(false) }
   }
-  return <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-    <header className="border-b border-slate-200 bg-violet-50 p-5"><h2 className="text-lg font-semibold text-violet-950">Trao đổi với Gemini</h2><p className="mt-1 text-sm text-slate-600">Gửi ảnh công trình và nói bạn muốn tạo gì. Gemini phân tích ảnh, hỏi thêm và chuẩn bị bản mô tả cho Meshy.</p></header>
-    <div role="log" aria-label="Cuộc trò chuyện với Gemini" aria-live="polite" className="max-h-[440px] space-y-4 overflow-y-auto p-5">
-      {!messages.length && <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-700">Ví dụ: “Dựa vào ảnh này, hãy giúp tôi tạo mô hình toàn bộ tòa nhà, giữ mái và mặt tiền, bỏ cây và xe xung quanh.”</p>}
-      {messages.map((m, i) => <div key={i} className={`max-w-[92%] rounded-xl p-4 ${m.role === 'user' ? 'ml-auto bg-indigo-50' : 'bg-stone-50'}`}><p className="mb-1 text-xs font-semibold text-slate-500">{m.role === 'user' ? 'Bạn' : 'Gemini'}</p><p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-900">{m.content}</p></div>)}
-      {sending && <p role="status" className="text-sm text-violet-700">Gemini đang xem ảnh và chuẩn bị mô tả…</p>}
-    </div>
-    <div className="space-y-3 border-t border-slate-200 p-5">
-      <div className="flex flex-wrap gap-2">{images.map((image, i) => <figure key={i}><img src={image} alt={`Ảnh tham chiếu ${i+1}`} className="h-24 w-28 rounded-lg border object-cover" /><figcaption className="text-xs text-slate-500">Ảnh {i+1}</figcaption></figure>)}</div>
-      <label className="block text-sm font-medium">Ảnh tham chiếu (1–4 ảnh, tối đa 5 MB/ảnh)<input disabled={sending || disabled} className="mt-1 block w-full rounded-lg border p-2 text-sm" type="file" multiple accept="image/jpeg,image/png,image/webp" onChange={e => { onInvalidate(); void onImages(e.target.files) }} /></label>
-      <textarea aria-label="Tin nhắn cho Gemini" maxLength={4000} rows={3} className="w-full rounded-xl border border-slate-300 p-3 text-sm" value={input} disabled={sending || disabled} onChange={e => setInput(e.target.value)} placeholder="Mô tả mong muốn hoặc hỏi Gemini về ảnh…" />
-      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-      <p className="text-xs text-slate-500">Bấm Gửi sẽ chuyển nội dung chat và các ảnh hiện tại tới Gemini. Chi phí Gemini theo cấu hình tài khoản; bước này chưa tạo model Meshy. Lịch sử chỉ giữ trong phiên trang này.</p>
-      <div className="flex gap-2"><button type="button" className="rounded-lg bg-violet-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40" disabled={sending || disabled || reading || !input.trim()} onClick={() => void send()}>Gửi Gemini</button><button type="button" disabled={sending || disabled} className="rounded-lg border px-3 py-2 text-sm" onClick={() => { setMessages([]); setInput(''); setError(''); onInvalidate() }}>Cuộc trò chuyện mới</button></div>
-    </div>
-  </section>
+  return (
+    <Card>
+      <CardHeader title="Trao đổi với Gemini" description="Gửi ảnh công trình và nói bạn muốn tạo gì. Gemini hỏi thêm rồi soạn bản mô tả cho Meshy."
+        actions={messages.length > 0 && <Button size="sm" variant="ghost" disabled={sending || disabled} onClick={() => { setMessages([]); setInput(''); setError(''); onInvalidate() }}>Cuộc trò chuyện mới</Button>} />
+      <div className="space-y-4 px-5 pb-5">
+        <div role="log" aria-label="Cuộc trò chuyện với Gemini" aria-live="polite" className="max-h-[440px] space-y-3 overflow-y-auto empty:hidden">
+          {messages.map((m, i) => <p key={i} className={cx('said', m.role === 'user' && 'is-me')}><span className="sr-only">{m.role === 'user' ? 'Bạn: ' : 'Gemini: '}</span>{m.content}</p>)}
+        </div>
+        {sending && <Working>Gemini đang xem ảnh và soạn mô tả</Working>}
+        {images.length > 0 && <div className="flex flex-wrap gap-2">{images.map((image, i) => <img key={i} src={image} alt={`Ảnh tham chiếu ${i + 1}`} className="h-24 w-28 rounded-lg object-cover" />)}</div>}
+        <Composer label="Tin nhắn cho Gemini" value={input} onChange={setInput} onSubmit={() => void send()} busy={sending} disabled={disabled || reading} maxLength={4000} submit="Gửi"
+          placeholder="Ví dụ: Tạo mô hình mặt tiền Bưu điện Thành phố, giữ mái vòm và đồng hồ">
+          <label className="pick cursor-pointer"><ImagePlus /> {images.length ? 'Đổi ảnh' : 'Thêm ảnh'}<input disabled={sending || disabled} className="sr-only" type="file" multiple accept="image/jpeg,image/png,image/webp" onChange={e => { onInvalidate(); void onImages(e.target.files) }} /></label>
+        </Composer>
+        {error && <Alert tone="red">{error}</Alert>}
+        <p className="text-sm text-slate-500">Tối đa 4 ảnh, mỗi ảnh 5 MB. Khi bấm Gửi, tin nhắn và ảnh được chuyển tới Gemini và tính phí theo tài khoản của bạn. Bước này chưa tạo mô hình. Rời trang là mất cuộc trò chuyện.</p>
+      </div>
+    </Card>
+  )
 }

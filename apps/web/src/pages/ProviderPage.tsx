@@ -36,23 +36,25 @@ export function ProviderPage() {
   const retry = useCallback(() => setAttempt((n) => n + 1), [])
 
   return (
-    <div className="pd-wrap">
-      <section className="pd-hero">
-        <div className="pd-hero-main">
+    <div className="page-wrap">
+      <header className="page-head">
         <h1>{vi ? 'Đối tác địa phương' : 'Local partners'}</h1>
-        <p>{vi ? 'Các cơ sở và đơn vị tổ chức trải nghiệm đã được duyệt trên UrbanNexaAI. Xem đánh giá thật từ du khách trước khi đặt.' : 'Approved venues and experience hosts on UrbanNexaAI. Read real traveler reviews before you book.'}</p>
-        <label className="pd-search">
+        <p>{vi ? 'Cơ sở và đơn vị tổ chức trải nghiệm đã được duyệt. Đọc đánh giá của du khách trước khi đặt.' : 'Approved venues and experience hosts. Read traveler reviews before you book.'}</p>
+      </header>
+      <div className="pd-bar">
+        <label className="places-editorial-search">
           <Search size={18} aria-hidden />
           <input type="search" value={input} onChange={(e) => setInput(e.target.value)} aria-label={vi ? 'Tìm đối tác' : 'Search partners'} placeholder={vi ? 'Tìm theo tên, loại hình, địa chỉ…' : 'Search by name, category, address…'} />
         </label>
-        </div>
-        <aside className="pd-hero-side">
+        <aside>
           <strong>{vi ? 'Bạn điều hành một cơ sở hoặc tour?' : 'Run a venue or tour?'}</strong>
-          <span>{vi ? 'Hồ sơ được quản trị viên xem xét trước khi hiển thị.' : 'Your profile is reviewed by an admin before it appears.'}</span>
-          <a className="pd-btn pd-btn-primary" href={`${PORTAL_URL}/register`}>{vi ? 'Đăng ký trở thành đối tác' : 'Become a partner'}</a>
-          <a className="pd-btn" href={`${PORTAL_URL}/partner`}>{vi ? 'Vào cổng đối tác' : 'Open partner portal'}</a>
+          <span>{vi ? 'Quản trị viên xem xét hồ sơ trước khi hiển thị.' : 'An admin reviews your profile before it appears.'}</span>
+          <div className="action-row">
+            <a className="btn-mark" href={`${PORTAL_URL}/register`}>{vi ? 'Đăng ký đối tác' : 'Become a partner'}</a>
+            <a className="btn-line" href={`${PORTAL_URL}/partner`}>{vi ? 'Vào cổng đối tác' : 'Open partner portal'}</a>
+          </div>
         </aside>
-      </section>
+      </div>
 
       {partners && !error && <p className="pd-count" aria-live="polite">{vi ? `${partners.length} đối tác${q ? ` cho “${q}”` : ''}` : `${partners.length} partner${partners.length === 1 ? '' : 's'}${q ? ` for “${q}”` : ''}`}</p>}
       {!partners && !error && <p className="pd-count">{vi ? 'Đang tải…' : 'Loading…'}</p>}
@@ -62,7 +64,7 @@ export function ProviderPage() {
           <AlertCircle size={28} />
           <h3>{vi ? 'Không tải được danh sách đối tác' : 'Could not load partners'}</h3>
           <p>{vi ? 'Vui lòng kiểm tra kết nối rồi thử lại.' : 'Please check your connection and try again.'}</p>
-          <button type="button" className="pd-btn" onClick={retry}>{vi ? 'Thử lại' : 'Retry'}</button>
+          <button type="button" className="btn-line" onClick={retry}>{vi ? 'Thử lại' : 'Retry'}</button>
         </div>
       ) : !partners ? (
         <div className="pd-grid" aria-busy="true">{[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="pd-skeleton" />)}</div>

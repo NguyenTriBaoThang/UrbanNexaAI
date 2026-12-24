@@ -69,7 +69,7 @@ export function PartnerOverviewPage() {
                   <li key={booking.id} className="flex items-center justify-between gap-4 px-5 py-3">
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium text-slate-900">{booking.experience_title}</p>
-                      <p className="mt-0.5 text-xs text-slate-500">{booking.quantity} khách · {formatMoney(booking.amount_vnd)} · {formatDateTime(booking.slot_start_at)}</p>
+                      <p className="mt-0.5 text-xs text-slate-500">{booking.quantity} khách, {formatMoney(booking.amount_vnd)}, {formatDateTime(booking.slot_start_at)}</p>
                     </div>
                     <StatusBadge status={booking.status} />
                   </li>
@@ -99,11 +99,11 @@ function OnboardingChecklist({ status, hasExperience }: { status: string; hasExp
         {status === 'rejected' && <Link to="/partner/profile"><Button size="sm" variant="secondary">Cập nhật hồ sơ <ArrowRight className="h-4 w-4" /></Button></Link>}
       </div>
       <ol className="mt-5 grid gap-3 sm:grid-cols-4">
-        {steps.map((step, index) => (
+        {steps.map((step) => (
           <li key={step.label} className={cx('flex items-start gap-2.5 rounded-lg border p-3 text-sm',
             step.done ? 'border-emerald-200 bg-emerald-50/60' : step.current ? 'border-amber-200 bg-amber-50/60' : 'border-slate-200')}>
             {step.done ? <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" /> : <Circle className={cx('h-5 w-5 shrink-0', step.current ? 'text-amber-500' : 'text-slate-300')} />}
-            <span className={step.done ? 'text-slate-700' : 'text-slate-600'}><span className="font-medium">Bước {index + 1}.</span> {step.label}</span>
+            <span className={step.done ? 'text-slate-700' : 'text-slate-600'}>{step.label}</span>
           </li>
         ))}
       </ol>

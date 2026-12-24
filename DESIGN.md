@@ -1,26 +1,27 @@
-# UrbanNexaAI · Explore beyond the map
+# UrbanNexaAI · Sài Gòn thật, giao diện lặng
 
-Ảnh mở đầu đặt người xem bên sông nhìn về trung tâm Sài Gòn. Nút trên Bitexco chuyển từ toàn cảnh sang một công trình có thể xoay. Ô nhập bên trái đưa ý định của người dùng tới trình lập lịch. Bản đồ, địa danh và trải nghiệm đều có lối vào trực tiếp.
+Màu mạnh đến từ phim và ảnh chụp thành phố. Phần giao diện quanh nó giữ nền sương sông và bảy tông dịu, để mắt nghỉ khi đọc giá, giờ và bản đồ.
 
-## Bảy cảnh
+## Trang chủ
 
-| Cảnh | Vai trò | Tương tác |
+| Phần | Vai trò | Chuyển động |
 |---|---|---|
-| 01 · Khám phá | Đặt Sài Gòn trong bối cảnh Việt Nam | Đổi ảnh, chọn Bitexco, nhập yêu cầu, mở bản đồ hoặc danh mục |
-| 02 · Di sản | Ba điểm kiến trúc của thành phố | Mở POI đúng mã |
-| 03 · Góc nhìn | Khảo sát công trình, thành phố và địa cầu | Chọn mô hình, xoay, đổi ánh sáng, mở bản đồ đầy đủ |
-| 04 · Trợ lý | Cho thấy cách diễn đạt nhu cầu | Chuyển câu gợi ý sang bản nháp |
-| 05 · Lịch trình | Chọn công cụ lập lịch hoặc tìm đường | Vào planner và directions |
-| 06 · Trải nghiệm | Liên kết dữ liệu trải nghiệm và nội dung CMS | Mở chi tiết, kiểm tra khung giờ tại nguồn |
-| 07 · Cẩm nang | Trở lại toàn cảnh bờ sông | Đọc bài và xem nguồn ảnh |
+| Phim mở đầu | Hoàng hôn trên sông Sài Gòn, ô nhập yêu cầu nằm trên mặt nước | Phim lặp có nút dừng, máy quay tiến gần khi cuộn |
+| Sáu chủ đề | Lối vào danh mục và bản đồ 3D | Khung ảnh được trỏ tới mở rộng |
+| Sáu mặt tiền | Công trình có mã địa điểm thật | Ảnh nhích nhẹ khi trỏ tới |
+| Giờ rảnh | Chọn khung giờ, giữ lại cho Khám phá và Lập lịch | Cùng một góc nhìn chuyển từ ngày sang đêm theo giờ đang kéo |
+| Mô hình 3D | Xoay công trình, xem thành phố, địa cầu | Chỉ tải khi bấm |
+| Một câu là đủ | Cho thấy trợ lý đọc được ngày, tiền, số người, sở thích | Mưa trên kính |
+| Món ăn | Bốn ảnh chụp thật, dẫn tới trang Ẩm thực | Ảnh thu về khung khi cuộn tới |
 
 ## Hệ thống
 
-- Logo mới ở thanh điều hướng web dùng nét hình khối vàng trên nền ảnh và xanh trên giấy. Giữ chữ UrbanNexaAI cùng biểu tượng, chừa khoảng trống ít nhất nửa chiều cao biểu tượng. Portal và favicon giữ biểu trưng hiện có để tránh thay đổi nhận diện tài khoản.
-- [Token](DESIGN_TOKENS.json) mô tả hai bảng màu. CSS dùng chung trong packages/shared/src/design.css. Nền giấy sáng và mực xanh lá giúp đọc lâu. Vàng ấm dành cho điểm nhấn. Nền đêm tách bề mặt bản đồ khỏi bảng thao tác. Trạng thái lỗi và cảnh báo đi kèm chữ.
-- Newsreader cho tên địa danh và tiêu đề, Manrope cho nội dung, số và điều khiển. Các tệp WOFF2 Latin, Latin mở rộng và tiếng Việt cùng giấy phép OFL nằm trong public/fonts của từng app. Hệ chữ tiêu đề đổi theo chiều ngang. Cỡ tham chiếu là 34–62 px cho đầu trang, 27–38 px cho nhóm và 14–16 px cho nội dung. Trang bìa có thang riêng.
-- Lưới 4, 8 và 12 cột, bước khoảng cách cơ sở 4 px. Nhóm breakpoint từ 480 đến 1600 px. Đổi cách xếp theo độ rộng thực tế của khối. Trang đăng nhập ghép hình và form từ 761 px. Portal giữ sidebar ở 1024 px trở lên.
-- Điều khiển gọn 6–8 px, vùng nội dung 9–12 px, nút tròn cho điều hướng ảnh và camera. Ưu tiên đường kẻ, dùng bóng nhẹ khi cần nổi trên bản đồ. Lucide dùng nét đồng nhất. Chỉ dùng icon đơn khi có tên truy cập được.
-- Ảnh chụp và mô hình có ngữ nghĩa độc lập. Ảnh khung cảnh đi kèm tên địa điểm khi cần. Bản đồ dùng tọa độ theo contract, GLB minh họa hình dáng. Xem [ghi công](apps/web/public/cinema/credits.html) và [ghi chú 3D](3D_EXPERIENCE.md).
+- **Token.** [DESIGN_TOKENS.json](DESIGN_TOKENS.json) và docs/design-tokens.json là bản sao của packages/shared/src/design.css. `node apps/web/scripts/test-ui-foundation.mjs` báo lỗi khi ba nơi lệch nhau.
+- **Bảy tông.** Đặt `data-hue="cobalt|orange|pink|green|teal|plum|gold"` lên một vùng, mọi thành phần bên trong lấy màu từ `--nx-plate`, `--nx-soft`, `--nx-accent`. Các tông có cùng độ sáng OKLCH nên đứng cạnh nhau không cái nào lấn. Tông chỉ loại thông tin hoặc khu vực, không dùng để trang trí.
+- **Mảng lớn dùng tông nhạt** (`--nx-soft`). Màu đặc chỉ dành cho nút, số thứ tự và bảng tên đang chọn. Vàng đèn `--nx-mark` dành cho hành động chính.
+- **Chữ.** Archivo cho cả tiêu đề (bản hẹp) và nội dung, tệp WOFF2 Latin và tiếng Việt nằm trong public/fonts của từng app, giấy phép OFL.
+- **Bo góc.** Nút và ô nhập 10 px, bảng và ảnh 18 px.
+- **Ảnh.** Giữ màu tự nhiên, đặt lớp phủ đêm `rgb(17 26 36)` phía sau chữ. Không đặt nhãn lên ảnh. Ảnh và phim mới phải có dòng trong [ghi công](apps/web/public/cinema/credits.html).
+- **Bản đồ.** Tọa độ theo hợp đồng API, mô hình GLB chỉ minh họa hình dáng. Xem [ghi chú 3D](3D_EXPERIENCE.md).
 
-Xem thêm [nghiên cứu](DESIGN_RESEARCH.md), [hướng thiết kế](DESIGN_CONCEPTS.md), [motion](MOTION_SYSTEM.md), [quy ước UI](UI_UX_GUIDELINES.md), [component](COMPONENT_GUIDELINES.md), [kiểm tra hình ảnh](VISUAL_QA_REPORT.md), [trợ năng](ACCESSIBILITY_REPORT.md), [hiệu năng](PERFORMANCE_REPORT.md) và [nhật ký](REDESIGN_CHANGELOG.md).
+Xem thêm [chuyển động](MOTION_SYSTEM.md), [quy ước UI](UI_UX_GUIDELINES.md), [thành phần](COMPONENT_GUIDELINES.md), [kiểm tra hình ảnh](VISUAL_QA_REPORT.md), [trợ năng](ACCESSIBILITY_REPORT.md), [hiệu năng](PERFORMANCE_REPORT.md), [nhật ký](REDESIGN_CHANGELOG.md). [Nghiên cứu](DESIGN_RESEARCH.md) và [năm hướng thử](DESIGN_CONCEPTS.md) là hồ sơ của bản trước.

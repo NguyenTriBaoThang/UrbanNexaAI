@@ -21,14 +21,14 @@ export function openToday(hours: Place['open_hours'], date: string | null): stri
   return s ? `Mở ${s}` : 'Mở cả ngày'
 }
 
-const KINDS: Record<string, { label: string; icon: string; className: string }> = {
-  cafe: { label: 'Cafe', icon: '☕', className: 'from-amber-900 to-amber-600' },
-  'an-uong': { label: 'Ăn uống', icon: '🍜', className: 'from-red-800 to-orange-500' },
-  'tham-quan': { label: 'Tham quan', icon: '🏞', className: 'from-emerald-900 to-emerald-500' },
-  'cho-o': { label: 'Chỗ ở', icon: '🛏', className: 'from-slate-700 to-slate-500' },
-  'giai-tri': { label: 'Giải trí', icon: '🎶', className: 'from-violet-800 to-fuchsia-500' },
+const KINDS: Record<string, { label: string }> = {
+  cafe: { label: 'Cafe' },
+  'an-uong': { label: 'Ăn uống' },
+  'tham-quan': { label: 'Tham quan' },
+  'cho-o': { label: 'Chỗ ở' },
+  'giai-tri': { label: 'Giải trí' },
 }
-const OTHER = { label: 'Địa điểm', icon: '📍', className: 'from-stone-600 to-stone-400' }
+const OTHER = { label: 'Địa điểm' }
 export const kindStyle = (kind: string) => KINDS[kind] ?? OTHER
 
 export type Selected = { day: number; stop: number } | 'stay' | null

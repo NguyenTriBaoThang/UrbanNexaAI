@@ -138,8 +138,8 @@ export function AdminAiToolsPage() {
       <div className="space-y-6">
         {manifest && (
           <Card>
-            <CardHeader title={<span className="inline-flex items-center gap-2"><Sparkles className="h-4 w-4 text-brand-600" /> Bộ prompt {manifest.version} · PRD {manifest.prd_version}</span>}
-              description={`${manifest.prompt_ids.length} prompt · hiệu lực ${manifest.effective_date}. Chỉ hiện metadata; prompt hệ thống không được gửi ra trình duyệt.`} />
+            <CardHeader title={<span className="inline-flex items-center gap-2"><Sparkles className="h-4 w-4 text-brand-600" /> Bộ prompt {manifest.version}, PRD {manifest.prd_version}</span>}
+              description={`${manifest.prompt_ids.length} prompt, hiệu lực ${manifest.effective_date}. Chỉ hiện metadata; prompt hệ thống không được gửi ra trình duyệt.`} />
             <div className="flex flex-wrap gap-2 p-5">{manifest.prompt_ids.map((id) => <Badge key={id}>{id}</Badge>)}</div>
           </Card>
         )}
@@ -200,7 +200,7 @@ export function AdminAiToolsPage() {
               <Field label="Lịch trình">
                 <Select required value={itineraryId} onChange={(event) => { setItineraryId(event.target.value); setWeatherSource(null); setWeatherObservedAtIso(null) }}>
                   <option value="" disabled>Chọn lịch trình</option>
-                  {targets.itineraries.map((item) => <option key={item.id} value={item.id}>{item.id.slice(0, 12)} · {item.planned_date || new Date(item.created_at).toLocaleDateString('vi-VN')}</option>)}
+                  {targets.itineraries.map((item) => <option key={item.id} value={item.id}>{item.id.slice(0, 12)}, {item.planned_date || new Date(item.created_at).toLocaleDateString('vi-VN')}</option>)}
                 </Select>
               </Field>
               <div className="flex items-end"><Button type="button" variant="secondary" icon={RefreshCw} loading={weatherLoading} disabled={!itineraryId || weatherLoading} onClick={() => void loadLiveWeather()}>Lấy dữ liệu Open-Meteo</Button></div>
@@ -213,8 +213,8 @@ export function AdminAiToolsPage() {
               </label>
               <div className="sm:col-span-2"><Button type="submit" loading={loading} disabled={!itineraryId}>Tạo tư vấn & cảnh báo</Button></div>
               {weatherSource && <div className="sm:col-span-2"><Alert tone="brand">
-                <p>{weatherSource.attribution} · vị trí: {weatherSource.location.name} ({weatherSource.location.latitude.toFixed(4)}, {weatherSource.location.longitude.toFixed(4)}) · thời điểm: {weatherSource.observed_at} · PM2.5: {weatherSource.pm25_ug_m3 ?? 'không có'} μg/m³.</p>
-                <p className="mt-1"><a className="underline" href={weatherSource.weather_source_url} target="_blank" rel="noreferrer">Nguồn thời tiết</a> · <a className="underline" href={weatherSource.air_quality_source_url} target="_blank" rel="noreferrer">Nguồn chất lượng không khí</a></p>
+                <p>{weatherSource.attribution}, vị trí: {weatherSource.location.name} ({weatherSource.location.latitude.toFixed(4)}, {weatherSource.location.longitude.toFixed(4)}), thời điểm: {weatherSource.observed_at}, PM2.5: {weatherSource.pm25_ug_m3 ?? 'không có'} μg/m³.</p>
+                <p className="mt-1"><a className="underline" href={weatherSource.weather_source_url} target="_blank" rel="noreferrer">Nguồn thời tiết</a>, <a className="underline" href={weatherSource.air_quality_source_url} target="_blank" rel="noreferrer">Nguồn chất lượng không khí</a></p>
               </Alert></div>}
             </form>
           )}

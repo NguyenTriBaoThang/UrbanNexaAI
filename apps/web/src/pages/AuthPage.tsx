@@ -1,16 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import {
-  Mail,
-  Lock,
-  User,
-  ArrowRight,
-  Eye,
-  EyeOff,
-  AlertCircle,
-} from 'lucide-react'
+import { AlertCircle, Eye, EyeOff } from 'lucide-react'
 import { api, apiErrorMessage, getGoogleOAuthStatus, isMfaChallenge, login, loginMfa, registerAccount } from '../api/client'
 import { useAuth } from '../auth'
+import { LivingPhoto } from '../components/cinema/LivingPhoto'
 import { useTranslation } from '../i18n'
 import type { GoogleOAuthStatus } from '../types'
 
@@ -75,19 +68,8 @@ export function AuthPage({ register = false }: { register?: boolean }) {
 
   return (
     <div className="auth-page-container">
-      {/* Ambient background glow orbs */}
-      <div className="auth-glow-orb-1" />
-      <div className="auth-glow-orb-2" />
-
-      <div className="auth-card-wrapper animate-fadeIn">
-        {/* Brand Banner */}
+      <div className="auth-card-wrapper">
         <div className="auth-brand-header">
-          <Link to="/" className="auth-brand-logo">
-            <div className="brand-gem-3d">
-              <img src="/logo-icon.png" alt="UrbanNexaAI" className="brand-logo-img" />
-              <div className="gem-glow" />
-            </div>
-          </Link>
           <h1 className="auth-heading">
             {register ? t('auth.createTravelerAccount') : t('auth.welcomeBack')}
           </h1>
@@ -128,7 +110,6 @@ export function AuthPage({ register = false }: { register?: boolean }) {
             <div className="auth-field-group">
               <label htmlFor="auth-mfa-code">{useRecovery ? t('mfa.recoveryCode') : t('mfa.code')}</label>
               <div className="auth-input-shell">
-                <Lock size={16} className="auth-input-icon" />
                 <input
                   id="auth-mfa-code"
                   required
@@ -142,8 +123,7 @@ export function AuthPage({ register = false }: { register?: boolean }) {
               </div>
             </div>
             <button className="btn-auth-submit" type="submit" disabled={busy}>
-              <span>{busy ? t('auth.verifying') : t('mfa.verify')}</span>
-              <ArrowRight size={17} />
+              {busy ? t('auth.verifying') : t('mfa.verify')}
             </button>
             <button type="button" className="auth-hint-text" onClick={() => { setUseRecovery(!useRecovery); setCode('') }}>
               {useRecovery ? t('mfa.useApp') : t('mfa.useRecovery')}
@@ -156,7 +136,6 @@ export function AuthPage({ register = false }: { register?: boolean }) {
             <div className="auth-field-group">
               <label htmlFor="auth-name">{t('auth.fullName')}</label>
               <div className="auth-input-shell">
-                <User size={16} className="auth-input-icon" />
                 <input
                   id="auth-name"
                   required
@@ -173,7 +152,6 @@ export function AuthPage({ register = false }: { register?: boolean }) {
           <div className="auth-field-group">
             <label htmlFor="auth-email">{t('auth.email')}</label>
             <div className="auth-input-shell">
-              <Mail size={16} className="auth-input-icon" />
               <input
                 id="auth-email"
                 required
@@ -197,7 +175,6 @@ export function AuthPage({ register = false }: { register?: boolean }) {
               )}
             </div>
             <div className="auth-input-shell">
-              <Lock size={16} className="auth-input-icon" />
               <input
                 id="auth-password"
                 required
@@ -220,8 +197,7 @@ export function AuthPage({ register = false }: { register?: boolean }) {
           </div>
 
           <button className="btn-auth-submit" type="submit" disabled={busy}>
-            <span>{busy ? t('auth.verifying') : register ? t('auth.createBtn') : t('auth.loginBtn')}</span>
-            <ArrowRight size={17} />
+            {busy ? t('auth.verifying') : register ? t('auth.createBtn') : t('auth.loginBtn')}
           </button>
         </form>
         )}
@@ -270,6 +246,7 @@ export function AuthPage({ register = false }: { register?: boolean }) {
           </p>
         )}
       </div>
+      <LivingPhoto src="/cinema/river.webp" water={.71} lights={.9} focus={[.36, .6]} />
     </div>
   )
 }

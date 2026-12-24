@@ -1,3 +1,4 @@
+import { decimal } from '../../components/charts'
 import { useEffect, useState } from 'react'
 import { MessageSquareReply, Star } from 'lucide-react'
 import { Avatar, Button, Card, cx, EmptyState, PageHeader, Spinner, Tabs, Textarea, useToast } from '../../components/ui'
@@ -37,7 +38,7 @@ export function PartnerReviewsPage() {
               <p className="mt-2 text-sm text-slate-500">Chưa có đánh giá. Du khách đánh giá được sau khi tham gia booking đã xác nhận.</p>
             ) : (
               <>
-                <p className="mt-1 text-4xl font-bold text-slate-900">{average.toFixed(1)}</p>
+                <p className="mt-1 text-4xl font-bold text-slate-900">{decimal(average)}</p>
                 <Stars value={Math.round(average)} size="h-5 w-5" />
                 <p className="mt-1 text-sm text-slate-500">{reviews.length} đánh giá</p>
               </>
@@ -46,7 +47,7 @@ export function PartnerReviewsPage() {
               {distribution.map((row) => (
                 <li key={row.star} className="flex items-center gap-2 text-sm">
                   <span className="w-6 text-slate-600">{row.star}★</span>
-                  <span className="h-1.5 flex-1 rounded-full bg-slate-100"><span className="block h-full rounded-full bg-amber-400" style={{ width: `${(row.count / Math.max(reviews.length, 1)) * 100}%` }} /></span>
+                  <span className="h-2 flex-1"><span className="block h-full rounded-r bg-amber-400" style={{ width: `${(row.count / Math.max(reviews.length, 1)) * 100}%` }} /></span>
                   <span className="w-6 text-right text-slate-500">{row.count}</span>
                 </li>
               ))}

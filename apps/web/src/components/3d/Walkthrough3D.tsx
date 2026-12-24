@@ -299,15 +299,15 @@ export function Walkthrough3D({
 
   return (
     <div
-      className="absolute inset-0 z-30 bg-slate-950 text-white"
+      className="absolute inset-0 z-30 bg-sheet text-ink"
       role="dialog"
       aria-label={`Khám phá bên trong ${title}`}
     >
       <div ref={mount} className="absolute inset-0 cursor-grab active:cursor-grabbing" />
 
-      <div className="pointer-events-none absolute left-4 top-4 max-w-xl rounded-xl border border-slate-700/70 bg-slate-950/85 px-4 py-3 text-sm shadow-lg backdrop-blur">
+      <div className="pointer-events-none absolute left-4 top-4 max-w-xl rounded-xl border border-line bg-sheet px-4 py-3 text-sm shadow-lg ">
         <strong>{title}</strong>
-        <p className="mt-1 text-xs text-slate-300">
+        <p className="mt-1 text-xs text-ink">
           {error ||
             (progress < 100
               ? `Đang tải mô hình nội thất ${progress}%…`
@@ -318,13 +318,13 @@ export function Walkthrough3D({
       <button
         type="button"
         onClick={onClose}
-        className="absolute right-4 top-4 rounded-xl border border-slate-700/80 bg-slate-950/90 px-4 py-2 text-sm font-semibold text-white shadow-lg hover:bg-slate-800"
+        className="absolute right-4 top-4 rounded-xl border border-line bg-sheet px-4 py-2 text-sm font-semibold text-ink shadow-lg hover:bg-paper"
       >
         Đóng chế độ bên trong
       </button>
 
       {viewpoints && viewpoints.length > 0 && progress === 100 && !error && (
-        <div className="absolute bottom-5 left-1/2 flex -translate-x-1/2 flex-wrap items-center justify-center gap-2 rounded-2xl border border-slate-700/70 bg-slate-950/85 px-3 py-2 shadow-xl backdrop-blur">
+        <div className="absolute bottom-5 left-1/2 flex -translate-x-1/2 flex-wrap items-center justify-center gap-2 rounded-2xl border border-line bg-sheet px-3 py-2 shadow-xl ">
           {viewpoints.map((preset) => {
             const active = activePresetId === preset.id
             return (
@@ -334,8 +334,8 @@ export function Walkthrough3D({
                 onClick={() => applyPresetRef.current?.(preset)}
                 className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
                   active
-                    ? 'bg-emerald-500 text-slate-950 shadow'
-                    : 'bg-slate-800/80 text-slate-200 hover:bg-slate-700'
+                    ? 'bg-plate text-plate-ink shadow'
+                    : 'bg-paper text-ink hover:bg-paper'
                 }`}
               >
                 {preset.label}

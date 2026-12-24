@@ -110,7 +110,7 @@ export function AccountPage() {
                       <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 text-slate-500"><Icon className="h-[18px] w-[18px]" /></span>
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-medium text-slate-900">{describeAgent(session.user_agent)} {session.current && <Badge tone="green">Thiết bị này</Badge>}</p>
-                        <p className="text-xs text-slate-500">{session.ip ?? 'IP ẩn'} · hoạt động {timeAgo(session.last_used_at ?? session.created_at)}</p>
+                        <p className="text-xs text-slate-500">{session.ip ?? 'IP ẩn'}, hoạt động {timeAgo(session.last_used_at ?? session.created_at)}</p>
                       </div>
                       {!session.current && <Button size="sm" variant="ghost" onClick={() => revoke(session)}>Đăng xuất</Button>}
                     </li>

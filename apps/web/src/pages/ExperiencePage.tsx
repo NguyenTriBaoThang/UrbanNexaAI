@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, CalendarClock, Clock3, Compass, MapPin, Sparkles, Store, Users } from 'lucide-react'
+import { ArrowLeft } from 'lucide-react'
 import { useEntityView } from '../analytics'
 import { contentApi } from '../api/content'
 import '../components/content/content.css'
@@ -13,7 +13,7 @@ import type { Experience } from '../types'
 
 export function ExperiencePage() {
   const { experienceId = '' } = useParams()
-  const { locale } = useTranslation()
+  const { locale, formatCurrency } = useTranslation()
   const vi = locale === 'vi'
   const [experience, setExperience] = useState<Experience | null>(null)
   const [missing, setMissing] = useState(false)
@@ -25,60 +25,70 @@ export function ExperiencePage() {
   }, [experienceId])
   useEntityView(experience ? { entity_type: 'experience', entity_id: experience.id } : null)
 
-  const money = (value: number) => (value > 0 ? `${value.toLocaleString(vi ? 'vi-VN' : 'en-US')}₫` : vi ? 'Miễn phí' : 'Free')
-  const when = (value: string) => new Intl.DateTimeFormat(vi ? 'vi-VN' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date(value))
+  const when = (value: string) => new Intl.DateTimeFormat(vi ? 'vi-VN' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date(value))
   const openSlots = (experience?.slots ?? []).filter((slot) => !['full', 'unavailable', 'cancelled'].includes(slot.status))
 
   return (
-    <div className="content-page">
-      <Link to="/explore" className="content-back"><ArrowLeft size={15} /> {vi ? 'Khám phá' : 'Explore'}</Link>
-      {missing && <p className="review-text" style={{ marginTop: 24 }}>{vi ? 'Trải nghiệm không tồn tại hoặc hiện không mở cho khách.' : 'This experience does not exist or is not open to visitors.'}</p>}
-      {!experience && !missing && <div className="loading-state-3d"><span className="loader-orbit" /></div>}
+    <div className={`page-wrap ${missing ? '' : 'place-page'}`}>
+      <Link to="/explore" className="place-back"><ArrowLeft size={16} /> {vi ? 'Khám phá' : 'Explore'}</Link>
+      {missing && (
+        <section className="places-empty-box">
+          <h1>{vi ? 'Không tìm thấy trải nghiệm này' : 'This experience was not found'}</h1>
+          <p>{vi ? 'Trải nghiệm không tồn tại hoặc hiện không mở cho khách.' : 'It does not exist or is not open to visitors.'}</p>
+          <Link to="/explore" className="btn-plate">{vi ? 'Xem trải nghiệm khác' : 'See other experiences'}</Link>
+        </section>
+      )}
+      {!experience && !missing && <div className="place-shot skeleton" role="status" aria-label={vi ? 'Đang tải' : 'Loading'} />}
       {experience && (
         <>
-          <h1 className="content-title">{experience.name}</h1>
-          <div className="content-meta">
-            {experience.rating_average != null && (experience.rating_count ?? 0) > 0 && (
-              <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}><Stars value={experience.rating_average} />{experience.rating_average.toFixed(1)} ({experience.rating_count})</span>
-            )}
-            {experience.provider_name && <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}><Store size={14} />{experience.provider_name}</span>}
-            <VerificationBadge status={experience.data_mode === 'real' ? 'verified' : 'simulated'} />
+          <div className="place-shot">
+            {experience.poi.image_urls?.[0] && <img src={experience.poi.image_urls[0]} alt={experience.poi.name} />}
           </div>
-          {experience.poi.image_urls?.[0] && <img className="content-cover" src={experience.poi.image_urls[0]} alt={experience.name} />}
-          <div className="info-chips">
-            <span className="info-chip"><Clock3 size={15} className="text-amber" />{experience.duration_min} {vi ? 'phút' : 'min'}</span>
-            <span className="info-chip"><Users size={15} className="text-cyan" />{money(experience.price_vnd)}{vi ? ' / người' : ' / person'}</span>
-            <span className="info-chip">{experience.indoor ? <Compass size={15} className="text-emerald" /> : <Sparkles size={15} className="text-emerald" />}{experience.indoor ? (vi ? 'Trong nhà' : 'Indoor') : (vi ? 'Ngoài trời' : 'Outdoor')}</span>
-            <Link className="info-chip" to={`/places/${experience.poi_id}`}><MapPin size={15} />{experience.poi.name}</Link>
-          </div>
-          {experience.description && <p className="prose-content">{experience.description}</p>}
-          {experience.intent_tags.length > 0 && <div className="info-chips">{experience.intent_tags.map((tag) => <span key={tag} className="tag-chip">#{tagLabel(tag, locale)}</span>)}</div>}
+          <h1><span className="plate">{experience.name}</span></h1>
+          <div className="place-cols">
+            <div>
+              {(experience.rating_count ?? 0) > 0 && experience.rating_average != null && (
+                <p className="exp-rating"><Stars value={experience.rating_average} /> {experience.rating_average.toFixed(1)} ({vi ? `${experience.rating_count} đánh giá` : `${experience.rating_count} reviews`})</p>
+              )}
+              {experience.description && <p className="place-lead">{experience.description}</p>}
+              <VerificationBadge status={experience.data_mode === 'real' ? 'verified' : 'simulated'} />
+              <div className="place-do">
+                <Link to={`/planner?poi=${encodeURIComponent(experience.poi_id)}`} className="btn-mark">{vi ? 'Thêm vào lịch trình' : 'Add to an itinerary'}</Link>
+                <Link to={`/chat?prompt=${encodeURIComponent(vi ? `Xếp lịch trình có "${experience.name}"` : `Plan a day that includes "${experience.name}"`)}`} className="btn-line">{vi ? 'Nhờ AI xếp lịch' : 'Ask the AI to plan'}</Link>
+              </div>
 
-          <section style={{ marginTop: 32 }}>
-            <h2 className="section-title-3d" style={{ fontSize: 22 }}>{vi ? 'Khung giờ sắp tới' : 'Upcoming time slots'}</h2>
-            {openSlots.length === 0 ? (
-              <p className="review-text" style={{ marginTop: 8 }}>{vi ? 'Hiện chưa có khung giờ mở. Hãy quay lại sau.' : 'No open time slots right now. Please check back later.'}</p>
-            ) : (
-              <ul style={{ listStyle: 'none', padding: 0, margin: '12px 0 0', display: 'grid', gap: 8 }}>
-                {openSlots.map((slot) => {
-                  const remaining = slot.available_remaining ?? slot.available_reported
-                  return (
-                    <li key={slot.id} className="info-chip" style={{ justifyContent: 'space-between', borderRadius: 'var(--radius-md)' }}>
-                      <span style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}><CalendarClock size={15} className="text-emerald" />{when(slot.start_at)}</span>
-                      <span>{remaining === null ? (vi ? 'Chưa rõ chỗ trống' : 'Availability unconfirmed') : vi ? `Còn ${remaining} chỗ` : `${remaining} left`}</span>
-                    </li>
-                  )
-                })}
-              </ul>
-            )}
-            <div className="place-actions">
-              <Link to={`/planner?poi=${encodeURIComponent(experience.poi_id)}`} className="btn-primary-3d">{vi ? 'Thêm vào lịch trình để đặt chỗ' : 'Add to an itinerary to book'}</Link>
-              <Link to={`/chat?prompt=${encodeURIComponent(vi ? `Xếp lịch trình có "${experience.name}"` : `Plan a day that includes "${experience.name}"`)}`} className="btn-secondary-3d">{vi ? 'Nhờ AI xếp lịch' : 'Ask the AI to plan'}</Link>
+              <section>
+                <h2>{vi ? 'Khung giờ sắp tới' : 'Upcoming time slots'}</h2>
+                {openSlots.length === 0 ? (
+                  <p>{vi ? 'Hiện chưa có khung giờ mở. Hãy quay lại sau.' : 'No open time slots right now. Please check back later.'}</p>
+                ) : (
+                  <ul className="exp-slots">
+                    {openSlots.map((slot) => {
+                      const remaining = slot.available_remaining ?? slot.available_reported
+                      return (
+                        <li key={slot.id}>
+                          <strong>{when(slot.start_at)}</strong>
+                          <span>{remaining == null ? (vi ? 'Chưa rõ số chỗ' : 'Availability unconfirmed') : vi ? `Còn ${remaining} chỗ` : `${remaining} left`}</span>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                )}
+                <p className="exp-note">{vi ? 'Bạn đặt chỗ trong lịch trình, sau khi đã có khung giờ phù hợp.' : 'You book inside your itinerary, once a suitable time slot is picked.'}</p>
+              </section>
+              <section><ReviewsPanel experienceId={experience.id} /></section>
             </div>
-            <p className="review-text" style={{ marginTop: 8, fontSize: 13 }}>{vi ? 'Đặt chỗ được thực hiện trong lịch trình của bạn, sau khi hệ thống chọn khung giờ phù hợp.' : 'Booking happens inside your itinerary, once a suitable time slot is picked.'}</p>
-          </section>
-
-          <ReviewsPanel experienceId={experience.id} />
+            <aside>
+              <dl>
+                <div><dt>{vi ? 'Giá mỗi người' : 'Price per person'}</dt><dd className="exp-price">{experience.price_vnd === 0 ? (vi ? 'Miễn phí' : 'Free') : formatCurrency(experience.price_vnd)}</dd></div>
+                <div><dt>{vi ? 'Thời lượng' : 'Duration'}</dt><dd>{experience.duration_min} {vi ? 'phút' : 'minutes'}</dd></div>
+                <div><dt>{vi ? 'Không gian' : 'Setting'}</dt><dd>{experience.indoor ? (vi ? 'Trong nhà' : 'Indoor') : (vi ? 'Ngoài trời' : 'Outdoor')}</dd></div>
+                {experience.provider_name && <div><dt>{vi ? 'Đơn vị tổ chức' : 'Host'}</dt><dd>{experience.provider_name}</dd></div>}
+                <div><dt>{vi ? 'Địa điểm' : 'Place'}</dt><dd><Link to={`/places/${experience.poi_id}`}>{experience.poi.name}</Link></dd></div>
+                {experience.intent_tags.length > 0 && <div><dt>{vi ? 'Phù hợp với' : 'Good for'}</dt><dd>{experience.intent_tags.map((tag) => tagLabel(tag, locale)).join(', ')}</dd></div>}
+              </dl>
+            </aside>
+          </div>
         </>
       )}
     </div>

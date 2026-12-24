@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react'
 // Initial theme is applied by the inline script in index.html (before first paint).
 export type Theme = 'light' | 'dark'
 
-const META_COLOR: Record<Theme, string> = { dark: '#06101E', light: '#FAF7F0' }
+const META_COLOR: Record<Theme, string> = { dark: '#17212b', light: '#fdfefe' }
 
 export function getTheme(): Theme {
   return document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'

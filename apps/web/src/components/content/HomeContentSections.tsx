@@ -1,6 +1,6 @@
+import { areaLabel } from '../../categories'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, MapPin } from 'lucide-react'
 import { contentApi } from '../../api/content'
 import { useTranslation } from '../../i18n'
 import type { HomeContent } from '../../types'
@@ -38,24 +38,14 @@ export function HomeContentSections() {
 
       {content.collections.map((collection) => (
         <section key={collection.id} className="content-section">
-          <div className="section-header-split">
-            <div>
-              <span className="section-eyebrow">{vi ? 'BỘ SƯU TẬP' : 'COLLECTION'}</span>
-              <h2 className="section-title-3d">{collection.title}</h2>
-              {collection.description && <p style={{ color: 'var(--text-muted)', fontSize: '13.5px', marginTop: '4px' }}>{collection.description}</p>}
-            </div>
-          </div>
-          <div className="content-grid" style={{ marginTop: 20 }}>
+          <h2>{collection.title}</h2>
+          {collection.description && <p className="content-lead">{collection.description}</p>}
+          <div className="places-editorial-grid">
             {collection.places.map((place) => (
               <Link key={place.id} to={`/places/${place.id}`} className="place-card">
-                <div className="place-card-photo">
-                  {place.image_url && <img src={place.image_url} alt={place.name} loading="lazy" />}
-                  {place.is_landmark && <span className="place-card-badge">{vi ? 'Danh thắng' : 'Landmark'}</span>}
-                </div>
-                <div className="place-card-body">
-                  <h4>{place.name}</h4>
-                  <p><MapPin size={11} style={{ display: 'inline', marginRight: 4 }} />{place.district ?? 'TP. Hồ Chí Minh'}</p>
-                </div>
+                <span className="place-photo">{place.image_url && <img src={place.image_url} alt="" loading="lazy" />}</span>
+                <h3><span className="plate">{place.name}</span></h3>
+                <p className="place-addr">{areaLabel(place.district) || 'TP. Hồ Chí Minh'}</p>
               </Link>
             ))}
           </div>
@@ -64,14 +54,11 @@ export function HomeContentSections() {
 
       {content.articles.length > 0 && (
         <section className="content-section">
-          <div className="section-header-split">
-            <div>
-              <span className="section-eyebrow">{vi ? 'CẨM NANG' : 'TRAVEL GUIDES'}</span>
-              <h2 className="section-title-3d">{vi ? 'Đọc trước khi đi' : 'Read before you go'}</h2>
-            </div>
-            <Link to="/guides" className="view-all-link"><span>{vi ? 'Xem tất cả' : 'View all'}</span><ArrowRight size={16} /></Link>
+          <div className="home-head">
+            <h2>{vi ? 'Đọc trước khi đi' : 'Read before you go'}</h2>
+            <Link to="/guides" className="btn-line">{vi ? 'Tất cả cẩm nang' : 'All guides'}</Link>
           </div>
-          <div className="content-grid" style={{ marginTop: 20 }}>
+          <div className="content-grid">
             {content.articles.slice(0, 3).map((article) => <ArticleCard key={article.id} article={article} />)}
           </div>
         </section>

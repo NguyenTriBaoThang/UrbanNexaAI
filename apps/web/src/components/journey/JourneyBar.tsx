@@ -36,7 +36,7 @@ export function JourneyBar() {
         Thử demo: trải nghiệm và tình trạng chỗ mô phỏng; tuyến đường vẫn lấy từ API bản đồ
       </label>}
       {trip.selected.length > 0 && <div className="flex flex-wrap gap-2">
-        {trip.selected.map((item) => <button key={item.id} type="button" onClick={() => toggleExperience(item)} className="rounded-full bg-emerald-50 px-3 py-1 text-xs text-emerald-800" title="Bỏ chọn trải nghiệm">{item.name} ×</button>)}
+        {trip.selected.map((item) => <button key={item.id} type="button" onClick={() => toggleExperience(item)} className="rounded-md bg-emerald-50 px-3 py-1 text-xs text-emerald-800" title="Bỏ chọn trải nghiệm">{item.name} ×</button>)}
       </div>}
     </div>
   </section>
