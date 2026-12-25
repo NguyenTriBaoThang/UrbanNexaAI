@@ -51,7 +51,7 @@ from app.schemas.m5_planner import (
 )
 from app.services.m5.optimizer import optimize_top5_from_db
 from app.services.m5.simulator import as_aware
-from app.services.place_insights import schedulable
+from app.services.place_insights import bookable_statuses, schedulable
 
 _HOLD_TTL_MINUTES = 15
 
@@ -208,6 +208,11 @@ def select_and_hold_plan(
                 raise HTTPException(
                     status_code=409,
                     detail={"code": "EXPERIENCE_NOT_FOUND", "message": f"Trải nghiệm {slot.experience_id} không còn tồn tại."},
+                )
+            if exp.verification_status not in bookable_statuses():
+                raise HTTPException(
+                    status_code=409,
+                    detail={"code": "EXPERIENCE_NOT_BOOKABLE", "message": f"Trải nghiệm {exp.id} hiện không nhận đặt chỗ."},
                 )
             if exp.poi_id != stop.poi_id:
                 raise HTTPException(
@@ -601,6 +606,10 @@ def replan_remaining_itinerary(
     added = [p for p in new_rem_pois if p not in old_rem_pois]
     removed = [p for p in old_rem_pois if p not in new_rem_pois]
     old_cost = sum(s.cost_vnd for s in remaining_existing)
+    # A saved visit without a recorded price basis stores 0 or a reserve, so its real price is not known.
+    exact_costs = not (best.cost_estimated or best.unknown_price_count) and all(
+        s.slot_id or s.cost_basis in ("listed", "free") for s in remaining_existing
+    )
     old_end = max((as_aware(s.departure_at) for s in remaining_existing), default=replan_start)
     ret_delta_min = int(round((as_aware(best.estimated_return_at) - old_end).total_seconds() / 60.0))
 
@@ -618,7 +627,7 @@ def replan_remaining_itinerary(
         added_poi_ids=added,
         removed_poi_ids=removed,
         retimed_stop_ids=[s.stop_id for s in best.stops],
-        cost_delta_vnd=best.total_cost_vnd - old_cost,
+        cost_delta_vnd=best.total_cost_vnd - old_cost if exact_costs else None,
         travel_delta_sec=best.total_travel_sec,
         return_time_delta_min=ret_delta_min,
         reasons=reasons,

@@ -751,6 +751,7 @@ class PlannerService:
             "locked": stop.locked, "availability_status": slot.status,
             "availability_known": slot.available_reported is not None,
             "data_status": data_status,
+            "bookable": experience_verified and slot_verified and self.repository.can_host_bookings(experience.poi),
             "slot_confirmed_at": slot.confirmed_at,
             "slot_expires_at": slot.expires_at,
             "source_evidence": experience_evidence,

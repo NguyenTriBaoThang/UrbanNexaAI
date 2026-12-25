@@ -871,7 +871,7 @@ export function ItineraryPage() {
                       const canCancel = booking && ['pending_provider', 'awaiting_payment', 'confirmed'].includes(booking.status)
                       const canRequestAgain = !booking || ['rejected', 'cancelled', 'expired', 'refunded'].includes(booking.status)
                       return (
-                        <div className={booking || stop.data_status === 'verified' ? 'booking-inline-panel' : 'booking-off'}>
+                        <div className={booking || stop.bookable ? 'booking-inline-panel' : 'booking-off'}>
                           {booking ? (
                             <div className="booking-inline-status">
                               <strong>{locale === 'en' ? 'Reservation' : 'Yêu cầu đặt chỗ'}: {bookingStatusLabel(booking.status, locale)}</strong>
@@ -884,7 +884,7 @@ export function ItineraryPage() {
                               )}
                               {booking.cancellation_reason && <small>{booking.cancellation_reason}</small>}
                             </div>
-                          ) : stop.data_status === 'verified' && (
+                          ) : stop.bookable && (
                             <strong>{locale === 'en' ? 'Ask provider to confirm seats' : 'Yêu cầu cơ sở xác nhận chỗ'}</strong>
                           )}
                           {booking?.status === 'awaiting_payment' && (
@@ -897,7 +897,7 @@ export function ItineraryPage() {
                               {locale === 'en' ? 'Request cancellation' : 'Yêu cầu hủy'}
                             </button>
                           )}
-                          {canRequestAgain && stop.data_status === 'verified' && (
+                          {canRequestAgain && stop.bookable && (
                             <div className="booking-inline-controls">
                               <label>
                                 {locale === 'en' ? 'Guests' : 'Số khách'}
@@ -910,13 +910,13 @@ export function ItineraryPage() {
                               </button>
                             </div>
                           )}
-                          {canRequestAgain && stop.data_status === 'verified' && (
+                          {canRequestAgain && stop.bookable && (
                             <small>{locale === 'en' ? 'The app holds seats for 15 minutes while the provider responds; this is not confirmed until they accept.' : 'Ứng dụng giữ chỗ tạm 15 phút trong khi chờ cơ sở phản hồi; chưa xác nhận cho tới khi cơ sở chấp nhận.'}</small>
                           )}
-                          {canRequestAgain && stop.data_status !== 'verified' && (
+                          {canRequestAgain && !stop.bookable && (
                             <small>{locale === 'en' ? 'Booking is disabled for demo or unverified catalog data.' : 'Chưa thể đặt chỗ với dữ liệu trình diễn hoặc chưa được xác minh.'}</small>
                           )}
-                          {(booking || stop.data_status === 'verified') && (booking?.amount_vnd || stop.cost_vnd) > 0 && (
+                          {(booking || stop.bookable) && (booking?.amount_vnd || stop.cost_vnd) > 0 && (
                             <small>{locale === 'en' ? 'Checkout redirects to the configured payment provider. The reservation is confirmed only after the server verifies its payment notification.' : 'Thanh toán sẽ chuyển đến cổng đã cấu hình. Đặt chỗ chỉ được xác nhận sau khi máy chủ xác minh thông báo thanh toán.'}</small>
                           )}
                         </div>

@@ -32,6 +32,7 @@ from app.models.entities import (
 from app.schemas.booking import BookingCancelRequest, BookingCancellationDecisionRequest, BookingDecisionRequest, BookingHoldRequest
 from app.services.evidence_service import entity_is_operationally_verified, slot_is_operationally_verified
 from app.repositories.catalog_capacity import HOLD_STATUSES, LIVE_STATUSES, held_seats_by_slot
+from app.repositories.experience_repository import ExperienceRepository
 from app.services.notifications import queue_booking_status
 from app.services.quote import quote_service
 from app.services.integration_config import IntegrationSecretConfigurationError, resolve_integration_value
@@ -505,7 +506,7 @@ def request_booking(payload: BookingHoldRequest, user: User = Depends(require_us
     poi = db.scalar(select(POI).where(POI.id == experience.poi_id).with_for_update())
     if not provider or not provider.is_active or not poi:
         raise HTTPException(status_code=409, detail={"code": "PROVIDER_UNAVAILABLE", "message": "Cơ sở hiện không thể nhận yêu cầu."})
-    if not entity_is_operationally_verified(db, "experience", experience) or not entity_is_operationally_verified(db, "poi", poi):
+    if not entity_is_operationally_verified(db, "experience", experience) or not ExperienceRepository(db).can_host_bookings(poi):
         raise HTTPException(status_code=409, detail={"code": "CATALOG_NOT_VERIFIED", "message": "Chỉ có thể giữ chỗ cho địa điểm và trải nghiệm đã được xác minh nguồn."})
 
     _expire_slot_holds(db, slot.id, now)

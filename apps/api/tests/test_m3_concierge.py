@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import date, datetime, timezone
 from uuid import uuid4
 
+import pytest
 from geoalchemy2.elements import WKTElement
 
 from app.core.config import settings
@@ -209,6 +210,25 @@ def test_m3_09_to_16_unified_retrieval_typo_branches_must_preserve_and_preferenc
     assert ok_pref.status_code == 200
     assert ok_pref.json()["require_wheelchair"] is True
     assert client.delete("/api/chat/preferences", headers=h).status_code == 204
+
+
+@pytest.mark.parametrize("priced", [True, False])
+def test_edit_preview_gives_a_cost_difference_only_when_every_price_is_known(client, db_session, sample_experience, monkeypatch, priced):
+    chat_rate_limiter.reset()
+    monkeypatch.setattr(settings, "routing_provider", "mock")
+    _seed_m3_pois(db_session, sample_experience)
+    if priced:  # only the experience, with its listed price, is left
+        db_session.query(POI).filter(POI.id != sample_experience.poi_id).update({"verification_status": "hidden"})
+        db_session.commit()
+    headers = _traveler_headers(client, db_session, "edit-cost@example.com")
+    first = client.post("/api/chat/concierge", headers=headers, json={
+        "message": "Lập lịch 2 người ngày 21/12/2030 từ 9h đến 15h ngân sách 600k thích cafe và văn hóa"}).json()
+    edit = client.post("/api/chat/concierge", headers=headers, json={
+        "conversation_id": first["conversation_id"], "message": "Đổi ngân sách thành 400k"}).json()
+    assert edit["requires_edit_confirmation"] is True
+    delta = edit["edit_diff_preview"]["cost_delta_vnd"]
+    assert (delta is not None) == priced
+    assert ("chênh lệch chi phí" in edit["reply"]) == priced
 
 
 def test_m3_21_unconfirmed_edit_does_not_overwrite_committed_session_revision(

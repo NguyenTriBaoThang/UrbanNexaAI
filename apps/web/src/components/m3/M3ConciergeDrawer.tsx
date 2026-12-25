@@ -282,7 +282,7 @@ export function M3ConciergeDrawer({ locale = 'vi', onOpenItinerary }: { locale?:
                   <div className="ask-card is-pending">
                     <h3>{en ? 'Apply this change?' : 'Áp dụng thay đổi này?'}</h3>
                     <p>
-                      {en ? 'Cost difference' : 'Chênh lệch chi phí'}: {turn.response.edit_diff_preview.cost_delta_vnd.toLocaleString(en ? 'en-US' : 'vi-VN')} ₫.{' '}
+                      {turn.response.edit_diff_preview.cost_delta_vnd !== null && <>{en ? 'Cost difference' : 'Chênh lệch chi phí'}: {turn.response.edit_diff_preview.cost_delta_vnd.toLocaleString(en ? 'en-US' : 'vi-VN')} ₫.{' '}</>}
                       {turn.response.edit_diff_preview.reasons.join(', ')}
                     </p>
                     {resolvedEditRevisions[turn.response.request_revision] ? (

@@ -21660,6 +21660,11 @@
             "title": "Data Status",
             "default": "simulated"
           },
+          "bookable": {
+            "type": "boolean",
+            "title": "Bookable",
+            "default": false
+          },
           "slot_confirmed_at": {
             "anyOf": [
               {
@@ -24164,7 +24169,14 @@
             "title": "Retimed Stop Ids"
           },
           "cost_delta_vnd": {
-            "type": "integer",
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Cost Delta Vnd",
             "default": 0
           },

@@ -186,8 +186,48 @@ def test_save_plan_rejects_a_place_hidden_after_the_preview(client, db_session, 
         assert (refused.status_code, refused.json()["error"]["code"]) == (409, "CATALOG_POI_MISSING"), value
         setattr(base_poi, column, old)
         db_session.commit()
-    assert db_session.query(Itinerary).count() == 0
+    monkeypatch.setattr(settings, "real_data_only", True)
+    for place_status in ("verified", "community"):
+        base_poi.verification_status = place_status
+        for status in ("pending", "rejected", "hidden", "simulated"):
+            sample_experience.verification_status = status
+            db_session.commit()
+            refused = client.post(path, json=payload, headers=headers)
+            assert refused.status_code == 409, (place_status, status)
+            assert refused.json()["error"]["code"] == "EXPERIENCE_NOT_BOOKABLE"
+    assert db_session.query(Itinerary).count() == db_session.query(Booking).count() == 0
+    sample_experience.verification_status = "verified"
+    db_session.commit()
     assert client.post(path, json=payload, headers=headers).status_code == 201
+
+
+@pytest.mark.parametrize("priced", [True, False])
+def test_replan_gives_a_cost_difference_only_when_every_price_is_known(client, db_session, sample_experience, monkeypatch, priced):
+    monkeypatch.setattr(settings, "routing_provider", "mock")
+    base_poi, free_poi, slot = _seed_m5_catalog(db_session, sample_experience)
+    slot.available_reported = 10
+    if priced:
+        free_poi.verification_status = "hidden"  # only the experience, with its listed price, is left
+    db_session.commit()
+    body = _m5_request(
+        base_poi.latitude, base_poi.longitude, must_visit_experience_ids=[sample_experience.id],
+        must_visit_poi_ids=[] if priced else [free_poi.id],
+    )
+    plan = client.post("/api/itineraries/top5", json=body).json()["plans"][0]
+    assert plan["unknown_price_count"] == (0 if priced else 1)
+    headers = _make_traveler(client, db_session, "replan-cost@example.com")
+    held = client.post(
+        "/api/itineraries/top5/select-and-hold", headers=headers,
+        json={"plan": plan, "trip_request": body, "idempotency_key": "idem-replan-cost"},
+    ).json()
+    path = f"/api/itineraries/{held['itinerary_id']}/replan-remaining"
+    kept = client.post(path, json={"delay_min": 5}, headers=headers).json()
+    assert kept["feasible"] is True, kept
+    assert kept["diff"]["cost_delta_vnd"] == (0 if priced else None)
+    if not priced:  # the new plan drops the place without a price; the old one still had it
+        dropped = client.post(path, json={"delay_min": 5, "remove_poi_ids": [free_poi.id]}, headers=headers).json()
+        assert (dropped["feasible"], dropped["preview_plan"]["unknown_price_count"]) == (True, 0), dropped
+        assert dropped["diff"]["cost_delta_vnd"] is None
 
 
 def test_m5_20_replan_remaining_preserves_completed_stops_and_confirmed_bookings(

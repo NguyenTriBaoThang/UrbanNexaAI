@@ -519,13 +519,14 @@ def handle_concierge_turn(
                     cand = reopt.plans[0]
                     old_pois = [s.poi_id for s in base_plan.stops] if base_plan else []
                     new_pois = [s.poi_id for s in cand.stops]
+                    unsure = any(p.cost_estimated or p.unknown_price_count for p in (cand, base_plan) if p)
                     edit_diff_preview = M5ReplanDiff(
                         preserved_completed_stop_ids=sorted(completed_set),
                         preserved_booked_slot_ids=[lk.slot_id for lk in preserved_locks],
                         added_poi_ids=[p for p in new_pois if p not in old_pois],
                         removed_poi_ids=[p for p in old_pois if p not in new_pois],
                         retimed_stop_ids=[s.stop_id for s in cand.stops],
-                        cost_delta_vnd=cand.total_cost_vnd - (base_plan.total_cost_vnd if base_plan else 0),
+                        cost_delta_vnd=None if unsure else cand.total_cost_vnd - (base_plan.total_cost_vnd if base_plan else 0),
                         travel_delta_sec=cand.total_travel_sec - (base_plan.total_travel_sec if base_plan else 0),
                         reasons=[f"DELAY_{delay_m}M" if delay_m else "USER_EDIT_PREVIEW", "PENDING_USER_CONFIRMATION"],
                     )
@@ -536,7 +537,6 @@ def handle_concierge_turn(
                         "structured_request": updated_req.model_dump(mode="json"),
                         "plans": [p.model_dump(mode="json") for p in reopt.plans],
                     }
-                    unsure = any(p.cost_estimated or p.unknown_price_count for p in (cand, base_plan) if p)
                     cost_note = f"chi phí nhóm {_cost_text(cand)}" if unsure else f"chênh lệch chi phí {edit_diff_preview.cost_delta_vnd:+,} ₫"
                     reply_parts.append(
                         f"Đã tạo bản xem trước chỉnh sửa (revision {updated_req.request_revision}): "

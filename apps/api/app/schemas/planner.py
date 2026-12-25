@@ -96,6 +96,7 @@ class ItineraryStopRead(BaseModel):
     availability_status: str
     availability_known: bool
     data_status: Literal["verified", "stale", "simulated", "unverified"] = "simulated"
+    bookable: bool = False
     slot_confirmed_at: datetime | None = None
     slot_expires_at: datetime | None = None
     ranking_score: float | None = None

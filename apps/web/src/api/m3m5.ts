@@ -233,7 +233,7 @@ export interface M3ConciergeResponse {
   plan_previews: M5PlanCandidate[]
   fewer_than_five_reason?: string | null
   edit_diff_preview?: {
-    cost_delta_vnd: number
+    cost_delta_vnd: number | null
     travel_delta_sec: number
     added_poi_ids: string[]
     removed_poi_ids: string[]

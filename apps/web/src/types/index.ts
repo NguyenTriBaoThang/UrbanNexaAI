@@ -314,6 +314,7 @@ export interface ItineraryStop {
   availability_status: string
   availability_known: boolean
   data_status: 'verified' | 'stale' | 'simulated' | 'unverified'
+  bookable: boolean
   slot_confirmed_at?: string | null
   slot_expires_at?: string | null
   ranking_score?: number | null

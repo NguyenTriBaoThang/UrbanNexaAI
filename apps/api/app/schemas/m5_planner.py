@@ -316,7 +316,7 @@ class M5ReplanDiff(BaseModel):
     added_poi_ids: list[str] = Field(default_factory=list)
     removed_poi_ids: list[str] = Field(default_factory=list)
     retimed_stop_ids: list[str] = Field(default_factory=list)
-    cost_delta_vnd: int = 0
+    cost_delta_vnd: int | None = 0  # None: a price in either plan is unknown or only estimated
     travel_delta_sec: int = 0
     return_time_delta_min: int = 0
     reasons: list[str] = Field(default_factory=list)

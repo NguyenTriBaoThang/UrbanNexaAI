@@ -178,9 +178,13 @@ class ExperienceRepository:
         """The experience itself must be approved; its place must be approved or told about by visitors."""
         if item.verification_status == "simulated" and item.poi.verification_status == "simulated":
             return not settings.real_data_only
-        return self._is_verified("experience", item) and (
-            item.poi.verification_status == "community" or self._is_verified("poi", item.poi)
-        )
+        return self._is_verified("experience", item) and self.can_host_bookings(item.poi)
+
+    def can_host_bookings(self, poi: POI) -> bool:
+        """An approved experience may be booked here. This does not mean the place itself is verified."""
+        if poi.verification_status == "community":
+            return poi.catalog_status == "published"
+        return self._is_verified("poi", poi)
 
     def is_fresh_slot(self, slot: ExperienceSlot) -> bool:
         return slot_is_operationally_verified(self.db, slot, self._current("slot", slot.id, slot.version))
