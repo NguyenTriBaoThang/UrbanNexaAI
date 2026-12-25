@@ -164,3 +164,12 @@ def test_required_experience_waits_too():
              replace(_node("B", ("08:00", "21:00"), meal=True), experience_id="exp-b")]
     result = _solve(nodes, "11:00", "21:00", "beam", must_visit_poi_ids=["A"], must_visit_experience_ids=["exp-b"])
     assert result.plans and all(g >= GAP for p in result.plans for g in _meal_gaps(p, {"A", "B"}))
+
+
+@pytest.mark.parametrize("mode", SOLVERS)
+def test_an_optional_meal_never_makes_a_required_one_wait(mode):
+    nodes = [_node(n, ("08:00", "21:00"), meal=True) for n in "AB"]
+    result = _solve(nodes, "11:00", "21:00", mode, must_visit_poi_ids=["A"])
+    assert result.plans
+    for plan in result.plans:
+        assert "A" in [s.poi_id for s in plan.stops] and plan.total_wait_sec == 0

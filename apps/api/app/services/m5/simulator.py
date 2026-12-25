@@ -118,6 +118,7 @@ class StepTransition:
     cost_eval: CostEvaluation | None = None
     edge: TravelEdge | None = None
     last_meal_end_at: datetime | None = None  # when the latest main meal so far was left
+    last_meal_required: bool = False  # whether the traveler asked for that meal
 
 
 @dataclass
@@ -181,6 +182,7 @@ def simulate_step(
     allow_unknown_price: bool = False,
     allow_unknown_hours: bool = False,
     last_meal_end_at: datetime | None = None,
+    last_meal_required: bool = False,
 ) -> StepTransition:
     """Simulate a single transition `i -> j` using exact second-precision arithmetic."""
     static_ok, static_reason = check_node_static_constraints(
@@ -210,11 +212,12 @@ def simulate_step(
 
     not_before = last_meal_end_at + MIN_MEAL_GAP if candidate.is_main_meal and last_meal_end_at else None
     too_soon = False
-    # A stop the traveler asked for may wait out the gap; an optional one is dropped, so plans do not fill with idle time.
-    required = (
+    # Only between two meals the traveler asked for is the gap waited out, so optional stops never add idle time.
+    asked_for = (
         candidate.poi_id in request.must_visit_poi_ids
         or candidate.experience_id in request.must_visit_experience_ids
     )
+    required = asked_for or any(lock.slot_id == candidate.slot_id for lock in request.locked_slots)
 
     # Slot / opening-window temporal simulation
     if candidate.stop_kind == "BOOKED_SLOT":
@@ -248,7 +251,7 @@ def simulate_step(
                     if not_before and cand_start < not_before:
                         too_soon = True  # a later window may still be far enough from the last meal
                         waited_end = not_before + timedelta(seconds=candidate.service_duration_sec)
-                        if not required or waited_end > iv_end:
+                        if not (asked_for and last_meal_required) or waited_end > iv_end:
                             continue
                         cand_start, cand_end = not_before, waited_end
                     chosen_start = cand_start
@@ -307,6 +310,7 @@ def simulate_step(
         cost_eval=cost_eval,
         edge=edge,
         last_meal_end_at=departure if candidate.is_main_meal else last_meal_end_at,
+        last_meal_required=required if candidate.is_main_meal else last_meal_required,
     )
 
 
@@ -355,6 +359,7 @@ def simulate_sequence(
     total_service = 0
     allocated_slots: dict[str, int] = {}
     last_meal_end_at: datetime | None = None
+    last_meal_required = False
     stops: list[M5Stop] = []
     legs: list[M5Leg] = []
 
@@ -370,12 +375,13 @@ def simulate_sequence(
             allow_unknown_price=allow_unknown_price,
             allow_unknown_hours=allow_unknown_hours,
             last_meal_end_at=last_meal_end_at,
+            last_meal_required=last_meal_required,
         )
         if not step.feasible:
             return SimulationResult(feasible=False, reason_codes=[step.reason_code or "STEP_INFEASIBLE"])
 
         assert step.arrival_at and step.service_start_at and step.departure_at and step.edge and step.cost_eval
-        last_meal_end_at = step.last_meal_end_at
+        last_meal_end_at, last_meal_required = step.last_meal_end_at, step.last_meal_required
         total_cost += step.stop_cost_vnd + step.transport_cost_vnd
         total_travel += step.travel_sec
         total_wait += step.wait_sec

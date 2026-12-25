@@ -292,6 +292,7 @@ def exhaustive_solve(
         curr_cost: int,
         allocated_slots: dict[str, int],
         last_meal_end_at: datetime | None,
+        last_meal_required: bool,
     ) -> None:
         nonlocal expanded, timed_out
         if timed_out:
@@ -345,6 +346,7 @@ def exhaustive_solve(
                 allow_unknown_price=allow_unknown_price,
                 allow_unknown_hours=allow_unknown_hours,
                 last_meal_end_at=last_meal_end_at,
+                last_meal_required=last_meal_required,
             )
             if not step.feasible:
                 if step.reason_code:
@@ -364,6 +366,7 @@ def exhaustive_solve(
                 curr_cost + step.stop_cost_vnd + step.transport_cost_vnd,
                 next_alloc,
                 step.last_meal_end_at,
+                step.last_meal_required,
             )
 
     dfs(
@@ -376,6 +379,7 @@ def exhaustive_solve(
         0,
         {},
         None,
+        False,
     )
 
     elapsed = (time.perf_counter() - t0) * 1000.0
@@ -415,6 +419,7 @@ class _BeamState:
     signature: str
     primary_group: str
     last_meal_end_at: datetime | None = None
+    last_meal_required: bool = False
 
 
 def _beam_heuristic(
@@ -525,6 +530,7 @@ def _run_beam_pass(
                     allow_unknown_price=allow_unknown_price,
                     allow_unknown_hours=allow_unknown_hours,
                     last_meal_end_at=state.last_meal_end_at,
+                    last_meal_required=state.last_meal_required,
                 )
                 if not step.feasible:
                     if step.reason_code:
@@ -596,17 +602,18 @@ def _run_beam_pass(
                         signature=sig,
                         primary_group=f"{best_g}:{next_rem_must}:{cand.category}",
                         last_meal_end_at=step.last_meal_end_at,
+                        last_meal_required=step.last_meal_required,
                     )
                 )
 
         if not next_states:
             break
 
-        # Dominance collapsing within same (last_node_id, visited_pois, remaining_must, last_meal_end_at):
-        # states whose last meal ended at different times allow different next stops.
-        best_by_key: dict[tuple[str, frozenset[str], int, datetime | None], _BeamState] = {}
+        # Dominance collapsing within same (last_node_id, visited_pois, remaining_must, last meal):
+        # states whose last meal differs in end time or being asked for allow different next stops.
+        best_by_key: dict[tuple[str, frozenset[str], int, datetime | None, bool], _BeamState] = {}
         for st in next_states:
-            dkey = (st.last_node_id, st.visited_pois, st.remaining_must, st.last_meal_end_at)
+            dkey = (st.last_node_id, st.visited_pois, st.remaining_must, st.last_meal_end_at, st.last_meal_required)
             prev = best_by_key.get(dkey)
             if prev is None:
                 best_by_key[dkey] = st
