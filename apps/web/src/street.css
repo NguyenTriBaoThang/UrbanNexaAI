@@ -547,6 +547,8 @@ body { font-size: 15px; line-height: 1.55; letter-spacing: 0; background-image: 
   .exp-card { grid-template-columns: 1fr; }
   .exp-photo { min-height: 180px; }
   :is(.category-pills-strip, .places-cat-strip, .places-district-strip) { flex-wrap: nowrap; overflow-x: auto; margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); scrollbar-width: none; }
+  /* A scrolling row clips the focus ring of its chips unless it has room above and below. Same overall spacing. */
+  .places-district-strip { padding-block: 6px; margin-block: -6px 10px; }
 }
 
 /* ---------- Text pages: about, guides, partners, features ---------- */

@@ -4,6 +4,7 @@ import { Navigation, Search, X } from 'lucide-react'
 import { getPOIs } from '../api/client'
 import { areaLabel, categoryHue, categoryIcon, isKnownCategory } from '../categories'
 import { useTranslation } from '../i18n'
+import { filterGroups, matchesLabels, readLabels, writeLabels } from '../insightLabels'
 import type { POI } from '../types'
 
 const CATEGORY_TABS = [
@@ -85,7 +86,11 @@ export function PlacesPage() {
   }
 
   const [places, setPlaces] = useState<POI[]>([])
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const selectedLabels = readLabels(searchParams)
+  const labelKey = selectedLabels.join()
+  const setLabels = (codes: string[]) =>
+    setSearchParams((params) => writeLabels(params, codes), { replace: true })
   const [query, setQuery] = useState(() => searchParams.get('q') ?? '')
   const [selectedCategory, setSelectedCategory] = useState(() => CATEGORY_TABS.find((tab) => tab.id === searchParams.get('category'))?.id ?? 'all')
   const [selectedDistrict, setSelectedDistrict] = useState('all')
@@ -104,7 +109,17 @@ export function PlacesPage() {
   // Reset pagination batch when filters change
   useEffect(() => {
     setVisibleCount(PAGE_BATCH_SIZE)
-  }, [query, selectedCategory, selectedDistrict, sortBy])
+  }, [query, selectedCategory, selectedDistrict, sortBy, labelKey])
+
+  // Offer a label only if a loaded place has it as told; a ticked one stays, so it can be unticked.
+  const labelGroups = filterGroups
+    .map((group) => ({
+      ...group,
+      labels: group.labels.filter(
+        (label) => selectedLabels.includes(label.id) || places.some((p) => matchesLabels(p.insight, [label.id]))
+      ),
+    }))
+    .filter((group) => group.labels.length > 0)
 
   const topDistricts = useMemo(() => {
     const counts = new Map<string, number>()
@@ -126,6 +141,9 @@ export function PlacesPage() {
     }
     if (selectedDistrict !== 'all') {
       list = list.filter((p) => areaLabel(p.district) === selectedDistrict)
+    }
+    if (labelKey) {
+      list = list.filter((p) => matchesLabels(p.insight, labelKey.split(',')))
     }
     const val = query.trim().toLocaleLowerCase('vi')
     if (val) {
@@ -150,14 +168,21 @@ export function PlacesPage() {
       sorted.sort((a, b) => a.name.localeCompare(b.name, 'vi'))
     }
     return sorted
-  }, [places, selectedCategory, selectedDistrict, query, sortBy])
+  }, [places, selectedCategory, selectedDistrict, query, sortBy, labelKey])
 
   const displayedPlaces = useMemo(
     () => filteredPlaces.slice(0, visibleCount),
     [filteredPlaces, visibleCount]
   )
 
-  const hasActiveFilter = query.trim() !== '' || selectedCategory !== 'all' || selectedDistrict !== 'all'
+  const hasActiveFilter = query.trim() !== '' || selectedCategory !== 'all' || selectedDistrict !== 'all' || labelKey !== ''
+
+  const clearFilters = () => {
+    setQuery('')
+    setSelectedCategory('all')
+    setSelectedDistrict('all')
+    if (labelKey) setLabels([])
+  }
 
   return (
     <div className="page-wrap places-editorial-page">
@@ -248,6 +273,7 @@ export function PlacesPage() {
             <button
               type="button"
               className={`places-district-chip ${selectedDistrict === 'all' ? 'active' : ''}`}
+              aria-pressed={selectedDistrict === 'all'}
               onClick={() => setSelectedDistrict('all')}
             >
               {isVi ? 'Tất cả' : 'All areas'}
@@ -257,6 +283,7 @@ export function PlacesPage() {
                 key={d.name}
                 type="button"
                 className={`places-district-chip ${selectedDistrict === d.name ? 'active' : ''}`}
+                aria-pressed={selectedDistrict === d.name}
                 onClick={() => setSelectedDistrict(selectedDistrict === d.name ? 'all' : d.name)}
               >
                 {d.name}
@@ -264,6 +291,26 @@ export function PlacesPage() {
             ))}
           </div>
         )}
+
+        {labelGroups.map((group) => (
+          <div key={group.id} className="places-district-strip" role="group" aria-label={group[locale]}>
+            <span className="places-district-label" aria-hidden="true">{group[locale]}</span>
+            {group.labels.map((label) => {
+              const active = selectedLabels.includes(label.id)
+              return (
+                <button
+                  key={label.id}
+                  type="button"
+                  className={`places-district-chip ${active ? 'active' : ''}`}
+                  aria-pressed={active}
+                  onClick={() => setLabels(active ? selectedLabels.filter((code) => code !== label.id) : [...selectedLabels, label.id])}
+                >
+                  {label[locale]}
+                </button>
+              )
+            })}
+          </div>
+        ))}
       </section>
 
       {error && <div className="inline-alert-3d mb-6">{error}</div>}
@@ -281,11 +328,7 @@ export function PlacesPage() {
           <button
             type="button"
             className="places-reset-link"
-            onClick={() => {
-              setQuery('')
-              setSelectedCategory('all')
-              setSelectedDistrict('all')
-            }}
+            onClick={clearFilters}
           >
             {isVi ? 'Xóa bộ lọc' : 'Clear filters'}
           </button>
@@ -349,11 +392,7 @@ export function PlacesPage() {
           <p>{t('places.emptyHint')}</p>
           <button
             type="button"
-            onClick={() => {
-              setQuery('')
-              setSelectedCategory('all')
-              setSelectedDistrict('all')
-            }}
+            onClick={clearFilters}
             className="btn-line"
           >
             {t('places.viewAll', { count: places.length })}

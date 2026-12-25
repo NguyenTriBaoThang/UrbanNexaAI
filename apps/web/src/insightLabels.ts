@@ -13,6 +13,19 @@ export const filterGroups = insightGroups.filter((group) => group.filter)
 const byCode = new Map(insightGroups.flatMap((group) => group.labels.map((label) => [label.id, label] as const)))
 export const labelName = (code: string, locale: Locale): string => byCode.get(code)?.[locale] ?? code
 
+const filterCodes = new Set(filterGroups.flatMap((group) => group.labels.map((label) => label.id)))
+
+/** Selected labels from the URL (?label=…&label=…): known filter codes only, each once, in URL order. */
+export const readLabels = (params: URLSearchParams): string[] =>
+  [...new Set(params.getAll('label'))].filter((code) => filterCodes.has(code))
+
+export function writeLabels(params: URLSearchParams, selected: string[]): URLSearchParams {
+  const next = new URLSearchParams(params)
+  next.delete('label')
+  for (const code of selected) next.append('label', code)
+  return next
+}
+
 /** Or within a group, and across groups. Only what a visitor told ("ke") counts, never an inference. */
 export function matchesLabels(insight: PlaceInsight | null | undefined, selected: string[]): boolean {
   const groups = new Set(selected.map((code) => code.split(':')[0]))

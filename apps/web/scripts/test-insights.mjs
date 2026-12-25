@@ -13,7 +13,7 @@ try {
   const output = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText
     .replace(/import (\w+) from ['"][^'"]+insight-labels\.json['"];?/, (_, name) => `const ${name} = ${data};`)
   await writeFile(join(dir, 'insightLabels.mjs'), output)
-  const { filterGroups, labelName, matchesLabels } = await import(pathToFileURL(join(dir, 'insightLabels.mjs')))
+  const { filterGroups, labelName, matchesLabels, readLabels, writeLabels } = await import(pathToFileURL(join(dir, 'insightLabels.mjs')))
 
   const insight = (...codes) => ({ labels: Object.fromEntries(codes.map((code) => [code, 'ke'])) })
   const a = insight('ai:cap_doi', 'gu:ca_phe')
@@ -36,5 +36,14 @@ try {
   }
   assert.deepEqual(filterGroups.map((group) => group.id), ['ai', 'gu', 'la'])
   assert.ok(filterGroups.every((group) => group.vi && group.en && group.labels.every((label) => label.id.startsWith(`${group.id}:`))))
+
+  const params = new URLSearchParams('q=pho&label=gu:ca_phe&label=xx:la&label=khung:sang&label=ai:cap_doi&label=gu:ca_phe')
+  assert.deepEqual(readLabels(params), ['gu:ca_phe', 'ai:cap_doi'], 'unknown and non-filter codes dropped, no duplicates, order kept')
+  assert.deepEqual(readLabels(new URLSearchParams()), [])
+
+  const next = writeLabels(params, ['ai:ban_be', 'gu:ca_phe'])
+  assert.equal(next.toString(), 'q=pho&label=ai%3Aban_be&label=gu%3Aca_phe')
+  assert.equal(writeLabels(next, []).toString(), 'q=pho', 'other parameters kept')
+  assert.equal(params.getAll('label').length, 5, 'input untouched')
   console.log('insight labels: ok')
 } finally { await rm(dir, { recursive: true, force: true }) }
