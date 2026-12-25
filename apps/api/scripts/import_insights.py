@@ -72,7 +72,7 @@ def _poi_values(point: InsightPoint) -> dict:
 def _insight_values(point: InsightPoint) -> dict:
     same = ("area", "roles", "labels", "summary", "tips", "cautions", "people_count", "latest_month", "diet_note")
     return {
-        "source_key": point.key, "position": point.position.model_dump(), "active": True, "poi_values": _poi_values(point),
+        "source_key": point.key, "position": point.position.model_dump(), "active": True,
     } | {name: getattr(point, name) for name in same}
 
 
@@ -88,16 +88,19 @@ def _assign(entity, values: dict) -> bool:
     return bool(changed)
 
 
-def _update_poi(db: Session, poi: POI, last: dict, new: dict) -> bool:
-    """Write the columns still holding the last imported value; the rest are an admin's edits. Position moves as one."""
-    def untouched(*names: str) -> bool:
-        return all(name in last and getattr(poi, name) == last[name] for name in names)
+def _update_poi(db: Session, poi: POI, last: dict, new: dict) -> dict:
+    """Write the columns still holding the last imported value; the rest are an admin's edits. Position moves as one.
 
-    position = ("latitude", "longitude")
-    values = {name: value for name, value in new.items() if (untouched(*position) if name in position else untouched(name))}
+    Returns the values to remember: only written columns advance, so an admin's edit still differs next time.
+    """
+    def untouched(name: str) -> bool:
+        group = ("latitude", "longitude") if name in ("latitude", "longitude") else (name,)
+        return all(item in last and getattr(poi, item) == last[item] for item in group)
+
+    values = {name: value for name, value in new.items() if untouched(name)}
     changed = {name for name, value in values.items() if getattr(poi, name) != value}
     _assign(poi, values)
-    if changed & set(position):
+    if changed & {"latitude", "longitude"}:
         unit = assign_point_to_admin_unit(db, poi.latitude, poi.longitude)
         for name, value in _spatial(poi.latitude, poi.longitude).items():
             setattr(poi, name, value)
@@ -105,7 +108,7 @@ def _update_poi(db: Session, poi: POI, last: dict, new: dict) -> bool:
             setattr(poi, name, getattr(unit, name))
     if changed & REQUIRED_FIELDS["poi"]:
         poi.data_revision += 1  # earlier evidence no longer describes this place
-    return bool(changed)
+    return last | values
 
 
 def _merged_into(db: Session, poi: POI) -> POI | None:
@@ -114,78 +117,115 @@ def _merged_into(db: Session, poi: POI) -> POI | None:
     )) if poi.catalog_status == "archived" else None
 
 
-def _match(db: Session, point: InsightPoint, holders: dict[str, PlaceInsight]) -> POI | None:
-    """The catalog place within 150 m that is the same place as the point.
+def _keep_identity(row: PlaceInsight) -> None:
+    """The story now comes from a place an admin merged away: the kept place takes its text, never its name or position."""
+    row.poi_values = {name: value for name, value in row.poi_values.items() if name == "description"}
 
-    An archived place counts only while an insight still belongs to it: the import withdrew it, or an admin hid it.
+
+def _follow_merges(db: Session, rows: dict[str, PlaceInsight], keys: set[str], generated_at: datetime) -> set[str]:
+    """Move insights from merged-away places to the kept ones; returns the keys whose row changed.
+
+    When both places have an insight and both keys are in the bundle, nothing moves and _update skips the merged one.
+    """
+    holders, changed = {row.poi_id: row for row in rows.values()}, set()
+    for key, row in list(rows.items()):
+        kept = _merged_into(db, db.get(POI, row.poi_id))
+        if kept is None:
+            continue
+        holder = holders.get(kept.id)
+        if holder is None:
+            holders[kept.id] = row
+            row.poi_id, row.created_poi, row.generated_at = kept.id, False, generated_at  # not the importer's place
+        elif key in keys and holder.source_key in keys:
+            continue
+        else:  # one story per place: the merged-away row goes, and its key moves over if the bundle still has it
+            db.delete(row)
+            db.flush()  # source_key is unique
+            del rows[key]
+            if key not in keys:
+                continue
+            del rows[holder.source_key]
+            rows[key] = holder
+            holder.source_key, holder.generated_at = key, generated_at
+            _keep_identity(holder)
+        changed.add(key)
+    return changed
+
+
+def _match(db: Session, point: InsightPoint, holders: dict[str, PlaceInsight]) -> tuple[POI | None, bool]:
+    """The catalog place within 150 m that is the same place as the point, and whether only a merge leads to it.
+
+    A merged-away place stands for the kept one. Any other archived place counts only while an insight belongs to it:
+    the import withdrew it, or an admin hid it.
     """
     db.flush()  # the application's session does not autoflush: see places this run created, moved or reopened
     d_lat = MATCH_RADIUS_M / 111_000
     d_lng = d_lat / math.cos(math.radians(point.lat))
     nearby = db.scalars(select(POI).where(
         POI.latitude.between(point.lat - d_lat, point.lat + d_lat), POI.longitude.between(point.lng - d_lng, point.lng + d_lng),
-    ))
+        POI.catalog_status.in_(["published", "archived"]),
+    )).all()
     name, number = normalize_vn_name(point.name), _extract_street_number(point.address)
     mine = {"name": point.name, "category": ROLE_CATEGORY[point.roles[0]], "latitude": point.lat, "longitude": point.lng, "address": point.address}
-    published, archived = [], []
+    published: dict[str, tuple[POI, bool]] = {}
+    archived: dict[str, tuple[POI, bool]] = {}
     for poi in nearby:
-        is_published = poi.catalog_status == "published"
-        if not is_published and not (poi.catalog_status == "archived" and poi.id in holders):
-            continue
         distance = geodesic_distance_meters(point.lat, point.lng, poi.latitude, poi.longitude)
         other_number = _extract_street_number(poi.address)
         if distance > MATCH_RADIUS_M or (number and other_number and number != other_number and distance > BRANCH_DISTANCE_M):
             continue
         theirs = {key: getattr(poi, key) for key in ("name", "aliases", "category", "latitude", "longitude", "address")}
         same_name = name and name == normalize_vn_name(poi.name)
-        if same_name or score_poi_pair(mine, theirs)["classification"] == "likely_duplicate":
-            if is_published:
-                published.append(poi)
-            elif not _merged_into(db, poi):
-                archived.append(poi)
-    found = published or archived
+        if not same_name and score_poi_pair(mine, theirs)["classification"] != "likely_duplicate":
+            continue
+        kept = _merged_into(db, poi)
+        place = kept or poi
+        if kept is None and poi.catalog_status == "archived" and poi.id not in holders:
+            continue
+        group = published if place.catalog_status == "published" else archived
+        if kept is None or place.id not in group:  # a direct match wins over one through a merge
+            group[place.id] = (place, kept is not None)
+    found = list((published or archived).values())
     if len(found) > 1:
         raise _Skip("khớp nhiều địa điểm gần nhau")
-    return found[0] if found else None
+    return found[0] if found else (None, False)
 
 
-def _update(db: Session, point: InsightPoint, row: PlaceInsight, holders: dict[str, PlaceInsight], generated_at: datetime) -> str:
-    poi, values, poi_changed = db.get(POI, row.poi_id), _insight_values(point), False
-    if canonical := _merged_into(db, poi):
-        if canonical.id in holders:
-            raise _Skip("địa điểm được gộp vào đã có lời kể khác")
-        if canonical.catalog_status == "archived":
-            raise _Skip(HIDDEN_BY_ADMIN)
-        del holders[poi.id]
-        holders[canonical.id] = row
-        values |= {"poi_id": canonical.id, "created_poi": False}  # not the importer's place: never archive it
-    else:
-        withdrawn_by_import = row.created_poi and not row.active  # see import_bundle: ownership ends if an admin archived it
-        if poi.catalog_status == "archived" and not withdrawn_by_import or row.created_poi and poi.verification_status == HIDDEN:
-            raise _Skip(HIDDEN_BY_ADMIN)
-        if row.created_poi and poi.verification_status == COMMUNITY:
-            poi_changed = _update_poi(db, poi, row.poi_values, values["poi_values"])
-        if poi.catalog_status == "archived":
-            poi.catalog_status, poi_changed = "published", True
-    if not _assign(row, values) and not poi_changed:
+def _update(db: Session, point: InsightPoint, row: PlaceInsight, generated_at: datetime) -> str:
+    poi, values = db.get(POI, row.poi_id), _insight_values(point)
+    if _merged_into(db, poi):  # _follow_merges left it here
+        raise _Skip("địa điểm được gộp vào đã có lời kể khác")
+    withdrawn_by_import = row.created_poi and not row.active  # see import_bundle: ownership ends if an admin archived it
+    if poi.catalog_status == "archived" and not withdrawn_by_import or row.created_poi and poi.verification_status == HIDDEN:
+        raise _Skip(HIDDEN_BY_ADMIN)
+    if row.created_poi and poi.verification_status == COMMUNITY:
+        values["poi_values"] = _update_poi(db, poi, row.poi_values, _poi_values(point))
+    if poi.catalog_status == "archived":
+        poi.catalog_status = "published"  # the row changes too: it was inactive
+    if not _assign(row, values):
         return "unchanged"
     row.generated_at = generated_at
     return "updated"
 
 
 def _add(db: Session, point: InsightPoint, keys: set[str], holders: dict[str, PlaceInsight], generated_at: datetime) -> str:
-    poi = _match(db, point, holders)
+    poi, through_merge = _match(db, point, holders)
     if poi and (holder := holders.get(poi.id)):
         if holder.source_key in keys:
             raise _Skip("địa điểm đã có lời kể khác")
         holder.source_key = point.key  # the place got a new key; it stays with it even if an admin has hidden the place
-        _update(db, point, holder, holders, generated_at)
+        if through_merge:
+            _keep_identity(holder)
+        _update(db, point, holder, generated_at)
         return "updated"
+    if poi and poi.catalog_status != "published":
+        raise _Skip(HIDDEN_BY_ADMIN)
     values = _insight_values(point) | {"generated_at": generated_at, "created_poi": poi is None}
     if poi is None:
         poi_id = str(uuid5(NAMESPACE_URL, f"insight:{point.key}"))
         if db.get(POI, poi_id):  # made for this key earlier, now under another key or merged
             raise _Skip("địa điểm đã có lời kể khác")
+        values["poi_values"] = _poi_values(point)
         poi = POI(
             id=poi_id, stable_key=f"insight:{point.key}", verification_status=COMMUNITY, catalog_status="published",
             **values["poi_values"], **_spatial(point.lat, point.lng),
@@ -199,19 +239,22 @@ def _add(db: Session, point: InsightPoint, keys: set[str], holders: dict[str, Pl
 
 def import_bundle(db: Session, bundle: InsightBundle, *, allow_shrink: bool = False) -> ImportReport:
     """Apply the bundle to the session without committing; on any exception the caller must roll back."""
-    rows = {row.source_key: row for row in db.scalars(select(PlaceInsight))}
-    holders = {row.poi_id: row for row in rows.values()}
+    rows = {row.source_key: row for row in db.scalars(select(PlaceInsight).order_by(PlaceInsight.source_key))}
     keys = {point.key for point in bundle.points}
+    followed = _follow_merges(db, rows, keys, bundle.generated_at)
+    holders = {row.poi_id: row for row in rows.values()}
     active = [row for row in rows.values() if row.active]
 
     report = ImportReport()
     for point in bundle.points:
         row = rows.get(point.key)
         try:
-            outcome = _update(db, point, row, holders, bundle.generated_at) if row else _add(db, point, keys, holders, bundle.generated_at)
+            outcome = _update(db, point, row, bundle.generated_at) if row else _add(db, point, keys, holders, bundle.generated_at)
         except _Skip as skip:
             report.reasons[point.key] = str(skip)
         else:
+            if outcome == "unchanged" and point.key in followed:
+                outcome = "updated"
             setattr(report, outcome, getattr(report, outcome) + 1)
 
     # Only now is it known which rows a new key took over.

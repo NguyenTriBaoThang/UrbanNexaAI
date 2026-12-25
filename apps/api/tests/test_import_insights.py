@@ -256,9 +256,22 @@ def test_admin_edits_survive(db_session):
     changed = point(hours_osm="Mo-Su 10:00-20:00", address="99 Đường Khác", summary="Câu mới.")
     assert counts(run(db_session, changed)) == (0, 1, 0, 0)
     assert (poi.opening_hours, poi.address, poi.description) == ("9 giờ đến 21 giờ", "7 Đường Thử", "Câu mới.")
-    assert insight(db_session).poi_values["address"] == "99 Đường Khác"
+    assert insight(db_session).poi_values["address"] == "Gò Vấp"  # not written, so still seen as edited next time
     assert counts(run(db_session, changed)) == (0, 0, 1, 0)
     assert poi.address == "7 Đường Thử"
+
+
+def test_place_verified_for_a_while_follows_the_bundle_again(db_session):
+    run(db_session, point())
+    poi = poi_of(db_session)
+    poi.verification_status = "verified"
+    db_session.commit()
+    run(db_session, point(summary="Câu mới.", address="99 Đường Khác"))
+    assert poi.description == point()["summary"]
+    poi.verification_status = "community"
+    db_session.commit()
+    run(db_session, point(summary="Câu mới.", address="99 Đường Khác"))
+    assert (poi.description, poi.address) == ("Câu mới.", "99 Đường Khác")
 
 
 def test_position_moved_by_admin_stays_as_a_whole(db_session):
@@ -324,6 +337,76 @@ def test_merge_into_a_place_with_its_own_insight_is_skipped(db_session):
     merge_pois_preserving_history(db_session, canonical_poi_id=first, duplicate_poi_id=second, reason="thử")
     assert run(db_session, far(1), far(2)).skipped == ["g_2"]
     assert insight(db_session).poi_id == first and insight(db_session, "g_2").poi_id == second
+
+
+def merge(db, duplicate: str, kept: str) -> None:
+    merge_pois_preserving_history(db, canonical_poi_id=kept, duplicate_poi_id=duplicate, reason="thử")
+
+
+@pytest.mark.parametrize("state", ["just merged", "insight already moved", "withdrawn before the merge"])
+def test_new_key_follows_a_merged_place(db_session, state):
+    run(db_session, point())
+    duplicate = poi_of(db_session)
+    kept = add_poi(db_session, meters=400, name="Quán Chính", verification_status="verified")
+    if state == "withdrawn before the merge":
+        run(db_session, allow_shrink=True)
+    merge(db_session, duplicate.id, kept.id)
+    if state == "insight already moved":
+        run(db_session, point())
+    assert counts(run(db_session, point(key="g_2"))) == (0, 1, 0, 0)
+    row = insight(db_session, "g_2")
+    assert (row.poi_id, row.active, row.created_poi) == (kept.id, True, False)
+    assert (total(db_session, POI), total(db_session, PlaceInsight)) == (2, 1)
+    assert (duplicate.catalog_status, kept.catalog_status, kept.name) == ("archived", "published", "Quán Chính")
+    assert counts(run(db_session, point(key="g_2"))) == (0, 0, 1, 0)
+
+
+def test_new_point_attaches_to_the_kept_place_without_any_earlier_insight(db_session):
+    duplicate, kept = add_poi(db_session), add_poi(db_session, meters=400, name="Quán Chính")
+    merge(db_session, duplicate.id, kept.id)
+    assert counts(run(db_session, point())) == (1, 0, 0, 0)
+    assert insight(db_session).poi_id == kept.id and total(db_session, POI) == 2
+
+
+def test_new_point_does_not_undo_a_kept_place_the_admin_archived(db_session):
+    duplicate, kept = add_poi(db_session), add_poi(db_session, meters=400, name="Quán Chính")
+    merge(db_session, duplicate.id, kept.id)
+    kept.catalog_status = "archived"
+    db_session.commit()
+    assert run(db_session, point()).skipped == ["g_1"]
+    assert total(db_session, POI) == 2 and kept.catalog_status == "archived"
+
+
+def test_merged_point_takes_over_when_the_kept_key_leaves(db_session):
+    run(db_session, far(1), far(2))
+    kept, duplicate = poi_of(db_session), poi_of(db_session, "g_2")
+    merge(db_session, duplicate.id, kept.id)
+    name, latitude = kept.name, kept.latitude
+    changed = far(2, summary="Câu mới.")
+    assert counts(run(db_session, changed)) == (0, 1, 0, 0)
+    row = insight(db_session, "g_2")
+    assert (row.poi_id, row.active, row.created_poi) == (kept.id, True, True)
+    assert insight(db_session) is None and total(db_session, PlaceInsight) == 1
+    assert (kept.catalog_status, duplicate.catalog_status) == ("published", "archived")
+    # The admin chose the kept place: its identity stays, only the story text follows.
+    assert (kept.name, kept.latitude, kept.description) == (name, latitude, "Câu mới.")
+    assert counts(run(db_session, changed)) == (0, 0, 1, 0)
+    # A renamed key at the merged-away spot must not move the kept place either.
+    assert counts(run(db_session, changed | {"key": "g_3"})) == (0, 1, 0, 0)
+    assert (kept.name, kept.latitude) == (name, latitude) and total(db_session, POI) == 2
+    run(db_session, allow_shrink=True)
+    assert kept.catalog_status == "archived"
+
+
+def test_new_key_at_a_merged_spot_does_not_move_an_imported_kept_place(db_session):
+    run(db_session, far(1), far(2))
+    kept = poi_of(db_session)
+    merge(db_session, poi_of(db_session, "g_2").id, kept.id)
+    name, latitude = kept.name, kept.latitude
+    assert counts(run(db_session, far(2) | {"key": "g_3"})) == (0, 1, 0, 0)  # neither old key counts as withdrawn
+    assert total(db_session, PlaceInsight) == 1
+    assert insight(db_session, "g_3").poi_id == kept.id and total(db_session, POI) == 2
+    assert (kept.name, kept.latitude, kept.catalog_status) == (name, latitude, "published")
 
 
 def test_big_shrink_stops(db_session):
