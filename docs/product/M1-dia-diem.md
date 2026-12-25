@@ -84,7 +84,7 @@ Lệnh in số điểm thêm, đổi, giữ nguyên, rút và bỏ qua, kèm lý
 - Gói làm mất hơn 20% số điểm đang hiện sẽ bị dừng. Nếu cố ý thì thêm `--allow-shrink`.
 - Muốn rút hết, nhập gói có `points` rỗng kèm `--allow-shrink`.
 - Gói tạo trước gói đã nhập gần nhất bị từ chối, để không mở lại điểm đã rút. Nếu cố ý thì thêm `--allow-older`. Ngày này lấy từ lần nhập gần nhất có thay đổi.
-- Lùi migration `0035_place_insights` sẽ lưu trữ mọi địa điểm do gói tạo ra, trừ địa điểm đã xác minh. Nâng cấp lại rồi nhập gói thì chúng mở lại, trừ địa điểm quản trị viên đã ẩn.
+- Lùi migration `0035_place_insights` sẽ lưu trữ mọi địa điểm do gói tạo ra, trừ địa điểm đã xác minh. Nâng cấp lại rồi nhập gói thì chúng mở lại, trừ địa điểm quản trị viên đã ẩn. Sau khi nâng cấp lại, nhập gói dùng gần nhất trước rồi mới nhập gói mới hơn. Nhập thẳng gói mới thì mô tả cũ bị coi là quản trị viên đã sửa và được giữ lại.
 
 Nhập lại cùng một gói thì không có gì thay đổi. Code ở `apps/api/scripts/import_insights.py`, luật kiểm nội dung ở `apps/api/app/schemas/place_insights.py`.
 
@@ -102,7 +102,7 @@ Bản nháp có phiên bản, xem trước tác động, quay lui, cổng, ranh 
 ## Lỗi còn mở
 
 - **Cảnh 3D còn hiện hình nền của địa điểm bị ẩn.** Danh sách điểm và ô lưới trong cảnh đã bỏ địa điểm không công khai. Riêng lớp hình nền tòa nhà (`models_3d_registry.py`) chỉ xét `catalog_status`, nên vẫn trả hình nền kèm tên của địa điểm bị ẩn, nháp hoặc bị từ chối.
-- **Bản nháp lưu trước ngày 25/12/2026 còn chứa giá trị trống.** Trước ngày đó, bản nháp ở `/admin/geo-catalog` ghi trống các trường mà biểu mẫu không có, như tag, mô tả, thông tin vé, ghi công nguồn. Lưu lại bản nháp trước khi phát hành để không xóa nhầm.
+- **Bản nháp lưu trước ngày 25/12/2026 còn chứa giá trị trống.** Trước ngày đó, bản nháp ở `/admin/geo-catalog` ghi trống các trường mà biểu mẫu không có, như tag, mô tả, thông tin vé, ghi công nguồn, giờ mở cửa theo ngày. Lưu lại bản nháp trước khi phát hành để không xóa nhầm.
 
 Hai điều dễ hiểu nhầm khi đọc dữ liệu:
 
