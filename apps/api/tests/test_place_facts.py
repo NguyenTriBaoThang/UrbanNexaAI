@@ -120,6 +120,13 @@ def test_trust_of_places_without_approval(status, trust):
     assert place_trust(_poi(verification_status=status), None, [_evidence(*REQUIRED_FIELDS["poi"])], NOW) == trust
 
 
+@pytest.mark.parametrize("status", ["community", "simulated", "verified"])
+def test_an_archived_place_without_a_story_must_be_rechecked(status):
+    poi, ev = _poi(verification_status=status, catalog_status="archived"), _evidence(*REQUIRED_FIELDS["poi"])
+    assert place_trust(poi, None, [ev], NOW) == place_trust(poi, _insight(active=False), [ev], NOW) == "recheck"
+    assert place_trust(_poi(catalog_status="archived"), _insight(), [], NOW) == "community"
+
+
 def test_hours_expire_only_when_every_approved_source_has_lapsed():
     old = _evidence("opening_hours")
     renewed = _evidence("opening_hours", expires_at=LATER + timedelta(days=1))

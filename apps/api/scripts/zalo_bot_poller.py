@@ -146,7 +146,9 @@ def generate_ai_reply_with_memory(chat_id: str, new_user_text: str, sender_name:
     if wants_ticket and ticket_info and ticket_info.get("ticket_code"):
         ticket_code = ticket_info["ticket_code"]
         ticket_url = ticket_info.get("claim_url_prod") or ticket_info["url_prod"]
-        cost_str = f"{ticket_info.get('estimated_cost_vnd', 0):,} ₫"
+        cost_str = f"{ticket_info['estimated_cost_vnd']:,} ₫" if ticket_info["estimated_cost_vnd"] else "chưa rõ giá"
+        if ticket_info["estimated_cost_vnd"] and ticket_info["unknown_price_count"]:
+            cost_str += f" (chưa gồm {ticket_info['unknown_price_count']} điểm chưa rõ giá)"
         phase_instruction = (
             f"\n\n[GIAI ĐOẠN 2: KHÁCH ĐÃ ĐỒNG Ý / CHỐT LỊCH TRÌNH]:\n"
             f"- Khách đã yêu cầu hoặc đồng ý chốt lịch, hãy xuất Vé Điện Tử (Smart Travel Pass) ngay:\n"

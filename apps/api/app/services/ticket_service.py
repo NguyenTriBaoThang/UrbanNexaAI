@@ -243,9 +243,8 @@ class TicketService:
                 duration = timing["duration"]
                 stop_end = stop_start + timedelta(minutes=duration)
                 
-                # Base cost from real experience price
-                cost_per_person = exp.price_vnd if exp.price_vnd > 0 else (65000 if idx == 1 else (150000 if idx == 3 else 0))
-                stop_total_cost = cost_per_person * group_size
+                # An experience without a price stays unknown and adds nothing to the total
+                stop_total_cost = exp.price_vnd * group_size if exp.price_basis == "per_person" else exp.price_vnd
                 total_calculated_cost += stop_total_cost
                 
                 # Find an available slot for this experience
@@ -266,12 +265,13 @@ class TicketService:
                     end_at=stop_end,
                     activity_duration_min=duration,
                     cost_vnd=stop_total_cost,
+                    cost_basis="listed" if stop_total_cost else "unknown",
                     status="planned",
                     is_locked=False,
                 )
                 db.add(stop)
                 
-            itinerary.estimated_cost_vnd = total_calculated_cost if total_calculated_cost > 0 else budget_vnd
+            itinerary.estimated_cost_vnd = total_calculated_cost
             claim_token = issue_claim_token(db, itinerary.id)
             db.commit()
             
@@ -285,6 +285,7 @@ class TicketService:
                 "claim_url_prod": f"{PROD_DOMAIN}/shared/{token}?claim={claim_token}",
                 "claim_url_local": f"{LOCAL_DOMAIN}/shared/{token}?claim={claim_token}",
                 "estimated_cost_vnd": itinerary.estimated_cost_vnd,
+                "unknown_price_count": sum(not exp.price_vnd for exp in experiences[:4]),
                 "stops_count": len(experiences[:4]),
                 "customer_name": customer_name,
                 "is_existing": False,

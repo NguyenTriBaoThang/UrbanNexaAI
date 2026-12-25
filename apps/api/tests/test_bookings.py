@@ -73,6 +73,22 @@ def _booking_fixture(db_session, quantity_capacity=2, price=100_000):
     return traveler, provider_user, itinerary, stop, slot
 
 
+@pytest.mark.parametrize("broken, code", [("place", "CATALOG_NOT_VERIFIED"), ("provider", "PROVIDER_UNAVAILABLE")])
+def test_an_archived_place_or_a_stopped_provider_takes_no_booking(client, db_session, broken, code):
+    traveler, _, itinerary, stop, _ = _booking_fixture(db_session)
+    assert PlannerService(db_session).get_itinerary(itinerary.id)["stops"][0]["bookable"] is True
+    if broken == "place":
+        stop.poi.catalog_status = "archived"  # still verified, with a current source
+    else:
+        stop.experience.provider.is_active = False
+    db_session.commit()
+
+    assert PlannerService(db_session).get_itinerary(itinerary.id)["stops"][0]["bookable"] is False
+    sign_in(client, traveler)
+    response = client.post("/api/bookings", json={"itinerary_id": itinerary.id, "itinerary_stop_id": stop.id, "quantity": 1})
+    assert (response.status_code, response.json().get("error", {}).get("code")) == (409, code)
+
+
 @pytest.mark.parametrize("broken, column, value, code", [
     (None, None, None, None),
     ("poi", "catalog_status", "archived", "CATALOG_NOT_VERIFIED"),

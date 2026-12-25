@@ -71,7 +71,10 @@ def place_price(poi: POI, insight: PlaceInsight | None, evidence: list[Evidence]
 
 def stop_cost(stop: ItineraryStop) -> tuple[CostBasis, int | None]:
     """The price of a saved stop for the whole group, None when unknown. The column itself holds 0 for an unknown price."""
-    basis = stop.cost_basis or ("listed" if stop.slot_id else "unknown")  # rows from before the basis was recorded
+    basis = stop.cost_basis
+    if basis is None:  # rows from before the basis was recorded; tickets then held a price per person, sometimes invented
+        ticket = stop.itinerary is not None and "ticket_code" in (stop.itinerary.constraints or {})
+        basis = "listed" if stop.slot_id and not ticket else "unknown"
     return basis, None if basis == "unknown" else stop.cost_vnd
 
 
@@ -82,6 +85,8 @@ def slot_cost_basis(cost_vnd: int) -> CostBasis:
 
 def place_trust(poi: POI, insight: PlaceInsight | None, evidence: list[Evidence], now: datetime) -> Trust:
     status = poi.verification_status
+    if poi.catalog_status == "archived" and not (insight and insight.active):
+        return "recheck"
     if status in ("simulated", "community"):
         return status
     if status != "verified":

@@ -170,31 +170,42 @@ def test_free_visits_need_no_verified_email(client, db_session, free_plan):
 
 
 def test_saved_trip_survives_a_place_hidden_later(client, db_session, free_plan, headers):
+    free_plan["trip_request"]["taste"] = {"companions": "cap_doi", "avoid": ["on"]}
+    story = db_session.get(PlaceInsight, free_plan["plan"]["stops"][1]["poi_id"])
+    story.labels = story.labels | {"ngai:on": "ke"}
+    db_session.commit()
     saved_id = _save(client, free_plan, headers)
-    first, second = (db_session.get(ItineraryStop, s["id"]).poi for s in client.get(
-        f"/api/itineraries/{saved_id}", headers=headers).json()["stops"][:2])
-    first.verification_status, second.catalog_status = "hidden", "archived"
+    assert "taste_reasons" not in db_session.query(ItineraryVersion).one().stops_snapshot[1]  # worked out on reading
+    before = client.get(f"/api/itineraries/{saved_id}", headers=headers).json()["stops"]
+    assert ([r["code"] for r in before[1]["taste_reasons"]], before[1]["taste_caution"]["code"]) == (["ai:cap_doi"], "ngai:on")
+
+    first, second = (db_session.get(ItineraryStop, s["id"]).poi for s in before[:2])
+    first.verification_status, second.catalog_status, story.active = "hidden", "archived", False
     db_session.commit()
     reopened = client.get(f"/api/itineraries/{saved_id}", headers=headers)
     assert reopened.status_code == 200, reopened.text
     _assert_honest_prices(reopened.json())
-    assert reopened.json()["stops"][0]["trust"] == "recheck"
+    assert [s["trust"] for s in reopened.json()["stops"][:2]] == ["recheck", "recheck"]
+    withdrawn = reopened.json()["stops"][1]
+    assert (withdrawn["taste_reasons"], withdrawn["taste_caution"], withdrawn["people_count"]) == ([], None, None)
     assert _share(client, saved_id, headers).status_code == 200
 
 
-def test_saved_trip_opens_when_routing_does_not_answer(client, free_plan, headers, monkeypatch):
+def test_saved_trip_opens_when_routing_does_not_answer(client, free_plan, headers, monkeypatch, caplog):
     saved_id = _save(client, free_plan, headers)
     asked = []
 
     def down(*args, **kwargs):
         asked.append(args)
-        raise RoutingProviderError("down")
+        raise RoutingProviderError("down at 10.775,106.7")
 
     monkeypatch.setattr(RoutingService, "get_route", down)
     trip = _share(client, saved_id, headers)
     assert trip.status_code == 200, trip.text
     assert {leg["provider"] for leg in trip.json()["routes"]} == {"mock"}  # labelled as an estimate
     assert len(asked) == 1
+    [warning] = [r.getMessage() for r in caplog.records if r.name == "urbannexa.planner"]
+    assert "10.775" not in warning
 
 
 def test_old_rows_without_a_basis():

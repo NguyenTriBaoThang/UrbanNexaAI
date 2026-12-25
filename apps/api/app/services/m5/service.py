@@ -53,7 +53,6 @@ from app.schemas.m5_planner import (
 )
 from app.services.m5.optimizer import optimize_top5_from_db
 from app.services.m5.simulator import as_aware
-from app.services.m5.taste import taste_reasons
 from app.services.place_facts import stop_cost
 from app.services.place_insights import bookable_statuses, schedulable
 
@@ -330,13 +329,9 @@ def select_and_hold_plan(
     stop_by_stop_id: dict[str, ItineraryStop] = {}
     stop_id_map: dict[str, ItineraryStop] = {}
     stops_snapshot: list[dict] = []
-    taste = payload.trip_request.taste
     for idx, (stop, cost) in enumerate(zip(payload.plan.stops, stop_costs), start=1):
         poi = pois[stop.poi_id]
         exp = verified_experiences[stop.experience_id] if stop.stop_kind == "BOOKED_SLOT" else None
-        reasons = taste_reasons(
-            poi, repository.insight(poi.id), taste, extra_tags=(exp.intent_tags or []) if exp else []
-        )[0] if taste else []
         db_stop_type = StopType.EXPERIENCE_SLOT.value if stop.stop_kind == "BOOKED_SLOT" else StopType.POI_VISIT.value
         row = ItineraryStop(
             id=str(uuid4()),
@@ -379,7 +374,6 @@ def select_and_hold_plan(
                 "cost_vnd": stop_cost(row)[1],
                 "cost_basis": row.cost_basis,
                 "price_level": row.price_level,
-                "taste_reasons": [reason.model_dump() for reason in reasons],
             }
         )
 
@@ -745,7 +739,10 @@ def replan_remaining_itinerary(
                 id=str(uuid4()),
                 itinerary_id=itinerary.id,
                 version_number=new_version,
-                stops_snapshot=completed_snap + [s.model_dump(mode="json") for s in best.stops],
+                stops_snapshot=completed_snap + [
+                    # Worked out on reading, so a withdrawn story is no longer quoted.
+                    s.model_dump(mode="json", exclude={"taste_reasons", "taste_caution", "diet_note"}) for s in best.stops
+                ],
                 total_cost_vnd=itinerary.estimated_cost_vnd,
                 total_travel_time_s=best.total_travel_sec,
                 preserved_intents_ratio=best.utility.fit_score,

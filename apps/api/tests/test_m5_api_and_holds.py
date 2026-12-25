@@ -9,7 +9,7 @@ import pytest
 from geoalchemy2.elements import WKTElement
 
 from app.core.config import settings
-from app.models.entities import Booking, Evidence, Itinerary, ItineraryLeg, POI, POIEntrance, User
+from app.models.entities import Booking, Evidence, Itinerary, ItineraryLeg, ItineraryVersion, POI, POIEntrance, User
 from app.services.m5 import verifier
 from tests.conftest import add_evidence, add_slot
 from tests.helpers import sign_in
@@ -288,6 +288,31 @@ def test_a_top5_hold_leaves_the_other_seats_bookable(client, db_session, sample_
         stop = next(s for s in trip["stops"] if s["slot_id"])
         assert (stop["bookable"], stop["trust"], stop["data_status"], stop["stop_kind"]) == (True, "verified", "verified", "BOOKED_SLOT")
         assert (stop["cost_vnd"], stop["cost_basis"]) == (200_000, "listed")  # two people, 100k each
+
+
+def test_a_reopened_booked_stop_gives_the_reasons_of_the_plan(client, db_session, sample_experience, monkeypatch):
+    monkeypatch.setattr(settings, "routing_provider", "mock")
+    base_poi, _, slot = _seed_m5_catalog(db_session, sample_experience)
+    slot.available_reported = 10
+    sample_experience.intent_tags = ["nature"]  # only the experience says so, not its place
+    db_session.commit()
+    body = _m5_request(base_poi.latitude, base_poi.longitude, must_visit_experience_ids=[sample_experience.id],
+                       taste={"likes": ["thien_nhien"]})
+    plan = client.post(TOP5, json=body).json()["plans"][0]
+    headers = _make_traveler(client, db_session, "same-reasons@example.com")
+    saved = client.post(f"{TOP5}/select-and-hold", json={"plan": plan, "trip_request": body, "idempotency_key": "idem-same-reasons"}, headers=headers)
+
+    def reasons() -> list:
+        trip = client.get(f"/api/itineraries/{saved.json()['itinerary_id']}", headers=headers).json()
+        return [s["taste_reasons"] for s in trip["stops"] if s["poi"]["id"] == base_poi.id]
+
+    planned = [s["taste_reasons"] for s in plan["stops"] if s["poi_id"] == base_poi.id]
+    assert reasons() == planned and planned[0][0]["code"] == "nature"
+    replanned = client.post(f"/api/itineraries/{saved.json()['itinerary_id']}/replan-remaining", headers=headers,
+                            json={"delay_min": 5, "apply_changes": True})
+    assert replanned.json()["feasible"] is True, replanned.text
+    assert reasons() == planned
+    assert not any("taste_reasons" in s for v in db_session.query(ItineraryVersion) for s in v.stops_snapshot)
 
 
 def test_browser_stop_ids_cannot_move_one_price_onto_another_stop(client, db_session, sample_experience, monkeypatch):

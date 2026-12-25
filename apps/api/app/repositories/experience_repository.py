@@ -188,9 +188,7 @@ class ExperienceRepository:
 
     def can_host_bookings(self, poi: POI) -> bool:
         """An approved experience may be booked here. This does not mean the place itself is verified."""
-        if poi.verification_status == "community":
-            return poi.catalog_status == "published"
-        return self._is_verified("poi", poi)
+        return poi.catalog_status == "published" and (poi.verification_status == "community" or self._is_verified("poi", poi))
 
     def booking_refusal(self, experience: Experience, slot: ExperienceSlot) -> tuple[str, str] | None:
         """Why seats of this slot cannot be held now, as (code, message). Every way to hold seats asks here."""

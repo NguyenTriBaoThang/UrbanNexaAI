@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 import json
+import logging
 from zoneinfo import ZoneInfo
 from uuid import uuid4
 
@@ -45,6 +46,7 @@ class PlanPreviewChanged(Exception):
         self.current_plan = current_plan
 
 
+logger = logging.getLogger("urbannexa.planner")
 LOCAL_TIMEZONE = ZoneInfo("Asia/Ho_Chi_Minh")
 
 
@@ -803,7 +805,7 @@ class PlannerService:
                 "stale" if experience.verification_status == "verified" and poi.verification_status == "verified" else
                 "unverified"
             ),
-            "bookable": experience_verified and slot_verified and self.repository.can_host_bookings(poi),
+            "bookable": experience.provider.is_active and experience_verified and slot_verified and self.repository.can_host_bookings(poi),
             "slot_confirmed_at": slot.confirmed_at,
             "slot_expires_at": slot.expires_at,
             "source_evidence": self.repository.source_evidence("experience", experience.id, experience.data_revision),
@@ -839,10 +841,11 @@ class PlannerService:
             saved = saved_stops.get(stop["id"], {})
             stop["ranking_score"] = saved.get("ranking_score")
             stop["ranking_reasons"] = saved.get("ranking_reasons", [])
-            stop["taste_reasons"] = saved.get("taste_reasons", []) if owner_view else []
             poi = (row.experience or row).poi
             insight = self.repository.insight(poi.id)
-            stop["taste_caution"] = taste_reasons(poi, insight, taste)[1]
+            stop["taste_reasons"], stop["taste_caution"] = taste_reasons(
+                poi, insight, taste, extra_tags=(row.experience.intent_tags or []) if row.experience else []
+            )
             stop["diet_note"] = diet_note(poi, insight, taste)
         routes = []
         travel = 0
@@ -853,9 +856,11 @@ class PlannerService:
             nonlocal routing
             try:
                 return routing.get_route(start, end, mode)
-            except RoutingProviderError:
+            except RoutingProviderError as error:
                 if not trip_request:
                     raise
+                # The error's text may hold coordinates.
+                logger.warning("Routing failed (%s, mode %s): a saved trip opens with estimated legs", type(error).__name__, mode)
                 # A Top 5 trip may be saved with estimated legs, so it must open with them too. One failure is enough to stop asking.
                 routing = MockRoutingProvider()
                 return routing.get_route(start, end, mode)
@@ -948,7 +953,7 @@ class PlannerService:
             "request_id": itinerary.id, "itinerary_id": itinerary.id,
             "data_mode": current_data_mode,
             "data_as_of": itinerary.created_at, "feasibility_status": itinerary.status,
-            "estimated_cost_vnd": itinerary.estimated_cost_vnd, "total_travel_min": travel,
+            "estimated_cost_vnd": sum(stop["cost_vnd"] or 0 for stop in stops), "total_travel_min": travel,
             "cost_estimated": any(stop["cost_basis"] == "level" for stop in stops),
             "unknown_price_count": sum(stop["cost_basis"] == "unknown" for stop in stops),
             "group_size": itinerary.group_size, "budget_vnd": itinerary.budget_vnd,
