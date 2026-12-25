@@ -37,6 +37,14 @@ def _evidence(*fields: str, **values) -> Evidence:
     ("Miễn phí gửi xe, vé 20k", "unknown"),
     ("Vé 60.000 đồng/người", "unknown"),
     (None, "unknown"),
+    ("Miễn phí cho trẻ em, người lớn mua vé", "unknown"),
+    ("Miễn phí cho trẻ dưới 6 tuổi", "unknown"),
+    ("Free entry for children", "unknown"),
+    ("Vào cửa miễn phí; khu trưng bày có bán vé", "unknown"),
+    ("Miễn phí thứ Hai, chỉ áp dụng buổi sáng", "unknown"),
+    ("Vào khu chợ không thu vé; mua sắm và ăn uống phát sinh chi phí riêng.", "free"),
+    ("Miễn phí cho mọi người", "free"),
+    ("Free admission for everyone", "free"),
 ])
 def test_ticket_text_is_free_only_when_it_names_no_price(ticket_info, basis):
     assert place_price(_poi(ticket_info=ticket_info), None, [], NOW).basis == basis

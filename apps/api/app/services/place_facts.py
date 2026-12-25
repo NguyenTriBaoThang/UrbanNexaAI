@@ -25,6 +25,11 @@ LEVEL_RESERVE_VND: dict[PriceLevel, int] = {"binh_dan": 50_000, "vua": 150_000, 
 _FREE = ("miễn phí", "không thu vé", "free entry", "free admission")
 _MONEY = re.compile(r"\d{1,3}(?:[.,]\d{3})+|\d\s*(?:(?:k|đ|vnd|vnđ|đồng|nghìn|ngàn|triệu|usd)(?!\w)|[₫$])|\$\s*\d")
 
+# Free entry that is limited to someone or some time, or text that also sells a ticket. When in doubt, it matches.
+_CONDITIONAL = re.compile(
+    r"\b(?:cho(?! (?:mọi người|tất cả))|for(?! (?:everyone|all)\b)|trẻ|người lớn|học sinh|sinh viên|cao tuổi"
+    r"|child(?:ren)?|kids?|adults?|students?|seniors?|members?|chỉ|trừ|only|except|(?:mua|bán) vé|tickets?)\b"
+)
 
 @dataclass(frozen=True)
 class PlacePrice:
@@ -48,7 +53,7 @@ def place_price(poi: POI, insight: PlaceInsight | None, evidence: list[Evidence]
     if any((x.price_vnd or 0) > 0 and x.verification_status not in ("hidden", "rejected") for x in poi.experiences):
         return PlacePrice("unknown")
     text = unicodedata.normalize("NFC", poi.ticket_info or "").casefold()
-    if any(phrase in text for phrase in _FREE) and not _MONEY.search(text):
+    if any(phrase in text for phrase in _FREE) and not (_MONEY.search(text) or _CONDITIONAL.search(text)):
         return PlacePrice("free", 0)
     if insight and insight.active:
         levels = [level for level in LEVEL_RESERVE_VND if insight.labels.get(f"tien:{level}") == "ke"]
