@@ -41,4 +41,12 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    # Without the table nothing marks these places as visitor stories, and the older code would schedule them.
+    # Importing the bundle again after an upgrade takes them back. An administrator vouched for the verified ones.
+    pois = sa.table("pois", sa.column("stable_key"), sa.column("verification_status"), sa.column("catalog_status"))
+    op.execute(
+        pois.update()
+        .where(pois.c.stable_key.like("insight:%"), pois.c.verification_status != "verified")
+        .values(catalog_status="archived")
+    )
     op.drop_table("place_insights")

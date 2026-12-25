@@ -1,8 +1,12 @@
+import importlib.util
 import io
 import json
 import math
+from pathlib import Path
 
 import pytest
+from alembic.migration import MigrationContext
+from alembic.operations import Operations
 from geoalchemy2.elements import WKTElement
 from pydantic import ValidationError
 from sqlalchemy import func, select
@@ -38,12 +42,12 @@ def point(**over) -> dict:
     } | over
 
 
-def bundle(*points: dict) -> InsightBundle:
-    return InsightBundle.model_validate(raw(*points))
+def bundle(*points: dict, day: int = 25) -> InsightBundle:
+    return InsightBundle.model_validate(raw(*points, day=day))
 
 
-def raw(*points: dict) -> dict:
-    return {"format": "saigon-insights-v1", "generated_at": "2026-12-25T10:00:00+07:00", "points": list(points)}
+def raw(*points: dict, day: int = 25) -> dict:
+    return {"format": "saigon-insights-v1", "generated_at": f"2026-12-{day}T10:00:00+07:00", "points": list(points)}
 
 
 def far(n: int, **over) -> dict:
@@ -60,8 +64,8 @@ def add_poi(db, *, meters: float = 0, **over) -> POI:
     return poi
 
 
-def run(db, *points: dict, **options):
-    report = import_bundle(db, bundle(*points), **options)
+def run(db, *points: dict, day: int = 25, **options):
+    report = import_bundle(db, bundle(*points, day=day), **options)
     db.commit()
     db.expire_all()
     return report
@@ -419,6 +423,72 @@ def test_big_shrink_stops(db_session):
     assert run(db_session, *points[:8]).withdrawn == 2  # exactly 20% is allowed
 
 
+def test_older_bundle_is_refused(db_session):
+    run(db_session, *map(far, range(6)), day=20)
+    run(db_session, *map(far, range(5)), day=22)  # a withdrawal is the only change
+    with pytest.raises(ValueError, match="--allow-older"):
+        import_bundle(db_session, bundle(*map(far, range(6)), day=21))
+    assert not db_session.dirty and not db_session.new
+    assert not insight(db_session, "g_5").active
+    assert counts(run(db_session, *map(far, range(5)), day=22)) == (0, 0, 5, 0)  # the same bundle again
+    assert counts(run(db_session, *map(far, range(6)), day=21, allow_older=True)) == (0, 1, 5, 0)
+    assert insight(db_session, "g_5").active
+
+
+def _roll_back_0035(db):
+    """Downgrade and upgrade 0035 on the test database, as the real migration would."""
+    path = Path(import_insights.__file__).parents[1] / "migrations/versions/0035_place_insights.py"
+    spec = importlib.util.spec_from_file_location("m0035", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    db.commit()
+    with Operations.context(MigrationContext.configure(db.connection())):
+        module.downgrade()
+        db.commit()
+        statuses = {poi.stable_key: poi.catalog_status for poi in db.scalars(select(POI).execution_options(populate_existing=True))}
+    with Operations.context(MigrationContext.configure(db.connection())):
+        module.upgrade()
+        db.commit()
+    db.expunge_all()
+    return statuses
+
+
+def test_rollback_archives_imported_places_and_a_new_import_takes_them_back(db_session):
+    run(db_session, *map(far, range(1, 6)))
+    add_poi(db_session, stable_key="osm:1")
+    poi_of(db_session, "g_2").verification_status = "verified"
+    poi_of(db_session, "g_3").verification_status = "hidden"
+    poi_of(db_session, "g_4").description = "Quản trị viên đã sửa"
+    ids = {key: insight(db_session, key).poi_id for key in ("g_1", "g_2", "g_3", "g_4")}
+
+    assert _roll_back_0035(db_session) == {
+        "osm:1": "published", "insight:g_1": "archived", "insight:g_2": "published", "insight:g_3": "archived",
+        "insight:g_4": "archived", "insight:g_5": "archived",
+    }
+    report = run(db_session, *map(far, range(1, 6)))
+    assert counts(report) == (4, 0, 0, 0) and set(report.reasons) == {"g_3"}
+    assert insight(db_session, "g_3") is None and db_session.get(POI, ids["g_3"]).catalog_status == "archived"
+    for key in ("g_1", "g_2", "g_4"):
+        assert insight(db_session, key).poi_id == ids[key] and insight(db_session, key).created_poi
+        assert poi_of(db_session, key).catalog_status == "published"
+    assert poi_of(db_session, "g_2").verification_status == "verified"
+
+    run(db_session, *(far(n, summary="Câu mới.") for n in range(1, 6)))
+    assert poi_of(db_session, "g_1").description == "Câu mới."
+    assert poi_of(db_session, "g_4").description == "Quản trị viên đã sửa"
+    run(db_session, *map(far, range(2, 6)), allow_shrink=True)
+    assert db_session.get(POI, ids["g_1"]).catalog_status == "archived"  # it is the import's place again
+
+
+def test_import_takes_back_its_own_place_over_a_lookalike(db_session):
+    run(db_session, point())
+    own = poi_of(db_session).id
+    db_session.delete(insight(db_session))
+    add_poi(db_session, meters=20)
+    run(db_session, point())
+    assert insight(db_session).poi_id == own and insight(db_session).created_poi
+
+
 def test_skipped_points_are_not_withdrawn(db_session):
     run(db_session, point())
     poi_of(db_session).catalog_status = "archived"
@@ -546,6 +616,15 @@ def test_command_reports_a_big_shrink(db_session, command):
     assert command(raw(far(1)), "--allow-shrink")[0] == 0
     db_session.expire_all()
     assert not insight(db_session, "g_2").active
+
+
+def test_command_refuses_an_older_bundle(db_session, command):
+    command(raw(point(), day=22))
+    code, output = command(raw(point(summary="Câu cũ."), day=21))
+    assert code != 0 and "Chưa ghi gì" in output and "cũ hơn" in output and "--allow-older" in output
+    db_session.expire_all()
+    assert insight(db_session).summary == point()["summary"]
+    assert command(raw(point(summary="Câu cũ."), day=21), "--allow-older")[0] == 0
 
 
 def test_command_rolls_back_on_failure_midway(db_session, command, monkeypatch):

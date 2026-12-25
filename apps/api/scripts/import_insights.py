@@ -1,6 +1,6 @@
 """Import an insight bundle into the catalog. Each bundle is the full list: a point that is missing is withdrawn.
 
-Run: python -m scripts.import_insights <file|-> [--dry-run] [--allow-shrink]   ("-" reads stdin)
+Run: python -m scripts.import_insights <file|-> [--dry-run] [--allow-shrink] [--allow-older]   ("-" reads stdin)
 """
 
 import argparse
@@ -15,13 +15,14 @@ from uuid import NAMESPACE_URL, uuid5
 
 from geoalchemy2.elements import WKTElement
 from pydantic import ValidationError
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.enums import VerificationStatus
 from app.db.session import SessionLocal
 from app.db.spatial import geodesic_distance_meters
+from app.db.types import to_local_datetime
 from app.models.entities import POI, POIAlias
 from app.models.insight_entities import PlaceInsight
 from app.schemas.place_insights import AREAS, ROLE_CATEGORY, InsightBundle, InsightPoint
@@ -34,6 +35,7 @@ COMMUNITY = VerificationStatus.COMMUNITY.value
 HIDDEN = "hidden"  # set by admins; not part of the enum
 MATCH_RADIUS_M = 150.0
 BRANCH_DISTANCE_M = 35.0
+IMPORT_LOCK = 35_000_035  # any fixed number, used by this command only
 ATTRIBUTION = {
     "ODbL-1.0": "OpenStreetMap contributors (ODbL-1.0)",
     "CDLA-Permissive-2.0": "Overture Maps Foundation (CDLA-Permissive-2.0)",
@@ -209,7 +211,14 @@ def _update(db: Session, point: InsightPoint, row: PlaceInsight, generated_at: d
 
 
 def _add(db: Session, point: InsightPoint, keys: set[str], holders: dict[str, PlaceInsight], generated_at: datetime) -> str:
-    poi, through_merge = _match(db, point, holders)
+    poi_id = str(uuid5(NAMESPACE_URL, f"insight:{point.key}"))
+    own = db.get(POI, poi_id)
+    lost = own is not None and own.id not in holders and _merged_into(db, own) is None  # 0035 was rolled back since
+    if lost:
+        if own.verification_status == HIDDEN:
+            raise _Skip(HIDDEN_BY_ADMIN)
+        own.catalog_status = "published"
+    poi, through_merge = (own, False) if lost else _match(db, point, holders)
     if poi and (holder := holders.get(poi.id)):
         if holder.source_key in keys:
             raise _Skip("địa điểm đã có lời kể khác")
@@ -220,10 +229,11 @@ def _add(db: Session, point: InsightPoint, keys: set[str], holders: dict[str, Pl
         return "updated"
     if poi and poi.catalog_status != "published":
         raise _Skip(HIDDEN_BY_ADMIN)
-    values = _insight_values(point) | {"generated_at": generated_at, "created_poi": poi is None}
+    values = _insight_values(point) | {"generated_at": generated_at, "created_poi": poi is None or lost}
+    if lost:  # what the import wrote last is gone too: a column that differs from the bundle counts as an admin's edit
+        values["poi_values"] = _poi_values(point)
     if poi is None:
-        poi_id = str(uuid5(NAMESPACE_URL, f"insight:{point.key}"))
-        if db.get(POI, poi_id):  # made for this key earlier, now under another key or merged
+        if own:  # made for this key earlier, now under another key or merged
             raise _Skip("địa điểm đã có lời kể khác")
         values["poi_values"] = _poi_values(point)
         poi = POI(
@@ -237,8 +247,15 @@ def _add(db: Session, point: InsightPoint, keys: set[str], holders: dict[str, Pl
     return "created"
 
 
-def import_bundle(db: Session, bundle: InsightBundle, *, allow_shrink: bool = False) -> ImportReport:
+def import_bundle(db: Session, bundle: InsightBundle, *, allow_shrink: bool = False, allow_older: bool = False) -> ImportReport:
     """Apply the bundle to the session without committing; on any exception the caller must roll back."""
+    if db.get_bind().dialect.name == "postgresql":  # one import at a time, until this transaction ends
+        db.execute(select(func.pg_advisory_xact_lock(IMPORT_LOCK)))
+    # ponytail: a bundle that changed nothing leaves no date behind; keep a table of imports if that gap ever matters
+    newest = db.scalar(select(func.max(PlaceInsight.generated_at)))
+    if newest and bundle.generated_at < newest and not allow_older:
+        made, last = (f"{to_local_datetime(when):%d/%m/%Y %H:%M}" for when in (bundle.generated_at, newest))
+        raise ValueError(f"Gói tạo lúc {made}, cũ hơn gói đã nhập (tạo lúc {last}). Thêm --allow-older nếu đúng ý.")
     rows = {row.source_key: row for row in db.scalars(select(PlaceInsight).order_by(PlaceInsight.source_key))}
     keys = {point.key for point in bundle.points}
     followed = _follow_merges(db, rows, keys, bundle.generated_at)
@@ -262,7 +279,7 @@ def import_bundle(db: Session, bundle: InsightBundle, *, allow_shrink: bool = Fa
     if len(missing) * 5 > len(active) and not allow_shrink:
         raise ValueError(f"Gói thiếu {len(missing)}/{len(active)} điểm đang có (quá 20%). Thêm --allow-shrink nếu đúng ý.")
     for row in missing:
-        row.active = False
+        row.active, row.generated_at = False, bundle.generated_at
         poi = db.get(POI, row.poi_id)
         if row.created_poi and poi.verification_status == COMMUNITY and poi.catalog_status == "published":
             poi.catalog_status = "archived"
@@ -294,6 +311,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("file", help='bundle file, or "-" for stdin')
     parser.add_argument("--dry-run", action="store_true", help="report the counts and write nothing")
     parser.add_argument("--allow-shrink", action="store_true", help="accept a bundle that drops more than 20%% of the active places")
+    parser.add_argument("--allow-older", action="store_true", help="accept a bundle made before the last imported one")
     args = parser.parse_args(argv)
 
     data = None
@@ -309,7 +327,7 @@ def main(argv: list[str] | None = None) -> int:
 
     with SessionLocal() as db:  # closing without commit rolls back
         try:
-            report = import_bundle(db, bundle, allow_shrink=args.allow_shrink)
+            report = import_bundle(db, bundle, allow_shrink=args.allow_shrink, allow_older=args.allow_older)
             if not args.dry_run:
                 db.commit()
         except SQLAlchemyError as error:  # its message carries the row values
