@@ -1,0 +1,203 @@
+/* Responsive Media Queries                                                   */
+/* The nav (8 links, 9 for staff) + brand + actions need ~1450px; shed the optional parts first, then collapse to the drawer. */
+@media (max-width: 1420px) {
+  .header-cta-3d {
+    display: none;
+  }
+}
+
+@media (max-width: 1500px) {
+  .desktop-nav-3d { gap: 2px; }
+  .nav-link-3d { padding: 6px 9px; }
+}
+
+@media (max-width: 1300px) {
+  .desktop-nav-3d {
+    display: none;
+  }
+  .menu-toggle-3d {
+    display: grid;
+    place-items: center;
+  }
+  .header-cta-3d {
+    display: none;
+  }
+}
+
+@media (max-width: 1024px) {
+  .concept-grid-3d {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .itinerary-metrics-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .explore-layout-3d,
+.planner-grid-3d,
+.itinerary-content-split,
+.profile-layout-grid {
+    grid-template-columns: 1fr;
+  }
+  .map-column-3d,
+.planner-aside-3d {
+    position: static;
+  }
+  .map-shell-3d {
+    height: 450px;
+  }
+  .advanced-filter-row {
+    grid-template-columns: 1fr 1fr;
+  }
+  .compare-columns-grid {
+    grid-template-columns: 1fr;
+  }
+  .footer-top {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* Responsive Header Adaptations for Mobile */
+@media (max-width: 520px) {
+  .brand-ai-chip {
+    display: none;
+  }
+  .brand-title {
+    font-size: 14px;
+  }
+  .brand-gem-3d {
+    width: 34px;
+    height: 34px;
+    border-radius: var(--nx-control);
+  }
+  .header-inner {
+    padding: 0 8px 0 10px;
+    gap: 6px;
+  }
+}
+
+@media (max-width: 440px) {
+  .guest-action-group {
+    display: none; /* Login & Register are fully available in the mobile drawer */
+  }
+  .user-profile-trigger .dropdown-chevron {
+    display: none;
+  }
+  .brand-text {
+    max-width: 130px;
+  }
+}
+
+/* Mobile horizontal-overflow fixes */
+.planner-grid-3d > *,
+.form-fields-grid-2 > *,
+.form-fields-grid-3 > *,
+.poi-lock-cards-grid > *,
+.compare-select-col,
+.field-group-3d select {
+  min-width: 0; /* let 1fr tracks / long <select> options shrink below their content's min width */
+}
+.auth-page-container {
+  overflow-x: clip;
+}
+@media (max-width: 768px) {
+  .profile-banner-card {
+    flex-wrap: wrap;
+    gap: 20px;
+    padding: 28px 24px;
+  }
+  .poi-lock-cards-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 768px) {
+  .site-header-3d {
+    top: 4px;
+    width: calc(100% - 16px);
+    max-width: calc(100vw - 16px);
+    margin: 0 auto;
+  }
+  .header-inner {
+    height: 56px;
+    padding: 0 10px 0 14px;
+    gap: 8px;
+  }
+  .desktop-nav-3d {
+    display: none;
+  }
+  .menu-toggle-3d {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    padding: 6px;
+  }
+  .user-meta-brief {
+    display: none;
+  }
+  .user-profile-trigger {
+    padding: 3px 6px 3px 3px;
+    gap: 4px;
+  }
+  .locale-switcher-3d {
+    height: 34px;
+    padding: 2px 6px;
+    gap: 2px;
+  }
+  .locale-globe-icon {
+    display: none;
+  }
+  .locale-btn-pill {
+    padding: 2px 6px;
+    font-size: 12px;
+  }
+  .theme-toggle-3d {
+    width: 34px;
+    height: 34px;
+  }
+  .btn-login-ghost {
+    padding: 5px 10px;
+    font-size: 12px;
+  }
+  .concept-grid-3d,
+.itinerary-metrics-grid,
+.engineering-section-3d,
+.form-fields-grid-3,
+.form-fields-grid-2,
+.intent-selector-grid,
+.transport-mode-grid,
+.trips-gallery-grid,
+.delta-lists-grid,
+.compare-select-grid {
+    grid-template-columns: 1fr;
+  }
+  .filter-inputs-group {
+    grid-template-columns: 1fr;
+  }
+  .advanced-filter-row {
+    grid-template-columns: 1fr;
+  }
+  .footer-top {
+    grid-template-columns: 1fr;
+  }
+  .footer-bottom {
+    flex-direction: column;
+    gap: 12px;
+    align-items: flex-start;
+  }
+}
+
+.about-concept-section {
+  margin-bottom: 70px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}

@@ -1,0 +1,95 @@
+/* Shared Itinerary Page 3D                                                   */
+/* Provider Portal Page 3D Redesign                                           */
+
+/* Hero Banner */
+
+/* KPI Overview Grid */
+
+/* Tabs Navigation */
+
+/* Filter & Search Bar */
+
+/* Status Badges */
+
+/* Empty State Card */
+
+/* Slots Grid inside Experience Card */
+
+/* Capacity Progress Meter */
+
+/* Booking Cards */
+
+/* POI & Evidence Section */
+
+/* Evidence Card */
+
+/* Audit Section */
+/* Admin Page 3D Redesign & Toast System                                      */
+
+/* Floating Toast Notification System (Zero Layout Shift) */
+
+/* System Health Status in Header */
+
+/* Hero Banner Card */
+
+/* KPI Overview Grid */
+
+/* Tab Navigation Ribbon */
+
+.item-sub-meta {
+  display: flex;
+  gap: 12px;
+  font-size: 12px;
+}
+
+.user-row-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: rgba(var(--deep-rgb), 0.7);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--nx-control);
+  padding: 14px 18px;
+}
+
+.user-details-col strong {
+  display: block;
+  font-size: 14px;
+  color: var(--text-strong);
+}
+
+.user-details-col small {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.user-role-control {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.user-control-label {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.user-active-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.user-active-toggle input {
+  accent-color: var(--emerald);
+}
+
+@media (max-width: 768px) {
+  .user-row-card {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+}

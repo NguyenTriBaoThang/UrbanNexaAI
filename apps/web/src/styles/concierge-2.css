@@ -1,0 +1,833 @@
+/* Right Column: Mission Control & Realtime HUD Cockpit                       */
+.chat-trip-sidebar {
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-right: 4px;
+}
+
+.chat-trip-sidebar::-webkit-scrollbar {
+  width: 5px;
+}
+.chat-trip-sidebar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.chat-trip-sidebar::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--nx-sheet) 12%, transparent);
+  border-radius: 4px;
+}
+.chat-trip-sidebar::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--nx-accent) 14%, transparent);
+}
+
+.chat-sidebar-card {
+  border: 1px solid var(--nx-line);
+  border-radius: var(--nx-radius);
+  padding: 18px 20px;
+  background: var(--nx-sheet);
+  box-shadow: none;
+}
+
+.chat-sidebar-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.title-icon-badge {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--nx-control);
+  background: color-mix(in srgb, var(--nx-accent) 12%, transparent);
+  border: 1px solid var(--nx-line);
+  flex-shrink: 0;
+}
+
+.chat-sidebar-title h2 {
+  margin: 0;
+  color: var(--text-main);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  flex: 1;
+}
+
+.card-desc-text {
+  margin: -4px 0 14px;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+/* HUD Progress & Readiness Meter */
+.hud-state-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: var(--nx-control);
+  padding: 3px 9px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--amber-glow);
+  background: color-mix(in srgb, var(--nx-warn) 12%, transparent);
+  border: 1px solid var(--nx-line);
+}
+
+.hud-state-pill.is-complete {
+  color: var(--emerald-glow);
+  background: color-mix(in srgb, var(--nx-accent) 12%, transparent);
+  border-color: var(--nx-line);
+}
+
+.hud-progress-meter {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.progress-track {
+  width: 100%;
+  height: 8px;
+  border-radius: var(--nx-control);
+  background: color-mix(in srgb, var(--nx-sheet) 8%, transparent);
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  border-radius: var(--nx-control);
+  background: var(--nx-plate);
+  box-shadow: none;
+  transition: width 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.progress-labels {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.progress-labels strong {
+  color: var(--emerald-glow);
+  font-size: 12px;
+}
+
+/* Readiness Banner */
+.hud-ready-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  padding: 8px 12px;
+  border: 1px solid var(--nx-line);
+  border-radius: var(--nx-radius);
+  background: color-mix(in srgb, var(--nx-accent) 10%, transparent);
+  color: var(--emerald-glow);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.hud-pending-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  padding: 8px 12px;
+  border: 1px solid var(--nx-line);
+  border-radius: var(--nx-radius);
+  background: color-mix(in srgb, var(--nx-warn) 8%, transparent);
+  color: var(--amber-glow);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* 4-Parameter Flight Instrument Grid */
+.hud-param-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 9px;
+  margin-bottom: 16px;
+}
+
+.param-cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  border: 1px solid var(--nx-line);
+  border-radius: var(--nx-radius);
+  padding: 11px 12px;
+  background: var(--nx-sheet);
+  box-shadow: none;
+  transition: all 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+  cursor: pointer;
+}
+
+.param-cell:hover {
+  border-color: var(--nx-line);
+  background: var(--nx-plate);
+  transform: translateY(-2px);
+  box-shadow: none;
+}
+
+.param-cell.param-active {
+  border-color: var(--nx-line);
+  background: color-mix(in srgb, var(--nx-accent) 9%, transparent);
+  box-shadow: none;
+}
+
+.param-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-dim);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.param-check-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--emerald-glow);
+  margin-left: auto;
+  box-shadow: none;
+}
+
+.param-val {
+  color: var(--text-main);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.param-sub {
+  color: var(--text-dim);
+  font-size: 12px;
+}
+
+/* Missing Checklist with Clickable Pill Buttons */
+.hud-missing-checklist {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+  border: 1px dashed var(--nx-line);
+  border-radius: var(--nx-radius);
+  padding: 10px 12px;
+  background: color-mix(in srgb, var(--nx-warn) 6%, transparent);
+}
+
+.checklist-header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.checklist-title {
+  color: var(--amber-glow);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.checklist-hint {
+  color: var(--text-dim);
+  font-size: 12px;
+}
+
+.checklist-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.missing-badge-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--nx-line);
+  border-radius: var(--nx-control);
+  padding: 3px 9px;
+  background: var(--nx-sheet);
+  color: var(--nx-warn);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.missing-badge-btn:hover {
+  background: color-mix(in srgb, var(--nx-warn) 14%, transparent);
+  border-color: var(--amber-glow);
+  transform: translateY(-1px);
+}
+
+/* Intent Distribution Bars */
+.chat-intent-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-top: 1px solid var(--nx-line);
+  padding-top: 14px;
+}
+
+.intent-section-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.intent-bars-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.intent-bar-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.intent-row-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.intent-row-label strong {
+  font-size: 12px;
+  color: var(--text-main);
+}
+
+.intent-track {
+  width: 100%;
+  height: 6px;
+  border-radius: var(--nx-control);
+  background: color-mix(in srgb, var(--nx-sheet) 6%, transparent);
+  overflow: hidden;
+}
+
+.intent-fill {
+  height: 100%;
+  border-radius: var(--nx-control);
+  transition: width 0.35s ease;
+}
+
+.intent-bar-food {
+  background: var(--nx-mark);
+}
+
+.intent-bar-craft {
+  background: var(--nx-mark);
+}
+
+.intent-bar-culture {
+  background: var(--nx-plate);
+}
+
+.intent-bar-relax {
+  background: var(--nx-plate);
+}
+
+/* Route Terminals Card */
+.location-inputs-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  position: relative;
+}
+
+.location-field-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pin-indicator {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.pin-origin {
+  background: var(--nx-plate);
+  color: var(--nx-ink);
+  box-shadow: none;
+}
+
+.pin-dest {
+  background: var(--nx-bad);
+  color: #fff;
+  box-shadow: none;
+}
+
+.location-route-line {
+  position: relative;
+  width: 2px;
+  height: 14px;
+  background: var(--nx-plate);
+  margin-left: 13px;
+}
+
+.route-pulse-orb {
+  position: absolute;
+  top: 0;
+  left: -2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--nx-plate);
+  box-shadow: none;
+  animation: routePulseOrb 2s infinite ease-in-out;
+}
+
+@keyframes routePulseOrb {
+  0% { top: 0; opacity: 0.2; }
+  50% { opacity: 1; }
+  100% { top: 100%; opacity: 0.2; }
+}
+
+.location-field-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+}
+
+.location-field-inner label {
+  color: var(--text-dim);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.location-field-inner select,
+.date-picker-row input {
+  width: 100%;
+  min-height: 40px;
+  border: 1px solid var(--nx-line);
+  border-radius: var(--nx-radius);
+  padding: 0 12px;
+  outline: 0;
+  color: var(--text-main);
+  background: var(--nx-sheet);
+  font-size: 12px;
+  transition: all 0.2s ease;
+}
+
+.location-field-inner select:focus,
+.date-picker-row input:focus {
+  border-color: var(--nx-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--nx-accent) 22%, transparent);
+}
+
+.date-picker-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 4px;
+  border-top: 1px solid var(--nx-line);
+  padding-top: 10px;
+}
+
+.date-picker-row label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-dim);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Locked POI List */
+.chat-lock-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.lock-item-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border: 1px solid var(--nx-line);
+  border-radius: var(--nx-radius);
+  padding: 10px 12px;
+  background: var(--nx-sheet);
+}
+
+.lock-item-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.lock-name {
+  color: var(--text-main);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.lock-badge-ok {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: var(--nx-control);
+  padding: 2px 7px;
+  background: color-mix(in srgb, var(--nx-accent) 12%, transparent);
+  color: var(--emerald-glow);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.lock-badge-warn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: var(--nx-control);
+  padding: 2px 7px;
+  background: color-mix(in srgb, var(--nx-warn) 12%, transparent);
+  color: var(--amber-glow);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.lock-item-card select {
+  width: 100%;
+  min-height: 36px;
+  border: 1px solid var(--nx-line);
+  border-radius: var(--nx-control);
+  padding: 0 10px;
+  color: var(--text-secondary);
+  background: var(--nx-sheet);
+  font-size: 12px;
+}
+
+/* Error Banner */
+.chat-error-banner,
+.chat-inline-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  border: 1px solid var(--nx-line);
+  border-radius: var(--nx-radius);
+  padding: 12px 14px;
+  color: var(--nx-bad);
+  background: color-mix(in srgb, var(--nx-bad) 14%, transparent);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* Launch Action Area */
+.chat-launch-area {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.chat-create-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 52px;
+  border: 1px solid var(--nx-line);
+  border-radius: var(--nx-radius);
+  padding: 0 20px;
+  color: var(--nx-accent);
+  background: var(--nx-plate);
+  box-shadow: none;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.25s ease;
+  letter-spacing: -0.01em;
+}
+
+.chat-create-button-ready {
+  animation: readyPulse 2.2s infinite ease-in-out;
+}
+
+@keyframes readyPulse {
+  0%, 100% {
+    box-shadow: none;
+    border-color: var(--nx-accent);
+  }
+  50% {
+    box-shadow: none;
+    border-color: var(--nx-accent);
+  }
+}
+
+.chat-create-button:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: none;
+}
+
+.chat-create-button:disabled {
+  filter: grayscale(0.5);
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+.chat-launch-checklist {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 4px 6px;
+}
+
+.chk-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-dim);
+  font-size: 12px;
+  transition: color 0.2s ease;
+}
+
+.chk-item.chk-done {
+  color: var(--emerald-glow);
+}
+
+.chat-sidebar-footnote {
+  border-left: 2px solid var(--nx-line);
+  padding: 3px 0 3px 10px;
+  color: var(--text-dim);
+  font-size: 12px;
+  line-height: 1.55;
+}
+/* Responsive Breakpoints for Chat Workspace                                  */
+@media (max-width: 1080px) {
+  .chat-workspace {
+    grid-template-columns: minmax(0, 1.2fr) minmax(340px, 380px);
+    gap: 16px;
+  }
+}
+
+@media (max-width: 960px) {
+  .chat-mobile-tabs {
+    display: grid;
+  }
+
+  .chat-workspace {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    min-height: unset;
+    gap: 18px;
+  }
+
+  /* Show only active tab on mobile */
+  .chat-workspace.mobile-view-chat .chat-trip-sidebar {
+    display: none;
+  }
+
+  .chat-workspace.mobile-view-hud .chat-panel {
+    display: none;
+  }
+
+  .chat-panel {
+    height: clamp(520px, 75vh, 720px);
+  }
+
+  .chat-trip-sidebar {
+    height: auto;
+    overflow-y: visible;
+  }
+}
+
+@media (max-width: 640px) {
+  .chat-page {
+    padding-top: 14px;
+    padding-bottom: 40px;
+  }
+
+  .chat-page-heading {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 14px 16px;
+    gap: 12px;
+  }
+
+  .chat-heading-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .chat-panel {
+    height: clamp(460px, 78vh, 620px);
+    border-radius: var(--nx-radius);
+  }
+
+  .chat-panel-topbar {
+    padding: 12px 14px;
+  }
+
+  .chat-prompt-version {
+    display: none;
+  }
+
+  .starter-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .hud-param-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .chat-message-row {
+    max-width: 96%;
+  }
+
+  .chat-composer {
+    margin: 4px 10px 8px;
+    padding: 8px 12px 6px;
+  }
+
+  .chat-scroll-bottom-btn {
+    bottom: 84px;
+    right: 14px;
+    padding: 5px 12px;
+    font-size: 12px;
+  }
+}
+/* Light Theme Overrides for Chat Concierge                                   */
+:root[data-theme="light"] .chat-page-heading {
+  background: var(--nx-sheet);
+  border-color: var(--nx-line);
+  box-shadow: none;
+}
+
+:root[data-theme="light"] .chat-panel {
+  background: var(--nx-sheet);
+  border-color: var(--nx-line);
+  box-shadow: none;
+}
+
+:root[data-theme="light"] .chat-panel-topbar {
+  background: color-mix(in srgb, var(--nx-warn) 10%, transparent);
+  border-bottom-color: var(--nx-line);
+}
+
+:root[data-theme="light"] .chat-welcome-hero {
+  background: var(--nx-paper);
+  border-color: var(--nx-line);
+}
+
+:root[data-theme="light"] .chat-welcome-hero h3 {
+  color: var(--text-main);
+}
+
+:root[data-theme="light"] .chat-starter-container {
+  background: color-mix(in srgb, var(--nx-warn) 14%, transparent);
+  border-top-color: var(--nx-line);
+}
+
+:root[data-theme="light"] .chat-composer {
+  background: var(--nx-sheet);
+  border-color: var(--nx-line);
+  box-shadow: none;
+}
+
+:root[data-theme="light"] .chat-bubble-assistant {
+  background: color-mix(in srgb, var(--nx-warn) 10%, transparent);
+  border-color: var(--nx-line);
+  color: var(--text-main);
+}
+
+:root[data-theme="light"] .chat-sidebar-card {
+  background: var(--nx-sheet);
+  border-color: var(--nx-line);
+  box-shadow: none;
+}
+
+:root[data-theme="light"] .starter-card {
+  background: color-mix(in srgb, var(--nx-warn) 10%, transparent);
+  border-color: var(--nx-line);
+}
+
+:root[data-theme="light"] .starter-card:hover {
+  background: var(--nx-sheet);
+  border-color: var(--nx-line);
+}
+
+:root[data-theme="light"] .chat-scroll-bottom-btn {
+  background: var(--nx-sheet);
+  color: var(--emerald);
+  border-color: var(--nx-line);
+  box-shadow: none;
+}
+
+:root[data-theme="light"] .chat-message-feed::-webkit-scrollbar-thumb,
+:root[data-theme="light"] .chat-trip-sidebar::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--nx-ink) 8%, transparent);
+}
+
+:root[data-theme="light"] .lock-item-card {
+  background: color-mix(in srgb, var(--nx-warn) 10%, transparent);
+  border-color: var(--nx-line);
+}
+
+:root[data-theme="light"] .lock-item-card select {
+  background: var(--nx-sheet);
+  border-color: var(--nx-line);
+  color: var(--text-main);
+}
+
+:root[data-theme="light"] .chat-mobile-tabs {
+  background: color-mix(in srgb, var(--nx-warn) 10%, transparent);
+  border-color: var(--nx-line);
+}
+
+:root[data-theme="light"] .chat-quick-suggestions-bar {
+  background: color-mix(in srgb, var(--nx-warn) 10%, transparent);
+  border-top-color: var(--nx-line);
+}
+
+:root[data-theme="light"] .suggestion-chip {
+  background: var(--nx-sheet);
+  border-color: var(--nx-line);
+  color: var(--text-main);
+}
+
+:root[data-theme="light"] .param-cell {
+  background: color-mix(in srgb, var(--nx-warn) 10%, transparent);
+  border-color: var(--nx-line);
+}
+
+:root[data-theme="light"] .location-field-inner select,
+:root[data-theme="light"] .date-picker-row input {
+  background: var(--nx-sheet);
+  border-color: var(--nx-line);
+  color: var(--text-main);
+}
+
+/* The result list is a scrolling flex column: cards with overflow:hidden would otherwise shrink to ~68px to fit. */
+.experience-list-3d > * { flex-shrink: 0; }
+
