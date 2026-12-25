@@ -88,9 +88,7 @@ See [data/experimental/ranking/README.md](./experimental/ranking/README.md).
 
 **Data workflow:**
 ~~~text
-crawl_district1_places.py → download_district1_photos.py → attach_district1_photos_to_catalog.py
-→ generate_full_places_data.py → apply_enriched_places.py
-→ deep_check_excel.py / check_places_detail.py (integrity checks)
+crawl_district1_places.py → download_district1_photos.py
 ~~~
 
 A file listed here is not necessarily present in the live catalog. The workbook's 177 rows currently require field-level source evidence before they can be published; see [place import staging](../docs/place-import-staging.md).

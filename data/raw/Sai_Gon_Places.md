@@ -54,17 +54,12 @@ python -m scripts.import_place_candidates
 - Review GPS coordinate validity and opening-hours evidence.
 - Approve records individually or in bulk only after the required evidence has been reviewed; approved POIs are promoted to the main POI table.
 
-### Step 3: Enrich and validate
+### Step 3: Enrich
 
 ~~~powershell
 # Collect District 1 place candidates and eligible source images:
 python scripts/crawl_district1_places.py
 python scripts/download_district1_photos.py
-python scripts/attach_district1_photos_to_catalog.py
-
-# Check data integrity:
-python scripts/deep_check_excel.py
-python scripts/check_places_detail.py
 ~~~
 
 A crawler result or a workbook verified flag is not, by itself, field-level evidence. Every source and image must comply with its license and attribution terms. The current 177-row workbook audit still marks the rows as not publishable until their evidence is reviewed.
