@@ -6,6 +6,8 @@
 - Dữ liệu giá, lịch, sức chứa và quyền đến từ API. Không thay giá trị thiếu bằng 0 để hiển thị. Dùng tài khoản thử trên dữ liệu tách biệt cho thao tác tạo hoặc sửa. Không đưa token, khóa API, email thật hoặc dữ liệu thanh toán vào bằng chứng QA.
 - Kiểm tra TypeScript và build ở từng app. Chạy npm test trong apps/web và pytest phù hợp trong môi trường apps/api khi liên quan đến hợp đồng hoặc nghiệp vụ. Xem VISUAL_QA_REPORT.md để tái hiện kiểm tra trình duyệt.
 - Khi sửa token, đối chiếu DESIGN_TOKENS.json với packages/shared/src/design.css. Khi đổi ảnh hoặc mô hình, cập nhật ghi công và phương án tải nhẹ.
+- Nhập gói lời kể: từ apps/api chạy `python -m scripts.import_insights <file> --dry-run`, xem kết quả rồi chạy lại không có `--dry-run`. Mỗi gói là danh sách đầy đủ, điểm vắng mặt sẽ bị rút. Xem docs/product/M1-dia-diem.md.
+- Không bao giờ commit `data/private/` hoặc nội dung gói lời kể.
 
 ## Commit và pull request
 

@@ -5,6 +5,31 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Conv
 
 ---
 
+## [Unreleased]
+
+### Added
+- **Community places (`M1`):**
+  - Place status `community` for places known from visitor stories, and the `place_insights` table (migration `0035_place_insights`).
+  - Insight bundle importer (`apps/api/scripts/import_insights.py`) with `--dry-run` and `--allow-shrink`. It validates the whole bundle, matches existing places, keeps administrator edits, follows merged places, and withdraws points missing from the latest bundle.
+  - `insight` on `GET /api/pois` and `GET /api/pois/{poi_id}`, and the repeatable `label` filter on `GET /api/pois`.
+  - Traveler web: visitor summary, tips, cautions and a status badge on place pages; filters by company, interest and visitor type on the Places page.
+  - Portal: a tab for `community` places in the admin place list.
+- [M1 product document](./docs/product/M1-dia-diem.md): status rules, import and withdrawal, the state of the 32 planned items, and known defects.
+- Agent settings, and a commit check that rejects AI attribution lines.
+
+### Changed
+- Design documents moved to `docs/design/` and pitch documents to `docs/pitch/`.
+- `apps/web` styles split by screen, with the same CSS output.
+
+### Removed
+- Duplicate datasets, one-off place scripts and an unused ported reference project.
+
+### Fixed
+- Archived places no longer appear in home collections.
+- Routing quota pause no longer gains a second from float rounding.
+
+---
+
 ## [1.0.0-m0-rc] — 2026-12-10 (Release Acceptance Gate — `M0-32`)
 
 ### Added

@@ -119,7 +119,7 @@ flowchart TB
 
 ## 4. Core Entity-Relationship Diagram (ERD)
 
-> Aligned with SQLAlchemy models in `apps/api/app/models/entities.py`, `auth_entities.py`, `trip_entities.py`, and Alembic `0031_m0_frame_schema` (`M0` owns the core frame schema & legacy bridge; `M1` owns domain/business migrations on `POI`/`POIEntrance`/`POIFootprint`).
+> Aligned with SQLAlchemy models in `apps/api/app/models/entities.py`, `auth_entities.py`, `trip_entities.py`, `insight_entities.py`, and Alembic head `0035_place_insights` (frame schema: `0031_m0_frame_schema`; `M0` owns the core frame schema & legacy bridge; `M1` owns domain/business migrations on `POI`/`POIEntrance`/`POIFootprint`).
 
 ```mermaid
 erDiagram
@@ -145,6 +145,7 @@ erDiagram
     POI ||--o{ MeshyJob : generates_3d
     POI ||--o{ LandmarkStory : narrates
     POI ||--o{ PlaceReview : receives
+    POI ||--o| PlaceInsight : told_by_visitors
 
     Experience ||--o{ ExperienceSlot : schedules
     ExperienceSlot ||--o{ ItineraryStop : allocates
@@ -192,9 +193,21 @@ erDiagram
         geometry geom "PostGIS Point SRID 4326"
         string h3_r9
         string category
-        string verification_status
+        string verification_status "verified | community | simulated | ..."
         int data_revision
         string data_version
+    }
+
+    PlaceInsight {
+        string poi_id PK, FK
+        string source_key UK
+        json labels "code: ke | suy"
+        text summary
+        int people_count
+        string latest_month
+        json poi_values "POI columns as last imported"
+        boolean active
+        boolean created_poi
     }
 
     POIEntrance {
@@ -404,6 +417,17 @@ sequenceDiagram
     Worker->>DB: Đọc outbox & gửi thông báo
     Portal-->>Admin: Cập nhật trạng thái Đã Publish trên bản đồ & Production Catalog
 ```
+
+### 5.3 Insight bundles (what visitors say about a place)
+
+`apps/api/scripts/import_insights.py` reads one JSON bundle (`saigon-insights-v1`) and writes `pois` and `place_insights` in a single transaction. It is a command, not an API route.
+
+1. The whole bundle is validated first (`app/schemas/place_insights.py`). One bad point stops the run.
+2. A point that matches an existing place adds its insight and leaves the place's fields and status alone. A point with no match creates a place with `verification_status = community`.
+3. Each bundle is the full list. A missing point is withdrawn: the insight goes inactive, and a place the import created is archived, never deleted.
+4. Fields an administrator edited are not overwritten. A place an administrator hid stays hidden.
+
+`community` places appear on place pages, in the place list and its label filters, and in directions. They also appear in a home collection when an administrator adds them. The planner (`M5`), chat (`M3`), corridor suggestions and booking leave them out. Label codes live in `packages/shared/src/insight-labels.json`, with an identical copy in `apps/api/app/core/insight_labels.json` that a test compares. See [M1](./docs/product/M1-dia-diem.md) for the status rules and open defects.
 
 ---
 

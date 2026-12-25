@@ -136,6 +136,20 @@ All actions are recorded in the audit_logs table.
 
 ---
 
+## 10. Insight bundles — data/private/
+
+`data/private/` holds insight bundles: what visitors say about places, as one JSON file in the `saigon-insights-v1` format. Git ignores the folder. Never commit a bundle, and keep it off public deployments until the right to use the data is settled.
+
+~~~bash
+# From apps/api: preview, then import
+python -m scripts.import_insights ../../data/private/<bundle>.json --dry-run
+python -m scripts.import_insights ../../data/private/<bundle>.json
+~~~
+
+Each bundle is the full list, so a point missing from it is withdrawn. A bundle that would withdraw more than 20% of the active points stops unless you add `--allow-shrink`. See [M1](../docs/product/M1-dia-diem.md) for the matching and withdrawal rules.
+
+---
+
 ## Links
 
 - [ML models that use this data](../models/README.md)
