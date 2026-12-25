@@ -190,7 +190,8 @@ def generate_m5_candidates(
     # Load published POIs with experiences, slots, entrances
     pois = db.scalars(
         select(POI)
-        .where(POI.catalog_status == "published")
+        # Giai đoạn 2 mới dùng điểm community: hiện thiếu giá vé bị tính là 0đ và chat gọi mọi thẻ là "xác minh".
+        .where(POI.catalog_status == "published", POI.verification_status != "community")
         .options(
             selectinload(POI.experiences).selectinload(Experience.slots),
             selectinload(POI.entrances),

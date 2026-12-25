@@ -13,6 +13,7 @@ from app.core.config import settings
 from app.db.spatial import geodesic_distance_meters
 from app.models.entities import POI, POIEntrance
 from app.schemas.routing import EndpointCheck, EntranceSelectionResult
+from app.services.place_insights import visible_poi_statuses
 
 _VN_TZ = ZoneInfo("Asia/Ho_Chi_Minh")
 _HOURS_RANGE_RE = re.compile(r"(\d{1,2}):(\d{2})\s*[-–]\s*(\d{1,2}):(\d{2})")
@@ -71,7 +72,7 @@ def select_entrance_for_poi(
 ) -> EntranceSelectionResult:
     """Choose the best active entrance for mode/hours/accessibility without silently substituting POI center."""
     threshold = snap_threshold_m if snap_threshold_m is not None else settings.routing_entrance_snap_threshold_m
-    visible = ["verified"] if settings.real_data_only else ["verified", "simulated"]
+    visible = visible_poi_statuses()
     poi = db.scalar(select(POI).where(POI.id == poi_id, POI.verification_status.in_(visible)))
     if poi is None:
         return EntranceSelectionResult(

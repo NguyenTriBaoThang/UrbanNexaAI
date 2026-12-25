@@ -14,6 +14,7 @@ from app.services.evidence_service import (
     slot_is_operationally_verified,
     target_revision,
 )
+from app.services.place_insights import visible_poi_statuses
 from app.services.pilot_area import (
     is_pilot_district,
     is_pilot_location,
@@ -98,13 +99,13 @@ class ExperienceRepository:
         return item if self._is_public(item) else None
 
     def list_pois(self, district: str | None = None) -> list[POI]:
-        allowed_statuses = ["verified"] if settings.real_data_only else ["verified", "simulated"]
+        allowed_statuses = visible_poi_statuses()
         query = select(POI).where(POI.verification_status.in_(allowed_statuses), POI.catalog_status == "published")
         if district:
             query = query.where(pilot_district_sql_filter() if district == PILOT_DISTRICT else self._district_filter(district))
         items = list(self.db.scalars(query.order_by(POI.name)))
         self._prime_evidence_cache(pois=items)
-        return [item for item in items if self._matches_district(item, district) and ((not settings.real_data_only and item.verification_status == "simulated") or self._is_verified("poi", item))]
+        return [item for item in items if self._matches_district(item, district) and self._is_listable(item)]
 
     @staticmethod
     def _matches_district(poi: POI, district: str | None) -> bool:
@@ -116,7 +117,7 @@ class ExperienceRepository:
         return is_pilot_district(poi.district)
 
     def get_poi(self, poi_id: str) -> POI | None:
-        allowed_statuses = ["verified"] if settings.real_data_only else ["verified", "simulated"]
+        allowed_statuses = visible_poi_statuses()
         item = self.db.scalar(
             select(POI).where(
                 POI.id == poi_id,
@@ -138,9 +139,17 @@ class ExperienceRepository:
                 )
         if item is not None:
             self._prime_evidence_cache(pois=[item])
-        if item is None or (settings.real_data_only or item.verification_status != "simulated") and not self._is_verified("poi", item):
+        if item is None or not self._is_listable(item):
             return None
         return item
+
+    def _is_listable(self, poi: POI) -> bool:
+        """A community place needs no evidence; simulated places need none outside real-data mode."""
+        if poi.verification_status == "community":
+            return True
+        if poi.verification_status == "simulated" and not settings.real_data_only:
+            return True
+        return self._is_verified("poi", poi)
 
     def list_slots(self, experience_id: str, start_at: datetime | None = None, end_at: datetime | None = None) -> list[ExperienceSlot]:
         query = select(ExperienceSlot).where(ExperienceSlot.experience_id == experience_id).order_by(ExperienceSlot.start_at)

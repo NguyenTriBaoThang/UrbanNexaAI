@@ -16,6 +16,8 @@ class VerificationStatus(StrEnum):
     VERIFIED = "verified"
     UNVERIFIED = "unverified"
     SIMULATED = "simulated"
+    # A place known only from visitors' stories: public, never verified.
+    COMMUNITY = "community"
 
 
 class SlotStatus(StrEnum):

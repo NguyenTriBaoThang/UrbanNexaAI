@@ -28,6 +28,7 @@ from app.schemas.routing import (
     RouteResult,
 )
 from app.services.integration_config import IntegrationSecretConfigurationError, resolve_integration_value
+from app.services.place_insights import visible_poi_statuses
 from app.services.routing_cache import (
     build_route_cache_key,
     departure_time_bucket,
@@ -104,7 +105,7 @@ def _coordinates(point: RouteEndpoint, db: Session | None) -> tuple[float, float
         return None
     # M2-02 accepts an explicit active entrance only. It never chooses a different
     # entrance or falls back to the POI centre.
-    visible = ["verified"] if settings.real_data_only else ["verified", "simulated"]
+    visible = visible_poi_statuses()
     entrance = db.scalar(
         select(POIEntrance)
         .join(POI)

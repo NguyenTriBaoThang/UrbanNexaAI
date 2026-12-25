@@ -1,6 +1,6 @@
 {
   "contract_version": "1.0.0-m0",
-  "schema_head_revision": "0034_merge_twin_chat",
+  "schema_head_revision": "0035_place_insights",
   "fixtures_file": "docs/contracts/fixtures/m0_contracts.json",
   "breaking_change_policy": {
     "require_adr": true,

@@ -67,7 +67,8 @@ M3_FALLBACK_VERSION = "m3-offline-1.0.0"
 
 
 def _load_poi_aliases(db: Session) -> tuple[dict[str, tuple[str, str]], set[str]]:
-    pois = db.scalars(select(POI).where(POI.catalog_status == "published")).all()
+    # Giai đoạn 2 mới dùng điểm community: hiện thiếu giá vé bị tính là 0đ và chat gọi mọi thẻ là "xác minh".
+    pois = db.scalars(select(POI).where(POI.catalog_status == "published", POI.verification_status != "community")).all()
     aliases: dict[str, tuple[str, str]] = {}
     valid_ids: set[str] = set()
     for p in pois:
