@@ -1,0 +1,18 @@
+# Graph chỉ phủ mã nguồn đang chạy. Bỏ dữ liệu, tài sản, bản tham khảo và file sinh tự động.
+references/
+assets/
+data/
+Places/
+outputs/
+models/
+models_3d/
+notebooks/
+docs/
+docs-site/
+.playwright-mcp/
+.remember/
+.superpowers/
+**/dist/
+**/public/
+**/package-lock.json
+*.docx

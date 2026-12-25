@@ -490,3 +490,7 @@ AI_HANDOFF_CONFIG.md
 
 # Consented GPS evaluation records (never commit)
 data/gps_eval/records.jsonl
+
+# Cấu hình agent và đồ thị mã nguồn của từng máy
+.claude/settings.local.json
+graphify-out/
