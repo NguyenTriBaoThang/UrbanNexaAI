@@ -9,6 +9,7 @@ from geoalchemy2.elements import WKTElement
 from sqlalchemy import DateTime, select
 from sqlalchemy.orm import Session
 
+from app.core.enums import VerificationStatus
 from app.models.entities import POI, Experience, ExperienceSlot, Provider, LandmarkStory
 from app.models.trip_entities import TripDestination, TripPlace
 
@@ -22,16 +23,27 @@ SPEC = {
     "trip_places": (TripPlace, "ext_id destination name kind lat lon price open_hours outdoor tags raw_tags description address photo_url source".split()),
     "landmark_stories": (LandmarkStory, "model_id published revision workflow published_at".split()),
 }
+# Places whose text is a visitor story: this file goes to a public repository.
+STORY_KEY = "insight:"
 KEY_PATTERN = re.compile(r"AIza[0-9A-Za-z_-]{30,}|msy_[0-9A-Za-z]{20,}|gh[pousr]_[0-9A-Za-z]{20,}|-----BEGIN .*PRIVATE KEY-----")
 
 
 def export_catalog(engine):
     tables = {}
+    left_out = {"pois": set(), "experiences": set()}
     with Session(engine) as db:
         for name, (model, fields) in SPEC.items():
             records = []
             for obj in db.scalars(select(model)):
                 if name == "landmark_stories" and not obj.published:
+                    continue
+                if name == "pois" and (obj.verification_status == VerificationStatus.COMMUNITY or (obj.stable_key or "").startswith(STORY_KEY)):
+                    left_out[name].add(obj.id)
+                    continue
+                if name == "experiences" and obj.poi_id in left_out["pois"]:
+                    left_out[name].add(obj.id)
+                    continue
+                if name == "experience_slots" and obj.experience_id in left_out["experiences"]:
                     continue
                 row = {field: getattr(obj, field) for field in fields}
                 if name == "experience_slots":

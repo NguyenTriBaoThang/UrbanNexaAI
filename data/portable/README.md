@@ -109,5 +109,5 @@ python -m scripts.portable_catalog export ../../data/portable/catalog-new.json
 ```
 
 Exporter chỉ chọn các bảng/trường được liệt kê rõ trong code và từ chối mẫu API key
-phổ biến. Luôn rà soát nội dung tự do trước khi chia sẻ. Đây không phải công cụ sao lưu
+phổ biến. Địa điểm do gói lời kể tạo ra, cùng trải nghiệm và ca gắn với chúng, không được xuất. Luôn rà soát nội dung tự do trước khi chia sẻ. Đây không phải công cụ sao lưu
 toàn bộ database.
