@@ -18,7 +18,7 @@ MIN_SAMPLES_FOR_RESIDUAL_TRAINING = 200
 MIN_TRIPS_FOR_RESIDUAL_TRAINING = 30
 MIN_DAYS_FOR_RESIDUAL_TRAINING = 5
 
-DEFAULT_GPS_DATASET_DIR = Path(__file__).resolve().parents[4] / "data" / "gps_eval"
+DEFAULT_GPS_DATASET_DIR = (lambda p: p[min(4, len(p) - 1)])(Path(__file__).resolve().parents) / "data" / "gps_eval"
 _HASH_SALT = "urbannexa-m2-gps-anonymizer-v1"
 
 # Scenario adjustments for illustrative sharing only — explicitly NOT calibrated predictions.
