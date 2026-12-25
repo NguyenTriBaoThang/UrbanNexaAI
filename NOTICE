@@ -46,3 +46,8 @@ UrbanNexaAI incorporates and references third-party datasets, media assets,
    - Other venue and city guide sources are identified in the catalog records.
    - Photographs and 3D assets retain their individual licenses and attribution
      described above. The snapshot references the assets by path or URL.
+
+8. Overture Maps Foundation Places
+   - Used for: positions and street addresses of some imported places (no dataset file is kept in this repository)
+   - License: Community Data License Agreement – Permissive 2.0 (CDLA-Permissive-2.0) — © Overture Maps Foundation
+   - URL: https://docs.overturemaps.org/attribution/
