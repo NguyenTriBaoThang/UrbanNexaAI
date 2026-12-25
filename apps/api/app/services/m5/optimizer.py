@@ -227,6 +227,7 @@ def optimize_top5_from_db(
         matrix,
         db=db,
         allow_unknown_price=True,
+        allow_unknown_hours=True,
         data_version=data_version,
         network_version=network_version,
         diagnostics=diagnostics,

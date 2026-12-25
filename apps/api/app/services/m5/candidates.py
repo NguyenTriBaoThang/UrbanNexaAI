@@ -20,6 +20,7 @@ from app.services.evidence_service import is_current_and_unexpired
 from app.services.m5.cost import StopPricing, compute_stop_cost
 from app.services.m5.inventory import SharedInventoryService
 from app.services.m5.simulator import CandidateNode, TimeInterval, as_aware
+from app.services.m5.taste import suggested_windows
 from app.services.place_facts import experience_trust, hours_expired, place_price, place_trust
 from app.services.place_insights import bookable_statuses, schedulable, schedulable_statuses
 from app.services.routing_entrances import select_entrance_for_poi
@@ -27,6 +28,7 @@ from app.services.routing_entrances import select_entrance_for_poi
 
 logger = logging.getLogger("urbannexa.m5.candidates")
 LOCAL_TZ = ZoneInfo("Asia/Ho_Chi_Minh")
+_MAIN_MEAL_ROLES = {"an_sang", "an_trua", "an_toi"}
 _DEFAULT_FREE_DURATION_MIN = {
     "food": 45,
     "coffee": 40,
@@ -169,6 +171,13 @@ def _extract_opening_intervals_for_date(poi: POI, target_date: datetime) -> tupl
     return tuple(intervals), True
 
 
+def _suggested_intervals(insight: PlaceInsight | None, target_date: datetime) -> tuple[TimeInterval, ...]:
+    """Windows to aim for when opening hours are unknown. The node stays `hours_known=False`."""
+    day = datetime.combine(as_aware(target_date).astimezone(LOCAL_TZ).date(), dt_time(), tzinfo=LOCAL_TZ)
+    windows = suggested_windows(insight.roles or [], insight.labels) if insight else suggested_windows([], {})
+    return tuple(TimeInterval(day + timedelta(hours=a), day + timedelta(hours=b)) for a, b in windows)
+
+
 def generate_m5_candidates(
     db: Session,
     request: StructuredTripRequest,
@@ -269,6 +278,10 @@ def generate_m5_candidates(
         insight = insights.get(poi.id)
         people_count = insight.people_count if insight else None
         trust = place_trust(poi, insight, ev_list, check_now)
+        is_main_meal = (
+            bool(_MAIN_MEAL_ROLES & set(insight.roles or [])) if insight
+            else _canonical_group(poi.category) in {"food", "an-uong"}
+        )
 
         if request.require_verified and trust != "verified":
             diagnostics.append(CandidateDiagnostic(poi_id=poi.id, reason_code="UNVERIFIED_POI", detail=poi.name))
@@ -404,6 +417,7 @@ def generate_m5_candidates(
                             slot_start_at=s_start,
                             slot_end_at=s_end,
                             slot_inventory=inv,
+                            is_main_meal=is_main_meal,
                             is_indoor=bool(exp.is_indoor),
                             quality_score=quality,
                             verification_status=exp.verification_status,
@@ -434,6 +448,8 @@ def generate_m5_candidates(
                     CandidateDiagnostic(poi_id=poi.id, reason_code="CLOSED_AT_WINDOW", detail=poi.name)
                 )
                 continue
+            if not hours_known:
+                intervals = _suggested_intervals(insight, request.start_at)
             price = place_price(poi, insight, ev_list, check_now)
 
             dur_min = _DEFAULT_FREE_DURATION_MIN.get(_canonical_group(poi.category), 45)
@@ -461,6 +477,7 @@ def generate_m5_candidates(
                     allowed_modes=allowed_modes,
                     opening_intervals=intervals,
                     hours_known=hours_known,
+                    is_main_meal=is_main_meal,
                     is_indoor=(poi.category not in {"nature", "park"}),
                     quality_score=quality,
                     verification_status=poi.verification_status,
