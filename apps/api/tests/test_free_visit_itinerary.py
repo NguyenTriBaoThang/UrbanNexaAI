@@ -9,7 +9,7 @@ from app.adapters.routing.provider import RoutingProviderError
 from app.api.dependencies import get_llm_provider
 from app.api.routes import ai as ai_routes
 from app.core.config import settings
-from app.models.entities import POI, Event, Experience, Itinerary, ItineraryStop, ItineraryVersion, User
+from app.models.entities import POI, Booking, Event, Experience, Itinerary, ItineraryStop, ItineraryVersion, User
 from app.models.insight_entities import PlaceInsight
 from app.schemas.m5_planner import StructuredTripRequest
 from app.services.itinerary_collaboration_service import CollaborationError, create_invite, proposal_summary, review_proposal, submit_proposal
@@ -318,19 +318,34 @@ def trip_after_lunch(client, db_session, headers) -> tuple[str, str, str]:
     return trip_id, db_session.get(Itinerary, trip_id).stops[0].id, dinner.id
 
 
-@pytest.mark.parametrize("asked_for_lunch", [True, False])
-def test_replan_counts_the_meal_already_eaten(client, db_session, trip_after_lunch, headers, asked_for_lunch):
+@pytest.mark.parametrize("lunch_locked,dinner_required", [(True, True), (False, True), (False, False)])
+def test_replan_counts_the_meal_already_eaten(client, db_session, trip_after_lunch, headers, lunch_locked, dinner_required):
     trip_id, lunch_id, dinner_poi = trip_after_lunch
     lunch = db_session.get(ItineraryStop, lunch_id)
-    lunch.is_locked = lunch.locked = asked_for_lunch
+    lunch.is_locked = lunch.locked = lunch_locked
+    itinerary = db_session.get(Itinerary, trip_id)
+    itinerary.constraints = itinerary.constraints | {"trip_request": itinerary.constraints["trip_request"] | {"excluded_poi_ids": []}}
     db_session.commit()
     left_at = as_aware(lunch.departure_at)
-    data = _replan(client, trip_id, headers, completed_stop_ids=[lunch_id], add_must_poi_ids=[dinner_poi])
-    if asked_for_lunch:
+    data = _replan(client, trip_id, headers, completed_stop_ids=[lunch_id], add_must_poi_ids=[dinner_poi] if dinner_required else [])
+    if dinner_required:  # a meal already eaten cannot be dropped, whoever asked for it
         [dinner] = data["preview_plan"]["stops"]
         assert datetime.fromisoformat(dinner["service_start_at"]) >= left_at + timedelta(hours=3)
-    else:  # nobody asked for the first meal, so nothing is waited out: the same rule as in a new plan
+    else:  # a meal nobody asked for is never waited for
         assert (data["feasible"], data["infeasibility_reasons"]) == (False, ["MEAL_TOO_SOON"])
+
+
+def test_replan_remembers_a_place_required_in_an_earlier_replan(client, db_session, saved_free_trip, headers, monkeypatch):
+    park = _poi(db_session, "Công viên thêm", "community")
+    park.category, park.opening_hours = "nature", "08:00-20:00"
+    db_session.commit()
+    added = _replan(client, saved_free_trip, headers, add_must_poi_ids=[park.id], apply_changes=True)
+    assert added["applied"] is True, added
+    db_session.expire_all()
+    asked = _asked_by_replan(monkeypatch)
+    _replan(client, saved_free_trip, headers, delay_min=5)
+    _replan(client, saved_free_trip, headers, delay_min=5, remove_poi_ids=[park.id])
+    assert [park.id in request.must_visit_poi_ids for request in asked] == [True, False]
 
 
 def test_a_new_plan_does_not_accept_a_meal_eaten_before_from_the_browser(community_request_body):
@@ -471,9 +486,10 @@ def test_feedback_label_accepts_free_visits(client, db_session, saved_free_trip,
     assert "cap_doi" not in json.dumps(facts)
 
 
-def test_weather_advice_counts_nature_places_as_outdoor(client, db_session, saved_free_trip, model, monkeypatch):
+@pytest.mark.parametrize("category", ["nature", "park"])
+def test_weather_advice_counts_nature_places_as_outdoor(client, db_session, saved_free_trip, model, monkeypatch, category):
     garden = db_session.get(Itinerary, saved_free_trip).stops[1]
-    garden.poi.category = "nature"
+    garden.poi.category = category
     db_session.commit()
     admin = bearer_for(make_user(db_session, "admin"))
     response = client.post(f"/api/itineraries/{saved_free_trip}/weather-advisory", headers=admin, json={
@@ -604,6 +620,82 @@ def test_an_edit_keeps_three_hours_between_main_meals(db_session, shared_trip):
     assert edit([{"stop_id": c}, {"stop_id": b}, {"stop_id": a}])["proposal"]["status"] == "approved"
     first, second = (db_session.get(ItineraryStop, stop_id) for stop_id in (c, b))
     assert as_aware(second.start_at) - as_aware(first.end_at) >= timedelta(hours=3)
+
+
+@pytest.mark.parametrize("ends,then_open,waits", [
+    ("17:00", "08:00-20:00", False),  # the visit fits its guessed evening, but the stops after it do not
+    ("19:00", "08:00-12:00", False),  # the next place would be closed by then
+    ("19:00", "08:00-20:00", True),
+])
+def test_a_guessed_time_gives_way_to_the_rest_of_an_edit(db_session, shared_trip, ends, then_open, waits):
+    itinerary, edit = shared_trip
+    a, b, evening = itinerary.stops
+    evening.poi.opening_hours, a.poi.opening_hours = None, then_open  # suggested from 16:00
+    itinerary.return_deadline = itinerary.end_at = datetime.fromisoformat(f"2030-10-01T{ends}:00+07:00").astimezone(timezone.utc)
+    db_session.commit()
+    result = edit([{"stop_id": stop.id} for stop in (evening, a, b)])
+    assert result["proposal"]["status"] == "approved", result
+    start = as_aware(evening.start_at)
+    assert start == (datetime.fromisoformat("2030-10-01T16:00:00+07:00") if waits else as_aware(evening.arrival_at))
+
+
+@pytest.fixture
+def add_slot_stop(db_session, shared_trip, sample_experience):
+    """Adds a stop with a time slot, at noon, to the shared trip through an approved edit."""
+    itinerary, edit = shared_trip
+    sample_experience.verification_status = sample_experience.poi.verification_status = "simulated"
+    slot = add_slot(db_session, sample_experience, start="2030-10-01T05:00:00+00:00")
+    named = {"experience_id": sample_experience.id, "slot_id": slot.id}
+
+    def add(kept: list[dict]) -> dict:
+        assert edit([*kept, named])["proposal"]["status"] == "approved"
+        db_session.refresh(itinerary)
+        return named
+
+    return add
+
+
+def test_a_trip_with_only_time_slots_can_be_edited(db_session, shared_trip, add_slot_stop, sample_experience):
+    itinerary, edit = shared_trip
+    itinerary.constraints = {key: value for key, value in itinerary.constraints.items() if key != "trip_request"}
+    noon = add_slot_stop([])
+    other = Experience(poi=_poi(db_session, "Xưởng khác", "simulated"), provider=sample_experience.provider, name="Đan giỏ", description="Thử",
+                       intent_tags=["handicraft"], duration_min=60, indoor=True, price_basis="per_person", price_vnd=50_000,
+                       verification_status="simulated")
+    db_session.add(other)
+    db_session.commit()
+    afternoon = {"experience_id": other.id, "slot_id": add_slot(db_session, other, start="2030-10-01T07:00:00+00:00").id}
+    assert edit([noon, afternoon])["proposal"]["status"] == "approved"
+    db_session.refresh(itinerary)
+    assert [stop.slot_id for stop in itinerary.stops] == [noon["slot_id"], afternoon["slot_id"]]
+    assert itinerary.estimated_cost_vnd == 300_000
+    assert edit([afternoon, noon])["proposal"]["status"] == "stale"  # slots keep their hours, so the order cannot be turned round
+    assert edit([afternoon])["proposal"]["status"] == "approved"
+
+
+def test_an_edit_cannot_drop_a_stop_with_an_active_booking(db_session, shared_trip, add_slot_stop, sample_experience):
+    itinerary, edit = shared_trip
+    first = {"stop_id": itinerary.stops[0].id}
+    named = add_slot_stop([first])
+    stop = itinerary.stops[-1]
+    booking = Booking(user_id=itinerary.user_id, provider_id=sample_experience.provider_id, itinerary_id=itinerary.id, itinerary_stop_id=stop.id,
+                      experience_id=stop.experience_id, slot_id=stop.slot_id, quantity=2, amount_vnd=200_000, status="confirmed")
+    db_session.add(booking)
+    db_session.commit()
+    assert edit([first])["proposal"]["status"] == "stale"
+    assert (booking.status, booking.itinerary_stop_id) == ("confirmed", stop.id)
+    assert edit([named])["proposal"]["status"] == "approved"
+
+
+def test_an_edit_of_an_older_version_is_stale(db_session, shared_trip):
+    itinerary, edit = shared_trip
+    a, b, c = (stop.id for stop in itinerary.stops)
+    waiting = edit([{"stop_id": a}], approve=False)
+    assert edit([{"stop_id": b}, {"stop_id": a}, {"stop_id": c}])["proposal"]["status"] == "approved"
+    result = review_proposal(db_session, itinerary.id, db_session.get(User, itinerary.user_id), waiting["id"], "approve")
+    assert (result["proposal"]["status"], result["current_version"]) == ("stale", 2)
+    db_session.refresh(itinerary)
+    assert [stop.id for stop in itinerary.stops] == [b, a, c]
 
 
 def test_an_edit_can_be_approved_while_routing_does_not_answer(shared_trip, monkeypatch):

@@ -30,7 +30,7 @@ from app.repositories.experience_repository import ExperienceRepository
 from app.services.availability_service import AvailabilityService
 from app.services.m5.candidates import visiting_windows
 from app.services.m5.cost import StopPricing, compute_stop_cost
-from app.services.m5.simulator import MIN_MEAL_GAP
+from app.services.m5.simulator import MIN_MEAL_GAP, TimeInterval
 from app.services.m5.taste import interests_met, is_main_meal
 from app.services.pilot_area import is_pilot_location
 from app.services.place_facts import slot_cost_basis, stop_cost, trip_cost
@@ -267,6 +267,62 @@ def submit_proposal(
     return proposal
 
 
+@dataclass(frozen=True)
+class _Visit:
+    """What decides when a proposed stop starts."""
+
+    travel: timedelta
+    stay: timedelta
+    fixed_start: datetime | None  # a time slot or a locked stop
+    is_meal: bool
+    is_visit: bool
+    windows: tuple[TimeInterval, ...] = ()
+    hours_known: bool = False
+
+
+def _start_times(
+    visits: list[_Visit], cursor: datetime, last_meal: tuple[datetime, bool] | None, latest_end: datetime, *, use_guesses: bool = True
+) -> list[tuple[datetime, datetime]]:
+    """When each stop is reached and starts. Raises _ProposalExpired when the order does not fit.
+
+    `last_meal` is when the last main meal ended, and whether it was a free visit. A guessed window is used only
+    when the stops after it still fit, so a guess never refuses an edit.
+    """
+    if not visits:
+        if cursor > latest_end:
+            raise _ProposalExpired("The last stop no longer leaves enough time to return by the trip deadline.")
+        return []
+    visit, rest = visits[0], visits[1:]
+    arrival = cursor + visit.travel
+    # Two time slots may follow each other as before; the gap is a rule for places visited freely.
+    not_before = last_meal[0] + MIN_MEAL_GAP if visit.is_meal and last_meal and (visit.is_visit or last_meal[1]) else arrival
+
+    def rest_from(begin: datetime, guesses: bool) -> list[tuple[datetime, datetime]]:
+        end = begin + visit.stay
+        return _start_times(rest, end, (end, visit.is_visit) if visit.is_meal else last_meal, latest_end, use_guesses=guesses)
+
+    if visit.fixed_start is not None:
+        begin = visit.fixed_start
+        if begin < arrival:
+            raise _ProposalExpired("The proposed stop order does not fit the available travel time.")
+        if begin < not_before:
+            raise _ProposalExpired("Main meals need at least three hours between them.")
+    else:
+        ready = max(arrival, not_before)
+        begin = next((at for window in visit.windows if (at := max(ready, window.start_at)) + visit.stay <= window.end_at), None)
+        if begin is None and visit.hours_known:
+            raise _ProposalExpired("A proposed place is closed at the time this order allows.")
+        if not visit.hours_known and begin != ready:
+            if begin is None or not use_guesses:
+                begin = ready
+            else:
+                try:
+                    rest_from(begin, guesses=False)
+                except _ProposalExpired:
+                    begin = ready
+    return [(arrival, begin), *rest_from(begin, use_guesses)]
+
+
 def _build_candidates(
     db: Session,
     itinerary: Itinerary,
@@ -303,14 +359,13 @@ def _build_candidates(
             return routing.get_route(start, end, mode)
 
     candidates: list[_CandidateStop] = []
+    visits: list[_Visit] = []
     total_cost = 0
     travel_seconds = 0
     unknown_capacity = False
-    cursor = start_at
     previous: tuple[float, float] | None = None
     if itinerary.origin_latitude is not None and itinerary.origin_longitude is not None:
         previous = (itinerary.origin_latitude, itinerary.origin_longitude)
-    last_meal: tuple[datetime, bool] | None = None  # when the last main meal ended, and whether it was a free visit
 
     for key in keys:
         current = current_by_key.get(key)
@@ -343,72 +398,58 @@ def _build_candidates(
                 unknown_capacity = unknown_capacity or not availability.is_capacity_known(slot)
 
         point = (poi.latitude, poi.longitude)
-        arrival = cursor
+        leg_time = timedelta()
         if previous is not None:
             leg = travel(previous, point, (
                 "The route between proposed stops is no longer feasible." if candidates
                 else "The route from the trip origin is no longer feasible."
             ))
-            arrival += timedelta(minutes=leg.duration_min)
+            leg_time = timedelta(minutes=leg.duration_min)
             travel_seconds += leg.travel_seconds
 
         insight = repository.insight(poi.id)
-        is_meal = is_main_meal(poi, insight)
-        # Two time slots may follow each other as before; the gap is a rule for places visited freely.
-        not_before = last_meal[0] + MIN_MEAL_GAP if is_meal and last_meal and (is_visit or last_meal[1]) else arrival
+        fixed_start, windows, hours_known = None, (), False
         if is_visit and not _is_locked(current):
             stay = as_aware(current.end_at) - as_aware(current.start_at)
             windows, hours_known = visiting_windows(poi, insight, repository.hours_expired(poi), start_at)
-            ready = max(arrival, not_before)
-            begin = next((at for window in windows if (at := max(ready, window.start_at)) + stay <= window.end_at), None)
-            if begin is None:
-                if hours_known:
-                    raise _ProposalExpired("A proposed place is closed at the time this order allows.")
-                begin = ready  # suggested hours are a guess, which must not refuse a place people chose
-            end = begin + stay
             price = repository.price(poi)
             cost = compute_stop_cost(
                 StopPricing(price_per_person_vnd=price.per_person_vnd, basis=price.basis, level=price.level), itinerary.group_size
             )
-            values = {
-                "arrival_at": arrival, "wait_duration_min": int((begin - arrival).total_seconds() // 60),
-                "cost_vnd": cost.cost_vnd, "cost_basis": cost.basis, "price_level": price.level,
-            }
+            values = {"cost_vnd": cost.cost_vnd, "cost_basis": cost.basis, "price_level": price.level}
         else:
-            begin, end = (as_aware(current.start_at), as_aware(current.end_at)) if is_visit else (slot_start, slot_end)
-            if begin < arrival:
-                raise _ProposalExpired("The proposed stop order does not fit the available travel time.")
-            if begin < not_before:
-                raise _ProposalExpired("Main meals need at least three hours between them.")
+            fixed_start, fixed_end = (as_aware(current.start_at), as_aware(current.end_at)) if is_visit else (slot_start, slot_end)
+            stay = fixed_end - fixed_start
             if is_visit:
                 values = {"cost_vnd": stop_cost(current)[1] or 0}
             else:
                 price_vnd = experience.price_vnd * (itinerary.group_size if experience.price_basis == PriceBasis.PER_PERSON.value else 1)
                 values = {
-                    "arrival_at": begin, "wait_duration_min": 0, "activity_duration_min": experience.duration_min,
-                    "cost_vnd": price_vnd, "cost_basis": slot_cost_basis(price_vnd),
+                    "activity_duration_min": experience.duration_min, "cost_vnd": price_vnd, "cost_basis": slot_cost_basis(price_vnd),
                 }
         total_cost += values["cost_vnd"]
         if total_cost > itinerary.budget_vnd:
             raise _ProposalExpired("The proposed stops exceed the trip budget.")
-        candidates.append(_CandidateStop(poi, experience, values | {
-            "start_at": begin, "end_at": end, "departure_at": end, "status": "planned",
-        }))
-        if is_meal:
-            last_meal = (end, is_visit)
+        candidates.append(_CandidateStop(poi, experience, values))
+        visits.append(_Visit(leg_time, stay, fixed_start, is_main_meal(poi, insight), is_visit, windows, hours_known))
         previous = point
-        cursor = end
 
     if candidates and itinerary.destination_latitude is not None and itinerary.destination_longitude is not None:
         final_leg = travel(
             previous, (itinerary.destination_latitude, itinerary.destination_longitude),
             "The route back to the trip destination is no longer feasible.",
         )
-        if cursor + timedelta(minutes=final_leg.duration_min) > latest_return:
-            raise _ProposalExpired("The last stop no longer leaves enough time to return by the trip deadline.")
+        latest_return -= timedelta(minutes=final_leg.duration_min)
         travel_seconds += final_leg.travel_seconds
-    elif cursor > latest_return:
-        raise _ProposalExpired("The proposed stops exceed the trip deadline.")
+
+    for candidate, visit, (arrival, begin) in zip(candidates, visits, _start_times(visits, start_at, None, latest_return)):
+        end = begin + visit.stay
+        if not visit.is_visit:
+            arrival = begin  # a time slot is saved as reached when it starts
+        candidate.values.update(
+            arrival_at=arrival, start_at=begin, end_at=end, departure_at=end,
+            wait_duration_min=int((begin - arrival).total_seconds() // 60), status="planned",
+        )
 
     return candidates, travel_seconds, unknown_capacity
 

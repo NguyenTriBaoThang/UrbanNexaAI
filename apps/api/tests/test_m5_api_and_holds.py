@@ -393,6 +393,35 @@ def test_replan_gives_a_cost_difference_only_when_every_price_is_known(client, d
         assert dropped["diff"]["cost_delta_vnd"] is None
 
 
+def test_a_version_keeps_the_price_of_a_booked_stop(client, db_session, sample_experience, monkeypatch):
+    monkeypatch.setattr(settings, "routing_provider", "mock")
+    base_poi, _, slot = _seed_m5_catalog(db_session, sample_experience)
+    slot.available_reported = 10
+    db_session.commit()
+    body = _m5_request(base_poi.latitude, base_poi.longitude, must_visit_experience_ids=[sample_experience.id])
+    plan = client.post("/api/itineraries/top5", json=body).json()["plans"][0]
+    headers = _make_traveler(client, db_session, "price-after-booking@example.com")
+    held = client.post(
+        "/api/itineraries/top5/select-and-hold", headers=headers,
+        json={"plan": plan, "trip_request": body, "idempotency_key": "idem-price-after-booking"},
+    ).json()
+    path = f"/api/itineraries/{held['itinerary_id']}"
+
+    def booked(stops: list[dict]) -> tuple:
+        [stop] = [s for s in stops if s["slot_id"] == slot.id]
+        return stop["cost_vnd"], stop["cost_basis"], stop["price_level"]
+
+    paid = booked(client.get(path, headers=headers).json()["stops"])
+    sample_experience.price_vnd += 50_000
+    db_session.commit()
+    replanned = client.post(f"{path}/replan-remaining", json={"delay_min": 5, "apply_changes": True}, headers=headers).json()
+    assert replanned["applied"] is True, replanned
+    trip = client.get(path, headers=headers).json()
+    version = client.get(f"{path}/versions", headers=headers).json()[-1]
+    assert booked(trip["stops"]) == booked(version["stops"]) == paid
+    assert version["total_cost_vnd"] == trip["estimated_cost_vnd"]
+
+
 def test_m5_20_replan_remaining_preserves_completed_stops_and_confirmed_bookings(
     client, db_session, sample_experience, monkeypatch
 ):

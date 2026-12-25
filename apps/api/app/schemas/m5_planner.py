@@ -109,7 +109,7 @@ class StructuredTripRequest(BaseModel):
     seed: int = Field(default=42)
     verify_final_routes: bool = True
     request_revision: int = Field(default=1, ge=1)
-    # When the last main meal before this trip ended, and whether the traveler asked for it. Set by a replan, never sent or stored.
+    # When the last main meal before this trip ended, and whether it must stay in the plan. Set by a replan, never sent or stored.
     _last_meal: tuple[datetime | None, bool] = PrivateAttr(default=(None, False))
 
     @field_validator("start_at", "end_at")
@@ -141,10 +141,10 @@ class StructuredTripRequest(BaseModel):
     def last_meal(self) -> tuple[datetime | None, bool]:
         return self._last_meal
 
-    def after_meal(self, end_at: datetime, required: bool) -> StructuredTripRequest:
-        """The same request for a traveler who left a main meal at `end_at`."""
+    def after_meal(self, end_at: datetime) -> StructuredTripRequest:
+        """The same request for a traveler who left a main meal at `end_at`. That meal can no longer be dropped."""
         request = self.model_copy()
-        request._last_meal = (end_at, required)
+        request._last_meal = (end_at, True)
         return request
 
     def has_taste(self) -> bool:

@@ -102,6 +102,11 @@ def canonical_group(tag: str) -> str:
     return mapping.get(low, normalize_intent_tag(low) if low else "general")
 
 
+def is_outdoor_place(category: str) -> bool:
+    """Whether a visit to this kind of place depends on the weather."""
+    return canonical_group(category) in {"nature", "park"}
+
+
 def catalog_fits(
     *,
     category: str,

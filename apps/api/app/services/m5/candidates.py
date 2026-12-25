@@ -21,7 +21,8 @@ from app.services.m5.cost import StopPricing, compute_stop_cost
 from app.services.m5.inventory import SharedInventoryService
 from app.services.m5.simulator import CandidateNode, TimeInterval, as_aware
 from app.services.m5.taste import (
-    MAIN_MEAL_ROLES, canonical_group, catalog_fits, diet_note, is_main_meal, pick_by_taste, suggested_windows, taste_fits, taste_reasons,
+    MAIN_MEAL_ROLES, canonical_group, catalog_fits, diet_note, is_main_meal, is_outdoor_place, pick_by_taste, suggested_windows, taste_fits,
+    taste_reasons,
 )
 from app.services.place_facts import experience_trust, hours_expired, place_price, place_trust
 from app.services.place_insights import bookable_statuses, schedulable, schedulable_statuses
@@ -424,7 +425,7 @@ def generate_m5_candidates(
 
         # Add FREE_VISIT node if POI has no booked slots (or is explicitly a public free-visit POI)
         if poi_offered and not booked_added_for_poi:
-            is_free_indoor = poi.category not in {"nature", "park"}
+            is_free_indoor = not is_outdoor_place(poi.category)
             if request.indoor_only_if_rain and not is_free_indoor and not is_must_poi:
                 diagnostics.append(
                     CandidateDiagnostic(poi_id=poi.id, reason_code="OUTDOOR_RAIN_FILTERED", detail=poi.name)
@@ -461,7 +462,7 @@ def generate_m5_candidates(
                     opening_intervals=intervals,
                     hours_known=hours_known,
                     is_main_meal=is_main_meal(poi, insight),
-                    is_indoor=(poi.category not in {"nature", "park"}),
+                    is_indoor=is_free_indoor,
                     quality_score=quality,
                     verification_status=poi.verification_status,
                     trust=trust,

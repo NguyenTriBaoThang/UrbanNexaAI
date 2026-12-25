@@ -22,6 +22,7 @@ from app.services.catalog_hours import evaluate_poi_hours, has_known_hours
 from app.services.e5_search_service import E5NotConfigured, E5ProviderError, E5SearchService
 from app.services.evidence_service import is_current_and_unexpired
 from app.services.m3.intents import fold_vn
+from app.services.m5.taste import is_outdoor_place
 from app.services.place_facts import hours_expired, place_price
 from app.services.place_insights import bookable_statuses, schedulable
 
@@ -290,7 +291,7 @@ def search_unified_pois(
         if req.indoor_only and not is_must:
             if exps and not any(e.is_indoor for e in exps):
                 continue
-            if not exps and poi.category in {"nature", "park"}:
+            if not exps and is_outdoor_place(poi.category):
                 continue
 
         prices = [int(e.price_vnd) for e in exps if e.price_vnd is not None and e.verification_status in bookable_statuses()]

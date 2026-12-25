@@ -40,7 +40,7 @@ from app.schemas.ai import (
 from app.services.prompt_service import InvalidStructuredOutput, PromptRunner
 from app.services.replanning_service import ReplanningService, aware
 from app.services.itinerary_collaboration_hub import collaboration_hub
-from app.services.m5.taste import canonical_group
+from app.services.m5.taste import is_outdoor_place
 from app.services.place_facts import stop_cost, stop_name, trip_cost
 from app.services.planner_service import PlannerService
 from app.services.evidence_service import REQUIRED_FIELDS, utc_now
@@ -410,8 +410,7 @@ def confirm_provider_slot_action(
 
 
 def _is_outdoor(stop: ItineraryStop) -> bool:
-    """A free visit is outdoors when its place is one of nature."""
-    return not stop.experience.is_indoor if stop.experience else canonical_group(stop.poi.category) == "nature"
+    return not stop.experience.is_indoor if stop.experience else is_outdoor_place(stop.poi.category)
 
 
 @router.post("/api/itineraries/{itinerary_id}/feedback/label", dependencies=[Depends(require(P.ADMIN_AI_TOOLS))])

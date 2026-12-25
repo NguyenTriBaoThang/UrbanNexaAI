@@ -580,7 +580,7 @@ def replan_remaining_itinerary(
                 locked_slots_list.append(SlotLock(poi_id=s.poi_id, experience_id=s.experience_id, slot_id=s.slot_id))
             elif s.poi_id not in must_pois:
                 must_pois.append(s.poi_id)
-        elif s.poi_id in asked_pois:
+        elif s.poi_id in asked_pois or (not s.slot_id and (s.is_locked or s.locked) and s.poi_id not in removed):
             must_pois.append(s.poi_id)
     must_pois = list(dict.fromkeys(must_pois))
     must_experiences = [
@@ -634,10 +634,7 @@ def replan_remaining_itinerary(
     repository = ExperienceRepository(db)
     meals = [s for s in completed_stops if is_main_meal(s.poi, repository.insight(s.poi_id))]
     if meals:
-        last = max(meals, key=lambda s: as_aware(s.departure_at))
-        req = req.after_meal(
-            min(as_aware(last.departure_at), replan_start), bool(last.is_locked or last.locked or last.id in booked_stop_ids)
-        )
+        req = req.after_meal(min(max(as_aware(s.departure_at) for s in meals), replan_start))
 
     opt = optimize_top5_from_db(db, req, booked_slot_ids=frozenset(booked_slot_ids))
     if not opt.plans:
@@ -774,7 +771,12 @@ def replan_remaining_itinerary(
                 version_number=new_version,
                 stops_snapshot=completed_snap + [
                     # Worked out on reading, so a withdrawn story is no longer quoted.
-                    s.model_dump(mode="json", exclude={"taste_reasons", "taste_caution", "diet_note"}) for s in best.stops
+                    s.model_dump(mode="json", exclude={"taste_reasons", "taste_caution", "diet_note"}) | {
+                        # From the saved row: a booked stop keeps its price when the catalog changes.
+                        "cost_basis": stop_cost(row)[0], "cost_vnd": stop_cost(row)[1], "price_level": row.price_level,
+                        "cost_unknown": stop_cost(row)[1] is None,
+                    }
+                    for s, row in zip(best.stops, final_rows[len(completed_stops):])
                 ],
                 total_cost_vnd=itinerary.estimated_cost_vnd,
                 total_travel_time_s=best.total_travel_sec,
