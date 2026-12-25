@@ -194,6 +194,8 @@ class ExperienceRepository:
 
     def booking_refusal(self, experience: Experience, slot: ExperienceSlot) -> tuple[str, str] | None:
         """Why seats of this slot cannot be held now, as (code, message). Every way to hold seats asks here."""
+        if not experience.provider or not experience.provider.is_active:
+            return "PROVIDER_UNAVAILABLE", "Cơ sở hiện không thể nhận yêu cầu."
         if not self._is_verified("experience", experience) or not self.can_host_bookings(experience.poi):
             return "CATALOG_NOT_VERIFIED", "Trải nghiệm hoặc địa điểm này hiện chưa đủ điều kiện nhận đặt chỗ."
         if slot.status != "open" or slot.start_at.replace(tzinfo=slot.start_at.tzinfo or timezone.utc) <= utc_now():

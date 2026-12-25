@@ -9,7 +9,9 @@ from app.models.entities import POI
 from app.models.insight_entities import PlaceInsight
 from app.schemas.m5_planner import StopReason, TripTaste
 from app.services.m5.simulator import CandidateNode
-from app.services.place_insights import LABELS
+from app.services.place_insights import DIET_NOTE, LABELS
+
+MAIN_MEAL_ROLES = {"an_sang", "an_trua", "an_toi"}
 
 # Hours of the day; 24 means midnight. Suggestions only: never shown as opening hours.
 _ROLE_WINDOWS: dict[str, tuple[float, float]] = {
@@ -199,6 +201,14 @@ def taste_reasons(
         vi, en = _GROUP_NAMES[group]
         reasons.append(StopReason(code=group, vi=f"Gần với gu của bạn: {vi}", en=f"Close to your taste: {en}", source="catalog"))
     return reasons[:2], next(iter(_from_labels((f"ngai:{code}" for code in taste.avoid), labels)), None)
+
+
+def is_main_meal(poi: POI, insight: PlaceInsight | None) -> bool:
+    return bool(MAIN_MEAL_ROLES & set(insight.roles or [])) if insight else canonical_group(poi.category) == "food"
+
+
+def diet_note(poi: POI, insight: PlaceInsight | None, taste: TripTaste | None) -> str | None:
+    return DIET_NOTE if taste and taste.vegetarian and is_main_meal(poi, insight) else None
 
 
 def pick_by_taste(nodes: list[CandidateNode], keys: list[str], limit: int) -> list[CandidateNode]:

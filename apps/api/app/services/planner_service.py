@@ -21,7 +21,7 @@ from app.services.explanation_service import ExplanationService
 from app.services.evidence_service import entity_is_operationally_verified
 from app.services.availability_service import AvailabilityService
 from app.repositories.catalog_capacity import held_seats_by_slot, remaining_seats
-from app.services.m5.taste import taste_fits
+from app.services.m5.taste import diet_note, taste_fits, taste_reasons
 from app.services.ml_ranker_service import MLRankerUnavailable, ranker_service
 from app.services.place_facts import slot_cost_basis, stop_cost
 from app.services.planner_engine import HeuristicPlanner, PlannerEngine, SuggestionPlanner
@@ -833,11 +833,17 @@ class PlannerService:
         # The whole request of a Top 5 trip; other trips do not have it.
         trip_request = itinerary.constraints.get("trip_request")
         stops = [self._stop_dict(stop, (stop.experience or stop).poi, stop.experience, stop.slot, stop.position) for stop in itinerary.stops]
-        for stop in stops:
+        # Empty for others. Not validated: a code retired later must not close the trip.
+        taste = TripTaste.model_construct(**((trip_request or {}).get("taste") or {}) if owner_view else {})
+        for row, stop in zip(itinerary.stops, stops):
             saved = saved_stops.get(stop["id"], {})
             stop["ranking_score"] = saved.get("ranking_score")
             stop["ranking_reasons"] = saved.get("ranking_reasons", [])
             stop["taste_reasons"] = saved.get("taste_reasons", []) if owner_view else []
+            poi = (row.experience or row).poi
+            insight = self.repository.insight(poi.id)
+            stop["taste_caution"] = taste_reasons(poi, insight, taste)[1]
+            stop["diet_note"] = diet_note(poi, insight, taste)
         routes = []
         travel = 0
         mode = trip_request["travel_mode"] if trip_request else itinerary.constraints.get("transport_mode", "driving")

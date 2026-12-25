@@ -21,16 +21,15 @@ from app.services.m5.cost import StopPricing, compute_stop_cost
 from app.services.m5.inventory import SharedInventoryService
 from app.services.m5.simulator import CandidateNode, TimeInterval, as_aware
 from app.services.m5.taste import (
-    canonical_group, catalog_fits, pick_by_taste, suggested_windows, taste_fits, taste_reasons,
+    MAIN_MEAL_ROLES, canonical_group, catalog_fits, diet_note, is_main_meal, pick_by_taste, suggested_windows, taste_fits, taste_reasons,
 )
 from app.services.place_facts import experience_trust, hours_expired, place_price, place_trust
-from app.services.place_insights import DIET_NOTE, bookable_statuses, schedulable, schedulable_statuses
+from app.services.place_insights import bookable_statuses, schedulable, schedulable_statuses
 from app.services.routing_entrances import select_entrance_for_poi
 
 
 logger = logging.getLogger("urbannexa.m5.candidates")
 LOCAL_TZ = ZoneInfo("Asia/Ho_Chi_Minh")
-_MAIN_MEAL_ROLES = {"an_sang", "an_trua", "an_toi"}
 _NOT_ENOUGH_VEGETARIAN = LocalText(
     code="NOT_ENOUGH_VEGETARIAN",
     vi="Chưa biết đủ quán có món chay ở khu vực này, nên lịch có thể thiếu bữa ăn.",
@@ -263,10 +262,6 @@ def generate_m5_candidates(
         insight = insights.get(poi.id)
         people_count = insight.people_count if insight else None
         trust = place_trust(poi, insight, ev_list, check_now)
-        is_main_meal = (
-            bool(_MAIN_MEAL_ROLES & set(insight.roles or [])) if insight
-            else canonical_group(poi.category) == "food"
-        )
 
         if request.require_verified and trust != "verified":
             diagnostics.append(CandidateDiagnostic(poi_id=poi.id, reason_code="UNVERIFIED_POI", detail=poi.name))
@@ -282,8 +277,8 @@ def generate_m5_candidates(
             )
             continue
 
-        diet_note = DIET_NOTE if vegetarian and is_main_meal else None
-        if diet_note and poi.id not in vegetarian_pois and not is_mandatory:
+        note = diet_note(poi, insight, request.taste)
+        if note and poi.id not in vegetarian_pois and not is_mandatory:
             diagnostics.append(CandidateDiagnostic(poi_id=poi.id, reason_code="VEGETARIAN_UNKNOWN", detail=poi.name))
             continue
 
@@ -391,7 +386,7 @@ def generate_m5_candidates(
                             service_duration_sec=int(round((s_end - s_start).total_seconds())),
                             pricing=pricing,
                             **_fit_fields(poi, insight, request, quality, exp.intent_tags or []),
-                            diet_note=diet_note,
+                            diet_note=note,
                             entrance_id=entrance_id,
                             entrance_label=entrance_label,
                             wheelchair_accessible=wheelchair_ok,
@@ -402,7 +397,7 @@ def generate_m5_candidates(
                             slot_start_at=s_start,
                             slot_end_at=s_end,
                             slot_inventory=inv,
-                            is_main_meal=is_main_meal,
+                            is_main_meal=is_main_meal(poi, insight),
                             is_indoor=bool(exp.is_indoor),
                             quality_score=quality,
                             verification_status=exp.verification_status,
@@ -453,14 +448,14 @@ def generate_m5_candidates(
                     service_duration_sec=dur_min * 60,
                     pricing=StopPricing(price_per_person_vnd=price.per_person_vnd, basis=price.basis, level=price.level),
                     **_fit_fields(poi, insight, request, quality, []),
-                    diet_note=diet_note,
+                    diet_note=note,
                     entrance_id=entrance_id,
                     entrance_label=entrance_label,
                     wheelchair_accessible=wheelchair_ok,
                     allowed_modes=allowed_modes,
                     opening_intervals=intervals,
                     hours_known=hours_known,
-                    is_main_meal=is_main_meal,
+                    is_main_meal=is_main_meal(poi, insight),
                     is_indoor=(poi.category not in {"nature", "park"}),
                     quality_score=quality,
                     verification_status=poi.verification_status,
@@ -476,7 +471,7 @@ def generate_m5_candidates(
     # Counted before the cap, which may leave out known places for other reasons.
     meals = {c.poi_id for c in candidates if c.is_main_meal} & vegetarian_pois
     if notices is not None and vegetarian and len(meals) < 2 and _fits_trip(
-        _suggested_intervals(sorted(_MAIN_MEAL_ROLES), {}, request.start_at), request, _DEFAULT_FREE_DURATION_MIN["food"]
+        _suggested_intervals(sorted(MAIN_MEAL_ROLES), {}, request.start_at), request, _DEFAULT_FREE_DURATION_MIN["food"]
     ):
         notices.append(_NOT_ENOUGH_VEGETARIAN)
 

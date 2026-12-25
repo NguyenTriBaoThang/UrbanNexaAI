@@ -10,6 +10,7 @@ import hashlib
 import secrets
 from datetime import datetime, timedelta, timezone
 
+from fastapi import HTTPException
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
@@ -36,6 +37,12 @@ def _aware(value: datetime | None) -> datetime | None:
     if value is not None and value.tzinfo is None:
         return value.replace(tzinfo=timezone.utc)  # SQLite returns naive datetimes; everything is stored as UTC
     return value
+
+
+def require_verified_email(user: User) -> None:
+    """Every way to hold seats or pay asks here first."""
+    if user.email_verified_at is None:
+        raise HTTPException(status_code=403, detail={"code": "EMAIL_NOT_VERIFIED", "message": "Vui lòng xác minh email trước khi giữ chỗ hoặc thanh toán."})
 
 
 def hash_token(raw: str) -> str:

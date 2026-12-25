@@ -21725,6 +21725,27 @@
             "type": "array",
             "title": "Taste Reasons"
           },
+          "taste_caution": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StopReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "diet_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diet Note"
+          },
           "locked": {
             "type": "boolean",
             "title": "Locked"

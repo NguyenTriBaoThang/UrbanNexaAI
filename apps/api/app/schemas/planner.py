@@ -103,7 +103,10 @@ class ItineraryStopRead(BaseModel):
     trust: Trust
     people_count: int | None = None  # visitors who told us about the place
     hours_known: bool
-    taste_reasons: list[StopReason] = Field(default_factory=list)  # for the owner only
+    # These three are for the owner only.
+    taste_reasons: list[StopReason] = Field(default_factory=list)
+    taste_caution: StopReason | None = None
+    diet_note: str | None = None
     locked: bool
     availability_status: str
     availability_known: bool

@@ -15,6 +15,9 @@ from tests.conftest import add_evidence, add_slot
 from tests.helpers import sign_in
 
 
+TOP5 = "/api/itineraries/top5"
+
+
 def _make_traveler(client, db_session, email: str) -> dict[str, str]:
     user = User(
         id=str(uuid4()),
@@ -213,6 +216,59 @@ def test_top5_hold_and_booking_refuse_the_same_slot(client, db_session, sample_e
     booked = client.post("/api/bookings", json={"itinerary_id": stop.itinerary_id, "itinerary_stop_id": stop.id, "quantity": 2}, headers=headers)
     assert (booked.status_code, booked.json()["error"]["code"]) == (409, code)
     assert booked.json()["error"]["message"] == held.json()["error"]["message"]
+
+
+def _booked_plan(client, base_poi, experience) -> dict:
+    body = _m5_request(base_poi.latitude, base_poi.longitude, must_visit_experience_ids=[experience.id])
+    return {"plan": client.post(TOP5, json=body).json()["plans"][0], "trip_request": body, "idempotency_key": "idem-booked-plan"}
+
+
+@pytest.mark.parametrize("missing, status, code", [
+    ("email", 403, "EMAIL_NOT_VERIFIED"),
+    ("provider", 409, "PROVIDER_UNAVAILABLE"),
+])
+def test_top5_hold_and_booking_need_a_verified_email_and_an_active_provider(
+    client, db_session, sample_experience, monkeypatch, missing, status, code
+):
+    monkeypatch.setattr(settings, "routing_provider", "mock")
+    base_poi, _, _ = _seed_m5_catalog(db_session, sample_experience)
+    payload = _booked_plan(client, base_poi, sample_experience)
+    headers = _make_traveler(client, db_session, "who-may-hold@example.com")
+    if missing == "email":
+        db_session.query(User).filter_by(email="who-may-hold@example.com").one().email_verified_at = None
+    else:
+        sample_experience.provider.is_active = False
+    db_session.commit()
+
+    held = client.post(f"{TOP5}/select-and-hold", json=payload, headers=headers)
+    assert (held.status_code, held.json().get("error", {}).get("code")) == (status, code)
+    assert db_session.query(Itinerary).count() == db_session.query(Booking).count() == 0
+
+    saved = client.post(f"{TOP5}/select-and-hold", json=payload | {"confirm_hold": False}, headers=headers)
+    assert (saved.status_code, saved.json()["holds"]) == (201, [])
+    stop = next(s for s in db_session.get(Itinerary, saved.json()["itinerary_id"]).stops if s.slot_id)
+    booked = client.post("/api/bookings", json={"itinerary_id": stop.itinerary_id, "itinerary_stop_id": stop.id, "quantity": 2}, headers=headers)
+    assert (booked.status_code, booked.json()["error"]["code"]) == (status, code)
+    assert booked.json()["error"]["message"] == held.json()["error"]["message"]
+
+
+@pytest.mark.parametrize("kind", ["simulated", "no source"])
+def test_a_plan_whose_seats_cannot_be_held_can_still_be_saved(client, db_session, sample_experience, monkeypatch, kind):
+    monkeypatch.setattr(settings, "routing_provider", "mock")
+    base_poi, _, _ = _seed_m5_catalog(db_session, sample_experience)
+    db_session.query(Evidence).delete()
+    if kind == "simulated":
+        base_poi.verification_status = sample_experience.verification_status = "simulated"
+    db_session.commit()
+    payload = _booked_plan(client, base_poi, sample_experience)
+    headers = _make_traveler(client, db_session, "save-only@example.com")
+
+    assert client.post(f"{TOP5}/select-and-hold", json=payload, headers=headers).status_code == 409
+    saved = client.post(f"{TOP5}/select-and-hold", json=payload | {"confirm_hold": False}, headers=headers)
+    assert (saved.status_code, saved.json()["holds"]) == (201, []), saved.text
+    assert db_session.query(Booking).count() == 0
+    trip = client.get(f"/api/itineraries/{saved.json()['itinerary_id']}", headers=headers).json()
+    assert [s["bookable"] for s in trip["stops"] if s["slot_id"]] == [False]
 
 
 def test_a_top5_hold_leaves_the_other_seats_bookable(client, db_session, sample_experience, monkeypatch):

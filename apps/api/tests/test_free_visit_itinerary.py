@@ -11,6 +11,7 @@ from app.models.entities import Itinerary, ItineraryStop, ItineraryVersion
 from app.models.insight_entities import PlaceInsight
 from app.services.m5.optimizer import optimize_top5_from_db
 from app.services.place_facts import stop_cost
+from app.services.place_insights import DIET_NOTE
 from app.services.routing_service import RoutingService
 from tests.helpers import bearer_for, make_user
 from tests.test_place_insights import _labelled, _poi, m5_request
@@ -128,6 +129,44 @@ def test_shared_link_hides_the_taste_and_the_company(client, free_plan, headers)
             assert private not in text, private
         assert trip["intent_weights"] == {} and not any(s["taste_reasons"] for s in trip["stops"])
         assert trip["explanation"]["preserved_intents"] == trip["explanation"]["lost_intents"] == []
+
+
+def test_reopened_trip_keeps_the_diet_note_and_the_caution(client, db_session, headers):
+    meal = _labelled(db_session, "Quán có món chay", {"an:chay": "ke", "ngai:on": "ke"})
+    db_session.get(PlaceInsight, meal.id).roles = ["an_trua"]
+    unlabelled = _poi(db_session, "Quán chưa có lời kể", "community")
+    park = _labelled(db_session, "Công viên", {})
+    park.category = "nature"
+    for poi in (meal, unlabelled, park):
+        poi.opening_hours = "08:00-20:00"
+    db_session.commit()
+    request = m5_request(near=meal).model_dump(mode="json") | {
+        "end_at": "2030-10-01T19:00:00+07:00", "must_visit_poi_ids": [meal.id, unlabelled.id, park.id],
+        "taste": {"vegetarian": True, "avoid": ["on"]},
+    }
+    plan = optimize_top5_from_db(db_session, m5_request(near=meal).model_validate(request)).plans[0].model_dump(mode="json")
+    expected = {meal.id: (DIET_NOTE, "ngai:on"), unlabelled.id: (DIET_NOTE, None), park.id: (None, None)}
+
+    def told(stops, place):
+        return {place(s): (s["diet_note"], (s["taste_caution"] or {}).get("code")) for s in stops}
+
+    assert told(plan["stops"], lambda s: s["poi_id"]) == expected
+    saved_id = _save(client, {"plan": plan, "trip_request": request, "idempotency_key": "idem-diet-note"}, headers)
+    trip = client.get(f"/api/itineraries/{saved_id}", headers=headers).json()
+    assert told(trip["stops"], lambda s: s["poi"]["id"]) == expected
+    assert [s["taste_caution"] for s in trip["stops"]] == [s["taste_caution"] for s in plan["stops"]]
+
+    invite = client.post(f"/api/itineraries/{saved_id}/collaboration-invite", headers=headers).json()["invite_url"]
+    invited = client.get(f"/api/collaborations/{invite.rsplit('/', 1)[1]}").json()["itinerary"]
+    for seen in (_share(client, saved_id, headers).json(), invited):
+        assert set(told(seen["stops"], lambda s: s["poi"]["id"]).values()) == {(None, None)}
+        assert DIET_NOTE not in json.dumps(seen, ensure_ascii=False)
+
+
+def test_free_visits_need_no_verified_email(client, db_session, free_plan):
+    unverified = bearer_for(make_user(db_session, "traveler", email_verified_at=None))
+    assert free_plan.get("confirm_hold", True) is True  # the default asks for a hold; there is nothing to hold
+    _save(client, free_plan, unverified)
 
 
 def test_saved_trip_survives_a_place_hidden_later(client, db_session, free_plan, headers):
