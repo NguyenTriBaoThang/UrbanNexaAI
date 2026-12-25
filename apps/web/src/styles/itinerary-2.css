@@ -121,7 +121,7 @@
   font-weight: 700;
 }
 
-/* Map Journey Tracker (Above map canvas) */
+/* Trip progress bar above the map canvas */
 .map-journey-tracker {
   background: color-mix(in srgb, var(--nx-night) 95%, transparent);
   border-bottom: 1px solid var(--border-subtle);

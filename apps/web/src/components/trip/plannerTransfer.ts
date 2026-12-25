@@ -20,6 +20,10 @@ export function matchChatStops(stops: Stop[], selected: number[], pois: Poi[]) {
   return { ids: [...ids], missing: [...missing] }
 }
 
+/** Whether a place linked with ?poi= is missing from the places the planner can schedule. */
+export const hasUnusableLock = (linked: string[], offered: { id: string }[]) =>
+  linked.some(id => !offered.some(poi => poi.id === id))
+
 export function inclusiveDays(start: string, end: string) {
   const days = (Date.parse(end) - Date.parse(start)) / 86400000
   return Number.isFinite(days) ? Math.max(1, Math.round(days) + 1) : 1

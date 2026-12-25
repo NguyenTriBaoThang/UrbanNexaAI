@@ -15,6 +15,12 @@ export const labelName = (code: string, locale: Locale): string => byCode.get(co
 
 const filterCodes = new Set(filterGroups.flatMap((group) => group.labels.map((label) => label.id)))
 
+/** The place's own description when it says something the visitor summary does not (an admin's edit, say); otherwise ''. */
+export function ownText(description: string | null | undefined, insight: Pick<PlaceInsight, 'summary'>): string {
+  const text = description?.trim() ?? ''
+  return text === insight.summary.trim() ? '' : text
+}
+
 /** Selected labels from the URL (?label=…&label=…): known filter codes only, each once, in URL order. */
 export const readLabels = (params: URLSearchParams): string[] =>
   [...new Set(params.getAll('label'))].filter((code) => filterCodes.has(code))

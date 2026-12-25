@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { inclusiveDays, matchChatStops } from './plannerTransfer'
+import { hasUnusableLock, inclusiveDays, matchChatStops } from './plannerTransfer'
 
 test('selected Chat stops map to distinct catalog IDs and deselection clears them', () => {
   const stop = { name: 'Bưu điện', placeId: 7, latitude: 10.78, longitude: 106.70 }
@@ -14,4 +14,12 @@ test('selected Chat stops map to distinct catalog IDs and deselection clears the
 test('editing preserves inclusive trip dates across a month boundary', () => {
   assert.equal(inclusiveDays('2027-01-31', '2027-02-02'), 3)
   assert.equal(inclusiveDays('2027-01-31', '2027-01-31'), 1)
+})
+
+test('names a linked place the planner cannot lock', () => {
+  const offered = [{ id: 'a' }, { id: 'b' }]
+  assert.equal(hasUnusableLock(['a'], offered), false)
+  assert.equal(hasUnusableLock(['a', 'community'], offered), true)
+  assert.equal(hasUnusableLock(['a'], []), true)
+  assert.equal(hasUnusableLock([], []), false)
 })

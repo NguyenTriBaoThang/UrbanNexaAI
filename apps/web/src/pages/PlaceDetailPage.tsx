@@ -6,6 +6,7 @@ import { getPOI } from '../api/client'
 import { useEntityView } from '../analytics'
 import { PlaceInsight } from '../components/PlaceInsight'
 import { useTranslation } from '../i18n'
+import { ownText } from '../insightLabels'
 import type { POIDetail, SourcePhoto } from '../types'
 
 function textValue(value: unknown): string {
@@ -168,6 +169,10 @@ export function PlaceDetailPage() {
   )
 
 
+  // An admin corrects a community place through its description, so that replaces the visitor summary.
+  // Any other place keeps its own description, and the summary follows it.
+  const own = place.insight ? ownText(sourceDescription || place.description, place.insight) : ''
+
   const isCandidate = details.catalog_mode === 'hcmc_catalog_candidate'
   const CategoryIcon = categoryIcon(place.category)
   const isCommunity = place.verification_status === 'community'
@@ -224,8 +229,9 @@ export function PlaceDetailPage() {
       <div className="place-cols">
         <div>
           {place.insight ? <>
+            {own && !isCommunity && <p className="place-lead">{displayDesc}</p>}
             {kind}
-            <PlaceInsight insight={place.insight} showPosition={isCommunity}>{badge}</PlaceInsight>
+            <PlaceInsight insight={own && isCommunity ? { ...place.insight, summary: own } : place.insight} showPosition={isCommunity}>{badge}</PlaceInsight>
           </> : <>
             <p className="place-lead">{displayDesc}</p>
             {kind}
