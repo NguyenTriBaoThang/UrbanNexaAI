@@ -69,7 +69,7 @@ export function PartnerPlacesPage() {
 
   return (
     <>
-      <PageHeader title="Địa điểm của tôi" description="Nơi diễn ra các trải nghiệm của bạn. Địa điểm mới được kiểm duyệt trước khi hiển thị trên bản đồ."
+      <PageHeader title="Địa điểm của tôi" description="Nơi diễn ra các trải nghiệm của bạn. Địa điểm mới được kiểm duyệt trước khi hiển thị trên bản đồ. Bạn chỉ sửa được địa điểm do bạn thêm."
         actions={<Button icon={Plus} disabled={!profile.can_publish} onClick={() => { setError(''); setEvidence(blankInlineEvidence()); setEditing({ draft: { ...EMPTY } }) }}>Thêm địa điểm</Button>} />
       {notice && <EvidenceNotice outcome={notice} onDismiss={() => setNotice(null)} />}
       {!pois ? <Spinner /> : pois.length === 0 ? (
@@ -86,7 +86,7 @@ export function PartnerPlacesPage() {
                     <p className="truncate font-semibold text-slate-900">{poi.name}</p>
                     <p className="truncate text-sm text-slate-500">{poi.address}</p>
                   </div>
-                  <IconButton icon={Pencil} label="Sửa" disabled={!profile.can_publish} onClick={() => { setError(''); setEvidence(blankInlineEvidence()); setEditing({ id: poi.id, draft: { name: poi.name, description: poi.description, district: poi.district ?? '', latitude: poi.latitude, longitude: poi.longitude, category: poi.category, address: poi.address } }) }} />
+                  {poi.can_edit && <IconButton icon={Pencil} label="Sửa" disabled={!profile.can_publish} onClick={() => { setError(''); setEvidence(blankInlineEvidence()); setEditing({ id: poi.id, draft: { name: poi.name, description: poi.description, district: poi.district ?? '', latitude: poi.latitude, longitude: poi.longitude, category: poi.category, address: poi.address } }) }} />}
                 </div>
                 <div className="mt-3 flex items-center justify-between text-xs text-slate-500"><span>{categoryLabel(poi.category)}{poi.district && `, ${poi.district}`}</span><StatusBadge status={poi.verification_status} /></div>
               </div>

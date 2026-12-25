@@ -66,6 +66,7 @@ that time.
 
 - `POST /api/provider/pois` and `PATCH /api/provider/pois/{id}` — create/edit a
   venue POI; each edit returns it to `pending` and increments its revision.
+  Only the partner that submitted a POI can edit it (`can_edit` in the list).
 - `POST /api/provider/experiences` and `PATCH /api/provider/experiences/{id}` —
   create/edit an experience; each edit increments its revision and returns it
   to `pending`.

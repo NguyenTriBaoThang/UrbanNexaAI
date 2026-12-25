@@ -96,9 +96,10 @@ export type Poi = {
   category: string
   address: string
   verification_status: string
+  can_edit: boolean
 }
 
-export type PoiDraft = Omit<Poi, 'id' | 'verification_status'>
+export type PoiDraft = Omit<Poi, 'id' | 'verification_status' | 'can_edit'>
 
 export type Booking = {
   id: string
