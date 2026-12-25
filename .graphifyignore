@@ -1,5 +1,4 @@
 # Graph chỉ phủ mã nguồn đang chạy. Bỏ dữ liệu, tài sản, bản tham khảo và file sinh tự động.
-references/
 assets/
 data/
 outputs/

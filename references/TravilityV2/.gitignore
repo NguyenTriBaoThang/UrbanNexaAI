@@ -1,6 +1,0 @@
-.env
-node_modules/
-dist/
-__pycache__/
-*.sqlite
-.DS_Store

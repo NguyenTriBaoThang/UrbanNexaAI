@@ -8706,7 +8706,7 @@ h3,
   }
 }
 
-/* Itinerary preview alongside the chat, adapted from the TravilityV2 interaction. */
+/* Itinerary preview alongside the chat. */
 .chat-workspace:not(.has-preview) .chat-preview-column {
   display: none;
 }
