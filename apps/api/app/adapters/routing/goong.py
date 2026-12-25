@@ -37,7 +37,7 @@ class _QuotaWindow:
             now = monotonic()
             if pause:
                 self._until = max(self._until, now + pause)
-            return max(0, ceil(self._until - now))
+            return max(0, ceil(round(self._until - now, 6)))
 
 
 @lru_cache(maxsize=128)
