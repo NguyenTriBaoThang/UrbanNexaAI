@@ -7,11 +7,12 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
 
 from app.core.enums import CostBasis, PriceLevel, Trust
-from app.models.entities import Evidence, Experience, ItineraryStop, POI
+from app.models.entities import Evidence, Experience, Itinerary, ItineraryStop, POI
 from app.models.insight_entities import PlaceInsight
 from app.services.evidence_service import REQUIRED_FIELDS, covered_fields, is_current_and_unexpired
 
@@ -69,13 +70,38 @@ def place_price(poi: POI, insight: PlaceInsight | None, evidence: list[Evidence]
     return PlacePrice("unknown")
 
 
+def _saved_cost(
+    basis: CostBasis | None, cost_vnd: int | None, itinerary: Itinerary | None, *, booked: bool
+) -> tuple[CostBasis, int | None]:
+    if basis is None:  # saved before the basis was recorded; tickets then held a price per person, sometimes invented
+        ticket = itinerary is not None and "ticket_code" in (itinerary.constraints or {})
+        basis = "listed" if booked and not ticket else "unknown"
+    return basis, None if basis == "unknown" else cost_vnd
+
+
 def stop_cost(stop: ItineraryStop) -> tuple[CostBasis, int | None]:
     """The price of a saved stop for the whole group, None when unknown. The column itself holds 0 for an unknown price."""
-    basis = stop.cost_basis
-    if basis is None:  # rows from before the basis was recorded; tickets then held a price per person, sometimes invented
-        ticket = stop.itinerary is not None and "ticket_code" in (stop.itinerary.constraints or {})
-        basis = "listed" if stop.slot_id and not ticket else "unknown"
-    return basis, None if basis == "unknown" else stop.cost_vnd
+    return _saved_cost(stop.cost_basis, stop.cost_vnd, stop.itinerary, booked=bool(stop.slot_id))
+
+
+def snapshot_cost(row: dict, itinerary: Itinerary) -> tuple[CostBasis, int | None]:
+    """The same for a stop in the snapshot of a version. Old free visits always held 0, so an old amount is a slot's price."""
+    return _saved_cost(row.get("cost_basis"), row.get("cost_vnd"), itinerary, booked=bool(row.get("slot_id") or row.get("cost_vnd")))
+
+
+def trip_cost(costs: Iterable[tuple[CostBasis, int | None]]) -> dict:
+    """What a saved trip costs the whole group. A stop with an unknown price adds nothing and is counted instead."""
+    costs = list(costs)
+    return {
+        "estimated_cost_vnd": sum(cost or 0 for _, cost in costs),
+        "cost_estimated": any(basis == "level" for basis, _ in costs),
+        "unknown_price_count": sum(basis == "unknown" for basis, _ in costs),
+    }
+
+
+def stop_name(stop: ItineraryStop) -> str:
+    """The experience of a saved stop, or the place itself on a free visit."""
+    return (stop.experience.title or stop.experience.name) if stop.experience else stop.poi.name
 
 
 def slot_cost_basis(cost_vnd: int) -> CostBasis:

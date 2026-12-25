@@ -161,7 +161,7 @@ export function ItineraryPage() {
           title: string
           candidate_experience_id: string
           candidate_slot_id: string
-          cost_diff_vnd: number
+          cost_diff_vnd: number | null
           travel_time_diff_min: number
           estimated_return_time: string
           recommendation_reason_vi: string
@@ -724,7 +724,9 @@ export function ItineraryPage() {
                     <div className="proposal-stats-row">
                       <span className="prop-stat">
                         {t('itinerary.diffCost', {
-                          cost: `${proposal.cost_diff_vnd >= 0 ? '+' : ''}${proposal.cost_diff_vnd.toLocaleString('vi-VN')}₫`,
+                          cost: proposal.cost_diff_vnd === null
+                            ? tr('chưa rõ giá', 'price unknown')
+                            : `${proposal.cost_diff_vnd >= 0 ? '+' : ''}${proposal.cost_diff_vnd.toLocaleString('vi-VN')}₫`,
                         })}
                       </span>
                       <span className="prop-stat">

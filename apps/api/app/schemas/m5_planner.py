@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, computed_field, field_validator, model_validator
 
 from app.core.enums import CostBasis, PriceLevel, Trust
 from app.schemas.routing import TravelMode
@@ -109,6 +109,8 @@ class StructuredTripRequest(BaseModel):
     seed: int = Field(default=42)
     verify_final_routes: bool = True
     request_revision: int = Field(default=1, ge=1)
+    # When the last main meal before this trip ended, and whether the traveler asked for it. Set by a replan, never sent or stored.
+    _last_meal: tuple[datetime | None, bool] = PrivateAttr(default=(None, False))
 
     @field_validator("start_at", "end_at")
     @classmethod
@@ -134,6 +136,16 @@ class StructuredTripRequest(BaseModel):
             if weight < 0:
                 raise ValueError(f"intent_weights[{key!r}] must be non-negative")
         return self
+
+    @property
+    def last_meal(self) -> tuple[datetime | None, bool]:
+        return self._last_meal
+
+    def after_meal(self, end_at: datetime, required: bool) -> StructuredTripRequest:
+        """The same request for a traveler who left a main meal at `end_at`."""
+        request = self.model_copy()
+        request._last_meal = (end_at, required)
+        return request
 
     def has_taste(self) -> bool:
         return self.taste is not None and self.taste.is_set()
@@ -387,6 +399,7 @@ class M5ReplanResponse(BaseModel):
     preview_plan: M5PlanCandidate | None = None
     diff: M5ReplanDiff
     infeasibility_reasons: list[str] = Field(default_factory=list)
+    notices: list[LocalText] = Field(default_factory=list)
 
 
 class M5DepartureGridRequest(BaseModel):

@@ -22,9 +22,9 @@ from app.services.explanation_service import ExplanationService
 from app.services.evidence_service import entity_is_operationally_verified
 from app.services.availability_service import AvailabilityService
 from app.repositories.catalog_capacity import held_seats_by_slot, remaining_seats
-from app.services.m5.taste import diet_note, taste_fits, taste_reasons
+from app.services.m5.taste import diet_note, interests_met, taste_reasons
 from app.services.ml_ranker_service import MLRankerUnavailable, ranker_service
-from app.services.place_facts import slot_cost_basis, stop_cost
+from app.services.place_facts import slot_cost_basis, stop_cost, trip_cost
 from app.services.planner_engine import HeuristicPlanner, PlannerEngine, SuggestionPlanner
 from app.services.recommendation_service import RecommendationService
 from app.services.routing_service import RoutingService, routing_reason
@@ -933,12 +933,10 @@ class PlannerService:
             intents = itinerary.constraints.get("intent_weights", {})
         requested_intents = {tag for tag, weight in intents.items() if weight > 0}
         if trip_request:  # taste codes, which no experience carries as a tag: judged as the plan judged them
-            preserved = sorted({
-                tag for stop in itinerary.stops for tag, fit in taste_fits(
-                    (stop.experience or stop).poi, self.repository.insight(stop.poi_id), TripTaste(), 1.0, interests=requested_intents,
-                    extra_tags=(stop.experience.intent_tags or []) if stop.experience else [],
-                ).items() if fit > 0
-            } & requested_intents)
+            preserved = sorted(set().union(*(interests_met(
+                requested_intents, (stop.experience or stop).poi, self.repository.insight(stop.poi_id),
+                (stop.experience.intent_tags or []) if stop.experience else [],
+            ) for stop in itinerary.stops)))
         else:
             provided_intents = {
                 normalize_intent_tag(tag) for stop in itinerary.stops if stop.experience for tag in stop.experience.intent_tags
@@ -953,9 +951,7 @@ class PlannerService:
             "request_id": itinerary.id, "itinerary_id": itinerary.id,
             "data_mode": current_data_mode,
             "data_as_of": itinerary.created_at, "feasibility_status": itinerary.status,
-            "estimated_cost_vnd": sum(stop["cost_vnd"] or 0 for stop in stops), "total_travel_min": travel,
-            "cost_estimated": any(stop["cost_basis"] == "level" for stop in stops),
-            "unknown_price_count": sum(stop["cost_basis"] == "unknown" for stop in stops),
+            **trip_cost((stop["cost_basis"], stop["cost_vnd"]) for stop in stops), "total_travel_min": travel,
             "group_size": itinerary.group_size, "budget_vnd": itinerary.budget_vnd,
             "transport_mode": itinerary.travel_mode, "intent_weights": intents,
             "completed_at": itinerary.completed_at, "stops": stops,

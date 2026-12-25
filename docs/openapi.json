@@ -24491,6 +24491,13 @@
             },
             "type": "array",
             "title": "Infeasibility Reasons"
+          },
+          "notices": {
+            "items": {
+              "$ref": "#/components/schemas/LocalText"
+            },
+            "type": "array",
+            "title": "Notices"
           }
         },
         "type": "object",
@@ -28147,6 +28154,7 @@
               "type": "number"
             },
             "type": "object",
+            "maxProperties": 20,
             "title": "Intent Weights"
           },
           "locked_experience_ids": {

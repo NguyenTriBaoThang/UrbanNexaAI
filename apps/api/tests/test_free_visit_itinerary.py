@@ -1,19 +1,27 @@
 """Save, reopen and share trips made of free visits: stops with no experience and no slot, and honest prices."""
 
 import json
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
 from app.adapters.routing.provider import RoutingProviderError
+from app.api.dependencies import get_llm_provider
+from app.api.routes import ai as ai_routes
 from app.core.config import settings
-from app.models.entities import Itinerary, ItineraryStop, ItineraryVersion
+from app.models.entities import POI, Event, Experience, Itinerary, ItineraryStop, ItineraryVersion, User
 from app.models.insight_entities import PlaceInsight
+from app.schemas.m5_planner import StructuredTripRequest
+from app.services.itinerary_collaboration_service import CollaborationError, create_invite, proposal_summary, review_proposal, submit_proposal
+from app.services.m5 import service as m5_service, verifier
 from app.services.m5.optimizer import optimize_top5_from_db
+from app.services.m5.simulator import as_aware
 from app.services.place_facts import stop_cost
 from app.services.place_insights import DIET_NOTE
 from app.services.routing_service import RoutingService
+from tests.conftest import add_slot
 from tests.helpers import bearer_for, make_user
+from tests.test_ai_workflows import FakeStructuredProvider
 from tests.test_place_insights import _labelled, _poi, m5_request
 
 SAVE = "/api/itineraries/top5/select-and-hold"
@@ -229,3 +237,435 @@ def test_replan_cost_difference_of_free_visits(client, db_session, headers, know
     data = client.post(f"/api/itineraries/{saved_id}/replan-remaining", json={"delay_min": 5}, headers=headers).json()
     assert data["feasible"] is True, data
     assert data["diff"]["cost_delta_vnd"] == (0 if known else None)
+
+
+@pytest.fixture
+def saved_free_trip(client, free_plan, headers) -> str:
+    return _save(client, free_plan, headers)
+
+
+def _replan(client, trip_id: str, headers: dict, **body) -> dict:
+    response = client.post(f"/api/itineraries/{trip_id}/replan-remaining", json=body, headers=headers)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def _asked_by_replan(monkeypatch) -> list:
+    """Collects the requests that replanning sends to the optimizer."""
+    asked = []
+    monkeypatch.setattr(m5_service, "optimize_top5_from_db", lambda db, req, **kw: asked.append(req) or optimize_top5_from_db(db, req, **kw))
+    return asked
+
+
+def test_replan_keeps_taste_and_price_basis(client, db_session, saved_free_trip, headers, monkeypatch):
+    asked = _asked_by_replan(monkeypatch)
+    data = _replan(client, saved_free_trip, headers, delay_min=30, apply_changes=True)
+    assert data["feasible"] is True, data
+    assert (asked[0].taste.companions, asked[0].taste.likes) == ("cap_doi", ["an_uong"])
+    assert data["preview_plan"]["utility"]["formula_version"] == "m5-utility-v2"
+    rows = db_session.get(Itinerary, saved_free_trip).stops
+    assert [(row.cost_basis, row.price_level) for row in rows] == [("free", None), ("level", "vua"), ("unknown", None)]
+    trip = client.get(f"/api/itineraries/{saved_free_trip}", headers=headers).json()
+    _assert_honest_prices(trip)
+    assert [r["code"] for r in trip["stops"][1]["taste_reasons"]] == ["ai:cap_doi", "gu:an_uong"]
+
+
+def test_replan_keeps_the_rules_of_the_saved_request(client, db_session, free_plan, headers, monkeypatch):
+    first, second, third = (s["poi_id"] for s in free_plan["plan"]["stops"])
+    free_plan["trip_request"] |= {"radius_m": 9000, "excluded_poi_ids": ["left-out"], "indoor_only_if_rain": True}
+    free_plan["trip_request"]["taste"] = {"vegetarian": True}
+    trip_id = _save(client, free_plan, headers)
+    asked = _asked_by_replan(monkeypatch)
+    _replan(client, trip_id, headers, delay_min=5, remove_poi_ids=[third])
+    [request] = asked
+    assert request.taste.vegetarian and request.indoor_only_if_rain and request.radius_m == 9000
+    assert request.must_visit_poi_ids == [first, second]  # the place taken out now is no longer required
+    assert set(request.excluded_poi_ids) == {"left-out", third}
+
+    itinerary = db_session.get(Itinerary, trip_id)
+    itinerary.constraints = json.loads(json.dumps(itinerary.constraints).replace('"companions": null', '"companions": "retired"'))
+    db_session.commit()
+    _replan(client, trip_id, headers, delay_min=5)
+    assert asked[-1].taste.vegetarian  # a code retired later must not stop replanning
+
+
+def test_a_vegetarian_trip_stays_vegetarian_after_replanning(client, db_session, headers):
+    with_option = _labelled(db_session, "Quán có món chay", {"an:chay": "ke"})
+    without = _poi(db_session, "Quán không rõ món chay", "community")
+    for poi in (with_option, without):
+        poi.opening_hours = "08:00-20:00"
+    db_session.get(PlaceInsight, with_option.id).roles = ["an_trua"]
+    db_session.commit()
+    request = m5_request(near=with_option).model_dump(mode="json") | {"taste": {"vegetarian": True}}
+    plan = optimize_top5_from_db(db_session, m5_request(near=with_option).model_validate(request)).plans[0]
+    trip_id = _save(client, {"plan": plan.model_dump(mode="json"), "trip_request": request, "idempotency_key": "idem-chay"}, headers)
+    data = _replan(client, trip_id, headers, delay_min=30)
+    assert [s["poi_id"] for s in data["preview_plan"]["stops"]] == [with_option.id]
+    assert _replan(client, trip_id, headers, remove_poi_ids=[with_option.id])["feasible"] is False  # the other place is no way out
+
+
+@pytest.fixture
+def trip_after_lunch(client, db_session, headers) -> tuple[str, str, str]:
+    """A saved trip whose first stop is a meal, and a second place to eat that is not in it yet."""
+    lunch, dinner = (_labelled(db_session, name, {}) for name in ("Bữa đầu", "Bữa sau"))
+    for poi in (lunch, dinner):
+        poi.opening_hours = "08:00-20:00"
+        db_session.get(PlaceInsight, poi.id).roles = ["an_trua"]
+    db_session.commit()
+    request = m5_request(near=lunch).model_dump(mode="json") | {"must_visit_poi_ids": [lunch.id], "excluded_poi_ids": [dinner.id]}
+    plan = optimize_top5_from_db(db_session, m5_request(near=lunch).model_validate(request)).plans[0]
+    trip_id = _save(client, {"plan": plan.model_dump(mode="json"), "trip_request": request, "idempotency_key": "idem-lunch"}, headers)
+    return trip_id, db_session.get(Itinerary, trip_id).stops[0].id, dinner.id
+
+
+@pytest.mark.parametrize("asked_for_lunch", [True, False])
+def test_replan_counts_the_meal_already_eaten(client, db_session, trip_after_lunch, headers, asked_for_lunch):
+    trip_id, lunch_id, dinner_poi = trip_after_lunch
+    lunch = db_session.get(ItineraryStop, lunch_id)
+    lunch.is_locked = lunch.locked = asked_for_lunch
+    db_session.commit()
+    left_at = as_aware(lunch.departure_at)
+    data = _replan(client, trip_id, headers, completed_stop_ids=[lunch_id], add_must_poi_ids=[dinner_poi])
+    if asked_for_lunch:
+        [dinner] = data["preview_plan"]["stops"]
+        assert datetime.fromisoformat(dinner["service_start_at"]) >= left_at + timedelta(hours=3)
+    else:  # nobody asked for the first meal, so nothing is waited out: the same rule as in a new plan
+        assert (data["feasible"], data["infeasibility_reasons"]) == (False, ["MEAL_TOO_SOON"])
+
+
+def test_a_new_plan_does_not_accept_a_meal_eaten_before_from_the_browser(community_request_body):
+    assert StructuredTripRequest.model_validate(community_request_body | {"last_meal": ["2030-10-01T08:00:00+07:00", True]}).last_meal == (None, False)
+
+
+@pytest.fixture
+def community_request_body(db_session) -> dict:
+    return m5_request(near=_poi(db_session, "Gốc", "community")).model_dump(mode="json")
+
+
+def test_replan_of_an_old_trip_with_many_interests(client, db_session, saved_free_trip, headers, monkeypatch):
+    itinerary = db_session.get(Itinerary, saved_free_trip)
+    itinerary.constraints = {key: value for key, value in itinerary.constraints.items() if key != "trip_request"}
+    itinerary.target_intents = {f"tag{i}": float(i) for i in range(25)} | {"wrong": -1.0}
+    db_session.commit()
+    asked = _asked_by_replan(monkeypatch)
+    _replan(client, saved_free_trip, headers, delay_min=5)
+    assert asked[0].taste is None and set(asked[0].intent_weights) == {f"tag{i}" for i in range(5, 25)}
+
+
+def test_a_new_plan_takes_at_most_twenty_interests(client):
+    body = {"start_at": "2030-10-01T08:00:00+07:00", "end_at": "2030-10-01T15:00:00+07:00", "group_size": 2, "budget_vnd": 0,
+            "intent_weights": {f"tag{i}": 1.0 for i in range(21)}}
+    assert client.post("/api/itineraries/preview", json=body).status_code == 422
+
+
+def test_replan_says_when_travel_times_are_estimates(client, saved_free_trip, headers, monkeypatch):
+    def down(*args, **kwargs):
+        raise RoutingProviderError("down")
+
+    monkeypatch.setattr(verifier, "resolve_detailed_route", down)
+    assert "TRAVEL_TIME_ESTIMATED" in [n["code"] for n in _replan(client, saved_free_trip, headers, delay_min=5)["notices"]]
+
+
+def test_history_lists_free_visits(client, db_session, saved_free_trip, headers):
+    itinerary = db_session.get(Itinerary, saved_free_trip)
+    itinerary.completed_at = datetime.now(timezone.utc)
+    itinerary.constraints = itinerary.constraints | {"destination_label": None}
+    db_session.commit()
+    [trip] = client.get("/api/me/itineraries/history", headers=headers).json()
+    names = ["Vườn tượng", "Quán có mức giá", "Quán chưa rõ giá"]
+    assert (trip["stop_count"], trip["stop_names"], trip["destination_label"]) == (3, names, names[-1])
+
+
+def test_every_list_shows_the_total_of_the_opened_trip(client, db_session, saved_free_trip, headers):
+    itinerary = db_session.get(Itinerary, saved_free_trip)
+    itinerary.estimated_cost_vnd, itinerary.completed_at = 999_999, datetime.now(timezone.utc)  # a stored total nobody can trust
+    db_session.commit()
+    admin = bearer_for(make_user(db_session, "admin"))
+    lists = [
+        client.get("/api/me/itineraries", headers=headers).json(),
+        client.get("/api/me/itineraries/history", headers=headers).json(),
+        client.get(f"/api/admin/users/{itinerary.user_id}/history", headers=admin).json()["itineraries"],
+        client.get(f"/api/itineraries/{saved_free_trip}/versions", headers=headers).json(),
+    ]
+    for [row] in lists:
+        total = row.get("estimated_cost_vnd", row.get("total_cost_vnd"))
+        assert (total, row["cost_estimated"], row["unknown_price_count"]) == (300_000, True, 1)
+
+
+def test_an_old_ticket_trip_shows_no_invented_total_in_lists(client, db_session, saved_free_trip, headers):
+    itinerary = db_session.get(Itinerary, saved_free_trip)
+    itinerary.constraints = itinerary.constraints | {"ticket_code": "LE-1"}
+    for stop in itinerary.stops:
+        stop.cost_basis, stop.cost_vnd = None, 65_000
+    version = db_session.query(ItineraryVersion).one()
+    version.stops_snapshot = [
+        {k: v for k, v in s.items() if k != "cost_basis"} | {"cost_vnd": 65_000, "slot_id": "old"} for s in version.stops_snapshot
+    ]
+    db_session.commit()
+    [trip] = client.get("/api/me/itineraries", headers=headers).json()
+    [saved] = client.get(f"/api/itineraries/{saved_free_trip}/versions", headers=headers).json()
+    assert (trip["estimated_cost_vnd"], trip["unknown_price_count"]) == (0, 3)
+    assert (saved["total_cost_vnd"], saved["unknown_price_count"], {s["cost_vnd"] for s in saved["stops"]}) == (0, 3, {None})
+
+
+def test_versions_name_free_visits(client, saved_free_trip, headers):
+    _replan(client, saved_free_trip, headers, delay_min=5, apply_changes=True)
+    rows = client.get(f"/api/itineraries/{saved_free_trip}/versions", headers=headers).json()
+    assert [[s["name"] for s in row["stops"]] for row in rows] == [["Vườn tượng", "Quán có mức giá", "Quán chưa rõ giá"]] * 2
+
+
+def test_comparison_of_free_visits(client, db_session, free_plan, headers):
+    first = _save(client, free_plan, headers)
+    second = _save(client, free_plan | {"idempotency_key": "idem-second"}, headers)
+    def compare() -> dict:
+        response = client.get("/api/itinerary-comparisons", params={"first_id": first, "second_id": second}, headers=headers)
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    same = compare()
+    assert [(s["name"], s["cost_vnd"], s["cost_basis"]) for s in same["first"]["stops"]] == [
+        ("Vườn tượng", 0, "free"), ("Quán có mức giá", 300_000, "level"), ("Quán chưa rõ giá", None, "unknown"),
+    ]
+    assert (same["first"]["unknown_price_count"], same["cost_diff_vnd"], same["order_changed"]) == (1, None, False)
+    assert same["added_stop_ids"] == same["removed_stop_ids"] == same["added_experience_ids"] == []
+
+    unknown_a, unknown_b = (db_session.get(Itinerary, trip_id).stops[2] for trip_id in (first, second))
+    unknown_id = unknown_b.id
+    db_session.delete(unknown_b)
+    db_session.commit()
+    db_session.expire_all()
+    fewer = compare()
+    assert (fewer["cost_diff_vnd"], fewer["removed_stop_ids"], fewer["order_changed"]) == (None, [unknown_a.id], True)  # one side is enough
+    assert unknown_id not in {s["id"] for s in fewer["second"]["stops"]}
+    db_session.delete(unknown_a)
+    db_session.commit()
+    db_session.expire_all()
+    assert compare()["cost_diff_vnd"] == 0
+
+
+class _Reader(FakeStructuredProvider):
+    """Remembers what the model was given."""
+
+    def __init__(self):
+        self.seen = []
+
+    def generate(self, system_prompt, user_input, schema):
+        self.seen.append(user_input)
+        return super().generate(system_prompt, user_input, schema)
+
+
+@pytest.fixture
+def model(client) -> _Reader:
+    reader = _Reader()
+    client.app.dependency_overrides[get_llm_provider] = lambda: reader
+    return reader
+
+
+def test_feedback_label_accepts_free_visits(client, db_session, saved_free_trip, model):
+    response = client.post(f"/api/itineraries/{saved_free_trip}/feedback/label", json={"review_text": "Rất vui.", "rating": 5},
+                           headers=bearer_for(make_user(db_session, "admin")))
+    assert response.status_code == 200, response.text
+    [facts] = model.seen
+    assert [(s["title"], s["cost_vnd"]) for s in facts["stops"]] == [("Vườn tượng", 0), ("Quán có mức giá", 300_000), ("Quán chưa rõ giá", None)]
+    assert (facts["estimated_cost_vnd"], facts["unknown_price_count"]) == (300_000, 1)
+    assert "cap_doi" not in json.dumps(facts)
+
+
+def test_weather_advice_counts_nature_places_as_outdoor(client, db_session, saved_free_trip, model, monkeypatch):
+    garden = db_session.get(Itinerary, saved_free_trip).stops[1]
+    garden.poi.category = "nature"
+    db_session.commit()
+    admin = bearer_for(make_user(db_session, "admin"))
+    response = client.post(f"/api/itineraries/{saved_free_trip}/weather-advisory", headers=admin, json={
+        "rain_mm_per_hour": 14, "aqi_pm25": 80, "temperature_c": 30, "children_in_group": False, "observed_at": "2030-10-01T09:00:00+07:00",
+    })
+    assert response.status_code == 200, response.text
+    assert [s["title"] for s in model.seen[0]["scheduled_outdoor_activities"]] == [garden.poi.name]
+    assert (response.json()["impacted_stop_ids"], response.json()["impacted_experience_ids"]) == ([garden.id], [])
+    event = db_session.get(Event, response.json()["event_ids"][0])
+    assert (event.target_id, event.event_metadata["experience_title"]) == (garden.poi_id, garden.poi.name)
+
+    asked = []
+    monkeypatch.setattr(ai_routes, "current_conditions", lambda *point: asked.append(point) or {})
+    weather = client.get(f"/api/itineraries/{saved_free_trip}/weather-data", headers=admin)
+    assert (weather.status_code, weather.json()["location"]["name"]) == (200, garden.poi.name)
+
+
+# --- edits proposed by the people the trip is shared with ---
+
+@pytest.fixture
+def shared_trip(client, db_session, free_plan, headers):
+    """A saved trip with three unlocked stops that may be visited all day, and a function that sends and approves an edit."""
+    for stop in free_plan["plan"]["stops"]:
+        db_session.get(POI, stop["poi_id"]).opening_hours = "08:00-20:00"
+    db_session.commit()
+    trip_id = _save(client, free_plan, headers)
+    itinerary = db_session.get(Itinerary, trip_id)
+    for stop in itinerary.stops:
+        stop.is_locked = stop.locked = False
+    db_session.commit()
+    friend, owner = make_user(db_session, "traveler"), db_session.get(User, itinerary.user_id)
+    token = create_invite(db_session, trip_id, owner)
+
+    def edit(stops: list[dict], approve: bool = True) -> dict:
+        proposal = submit_proposal(db_session, trip_id, friend, itinerary.current_version, stops, invite_token=token)
+        return review_proposal(db_session, trip_id, owner, proposal.id, "approve") if approve else proposal_summary(proposal)
+
+    return itinerary, edit
+
+
+def test_collaborator_can_reorder_free_visits(client, db_session, shared_trip, headers):
+    itinerary, edit = shared_trip
+    a, b, c = (stop.id for stop in itinerary.stops)
+    wanted = [{"stop_id": c}, {"stop_id": a}, {"stop_id": b}]
+    assert edit(wanted, approve=False)["proposed_stops"] == wanted
+    result = edit(wanted)
+    assert result["proposal"]["status"] == "approved", result
+    trip = client.get(f"/api/itineraries/{itinerary.id}", headers=headers).json()
+    stops = trip["stops"]
+    assert [s["id"] for s in stops] == [c, a, b] and [s["position"] for s in stops] == [1, 2, 3]
+    assert [s["cost_vnd"] for s in stops] == [None, 0, 300_000]
+    for before, after in zip(stops, stops[1:]):  # new times, in the new order, with time to travel
+        assert datetime.fromisoformat(before["end_at"]) < datetime.fromisoformat(after["arrival_at"])
+    assert all(datetime.fromisoformat(s["end_at"]) - datetime.fromisoformat(s["start_at"]) == timedelta(minutes=s["duration_min"]) for s in stops)
+    version = client.get(f"/api/itineraries/{itinerary.id}/versions", headers=headers).json()[-1]
+    assert [s["name"] for s in version["stops"]] == ["Quán chưa rõ giá", "Vườn tượng", "Quán có mức giá"]
+    assert (version["total_cost_vnd"], version["unknown_price_count"]) == (300_000, 1)
+    assert db_session.query(ItineraryVersion).filter_by(version_number=2).one().preserved_intents_ratio == 1.0  # "an_uong" is understood
+
+
+def test_collaborator_can_drop_a_free_visit(client, shared_trip, headers):
+    itinerary, edit = shared_trip
+    a, _, c = (stop.id for stop in itinerary.stops)
+    assert edit([{"stop_id": a}, {"stop_id": c}])["proposal"]["status"] == "approved"
+    trip = client.get(f"/api/itineraries/{itinerary.id}", headers=headers).json()
+    assert [s["id"] for s in trip["stops"]] == [a, c]
+    assert (trip["estimated_cost_vnd"], trip["unknown_price_count"]) == (0, 1)
+
+
+def test_an_edit_mixes_free_visits_and_a_time_slot(client, db_session, shared_trip, sample_experience, evidence_for, headers):
+    itinerary, edit = shared_trip
+    a, b, c = (stop.id for stop in itinerary.stops)
+    sample_experience.verification_status = sample_experience.poi.verification_status = "simulated"
+    slot = add_slot(db_session, sample_experience, start="2030-10-01T05:00:00+00:00")
+    result = edit([{"stop_id": a}, {"experience_id": sample_experience.id, "slot_id": slot.id}, {"stop_id": b}])
+    assert result["proposal"]["status"] == "approved", result
+    trip = client.get(f"/api/itineraries/{itinerary.id}", headers=headers).json()
+    assert [s["stop_kind"] for s in trip["stops"]] == ["FREE_VISIT", "BOOKED_SLOT", "FREE_VISIT"]
+    assert datetime.fromisoformat(trip["stops"][2]["start_at"]) >= datetime.fromisoformat(trip["stops"][1]["end_at"])
+
+
+@pytest.mark.parametrize("stops", [
+    lambda a, b: [{"stop_id": a}, {"stop_id": a}],
+    lambda a, b: [{"stop_id": "someone-elses-stop"}],
+    lambda a, b: [{"stop_id": [a]}],
+    lambda a, b: [{"experience_id": None, "slot_id": None}],
+])
+def test_an_edit_may_only_name_free_visits_of_the_trip_once(shared_trip, stops):
+    itinerary, edit = shared_trip
+    with pytest.raises(CollaborationError) as error:
+        edit(stops(*(stop.id for stop in itinerary.stops[:2])))
+    assert error.value.status_code == 422
+
+
+def test_a_locked_free_visit_keeps_its_place_and_time(db_session, shared_trip):
+    itinerary, edit = shared_trip
+    a, b, c = itinerary.stops
+    c.is_locked = c.locked = True
+    db_session.commit()
+    kept = c.start_at
+    with pytest.raises(CollaborationError) as error:
+        edit([{"stop_id": a.id}, {"stop_id": b.id}])
+    assert error.value.code == "LOCKED_STOPS_CHANGED"
+    assert edit([{"stop_id": b.id}, {"stop_id": a.id}, {"stop_id": c.id}])["proposal"]["status"] == "approved"
+    assert c.start_at == kept
+
+
+@pytest.mark.parametrize("change", ["closed", "hidden"])
+def test_an_edit_that_no_longer_fits_a_place_is_stale(db_session, shared_trip, change):
+    itinerary, edit = shared_trip
+    a, b, c = (stop.id for stop in itinerary.stops)
+    place = itinerary.stops[0].poi
+    if change == "closed":
+        place.opening_hours = "08:00-09:00"  # only fits as the first stop
+    else:
+        place.verification_status = "hidden"
+    db_session.commit()
+    result = edit([{"stop_id": b}, {"stop_id": a}, {"stop_id": c}])
+    assert (result["proposal"]["status"], result["current_version"]) == ("stale", 1)
+
+
+def test_an_edit_keeps_three_hours_between_main_meals(db_session, shared_trip):
+    itinerary, edit = shared_trip
+    a, b, c = (stop.id for stop in itinerary.stops)
+    for stop in itinerary.stops[1:]:
+        db_session.get(PlaceInsight, stop.poi_id).roles = ["an_trua"]
+    db_session.commit()
+    assert edit([{"stop_id": c}, {"stop_id": b}, {"stop_id": a}])["proposal"]["status"] == "approved"
+    first, second = (db_session.get(ItineraryStop, stop_id) for stop_id in (c, b))
+    assert as_aware(second.start_at) - as_aware(first.end_at) >= timedelta(hours=3)
+
+
+def test_an_edit_can_be_approved_while_routing_does_not_answer(shared_trip, monkeypatch):
+    itinerary, edit = shared_trip
+
+    def down(*args, **kwargs):
+        raise RoutingProviderError("down")
+
+    monkeypatch.setattr(RoutingService, "get_route", down)
+    assert edit([{"stop_id": stop.id} for stop in reversed(itinerary.stops)])["proposal"]["status"] == "approved"
+
+
+# --- another slot after a cancellation ---
+
+@pytest.fixture
+def cancelled(db_session, saved_free_trip, sample_experience) -> tuple[Itinerary, Event, Experience]:
+    """The saved trip with a fourth stop whose slot was cancelled, and another experience to replace it."""
+    itinerary = db_session.get(Itinerary, saved_free_trip)
+    db_session.delete(itinerary.stops[2])
+    db_session.flush()
+    sample_experience.verification_status = sample_experience.poi.verification_status = "simulated"
+    place = _poi(db_session, "Xưởng khác", "simulated")
+    other = Experience(poi=place, provider=sample_experience.provider, name="Đan giỏ", description="Thử", intent_tags=["food"], duration_min=60,
+                       indoor=True, price_basis="per_person", price_vnd=50_000, verification_status="simulated")
+    db_session.add(other)
+    db_session.commit()
+    lost, _ = (add_slot(db_session, item, start="2030-10-01T07:00:00+00:00") for item in (sample_experience, other))
+    db_session.add(ItineraryStop(
+        itinerary_id=itinerary.id, experience_id=sample_experience.id, slot_id=lost.id, poi_id=sample_experience.poi_id, stop_order=3, position=3,
+        arrival_at=lost.start_at, departure_at=lost.end_at, start_at=lost.start_at, end_at=lost.end_at, cost_vnd=80_000, cost_basis="listed",
+    ))
+    event = Event(event_type="SLOT_CANCELLED", target_type="experience_slot", target_id=lost.id, status="active", event_metadata={})
+    db_session.add(event)
+    db_session.commit()
+    db_session.refresh(itinerary)
+    return itinerary, event, other
+
+
+@pytest.mark.parametrize("known", [True, False])
+def test_replan_advice_in_a_trip_with_free_visits(client, db_session, cancelled, headers, model, known):
+    itinerary, event, other = cancelled
+    affected = itinerary.stops[-1]
+    if not known:
+        affected.cost_basis = "unknown"
+        db_session.commit()
+    advice = client.post(f"/api/itineraries/{itinerary.id}/replan-advice", json={"event_id": event.id}, headers=headers)
+    assert advice.status_code == 200, advice.text
+    [proposal] = advice.json()["proposals"]
+    assert proposal["cost_diff_vnd"] == (20_000 if known else None)
+    assert (proposal["preserved_intents"], proposal["lost_intents"]) == (["an_uong"], [])  # its tag is "food"
+    accepted = client.post(f"/api/itineraries/{itinerary.id}/replan-advice/accept", headers=headers, json={
+        "event_id": event.id, "affected_stop_id": affected.id, "candidate_experience_id": other.id,
+        "candidate_slot_id": proposal["candidate_slot_id"], "proposal_code": proposal["code"], "base_version": advice.json()["base_version"],
+    })
+    assert accepted.status_code == 200, accepted.text
+    assert accepted.json()["estimated_cost_vnd"] == 400_000  # 300,000 for the place with a price level and 100,000 for the new slot
+
+
+def test_replan_advice_respects_a_vegetarian_trip(client, db_session, cancelled, headers, model):
+    itinerary, event, _ = cancelled  # the only replacement is a place to eat that nobody said has vegetarian food
+    request = itinerary.constraints["trip_request"]
+    itinerary.constraints = itinerary.constraints | {"trip_request": request | {"taste": request["taste"] | {"vegetarian": True}}}
+    db_session.commit()
+    advice = client.post(f"/api/itineraries/{itinerary.id}/replan-advice", json={"event_id": event.id}, headers=headers)
+    assert (advice.status_code, advice.json()["proposals"]) == (200, [])

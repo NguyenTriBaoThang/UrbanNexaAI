@@ -23,10 +23,12 @@ from app.models.entities import (
 from app.prompts.registry import catalog
 from app.repositories.experience_repository import ExperienceRepository
 from app.schemas.ai import ReplanProposal, ReplanProposals, XAIExplanation
+from app.schemas.m5_planner import TripTaste
 from app.services.availability_service import AvailabilityService
 from app.services.evidence_service import slot_is_operationally_verified
 from app.services.ml_ranker_service import MLRankerUnavailable, ranker_service
-from app.services.place_facts import slot_cost_basis
+from app.services.m5.taste import INTEREST_GROUP, diet_note, interests_met
+from app.services.place_facts import slot_cost_basis, stop_cost, trip_cost
 from app.services.place_insights import bookable_statuses, schedulable
 from app.services.prompt_service import InvalidStructuredOutput, PromptRunner
 from app.services.routing_service import RoutingService
@@ -43,7 +45,7 @@ class ReplanCandidate:
     experience: Experience
     slot: ExperienceSlot
     cost_vnd: int
-    cost_diff_vnd: int
+    cost_diff_vnd: int | None  # None when the price of the cancelled stop is unknown
     travel_time_diff_min: int
     eta_min: int
     preserved_intents: list[str]
@@ -130,9 +132,11 @@ class ReplanningService:
         requested = {key for key, weight in (itinerary.target_intents or {}).items() if weight > 0}
         if not requested:
             requested = set(affected.experience.intent_tags or [])
-        normalized_requested = {normalize_intent_tag(key) for key in requested}
         used_experience_ids = {stop.experience_id for stop in stops if stop.id != affected.id}
-        budget_remaining = itinerary.budget_vnd - sum(stop.cost_vnd for stop in stops if stop.id != affected.id)
+        free_visit_poi_ids = {stop.poi_id for stop in stops if stop.experience_id is None}
+        budget_remaining = itinerary.budget_vnd - trip_cost(stop_cost(stop) for stop in stops if stop.id != affected.id)["estimated_cost_vnd"]
+        old_cost = stop_cost(affected)[1]
+        taste = TripTaste.model_construct(**((itinerary.constraints or {}).get("trip_request") or {}).get("taste") or {})
         mode = {"motorcycle": "motorcycle", "car": "driving"}.get(itinerary.travel_mode, itinerary.travel_mode)
         now = datetime.now(timezone.utc)
 
@@ -170,8 +174,11 @@ class ReplanningService:
             ).duration_min
 
         for experience in experiences:
-            if experience.id in used_experience_ids:
+            if experience.id in used_experience_ids or experience.poi_id in free_visit_poi_ids:
                 continue
+            insight = repository.insight(experience.poi_id)
+            if diet_note(experience.poi, insight, taste) and not (insight and "an:chay" in insight.labels):
+                continue  # a vegetarian trip takes only meals known to have vegetarian food
             if experience.price_basis == PriceBasis.PER_PERSON.value:
                 cost = experience.price_vnd * itinerary.group_size
             else:
@@ -181,7 +188,7 @@ class ReplanningService:
 
             tags = set(experience.intent_tags or [])
             normalized_tags = {normalize_intent_tag(tag) for tag in tags}
-            preserved = sorted(tag for tag in requested if normalize_intent_tag(tag) in normalized_tags)
+            preserved = sorted(interests_met(requested, experience.poi, insight, tags))
             lost = sorted(requested - set(preserved))
             old_tags = {normalize_intent_tag(tag) for tag in (affected.experience.intent_tags or [])}
             union = old_tags | normalized_tags
@@ -246,7 +253,7 @@ class ReplanningService:
                     experience=experience,
                     slot=slot,
                     cost_vnd=cost,
-                    cost_diff_vnd=cost - affected.cost_vnd,
+                    cost_diff_vnd=None if old_cost is None else cost - old_cost,
                     travel_time_diff_min=new_travel - old_travel,
                     eta_min=travel_before,
                     preserved_intents=preserved,
@@ -257,9 +264,11 @@ class ReplanningService:
                 ))
 
         if ranker_service.available and candidates:
+            # The ranker knows the kinds of the catalogue, not the taste codes.
+            catalog_intents = {INTEREST_GROUP.get(tag, tag) for tag in requested}
             query_for_ranker = {
-                "user_intent_text": " ".join(sorted(requested)),
-                "user_intent_tags": sorted(requested | set(affected.experience.intent_tags or [])),
+                "user_intent_text": " ".join(sorted(catalog_intents)),
+                "user_intent_tags": sorted(catalog_intents | set(affected.experience.intent_tags or [])),
                 "lost_experience_text": " ".join(filter(None, [
                     affected.experience.title or affected.experience.name,
                     affected.experience.description,
@@ -300,7 +309,7 @@ class ReplanningService:
                 for candidate in candidates:
                     candidate.similarity_source = "tag_overlap_heuristic (ranker unavailable)"
 
-        candidates.sort(key=lambda candidate: (-candidate.ranking_score, candidate.cost_diff_vnd, candidate.travel_time_diff_min))
+        candidates.sort(key=lambda candidate: (-candidate.ranking_score, candidate.cost_vnd, candidate.travel_time_diff_min))
         for index, candidate in enumerate(candidates[:2]):
             candidate.code = "B" if index == 0 else "C"
         return candidates[:2]
@@ -457,7 +466,7 @@ class ReplanningService:
         affected.cost_vnd = candidate.cost_vnd
         affected.cost_basis = slot_cost_basis(candidate.cost_vnd)
         affected.status = "planned"
-        itinerary.estimated_cost_vnd += candidate.cost_diff_vnd
+        itinerary.estimated_cost_vnd = trip_cost(map(stop_cost, stops))["estimated_cost_vnd"]
         itinerary.current_version += 1
         itinerary.version = itinerary.current_version
         itinerary.status = ItineraryStatus.RE_PLANNED.value
@@ -486,7 +495,8 @@ class ReplanningService:
             "slot_id": stop.slot_id,
             "arrival_at": aware(stop.arrival_at).isoformat(),
             "departure_at": aware(stop.departure_at).isoformat(),
-            "cost_vnd": stop.cost_vnd,
+            "cost_vnd": stop_cost(stop)[1],
+            "cost_basis": stop_cost(stop)[0],
             "is_locked": stop.is_locked,
         } for stop in ordered]
         self.db.add(ItineraryVersion(

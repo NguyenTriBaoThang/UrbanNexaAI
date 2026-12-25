@@ -50,10 +50,12 @@ from app.schemas.m5_planner import (
     M5SelectHoldResponse,
     SlotLock,
     StructuredTripRequest,
+    TripTaste,
 )
 from app.services.m5.optimizer import optimize_top5_from_db
 from app.services.m5.simulator import as_aware
-from app.services.place_facts import stop_cost
+from app.services.m5.taste import is_main_meal
+from app.services.place_facts import stop_cost, trip_cost
 from app.services.place_insights import bookable_statuses, schedulable
 
 _HOLD_TTL_MINUTES = 15
@@ -557,14 +559,20 @@ def replan_remaining_itinerary(
     total_budget = payload.new_budget_vnd if payload.new_budget_vnd is not None else int(itinerary.budget_vnd)
     remaining_budget = max(0, total_budget - spent_cost)
 
-    # Preserve locked slots & confirmed bookings in remaining stops
+    # The whole request of a Top 5 trip; older trips do not have it.
+    saved = (itinerary.constraints or {}).get("trip_request") or {}
+    removed = set(payload.remove_poi_ids)
+    asked_pois = set(saved.get("must_visit_poi_ids", [])) - removed
+    asked_slots = {lock["slot_id"] for lock in saved.get("locked_slots", [])}
+
+    # Preserve locked slots, confirmed bookings & the places the traveler asked for in remaining stops
     locked_slots_list: list[SlotLock] = []
     must_pois: list[str] = list(payload.add_must_poi_ids)
     excluded_pois: list[str] = [s.poi_id for s in completed_stops] + list(payload.remove_poi_ids)
 
     for s in remaining_existing:
         is_booked = (s.id in booked_stop_ids) or (s.slot_id in booked_slot_ids)
-        is_explicit_lock = s.slot_id in set(payload.locked_slot_ids)
+        is_explicit_lock = s.slot_id in set(payload.locked_slot_ids) or (s.slot_id in asked_slots and s.poi_id not in removed)
         if is_booked or is_explicit_lock:
             if s.poi_id in excluded_pois:
                 excluded_pois.remove(s.poi_id)
@@ -572,6 +580,13 @@ def replan_remaining_itinerary(
                 locked_slots_list.append(SlotLock(poi_id=s.poi_id, experience_id=s.experience_id, slot_id=s.slot_id))
             elif s.poi_id not in must_pois:
                 must_pois.append(s.poi_id)
+        elif s.poi_id in asked_pois:
+            must_pois.append(s.poi_id)
+    must_pois = list(dict.fromkeys(must_pois))
+    must_experiences = [
+        s.experience_id for s in remaining_existing
+        if s.experience_id in saved.get("must_visit_experience_ids", []) and s.poi_id not in removed
+    ]
 
     buffer_min = int((itinerary.constraints or {}).get("buffer_min", 0))
     if replan_end <= replan_start or (replan_end - replan_start).total_seconds() <= buffer_min * 60:
@@ -590,23 +605,39 @@ def replan_remaining_itinerary(
         )
 
     protected_pois = set(must_pois) | {lk.poi_id for lk in locked_slots_list if lk.poi_id}
+    # The places to leave out now come first: the list is limited.
+    left_out = dict.fromkeys(p for p in [*excluded_pois, *saved.get("excluded_poi_ids", [])] if p not in protected_pois)
+    largest_intents = sorted(((tag, w) for tag, w in (itinerary.target_intents or {}).items() if w > 0), key=lambda item: -item[1])[:20]
     dest_lat = itinerary.destination_latitude if itinerary.destination_latitude is not None else start_lat
     dest_lon = itinerary.destination_longitude if itinerary.destination_longitude is not None else start_lon
-    req = StructuredTripRequest(
+    req = StructuredTripRequest(**{key: value for key, value in saved.items() if key != "taste"} | dict(
         origin=GeoPoint(latitude=start_lat, longitude=start_lon, label=start_label),
         destination=GeoPoint(latitude=dest_lat, longitude=dest_lon, label=(itinerary.constraints or {}).get("destination_label")),
         start_at=replan_start,
         end_at=replan_end,
         group_size=itinerary.group_size,
         budget_vnd=remaining_budget,
-        travel_mode=itinerary.travel_mode if itinerary.travel_mode in {"walking", "motorcycle", "car", "driving", "transit"} else "motorcycle",  # type: ignore[arg-type]
-        intent_weights=itinerary.target_intents or {"general": 1.0},
-        must_visit_poi_ids=list(dict.fromkeys(must_pois)),
+        travel_mode=itinerary.travel_mode if itinerary.travel_mode in {"walking", "motorcycle", "car", "driving", "transit"} else "motorcycle",
+        intent_weights=dict(largest_intents) or {"general": 1.0},
+        must_visit_poi_ids=must_pois,
+        must_visit_experience_ids=must_experiences,
         locked_slots=locked_slots_list,
-        excluded_poi_ids=list(dict.fromkeys(p for p in excluded_pois if p not in protected_pois)),
+        excluded_poi_ids=list(left_out)[:100],
         buffer_min=buffer_min,
-        max_stops=max(1, min(6, len(remaining_existing) + len(payload.add_must_poi_ids) + 1)),
-    )
+        min_stops=1,
+        max_stops=min(8, max(1, min(6, len(remaining_existing) + len(payload.add_must_poi_ids) + 1), len(protected_pois))),
+        verify_final_routes=True,
+    ))
+    if saved.get("taste"):
+        # Not validated: a code retired later must not stop the replan.
+        req = req.model_copy(update={"taste": TripTaste.model_construct(**saved["taste"])})
+    repository = ExperienceRepository(db)
+    meals = [s for s in completed_stops if is_main_meal(s.poi, repository.insight(s.poi_id))]
+    if meals:
+        last = max(meals, key=lambda s: as_aware(s.departure_at))
+        req = req.after_meal(
+            min(as_aware(last.departure_at), replan_start), bool(last.is_locked or last.locked or last.id in booked_stop_ids)
+        )
 
     opt = optimize_top5_from_db(db, req, booked_slot_ids=frozenset(booked_slot_ids))
     if not opt.plans:
@@ -622,6 +653,7 @@ def replan_remaining_itinerary(
                 reasons=opt.infeasibility_reasons or ["NO_FEASIBLE_REPLAN"],
             ),
             infeasibility_reasons=opt.infeasibility_reasons or ["NO_FEASIBLE_REPLAN"],
+            notices=opt.notices,
         )
 
     best = opt.plans[0]
@@ -722,13 +754,14 @@ def replan_remaining_itinerary(
         new_version = int(itinerary.current_version or 1) + 1
         itinerary.current_version = new_version
         itinerary.version = new_version
-        itinerary.estimated_cost_vnd = spent_cost + best.total_cost_vnd
+        itinerary.estimated_cost_vnd = trip_cost(map(stop_cost, final_rows))["estimated_cost_vnd"]
         completed_snap = [
             {
                 "stop_id": s.id,
                 "poi_id": s.poi_id,
                 "status": "completed",
                 "cost_vnd": stop_cost(s)[1],
+                "cost_basis": stop_cost(s)[0],
                 "arrival_at": as_aware(s.arrival_at).isoformat(),
                 "departure_at": as_aware(s.departure_at).isoformat(),
             }
@@ -760,6 +793,7 @@ def replan_remaining_itinerary(
         feasible=True,
         preview_plan=best,
         diff=diff,
+        notices=opt.notices,
     )
 
 

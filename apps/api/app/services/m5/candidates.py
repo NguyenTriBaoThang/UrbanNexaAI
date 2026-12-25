@@ -134,6 +134,14 @@ def _suggested_intervals(roles: list[str], labels: dict[str, str], target_date: 
     return tuple(TimeInterval(day + timedelta(hours=a), day + timedelta(hours=b)) for a, b in suggested_windows(roles, labels))
 
 
+def visiting_windows(poi: POI, insight: PlaceInsight | None, expired: bool, day: datetime) -> tuple[tuple[TimeInterval, ...], bool]:
+    """When to visit the place that day, and whether these are its opening hours or only a suggestion."""
+    intervals, hours_known = ((), False) if expired else _extract_opening_intervals_for_date(poi, day)
+    if not hours_known:
+        intervals = _suggested_intervals(*((insight.roles or [], insight.labels) if insight else ([], {})), day)
+    return intervals, hours_known
+
+
 def _fits_trip(intervals: tuple[TimeInterval, ...], request: StructuredTripRequest, minutes: int) -> bool:
     """Whether a visit of that length fits both the trip and one of the intervals."""
     last_leave = as_aware(request.end_at) - timedelta(minutes=request.buffer_min)
@@ -319,14 +327,17 @@ def generate_m5_candidates(
 
         for exp in exps:
             offered = poi_offered and exp.verification_status in bookable_statuses()
-            if not offered and not any(slot.id in booked_slot_ids for slot in exp.slots or []):
+            booked = any(slot.id in booked_slot_ids for slot in exp.slots or [])
+            if not offered and not booked:
                 continue  # travelers may not see it: no diagnostic either
             exp_trust = experience_trust(exp, evidence_by_target.get(("experience", exp.id)) or [], check_now)
             if request.require_verified and exp_trust != "verified":
                 diagnostics.append(
                     CandidateDiagnostic(poi_id=poi.id, experience_id=exp.id, reason_code="UNVERIFIED_EXPERIENCE", detail=exp.name)
                 )
-                continue
+                if not booked:
+                    continue
+                offered = False  # its source lapsed after the booking: only the booked slot stays
             if request.indoor_only_if_rain and not exp.is_indoor and exp.id not in must_exp_set:
                 diagnostics.append(
                     CandidateDiagnostic(poi_id=poi.id, experience_id=exp.id, reason_code="OUTDOOR_RAIN_FILTERED", detail=exp.name)
@@ -419,22 +430,16 @@ def generate_m5_candidates(
                     CandidateDiagnostic(poi_id=poi.id, reason_code="OUTDOOR_RAIN_FILTERED", detail=poi.name)
                 )
                 continue
-            intervals, hours_known = (
-                ((), False) if hours_expired(poi, ev_list, check_now)
-                else _extract_opening_intervals_for_date(poi, request.start_at)
-            )
+            intervals, hours_known = visiting_windows(poi, insight, hours_expired(poi, ev_list, check_now), request.start_at)
             if hours_known and not intervals and not is_must_poi:
                 diagnostics.append(
                     CandidateDiagnostic(poi_id=poi.id, reason_code="CLOSED_AT_WINDOW", detail=poi.name)
                 )
                 continue
             dur_min = _DEFAULT_FREE_DURATION_MIN.get(canonical_group(poi.category), 45)
-            if not hours_known:
-                roles, labels = (insight.roles or [], insight.labels) if insight else ([], {})
-                intervals = _suggested_intervals(roles, labels, request.start_at)
-                # A guess must not refuse a place the traveler chose.
-                if is_must_poi and not _fits_trip(intervals, request, dur_min):
-                    intervals = (TimeInterval(as_aware(request.start_at), as_aware(request.end_at)),)
+            # A guess must not refuse a place the traveler chose.
+            if not hours_known and is_must_poi and not _fits_trip(intervals, request, dur_min):
+                intervals = (TimeInterval(as_aware(request.start_at), as_aware(request.end_at)),)
             price = place_price(poi, insight, ev_list, check_now)
             candidates.append(
                 CandidateNode(

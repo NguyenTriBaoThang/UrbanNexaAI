@@ -83,7 +83,7 @@ class ReplanProposal(StrictModel):
     candidate_experience_id: str
     preserved_intents: list[str]
     lost_intents: list[str]
-    cost_diff_vnd: int
+    cost_diff_vnd: int | None  # None when the price of the cancelled stop is unknown
     travel_time_diff_min: int
     estimated_return_time: str = Field(pattern=r"^\d{2}:\d{2}$")
     is_recommended: bool

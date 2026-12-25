@@ -40,6 +40,8 @@ from app.schemas.ai import (
 from app.services.prompt_service import InvalidStructuredOutput, PromptRunner
 from app.services.replanning_service import ReplanningService, aware
 from app.services.itinerary_collaboration_hub import collaboration_hub
+from app.services.m5.taste import canonical_group
+from app.services.place_facts import stop_cost, stop_name, trip_cost
 from app.services.planner_service import PlannerService
 from app.services.evidence_service import REQUIRED_FIELDS, utc_now
 from app.services.open_meteo_service import OpenMeteoUnavailable, current_conditions
@@ -407,6 +409,11 @@ def confirm_provider_slot_action(
             "event_ids": [event.id for event in created_events]}
 
 
+def _is_outdoor(stop: ItineraryStop) -> bool:
+    """A free visit is outdoors when its place is one of nature."""
+    return not stop.experience.is_indoor if stop.experience else canonical_group(stop.poi.category) == "nature"
+
+
 @router.post("/api/itineraries/{itinerary_id}/feedback/label", dependencies=[Depends(require(P.ADMIN_AI_TOOLS))])
 def label_feedback(
     itinerary_id: str,
@@ -415,16 +422,17 @@ def label_feedback(
     provider: StructuredOutputProvider = Depends(get_llm_provider),
 ):
     itinerary = db.scalar(select(Itinerary).where(Itinerary.id == itinerary_id).options(
-        selectinload(Itinerary.stops).joinedload(ItineraryStop.experience)
+        selectinload(Itinerary.stops).joinedload(ItineraryStop.experience), selectinload(Itinerary.stops).joinedload(ItineraryStop.poi),
     ))
     if itinerary is None:
         _not_found("Itinerary not found.")
     facts = {"itinerary_id": itinerary.id, "target_intents": itinerary.target_intents or {},
-             "budget_vnd": itinerary.budget_vnd, "estimated_cost_vnd": itinerary.estimated_cost_vnd,
+             "budget_vnd": itinerary.budget_vnd, **trip_cost(map(stop_cost, itinerary.stops)),
              "return_deadline": aware(itinerary.return_deadline or itinerary.end_at).isoformat(),
-             "stops": [{"title": stop.experience.title or stop.experience.name,
-                        "intent_tags": stop.experience.intent_tags or [], "is_hands_on": stop.experience.is_hands_on,
-                        "cost_vnd": stop.cost_vnd, "status": stop.status,
+             "stops": [{"title": stop_name(stop),
+                        "intent_tags": (stop.experience.intent_tags or []) if stop.experience else [stop.poi.category],
+                        "is_hands_on": stop.experience.is_hands_on if stop.experience else None,
+                        "cost_vnd": stop_cost(stop)[1], "status": stop.status,
                         "departure_at": aware(stop.departure_at).isoformat()} for stop in itinerary.stops],
              "actual_feedback": {"review_text": payload.review_text, "rating": payload.rating}}
     result = PromptRunner(provider).run("FEEDBACK_LABELER", facts, FeedbackTrainingSample)
@@ -457,23 +465,23 @@ def weather_advisory(
     provider: StructuredOutputProvider = Depends(get_llm_provider),
 ):
     itinerary = db.scalar(select(Itinerary).where(Itinerary.id == itinerary_id).options(
-        selectinload(Itinerary.stops).joinedload(ItineraryStop.experience).joinedload(Experience.poi)
+        selectinload(Itinerary.stops).joinedload(ItineraryStop.experience), selectinload(Itinerary.stops).joinedload(ItineraryStop.poi),
     ))
     if itinerary is None:
         _not_found("Itinerary not found.")
-    outdoor_stops = [stop for stop in itinerary.stops if not stop.experience.is_indoor]
+    outdoor_stops = [stop for stop in itinerary.stops if _is_outdoor(stop)]
     result = PromptRunner(provider).run("WEATHER_AQI_ADVISOR", {
         "weather_data": {"temperature_c": payload.temperature_c, "rain_mm_per_hour": payload.rain_mm_per_hour,
                          "aqi_pm25": payload.aqi_pm25, "observed_at": payload.observed_at.isoformat(),
                          "source": "caller-provided observation; not independently verified"},
         "children_in_group": payload.children_in_group,
-        "scheduled_outdoor_activities": [{"title": stop.experience.title or stop.experience.name,
-                         "poi_name": stop.experience.poi.name, "experience_id": stop.experience_id,
+        "scheduled_outdoor_activities": [{"title": stop_name(stop),
+                         "poi_name": stop.poi.name, "experience_id": stop.experience_id,
                          "poi_id": stop.poi_id} for stop in outdoor_stops],
         "thresholds": {"heavy_rain_mm_per_hour": 10, "poor_aqi_pm25": 150},
         "flood_data_available": False,
     }, WeatherAdjustment)
-    allowed_names = {stop.experience.title or stop.experience.name for stop in outdoor_stops}
+    allowed_names = {stop_name(stop) for stop in outdoor_stops}
     if not set(result.impacted_outdoor_activities).issubset(allowed_names):
         raise InvalidStructuredOutput("WEATHER_AQI_ADVISOR referenced an outdoor activity not present in this itinerary.")
     if payload.rain_mm_per_hour > 10 and (not result.indoor_priority_boost or result.weather_condition != "rainy"):
@@ -484,7 +492,7 @@ def weather_advisory(
     impacted_names = set(result.impacted_outdoor_activities)
     if result.indoor_priority_boost or result.impacted_outdoor_activities:
         for stop in outdoor_stops:
-            title = stop.experience.title or stop.experience.name
+            title = stop_name(stop)
             if impacted_names and title not in impacted_names:
                 continue
             event = Event(event_type="WEATHER_ALERT", target_type="poi", target_id=stop.poi_id,
@@ -499,10 +507,11 @@ def weather_advisory(
             events.append(event)
     db.commit()
     event_ids = [event.id for event in events]
+    impacted_stops = [stop for stop in outdoor_stops if stop_name(stop) in impacted_names]
     return {"advisory": result.model_dump(), "prompt_version": catalog.version,
             "event_ids": event_ids,
-            "impacted_experience_ids": [stop.experience_id for stop in outdoor_stops
-                                         if (stop.experience.title or stop.experience.name) in impacted_names],
+            "impacted_stop_ids": [stop.id for stop in impacted_stops],
+            "impacted_experience_ids": [stop.experience_id for stop in impacted_stops if stop.experience_id],
             "source_data_unverified": True,
             "flood_status_inferred": False}
 
@@ -525,7 +534,7 @@ def itinerary_weather_data(
     location_name = itinerary.city or "Ho Chi Minh City"
     latitude = longitude = None
     if itinerary.stops:
-        outdoor_stops = [stop for stop in itinerary.stops if stop.experience and not stop.experience.is_indoor]
+        outdoor_stops = [stop for stop in itinerary.stops if _is_outdoor(stop)]
         stop = (outdoor_stops or itinerary.stops)[0]
         poi = stop.poi
         if poi is not None:

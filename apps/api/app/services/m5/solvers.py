@@ -381,8 +381,7 @@ def exhaustive_solve(
         as_aware(request.start_at),
         0,
         {},
-        None,
-        False,
+        *request.last_meal,
     )
 
     elapsed = (time.perf_counter() - t0) * 1000.0
@@ -473,6 +472,7 @@ def _run_beam_pass(
     ordered_cands = sorted(candidates, key=lambda n: n.node_id)
     effective_deadline = as_aware(request.end_at) - timedelta(minutes=request.buffer_min)
 
+    last_meal_end_at, last_meal_required = request.last_meal
     initial_rem_must = len(must_pois) + len(must_exps) + len(locked_slots)
     beam: list[_BeamState] = [
         _BeamState(
@@ -491,6 +491,8 @@ def _run_beam_pass(
             heuristic_score=0.0,
             signature="",
             primary_group="root",
+            last_meal_end_at=last_meal_end_at,
+            last_meal_required=last_meal_required,
         )
     ]
 

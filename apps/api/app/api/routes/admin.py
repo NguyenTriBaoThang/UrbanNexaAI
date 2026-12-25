@@ -36,6 +36,7 @@ from app.services.integration_config import (
     update_integration_settings,
 )
 from app.services.momo import get_momo_config
+from app.services.place_facts import stop_cost, trip_cost
 from app.services.place_label_suggestion_service import suggest_place_labels
 from app.services.routing_service import make_geocoding_provider, make_routing_provider
 from app.api.guards import require_user
@@ -201,7 +202,7 @@ def user_history(
     itinerary_query = select(Itinerary).where(Itinerary.user_id == customer.id)
     itinerary_count = db.scalar(select(func.count(Itinerary.id)).where(Itinerary.user_id == customer.id)) or 0
     itineraries = db.scalars(
-        itinerary_query.order_by(Itinerary.created_at.desc()).limit(limit)
+        itinerary_query.options(selectinload(Itinerary.stops)).order_by(Itinerary.created_at.desc()).limit(limit)
     ).all()
 
     booking_count = db.scalar(select(func.count(Booking.id)).where(Booking.user_id == customer.id)) or 0
@@ -277,7 +278,7 @@ def user_history(
                 "planned_date": item.planned_date,
                 "status": item.status,
                 "group_size": item.group_size,
-                "estimated_cost_vnd": item.estimated_cost_vnd,
+                **trip_cost(map(stop_cost, item.stops)),
                 "created_at": item.created_at,
             }
             for item in itineraries

@@ -364,8 +364,7 @@ def simulate_sequence(
     total_wait = 0
     total_service = 0
     allocated_slots: dict[str, int] = {}
-    last_meal_end_at: datetime | None = None
-    last_meal_required = False
+    last_meal_end_at, last_meal_required = request.last_meal
     stops: list[M5Stop] = []
     legs: list[M5Leg] = []
 

@@ -355,12 +355,13 @@ def approved_slot(db_session, community_experience, evidence_for):
 def test_replanning_offers_an_approved_experience_on_a_community_place(db_session, approved_slot):
     lost = Experience(name="Ca bị hủy", title="Ca bị hủy", description="", intent_tags=["handicraft"], is_hands_on=False)
     affected = SimpleNamespace(id="s1", experience_id="lost", experience=lost, is_locked=False, locked=False, cost_vnd=0,
-                               poi=SimpleNamespace(latitude=10.775, longitude=106.7))
+                               cost_basis=None, slot_id="lost", poi_id="lost", poi=SimpleNamespace(latitude=10.775, longitude=106.7))
     itinerary = SimpleNamespace(
         start_time=datetime(2030, 10, 1, 1, tzinfo=timezone.utc), return_deadline=datetime(2030, 10, 1, 9, tzinfo=timezone.utc),
         target_intents={"handicraft": 1.0}, budget_vnd=1_000_000, group_size=2, travel_mode="motorcycle",
-        origin_latitude=None, origin_longitude=None, destination_latitude=None, destination_longitude=None,
+        origin_latitude=None, origin_longitude=None, destination_latitude=None, destination_longitude=None, constraints={},
     )
+    affected.itinerary = itinerary
     options = ReplanningService(db_session, None)._options(itinerary, affected, [affected])
     assert [option.slot.id for option in options] == [approved_slot.id]
 

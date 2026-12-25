@@ -28,7 +28,7 @@ _ANY_TIME = (8, 21)
 
 # The kind of place behind each "gu" label, for places no story describes.
 # It also reads saved requests: select-and-hold stores the likes, so their `intent_weights` hold "gu" codes.
-_INTEREST_GROUP = {
+INTEREST_GROUP = {
     "an_uong": "food", "ca_phe": "coffee", "thien_nhien": "nature", "chup_anh": "sightseeing", "mua_sam": "shopping",
     **dict.fromkeys(["nhau", "bar_nhac", "vui_choi", "the_thao"], "entertainment"),
     **dict.fromkeys(["lich_su", "nghe_thuat", "tam_linh"], "culture"),
@@ -118,7 +118,7 @@ def catalog_fits(
 
     fits: dict[str, float] = {}
     for req_key in interests:
-        req_norm = canonical_group(_INTEREST_GROUP.get(req_key, req_key))
+        req_norm = canonical_group(INTEREST_GROUP.get(req_key, req_key))
         req_low = req_key.strip().lower()
         named = any(
             tag == wanted or (wanted.endswith(":") and tag.startswith(wanted))
@@ -169,6 +169,12 @@ def taste_fits(
     return fits
 
 
+def interests_met(interests: set[str], poi: POI, insight: PlaceInsight | None, tags: Iterable[str]) -> set[str]:
+    """Which of the interests a stop serves, judged as the plan judges them. `tags` are those of its experience, if any."""
+    fits = taste_fits(poi, insight, TripTaste(), 1.0, interests=interests, extra_tags=tags)
+    return {interest for interest in interests if fits.get(interest)}
+
+
 def _from_labels(codes: Iterable[str], labels: dict[str, str]) -> list[StopReason]:
     """One sentence per label the place has, what visitors said first."""
     found = []
@@ -197,7 +203,7 @@ def taste_reasons(
     # Name the kind of place, never the interest: a cinema is entertainment, which does not make it a place to drink.
     unlabelled = [like for like in taste.likes if f"gu:{like}" not in labels]
     fits = catalog_fits(category=poi.category, tags=[*(poi.tags or []), *extra_tags], interests=unlabelled, quality_score=1.0)
-    for group in dict.fromkeys(_INTEREST_GROUP.get(like, like) for like, fit in fits.items() if fit):
+    for group in dict.fromkeys(INTEREST_GROUP.get(like, like) for like, fit in fits.items() if fit):
         vi, en = _GROUP_NAMES[group]
         reasons.append(StopReason(code=group, vi=f"Gần với gu của bạn: {vi}", en=f"Close to your taste: {en}", source="catalog"))
     return reasons[:2], next(iter(_from_labels((f"ngai:{code}" for code in taste.avoid), labels)), None)
