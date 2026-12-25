@@ -32,6 +32,7 @@ def upgrade() -> None:
         sa.Column("latest_month", sa.String(length=7), nullable=False),
         sa.Column("position", JSON_DOC, nullable=False),
         sa.Column("diet_note", sa.Text(), nullable=True),
+        sa.Column("poi_values", JSON_DOC, nullable=False),
         sa.Column("generated_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("active", sa.Boolean(), nullable=False),
         sa.Column("created_poi", sa.Boolean(), nullable=False),

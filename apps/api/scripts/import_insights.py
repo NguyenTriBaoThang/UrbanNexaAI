@@ -24,10 +24,11 @@ from app.db.session import SessionLocal
 from app.db.spatial import geodesic_distance_meters
 from app.models.entities import POI, POIAlias
 from app.models.insight_entities import PlaceInsight
-from app.schemas.place_insights import AREAS, InsightBundle, InsightPoint, role_category
-from app.services.catalog_boundaries import normalize_vn_name
+from app.schemas.place_insights import AREAS, ROLE_CATEGORY, InsightBundle, InsightPoint
+from app.services.catalog_boundaries import assign_point_to_admin_unit, normalize_vn_name
 from app.services.catalog_dedup import _extract_street_number, score_poi_pair
-from app.services.catalog_h3_geometry import lat_lon_to_cell
+from app.services.catalog_h3_geometry import cell_to_parent, lat_lon_to_cell
+from app.services.evidence_service import REQUIRED_FIELDS
 
 COMMUNITY = VerificationStatus.COMMUNITY.value
 HIDDEN = "hidden"  # set by admins; not part of the enum
@@ -39,21 +40,30 @@ ATTRIBUTION = {
 }
 
 
+class _Skip(Exception):
+    """The point is left out; the message is the reason shown to the operator."""
+
+
+HIDDEN_BY_ADMIN = "quản trị viên đã ẩn địa điểm"
+
+
 @dataclass
 class ImportReport:
     created: int = 0
     updated: int = 0
     unchanged: int = 0
     withdrawn: int = 0
-    skipped: list[str] = field(default_factory=list)
+    reasons: dict[str, str] = field(default_factory=dict)  # skipped key -> why
+
+    @property
+    def skipped(self) -> list[str]:
+        return list(self.reasons)
 
 
 def _poi_values(point: InsightPoint) -> dict:
     return {
         "name": point.name, "description": point.summary, "district": AREAS[point.area],
-        "latitude": point.lat, "longitude": point.lng,
-        "h3_r8": lat_lon_to_cell(point.lat, point.lng, 8), "h3_r9": lat_lon_to_cell(point.lat, point.lng, 9),
-        "category": role_category(point.roles[0]),
+        "latitude": point.lat, "longitude": point.lng, "category": ROLE_CATEGORY[point.roles[0]],
         "address": point.address or AREAS[point.area],  # NOT NULL column: name the area, never invent a street
         "source_attribution": ATTRIBUTION[point.position.license], "opening_hours": point.hours_osm,
     }
@@ -61,11 +71,14 @@ def _poi_values(point: InsightPoint) -> dict:
 
 def _insight_values(point: InsightPoint) -> dict:
     same = ("area", "roles", "labels", "summary", "tips", "cautions", "people_count", "latest_month", "diet_note")
-    return {"source_key": point.key, "position": point.position.model_dump(), "active": True} | {name: getattr(point, name) for name in same}
+    return {
+        "source_key": point.key, "position": point.position.model_dump(), "active": True, "poi_values": _poi_values(point),
+    } | {name: getattr(point, name) for name in same}
 
 
-def _geom(point: InsightPoint) -> WKTElement:
-    return WKTElement(f"POINT({point.lng} {point.lat})", srid=4326)
+def _spatial(lat: float, lng: float) -> dict:
+    cell = lat_lon_to_cell(lat, lng, 9)
+    return {"geom": WKTElement(f"POINT({lng} {lat})", srid=4326), "h3_r9": cell, "h3_r8": cell_to_parent(cell, 8)}
 
 
 def _assign(entity, values: dict) -> bool:
@@ -75,28 +88,24 @@ def _assign(entity, values: dict) -> bool:
     return bool(changed)
 
 
-def _matches(db: Session, point: InsightPoint) -> list[POI]:
-    """Published places within 150 m that are the same place as the point."""
-    d_lat = MATCH_RADIUS_M / 111_000
-    d_lng = d_lat / math.cos(math.radians(point.lat))
-    nearby = db.scalars(select(POI).where(
-        POI.catalog_status == "published",
-        POI.latitude.between(point.lat - d_lat, point.lat + d_lat),
-        POI.longitude.between(point.lng - d_lng, point.lng + d_lng),
-    ))
-    name, number = normalize_vn_name(point.name), _extract_street_number(point.address)
-    mine = {"name": point.name, "category": role_category(point.roles[0]), "latitude": point.lat, "longitude": point.lng, "address": point.address}
-    found = []
-    for poi in nearby:
-        distance = geodesic_distance_meters(point.lat, point.lng, poi.latitude, poi.longitude)
-        other_number = _extract_street_number(poi.address)
-        if distance > MATCH_RADIUS_M or (number and other_number and number != other_number and distance > BRANCH_DISTANCE_M):
-            continue
-        theirs = {key: getattr(poi, key) for key in ("name", "aliases", "category", "latitude", "longitude", "address")}
-        same_name = name and name == normalize_vn_name(poi.name)
-        if same_name or score_poi_pair(mine, theirs)["classification"] == "likely_duplicate":
-            found.append(poi)
-    return found
+def _update_poi(db: Session, poi: POI, last: dict, new: dict) -> bool:
+    """Write the columns still holding the last imported value; the rest are an admin's edits. Position moves as one."""
+    def untouched(*names: str) -> bool:
+        return all(name in last and getattr(poi, name) == last[name] for name in names)
+
+    position = ("latitude", "longitude")
+    values = {name: value for name, value in new.items() if (untouched(*position) if name in position else untouched(name))}
+    changed = {name for name, value in values.items() if getattr(poi, name) != value}
+    _assign(poi, values)
+    if changed & set(position):
+        unit = assign_point_to_admin_unit(db, poi.latitude, poi.longitude)
+        for name, value in _spatial(poi.latitude, poi.longitude).items():
+            setattr(poi, name, value)
+        for name in ("admin_unit_id", "ward_code", "boundary_version", "boundary_ambiguous"):
+            setattr(poi, name, getattr(unit, name))
+    if changed & REQUIRED_FIELDS["poi"]:
+        poi.data_revision += 1  # earlier evidence no longer describes this place
+    return bool(changed)
 
 
 def _merged_into(db: Session, poi: POI) -> POI | None:
@@ -105,53 +114,84 @@ def _merged_into(db: Session, poi: POI) -> POI | None:
     )) if poi.catalog_status == "archived" else None
 
 
+def _match(db: Session, point: InsightPoint, holders: dict[str, PlaceInsight]) -> POI | None:
+    """The catalog place within 150 m that is the same place as the point.
+
+    An archived place counts only while an insight still belongs to it: the import withdrew it, or an admin hid it.
+    """
+    db.flush()  # the application's session does not autoflush: see places this run created, moved or reopened
+    d_lat = MATCH_RADIUS_M / 111_000
+    d_lng = d_lat / math.cos(math.radians(point.lat))
+    nearby = db.scalars(select(POI).where(
+        POI.latitude.between(point.lat - d_lat, point.lat + d_lat), POI.longitude.between(point.lng - d_lng, point.lng + d_lng),
+    ))
+    name, number = normalize_vn_name(point.name), _extract_street_number(point.address)
+    mine = {"name": point.name, "category": ROLE_CATEGORY[point.roles[0]], "latitude": point.lat, "longitude": point.lng, "address": point.address}
+    published, archived = [], []
+    for poi in nearby:
+        is_published = poi.catalog_status == "published"
+        if not is_published and not (poi.catalog_status == "archived" and poi.id in holders):
+            continue
+        distance = geodesic_distance_meters(point.lat, point.lng, poi.latitude, poi.longitude)
+        other_number = _extract_street_number(poi.address)
+        if distance > MATCH_RADIUS_M or (number and other_number and number != other_number and distance > BRANCH_DISTANCE_M):
+            continue
+        theirs = {key: getattr(poi, key) for key in ("name", "aliases", "category", "latitude", "longitude", "address")}
+        same_name = name and name == normalize_vn_name(poi.name)
+        if same_name or score_poi_pair(mine, theirs)["classification"] == "likely_duplicate":
+            if is_published:
+                published.append(poi)
+            elif not _merged_into(db, poi):
+                archived.append(poi)
+    found = published or archived
+    if len(found) > 1:
+        raise _Skip("khớp nhiều địa điểm gần nhau")
+    return found[0] if found else None
+
+
 def _update(db: Session, point: InsightPoint, row: PlaceInsight, holders: dict[str, PlaceInsight], generated_at: datetime) -> str:
     poi, values, poi_changed = db.get(POI, row.poi_id), _insight_values(point), False
     if canonical := _merged_into(db, poi):
-        if canonical.id in holders or canonical.catalog_status == "archived":
-            return "skipped"
+        if canonical.id in holders:
+            raise _Skip("địa điểm được gộp vào đã có lời kể khác")
+        if canonical.catalog_status == "archived":
+            raise _Skip(HIDDEN_BY_ADMIN)
         del holders[poi.id]
         holders[canonical.id] = row
-        poi = canonical
         values |= {"poi_id": canonical.id, "created_poi": False}  # not the importer's place: never archive it
     else:
-        ours = row.created_poi and poi.verification_status == COMMUNITY
-        withdrawn_by_import = ours and not row.active
+        withdrawn_by_import = row.created_poi and not row.active  # see import_bundle: ownership ends if an admin archived it
         if poi.catalog_status == "archived" and not withdrawn_by_import or row.created_poi and poi.verification_status == HIDDEN:
-            return "skipped"  # an admin hid the place
-        if ours:
-            moved = (poi.latitude, poi.longitude) != (point.lat, point.lng)
-            poi_changed = _assign(poi, _poi_values(point) | {"catalog_status": "published"})
-            if moved:
-                poi.geom = _geom(point)
+            raise _Skip(HIDDEN_BY_ADMIN)
+        if row.created_poi and poi.verification_status == COMMUNITY:
+            poi_changed = _update_poi(db, poi, row.poi_values, values["poi_values"])
+        if poi.catalog_status == "archived":
+            poi.catalog_status, poi_changed = "published", True
     if not _assign(row, values) and not poi_changed:
         return "unchanged"
     row.generated_at = generated_at
     return "updated"
 
 
-def _create(db: Session, point: InsightPoint, keys: set[str], holders: dict[str, PlaceInsight], generated_at: datetime) -> str:
-    found = _matches(db, point)
-    if len(found) > 1:
-        return "skipped"
-    values = _insight_values(point) | {"generated_at": generated_at, "created_poi": not found}
-    if found:
-        poi = found[0]
-        if holder := holders.get(poi.id):
-            if holder.active or holder.source_key in keys:
-                return "skipped"
-            _assign(holder, values)  # its old key is gone from the bundle; one row per place
-            return "created"
-    else:
+def _add(db: Session, point: InsightPoint, keys: set[str], holders: dict[str, PlaceInsight], generated_at: datetime) -> str:
+    poi = _match(db, point, holders)
+    if poi and (holder := holders.get(poi.id)):
+        if holder.source_key in keys:
+            raise _Skip("địa điểm đã có lời kể khác")
+        holder.source_key = point.key  # the place got a new key; it stays with it even if an admin has hidden the place
+        _update(db, point, holder, holders, generated_at)
+        return "updated"
+    values = _insight_values(point) | {"generated_at": generated_at, "created_poi": poi is None}
+    if poi is None:
         poi_id = str(uuid5(NAMESPACE_URL, f"insight:{point.key}"))
-        if db.get(POI, poi_id):  # made for this key earlier, then merged or handed over
-            return "skipped"
+        if db.get(POI, poi_id):  # made for this key earlier, now under another key or merged
+            raise _Skip("địa điểm đã có lời kể khác")
         poi = POI(
-            id=poi_id, stable_key=f"insight:{point.key}", geom=_geom(point), verification_status=COMMUNITY,
-            catalog_status="published", **_poi_values(point),
+            id=poi_id, stable_key=f"insight:{point.key}", verification_status=COMMUNITY, catalog_status="published",
+            **values["poi_values"], **_spatial(point.lat, point.lng),
         )
         db.add(poi)
-        db.flush()  # later points of the bundle must see this place
+        db.flush()  # the insight refers to it
     holders[poi.id] = PlaceInsight(poi_id=poi.id, **values)
     db.add(holders[poi.id])
     return "created"
@@ -163,25 +203,28 @@ def import_bundle(db: Session, bundle: InsightBundle, *, allow_shrink: bool = Fa
     holders = {row.poi_id: row for row in rows.values()}
     keys = {point.key for point in bundle.points}
     active = [row for row in rows.values() if row.active]
-    missing = [row for row in active if row.source_key not in keys]
-    if len(missing) * 5 > len(active) and not allow_shrink:
-        raise ValueError(f"Gói thiếu {len(missing)}/{len(active)} điểm đang có (quá 20%). Thêm --allow-shrink nếu đúng ý.")
 
     report = ImportReport()
     for point in bundle.points:
         row = rows.get(point.key)
-        outcome = _update(db, point, row, holders, bundle.generated_at) if row else _create(db, point, keys, holders, bundle.generated_at)
-        if outcome == "skipped":
-            report.skipped.append(point.key)
+        try:
+            outcome = _update(db, point, row, holders, bundle.generated_at) if row else _add(db, point, keys, holders, bundle.generated_at)
+        except _Skip as skip:
+            report.reasons[point.key] = str(skip)
         else:
             setattr(report, outcome, getattr(report, outcome) + 1)
+
+    # Only now is it known which rows a new key took over.
+    missing = [row for row in active if row.source_key not in keys]
+    if len(missing) * 5 > len(active) and not allow_shrink:
+        raise ValueError(f"Gói thiếu {len(missing)}/{len(active)} điểm đang có (quá 20%). Thêm --allow-shrink nếu đúng ý.")
     for row in missing:
         row.active = False
         poi = db.get(POI, row.poi_id)
-        if poi.catalog_status == "archived":
-            row.created_poi = False  # an admin archived it first: a returning point must not reopen it
-        elif row.created_poi and poi.verification_status == COMMUNITY:
+        if row.created_poi and poi.verification_status == COMMUNITY and poi.catalog_status == "published":
             poi.catalog_status = "archived"
+        elif poi.catalog_status == "archived" or poi.verification_status != HIDDEN:
+            row.created_poi = False  # the import did not archive it, so a returning point must not reopen it
     report.withdrawn = len(missing)
     db.flush()
     return report
@@ -234,8 +277,8 @@ def main(argv: list[str] | None = None) -> int:
             return 1
     print(f"{'Chạy thử, chưa ghi. ' if args.dry_run else ''}Thêm {report.created}, đổi {report.updated}, "
           f"giữ nguyên {report.unchanged}, rút {report.withdrawn}, bỏ qua {len(report.skipped)}")
-    if report.skipped:
-        print("Bỏ qua:", ", ".join(report.skipped))
+    for key, reason in report.reasons.items():
+        print(f"  {key}: {reason}")
     return 0
 
 

@@ -9,6 +9,7 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator, AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints, ValidationInfo, field_validator
 
+from app.db.types import to_local_datetime
 from app.services.place_insights import DIET_LABELS, DIET_NOTE, LABELS
 
 AREAS = {
@@ -17,26 +18,50 @@ AREAS = {
     "tanphu": "Tân Phú", "govap": "Gò Vấp", "thaodien": "Thảo Điền", "thuthiem": "Thủ Thiêm", "thuduc": "Thủ Đức",
     "q12": "Quận 12", "binhtan": "Bình Tân", "cuchi": "Củ Chi", "cangio": "Cần Giờ", "namsg": "Nhà Bè",
 }
-_ROLE_CATEGORY = {
+# The first role of a point decides the category of the place it creates.
+ROLE_CATEGORY = {
     "ca_phe": "cafe", "cong_vien": "nature", "thu_gian": "relaxation", "homestay": "cho-o",
+    **dict.fromkeys(["an_sang", "an_trua", "an_toi", "an_vat"], "an-uong"),
     **dict.fromkeys(["bao_tang", "trien_lam", "tam_linh", "tham_quan"], "tham-quan"),
     **dict.fromkeys(["cho", "mua_sam"], "shopping"),
     **dict.fromkeys(["nhau", "bar", "nhac", "karaoke", "vui_choi", "rap_phim", "the_thao"], "giai-tri"),
 }
 
-
-def role_category(role: str) -> str | None:
-    return "an-uong" if re.fullmatch(r"an_[a-z_]+", role) else _ROLE_CATEGORY.get(role)
-
-
-# Phone numbers are searched after every separator is collapsed to one space.
-_PHONE = re.compile(r"(?<!\d)(?:\+?84|0) ?0?[1-9](?: ?\d){7,9}(?!\d)|\b1[89]00 ?\d{2,}")
-_LINK = re.compile(r"@|http|www\.|\.(com|vn|net|org)\b|\.(me|ly)/", re.I)
-_STARS = re.compile(r"\d[.,]\d\s*(sao|điểm|\*)|\b[1-5]\s?sao\b|[★⭐]", re.I)
-_PLATFORM = re.compile(
-    r"(?<![^\W_])(google|facebook|tiktok|lemon8|traveloka|klook|riviu|foody|shopeefood|otofun|voz|threads|youtube|instagram|tripadvisor)(?![^\W_])",
+# Shapes of Vietnamese numbers. Commas, colons and slashes do not join digits, so hours, bus lists and alleys pass.
+_GAP = r"[\s.()_·–-]{0,3}"
+_PHONE = re.compile(
+    rf"""
+    (?<!\d)
+    (?<!\d[.,](?=\d{{3}}(?!\d)))                                  # inside a price: 120.090.000
+    (?<!\b\d\d[.-](?=\d\d[.-]))                                  # inside a date: 02-09-2026
+    (?!\d\d[.-]\d\d[.-](?:19|20)\d\d(?!\d)(?![\s.-]?\d{{3}}(?!\d)))  # a date
+    (?:(?:\+|00)?84{_GAP}(?:0{_GAP})?|0{_GAP})[1-9](?:{_GAP}\d){{8,9}}(?!\d)
+    | (?<!\d)0[1-9]\d\d[,/]\s?\d{{3}}[,/]\s?\d{{3}}(?!\d)
+    | (?<!\d)(?<!\d[.,])1[89]00(?!0+(?!\d))(?!-(?:1[89]|20)\d\d(?!\d))(?:[\s.-]?\d){{4}}(?:(?:[\s.-]?\d){{2}})?(?!\d)
+    """,
+    re.X,
+)
+_LINK = re.compile(
+    r"@|http|www\."
+    r"|[^\W_]\.(?:com|vn|net|org|info|edu|gov|biz|shop|store|page|site|online|website|link|app|io|gl|ee|asia|xyz)(?![^\W_])"
+    r"|[^\W_]\.(?!hcm/)[a-z]{2,}/",
     re.I,
 )
+_STARS = re.compile(
+    r"\d[.,]\d\s*(?:sao|điểm|\*)|\b[1-5]\s?sao\b|[★⭐]|(?<![\d.,])\d[.,]\d\s*(?:/|trên)\s*(?:5|10)(?!\d)|\b[1-5]\s*(?:/|trên)\s*5\s*điểm",
+    re.I,
+)
+_GLUE = r"[\W_]{0,3}"  # "Tik Tok", "You-Tube"
+_PLATFORM = re.compile(
+    rf"google|face{_GLUE}book|tik{_GLUE}tok|lemon{_GLUE}8|traveloka|klook|shopee{_GLUE}food|oto{_GLUE}fun|you{_GLUE}tube|instagram|trip{_GLUE}advisor"
+    r"|(?<![^\W_])(?:riviu|foody|voz|threads|fb)(?![^\W_])",
+    re.I,
+)
+
+
+def _plain(text: str) -> str:
+    """Text as a reader sees it: compatibility forms folded, invisible characters gone."""
+    return "".join(char for char in unicodedata.normalize("NFKC", text) if unicodedata.category(char) != "Cf")
 
 
 def _no_nul(text: str) -> str:
@@ -46,8 +71,8 @@ def _no_nul(text: str) -> str:
 
 
 def _no_contact(text: str) -> str:
-    plain = unicodedata.normalize("NFKC", text)
-    if _PHONE.search(re.sub(r"[^\w+]+|_+", " ", plain)):
+    plain = _plain(text)
+    if _PHONE.search(plain):
         raise ValueError("có số điện thoại")
     if _LINK.search(plain):
         raise ValueError("có link, email hoặc tài khoản")
@@ -55,7 +80,7 @@ def _no_contact(text: str) -> str:
 
 
 def _no_source(text: str) -> str:
-    plain = unicodedata.normalize("NFKC", text)
+    plain = _plain(text)
     if _STARS.search(plain):
         raise ValueError("có số sao")
     if _PLATFORM.search(plain):
@@ -66,6 +91,11 @@ def _no_source(text: str) -> str:
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1), AfterValidator(_no_nul)]
 Contactless = Annotated[Text, AfterValidator(_no_contact)]
 Story = Annotated[Contactless, AfterValidator(_no_source)]
+_HOURS = (
+    r"(?i)^(?:Mo|Tu|We|Th|Fr|Sa|Su|PH|SH|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|week|easter|days?|sunrise|sunset|dawn|dusk"
+    r"|open|closed|off|unknown|[0-9 :;,+/|()\[\]-])+$"
+)
+_REF = {"osm": r"(?:node|way|relation)/[0-9]{1,20}", "overture": r"[0-9a-f-]{32,36}"}
 
 
 class _Strict(BaseModel):
@@ -74,8 +104,16 @@ class _Strict(BaseModel):
 
 class InsightPosition(_Strict):
     source: Literal["osm", "overture"]
-    ref: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9/_-]{1,200}$")]
+    ref: str
     license: Literal["ODbL-1.0", "CDLA-Permissive-2.0"]
+
+    @field_validator("ref")
+    @classmethod
+    def _ref_of_source(cls, value: str, info: ValidationInfo) -> str:
+        source = info.data.get("source")  # missing when the source itself was refused
+        if source and not re.fullmatch(_REF[source], value):
+            raise ValueError("mã vị trí không đúng dạng của nguồn")
+        return value
 
 
 class InsightPoint(_Strict):
@@ -95,7 +133,7 @@ class InsightPoint(_Strict):
     cautions: list[Story] = Field(max_length=3)
     people_count: int = Field(ge=1, le=1_000_000, strict=True)
     latest_month: Annotated[str, StringConstraints(pattern=r"^[0-9]{4}-(0[1-9]|1[0-2])$")]
-    hours_osm: Annotated[Text, Field(max_length=200)] | None
+    hours_osm: Annotated[Story, StringConstraints(pattern=_HOURS, max_length=200)] | None
     diet_note: str | None
 
     @field_validator("area")
@@ -108,7 +146,7 @@ class InsightPoint(_Strict):
     @field_validator("roles")
     @classmethod
     def _known_roles(cls, value: list[str]) -> list[str]:
-        if not all(role_category(role) for role in value):
+        if not set(value) <= ROLE_CATEGORY.keys():
             raise ValueError("vai lạ")
         return value
 
@@ -138,8 +176,12 @@ class InsightBundle(_Strict):
 
     @field_validator("points")
     @classmethod
-    def _unique_keys(cls, value: list[InsightPoint]) -> list[InsightPoint]:
+    def _check_points(cls, value: list[InsightPoint], info: ValidationInfo) -> list[InsightPoint]:
         keys = [point.key for point in value]
         if repeated := sorted({key for key in keys if keys.count(key) > 1}):
             raise ValueError(f"mã trùng: {', '.join(repeated)}")
+        if generated_at := info.data.get("generated_at"):
+            month = to_local_datetime(generated_at).strftime("%Y-%m")
+            if late := [point.key for point in value if point.latest_month > month]:
+                raise ValueError(f"latest_month sau tháng tạo gói: {', '.join(late)}")
         return value

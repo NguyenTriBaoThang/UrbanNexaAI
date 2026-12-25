@@ -27,9 +27,11 @@ class PlaceInsight(Base):
     latest_month: Mapped[str] = mapped_column(String(7))
     position: Mapped[dict] = mapped_column(JSON_DOC, default=dict)
     diet_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # POI columns as last imported; a column that differs now was edited by an admin and is left alone.
+    poi_values: Mapped[dict] = mapped_column(JSON_DOC, default=dict)
     generated_at: Mapped[datetime] = mapped_column(UTCDateTime())
     active: Mapped[bool] = mapped_column(Boolean, default=True)
-    # True when the import created the POI itself (and may therefore archive it).
+    # True while the import owns the POI it created: it may update, archive and reopen it.
     created_poi: Mapped[bool] = mapped_column(Boolean, default=False)
     updated_at: Mapped[datetime] = mapped_column(
         UTCDateTime(), default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc)
