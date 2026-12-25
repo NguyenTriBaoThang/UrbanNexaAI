@@ -87,6 +87,11 @@ def list_provider_experiences(user: User = Depends(require_user(P.PROVIDER_EXPER
             for item in items]
 
 
+def _can_edit_poi(poi: POI, provider: Provider) -> bool:
+    """Only the partner that submitted a place edits it. Any partner may run an experience at someone else's place."""
+    return poi.submitted_by_provider_id == provider.id
+
+
 @router.get("/pois")
 def list_provider_pois(user: User = Depends(require_user(P.PROVIDER_POI)), db: Session = Depends(get_db)):
     provider = _provider(db, user, require_approved=False)
@@ -97,7 +102,7 @@ def list_provider_pois(user: User = Depends(require_user(P.PROVIDER_POI)), db: S
     return [{"id": item.id, "name": item.name, "description": item.description, "district": item.district,
              "latitude": item.latitude, "longitude": item.longitude, "category": item.category,
              "address": item.address, "verification_status": item.verification_status,
-             "data_revision": item.data_revision} for item in items]
+             "data_revision": item.data_revision, "can_edit": _can_edit_poi(item, provider)} for item in items]
 
 
 @router.post("/pois", status_code=201)
@@ -122,10 +127,7 @@ def update_poi(poi_id: str, payload: POIDraftRequest, user: User = Depends(requi
     poi = db.get(POI, poi_id)
     if poi is None:
         raise HTTPException(status_code=404, detail={"code": "POI_NOT_FOUND", "message": "POI not found."})
-    owns_poi = poi.submitted_by_provider_id == provider.id or (db.scalar(select(func.count(Experience.id)).where(
-        Experience.poi_id == poi.id, Experience.provider_id == provider.id,
-    )) or 0) > 0
-    if not owns_poi:
+    if not _can_edit_poi(poi, provider):
         raise HTTPException(status_code=403, detail={"code": "POI_FORBIDDEN", "message": "Providers can update only their own POIs."})
     for key, value in payload.model_dump().items():
         setattr(poi, key, value.strip() if isinstance(value, str) else value)
