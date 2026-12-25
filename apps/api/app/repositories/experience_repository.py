@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, joinedload, selectinload
@@ -16,7 +16,7 @@ from app.services.evidence_service import (
     target_revision,
     utc_now,
 )
-from app.services.place_facts import hours_expired, once_sourced, place_trust
+from app.services.place_facts import PlacePrice, experience_trust, hours_expired, once_sourced, place_price, place_trust
 from app.services.place_insights import bookable_statuses, schedulable, visible_poi_statuses
 from app.services.pilot_area import (
     is_pilot_district,
@@ -156,6 +156,12 @@ class ExperienceRepository:
     def trust(self, poi: POI) -> Trust:
         return place_trust(poi, self.insight(poi.id), self._approved("poi", poi.id), utc_now())
 
+    def experience_trust(self, experience: Experience) -> Trust:
+        return experience_trust(experience, self._approved("experience", experience.id), utc_now())
+
+    def price(self, poi: POI) -> PlacePrice:
+        return place_price(poi, self.insight(poi.id), self._approved("poi", poi.id), utc_now())
+
     def hours_expired(self, poi: POI) -> bool:
         return hours_expired(poi, self._approved("poi", poi.id), utc_now())
 
@@ -185,6 +191,16 @@ class ExperienceRepository:
         if poi.verification_status == "community":
             return poi.catalog_status == "published"
         return self._is_verified("poi", poi)
+
+    def booking_refusal(self, experience: Experience, slot: ExperienceSlot) -> tuple[str, str] | None:
+        """Why seats of this slot cannot be held now, as (code, message). Every way to hold seats asks here."""
+        if not self._is_verified("experience", experience) or not self.can_host_bookings(experience.poi):
+            return "CATALOG_NOT_VERIFIED", "Trải nghiệm hoặc địa điểm này hiện chưa đủ điều kiện nhận đặt chỗ."
+        if slot.status != "open" or slot.start_at.replace(tzinfo=slot.start_at.tzinfo or timezone.utc) <= utc_now():
+            return "SLOT_NOT_BOOKABLE", "Ca này không còn mở để giữ chỗ."
+        if slot.available_reported is None or not self.is_fresh_slot(slot):
+            return "CAPACITY_NOT_CONFIRMED", "Sức chứa của ca chưa được cơ sở xác nhận còn hiệu lực."
+        return None
 
     def is_fresh_slot(self, slot: ExperienceSlot) -> bool:
         return slot_is_operationally_verified(self.db, slot, self._current("slot", slot.id, slot.version))

@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from app.core.enums import CostBasis, PriceLevel, Trust
-from app.models.entities import Evidence, Experience, POI
+from app.models.entities import Evidence, Experience, ItineraryStop, POI
 from app.models.insight_entities import PlaceInsight
 from app.services.evidence_service import REQUIRED_FIELDS, covered_fields, is_current_and_unexpired
 
@@ -67,6 +67,17 @@ def place_price(poi: POI, insight: PlaceInsight | None, evidence: list[Evidence]
             level = max(levels, key=LEVEL_RESERVE_VND.__getitem__)
             return PlacePrice("level", LEVEL_RESERVE_VND[level], level)
     return PlacePrice("unknown")
+
+
+def stop_cost(stop: ItineraryStop) -> tuple[CostBasis, int | None]:
+    """The price of a saved stop for the whole group, None when unknown. The column itself holds 0 for an unknown price."""
+    basis = stop.cost_basis or ("listed" if stop.slot_id else "unknown")  # rows from before the basis was recorded
+    return basis, None if basis == "unknown" else stop.cost_vnd
+
+
+def slot_cost_basis(cost_vnd: int) -> CostBasis:
+    """An experience always has a price, so 0 means it is free."""
+    return "listed" if cost_vnd else "free"
 
 
 def place_trust(poi: POI, insight: PlaceInsight | None, evidence: list[Evidence], now: datetime) -> Trust:

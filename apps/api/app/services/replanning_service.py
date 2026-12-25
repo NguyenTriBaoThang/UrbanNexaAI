@@ -26,6 +26,7 @@ from app.schemas.ai import ReplanProposal, ReplanProposals, XAIExplanation
 from app.services.availability_service import AvailabilityService
 from app.services.evidence_service import slot_is_operationally_verified
 from app.services.ml_ranker_service import MLRankerUnavailable, ranker_service
+from app.services.place_facts import slot_cost_basis
 from app.services.place_insights import bookable_statuses, schedulable
 from app.services.prompt_service import InvalidStructuredOutput, PromptRunner
 from app.services.routing_service import RoutingService
@@ -454,6 +455,7 @@ class ReplanningService:
         affected.end_at = aware(candidate.slot.end_at)
         affected.activity_duration_min = candidate.experience.duration_min
         affected.cost_vnd = candidate.cost_vnd
+        affected.cost_basis = slot_cost_basis(candidate.cost_vnd)
         affected.status = "planned"
         itinerary.estimated_cost_vnd += candidate.cost_diff_vnd
         itinerary.current_version += 1

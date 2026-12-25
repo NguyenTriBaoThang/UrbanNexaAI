@@ -265,7 +265,7 @@ class TicketService:
                     start_at=stop_start,
                     end_at=stop_end,
                     activity_duration_min=duration,
-                    cost_vnd=cost_per_person,
+                    cost_vnd=stop_total_cost,
                     status="planned",
                     is_locked=False,
                 )

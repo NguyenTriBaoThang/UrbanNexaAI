@@ -209,6 +209,10 @@ def test_plan_checks_outbound_and_return_for_each_goong_mode(db_session, sample_
         call_count = len(routing.calls)
         restored = planner.get_itinerary(plan["itinerary_id"])
         assert [leg["duration_sec"] for leg in restored["routes"]] == [570, 570]
+        stop_id = restored["stops"][0]["id"]
+        for trip in (plan, restored):
+            assert [(leg["from_stop_id"], leg["to_stop_id"]) for leg in trip["routes"]] == [(None, stop_id), (stop_id, None)]
+        assert restored["estimated_return_at"] == plan["estimated_return_at"]
         assert len(routing.calls) == call_count
 
         # An edited itinerary must not replay the original departure or geometry.

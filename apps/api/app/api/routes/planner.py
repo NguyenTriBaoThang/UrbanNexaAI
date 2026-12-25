@@ -170,7 +170,7 @@ def get_itinerary(itinerary_id: str, db: Session = Depends(get_db), user: User |
     if record and record.user_id and (user is None or user.id != record.user_id):
         raise HTTPException(status_code=403, detail={"code": "ITINERARY_FORBIDDEN", "message": "This itinerary belongs to another account."})
     try:
-        result = PlannerService(db).get_itinerary(itinerary_id)
+        result = PlannerService(db).get_itinerary(itinerary_id, owner_view=True)
     except RoutingProviderError as error:
         raise routing_http_error(error) from error
     if not result:

@@ -1,5 +1,6 @@
 from collections.abc import Callable, Generator
 from datetime import datetime, timedelta, timezone
+from functools import partial
 import os
 
 import pytest
@@ -81,21 +82,23 @@ def sample_experience(db_session: Session) -> Experience:
     return experience
 
 
+def add_evidence(db_session: Session, target: POI | Experience | ExperienceSlot, *extra_fields: str, **values) -> Evidence:
+    """Add an approved, unexpired source that covers every required field of a place, an experience or a slot."""
+    now = datetime.now(timezone.utc)
+    kind = next(name for name, model in TARGET_MODELS.items() if isinstance(target, model))
+    row = Evidence(**{
+        "source_uri": "https://example.org/source", "source_type": "official_website", "target_type": kind, "target_id": target.id,
+        "target_revision": target_revision(kind, target), "fields_covered": sorted(REQUIRED_FIELDS[kind] | set(extra_fields)),
+        "verification_status": "verified", "observed_at": now - timedelta(days=2), "expires_at": now + timedelta(days=30),
+    } | values)
+    db_session.add(row)
+    db_session.commit()
+    return row
+
+
 @pytest.fixture
 def evidence_for(db_session: Session) -> Callable[..., Evidence]:
-    """Add an approved, unexpired source that covers every required field of a place, an experience or a slot."""
-    def add(target: POI | Experience | ExperienceSlot, *extra_fields: str, **values) -> Evidence:
-        now = datetime.now(timezone.utc)
-        kind = next(name for name, model in TARGET_MODELS.items() if isinstance(target, model))
-        row = Evidence(**{
-            "source_uri": "https://example.org/source", "source_type": "official_website", "target_type": kind, "target_id": target.id,
-            "target_revision": target_revision(kind, target), "fields_covered": sorted(REQUIRED_FIELDS[kind] | set(extra_fields)),
-            "verification_status": "verified", "observed_at": now - timedelta(days=2), "expires_at": now + timedelta(days=30),
-        } | values)
-        db_session.add(row)
-        db_session.commit()
-        return row
-    return add
+    return partial(add_evidence, db_session)
 
 
 def add_slot(db_session: Session, experience: Experience, start: str = "2030-10-01T02:00:00+00:00", available: int | None = 4, status: str = "available") -> ExperienceSlot:

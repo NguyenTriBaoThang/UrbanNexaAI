@@ -2,16 +2,16 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
 import pytest
 from geoalchemy2.elements import WKTElement
 
 from app.core.config import settings
-from app.models.entities import Booking, Itinerary, ItineraryLeg, POI, POIEntrance, User
+from app.models.entities import Booking, Evidence, Itinerary, ItineraryLeg, POI, POIEntrance, User
 from app.services.m5 import verifier
-from tests.conftest import add_slot
+from tests.conftest import add_evidence, add_slot
 from tests.helpers import sign_in
 
 
@@ -57,6 +57,10 @@ def _seed_m5_catalog(db_session, sample_experience):
         available=2,
         status="open",
     )
+    now = datetime.now(timezone.utc)
+    slot.confirmed_at, slot.expires_at = now - timedelta(days=1), now + timedelta(days=1)
+    for target in (base_poi, sample_experience, slot):  # a hold needs a source for each
+        add_evidence(db_session, target)
     free_poi = POI(
         id="poi-free-buu-dien",
         name="Bưu điện Trung tâm Sài Gòn",
@@ -139,13 +143,17 @@ def test_m5_19_select_and_hold_prevents_overbooking_and_enforces_idempotency_and
     assert first_data["reused_existing"] is False
     assert len(first_data["holds"]) == 1
     assert first_data["holds"][0]["slot_id"] == slot.id
-    assert first_data["holds"][0]["slot_version"] == 2
+    assert first_data["holds"][0]["slot_version"] == 1  # a hold does not change the slot, only its free seats
 
     # Replay with same idempotency_key returns existing hold without double-booking
     replay = client.post("/api/itineraries/top5/select-and-hold", json=hold_payload_1, headers=h1)
     assert replay.status_code == 201, replay.text
     assert replay.json()["reused_existing"] is True
     assert replay.json()["itinerary_id"] == first_data["itinerary_id"]
+
+    # The provider updates the slot, so its next version has a source of its own
+    slot.version = 2
+    add_evidence(db_session, slot)
 
     # Second traveler with stale slot version gets 409 SLOT_VERSION_CONFLICT
     hold_payload_2_stale = {
@@ -169,6 +177,79 @@ def test_m5_19_select_and_hold_prevents_overbooking_and_enforces_idempotency_and
     assert conflict.status_code == 409
     assert conflict.json()["error"]["code"] == "SLOT_CAPACITY_CONFLICT"
     assert db_session.query(Booking).filter(Booking.slot_id == slot.id).count() == 1
+
+
+@pytest.mark.parametrize("target, change, code", [
+    ("experience", None, "CATALOG_NOT_VERIFIED"),
+    ("experience", {"expires_at": datetime(2026, 1, 1, tzinfo=timezone.utc)}, "CATALOG_NOT_VERIFIED"),
+    ("poi", None, "CATALOG_NOT_VERIFIED"),
+    ("slot", None, "CAPACITY_NOT_CONFIRMED"),
+    ("slot", {"expires_at": datetime(2026, 1, 1, tzinfo=timezone.utc)}, "CAPACITY_NOT_CONFIRMED"),
+    ("slot", {"verification_status": "pending"}, "CAPACITY_NOT_CONFIRMED"),
+])
+def test_top5_hold_and_booking_refuse_the_same_slot(client, db_session, sample_experience, monkeypatch, target, change, code):
+    monkeypatch.setattr(settings, "routing_provider", "mock")
+    base_poi, _, _ = _seed_m5_catalog(db_session, sample_experience)
+    body = _m5_request(base_poi.latitude, base_poi.longitude, must_visit_experience_ids=[sample_experience.id])
+    plan = client.post("/api/itineraries/top5", json=body).json()["plans"][0]
+    headers = _make_traveler(client, db_session, "same-rule@example.com")
+    evidence = db_session.query(Evidence).filter(Evidence.target_type == target).one()
+    if change is None:
+        db_session.delete(evidence)
+    for column, value in (change or {}).items():
+        setattr(evidence, column, value)
+    db_session.commit()
+
+    payload = {"plan": plan, "trip_request": body, "idempotency_key": "idem-same-rule"}
+    path = "/api/itineraries/top5/select-and-hold"
+    held = client.post(path, json=payload, headers=headers)
+    assert (held.status_code, held.json()["error"]["code"]) == (409, code)
+    assert db_session.query(Itinerary).count() == db_session.query(Booking).count() == 0
+
+    # Without a hold the trip can be saved, and the booking route then says the same.
+    saved = client.post(path, json=payload | {"confirm_hold": False}, headers=headers)
+    assert (saved.status_code, saved.json()["holds"]) == (201, [])
+    stop = next(s for s in db_session.get(Itinerary, saved.json()["itinerary_id"]).stops if s.slot_id)
+    booked = client.post("/api/bookings", json={"itinerary_id": stop.itinerary_id, "itinerary_stop_id": stop.id, "quantity": 2}, headers=headers)
+    assert (booked.status_code, booked.json()["error"]["code"]) == (409, code)
+    assert booked.json()["error"]["message"] == held.json()["error"]["message"]
+
+
+def test_a_top5_hold_leaves_the_other_seats_bookable(client, db_session, sample_experience, monkeypatch):
+    monkeypatch.setattr(settings, "routing_provider", "mock")
+    base_poi, _, slot = _seed_m5_catalog(db_session, sample_experience)
+    slot.available_reported = 4
+    db_session.commit()
+    body = _m5_request(base_poi.latitude, base_poi.longitude, must_visit_experience_ids=[sample_experience.id])
+    plan = client.post("/api/itineraries/top5", json=body).json()["plans"][0]
+    for name in ("first", "second"):
+        headers = _make_traveler(client, db_session, f"{name}-seats@example.com")
+        held = client.post("/api/itineraries/top5/select-and-hold", headers=headers, json={
+            "plan": plan, "trip_request": body, "idempotency_key": f"idem-{name}-seats",
+        })
+        assert held.status_code == 201, held.text
+        trip = client.get(f"/api/itineraries/{held.json()['itinerary_id']}", headers=headers).json()
+        stop = next(s for s in trip["stops"] if s["slot_id"])
+        assert (stop["bookable"], stop["trust"], stop["data_status"], stop["stop_kind"]) == (True, "verified", "verified", "BOOKED_SLOT")
+        assert (stop["cost_vnd"], stop["cost_basis"]) == (200_000, "listed")  # two people, 100k each
+
+
+def test_browser_stop_ids_cannot_move_one_price_onto_another_stop(client, db_session, sample_experience, monkeypatch):
+    monkeypatch.setattr(settings, "routing_provider", "mock")
+    base_poi, free_poi, _ = _seed_m5_catalog(db_session, sample_experience)
+    free_poi.ticket_info = "Miễn phí"
+    db_session.commit()
+    body = _m5_request(
+        base_poi.latitude, base_poi.longitude,
+        must_visit_experience_ids=[sample_experience.id], must_visit_poi_ids=[free_poi.id],
+    )
+    plan = client.post("/api/itineraries/top5", json=body).json()["plans"][0]
+    for stop in plan["stops"]:
+        stop["stop_id"] = "same"
+    held = client.post("/api/itineraries/top5/select-and-hold", headers=_make_traveler(client, db_session, "same-id@example.com"), json={
+        "plan": plan, "trip_request": body, "idempotency_key": "idem-same-stop-id",
+    }).json()
+    assert [hold["amount_vnd"] for hold in held["holds"]] == [200_000]
 
 
 def test_save_plan_rejects_a_place_hidden_after_the_preview(client, db_session, sample_experience, monkeypatch):

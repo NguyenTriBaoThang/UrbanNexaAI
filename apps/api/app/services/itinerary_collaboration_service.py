@@ -26,6 +26,7 @@ from app.models.entities import (
 )
 from app.repositories.experience_repository import ExperienceRepository
 from app.services.availability_service import AvailabilityService
+from app.services.place_facts import slot_cost_basis
 from app.services.planner_service import PlannerService, as_aware
 from app.services.routing_service import RoutingService
 from app.adapters.routing.provider import NoRouteFound
@@ -454,6 +455,7 @@ def review_proposal(
                     wait_duration_min=0,
                     activity_duration_min=candidate.experience.duration_min,
                     cost_vnd=candidate.cost_vnd,
+                    cost_basis=slot_cost_basis(candidate.cost_vnd),
                     status="planned",
                     is_locked=False,
                     locked=False,
@@ -475,6 +477,7 @@ def review_proposal(
                     existing.wait_duration_min = 0
                     existing.activity_duration_min = candidate.experience.duration_min
                     existing.cost_vnd = candidate.cost_vnd
+                    existing.cost_basis = slot_cost_basis(candidate.cost_vnd)
                     existing.status = "planned"
                 stop = existing
             now_stops.append(stop)

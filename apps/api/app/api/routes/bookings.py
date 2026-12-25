@@ -30,7 +30,7 @@ from app.models.entities import (
     User,
 )
 from app.schemas.booking import BookingCancelRequest, BookingCancellationDecisionRequest, BookingDecisionRequest, BookingHoldRequest
-from app.services.evidence_service import entity_is_operationally_verified, slot_is_operationally_verified
+from app.services.evidence_service import slot_is_operationally_verified
 from app.repositories.catalog_capacity import HOLD_STATUSES, LIVE_STATUSES, held_seats_by_slot
 from app.repositories.experience_repository import ExperienceRepository
 from app.services.notifications import queue_booking_status
@@ -506,15 +506,11 @@ def request_booking(payload: BookingHoldRequest, user: User = Depends(require_us
     poi = db.scalar(select(POI).where(POI.id == experience.poi_id).with_for_update())
     if not provider or not provider.is_active or not poi:
         raise HTTPException(status_code=409, detail={"code": "PROVIDER_UNAVAILABLE", "message": "Cơ sở hiện không thể nhận yêu cầu."})
-    if not entity_is_operationally_verified(db, "experience", experience) or not ExperienceRepository(db).can_host_bookings(poi):
-        raise HTTPException(status_code=409, detail={"code": "CATALOG_NOT_VERIFIED", "message": "Chỉ có thể giữ chỗ cho địa điểm và trải nghiệm đã được xác minh nguồn."})
+    if refusal := ExperienceRepository(db).booking_refusal(experience, slot):
+        raise HTTPException(status_code=409, detail={"code": refusal[0], "message": refusal[1]})
 
     _expire_slot_holds(db, slot.id, now)
     db.flush()
-    if slot.status != "open" or slot.start_at.replace(tzinfo=slot.start_at.tzinfo or timezone.utc) <= now:
-        raise HTTPException(status_code=409, detail={"code": "SLOT_NOT_BOOKABLE", "message": "Ca này không còn mở để giữ chỗ."})
-    if slot.available_reported is None or not slot_is_operationally_verified(db, slot):
-        raise HTTPException(status_code=409, detail={"code": "CAPACITY_NOT_CONFIRMED", "message": "Sức chứa của ca chưa được cơ sở xác nhận còn hiệu lực."})
     if slot.capacity_total is not None and payload.quantity > slot.capacity_total:
         raise HTTPException(status_code=422, detail={"code": "QUANTITY_EXCEEDS_CAPACITY", "message": "Số khách vượt sức chứa toàn ca."})
     if db.scalar(select(Booking.id).where(

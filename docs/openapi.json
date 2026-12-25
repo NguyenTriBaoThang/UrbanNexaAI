@@ -21594,12 +21594,35 @@
             "type": "string",
             "title": "Id"
           },
-          "experience_id": {
+          "stop_kind": {
             "type": "string",
+            "enum": [
+              "FREE_VISIT",
+              "BOOKED_SLOT"
+            ],
+            "title": "Stop Kind",
+            "default": "BOOKED_SLOT"
+          },
+          "experience_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Experience Id"
           },
           "slot_id": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Slot Id"
           },
           "position": {
@@ -21634,8 +21657,73 @@
             "title": "Duration Min"
           },
           "cost_vnd": {
-            "type": "integer",
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Cost Vnd"
+          },
+          "cost_basis": {
+            "type": "string",
+            "enum": [
+              "listed",
+              "free",
+              "level",
+              "unknown"
+            ],
+            "title": "Cost Basis"
+          },
+          "price_level": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "binh_dan",
+                  "vua",
+                  "thoai_mai"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Level"
+          },
+          "trust": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "recheck",
+              "community",
+              "simulated"
+            ],
+            "title": "Trust"
+          },
+          "people_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "People Count"
+          },
+          "hours_known": {
+            "type": "boolean",
+            "title": "Hours Known"
+          },
+          "taste_reasons": {
+            "items": {
+              "$ref": "#/components/schemas/StopReason"
+            },
+            "type": "array",
+            "title": "Taste Reasons"
           },
           "locked": {
             "type": "boolean",
@@ -21728,8 +21816,6 @@
         "type": "object",
         "required": [
           "id",
-          "experience_id",
-          "slot_id",
           "position",
           "name",
           "category",
@@ -21737,7 +21823,9 @@
           "start_at",
           "end_at",
           "duration_min",
-          "cost_vnd",
+          "cost_basis",
+          "trust",
+          "hours_known",
           "locked",
           "availability_status",
           "availability_known",
@@ -27801,6 +27889,16 @@
             "type": "integer",
             "title": "Estimated Cost Vnd"
           },
+          "cost_estimated": {
+            "type": "boolean",
+            "title": "Cost Estimated",
+            "default": false
+          },
+          "unknown_price_count": {
+            "type": "integer",
+            "title": "Unknown Price Count",
+            "default": 0
+          },
           "total_travel_min": {
             "type": "integer",
             "title": "Total Travel Min"
@@ -28157,6 +28255,16 @@
           "estimated_cost_vnd": {
             "type": "integer",
             "title": "Estimated Cost Vnd"
+          },
+          "cost_estimated": {
+            "type": "boolean",
+            "title": "Cost Estimated",
+            "default": false
+          },
+          "unknown_price_count": {
+            "type": "integer",
+            "title": "Unknown Price Count",
+            "default": 0
           },
           "total_travel_min": {
             "type": "integer",
@@ -29698,6 +29806,28 @@
               }
             ],
             "title": "To Experience Id"
+          },
+          "from_stop_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Stop Id"
+          },
+          "to_stop_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Stop Id"
           },
           "from_label": {
             "anyOf": [

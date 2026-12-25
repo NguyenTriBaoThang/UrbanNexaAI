@@ -26,7 +26,8 @@ from app.models.entities import (
     User,
 )
 from app.repositories.catalog_capacity import HOLD_STATUSES, LIVE_STATUSES, held_seats_by_slot, remaining_seats
-from app.services.m5.cost import StopPricing, compute_stop_cost
+from app.repositories.experience_repository import ExperienceRepository
+from app.services.m5.cost import CostEvaluation, StopPricing, compute_stop_cost
 from app.schemas.m5_planner import (
     GeoPoint,
     M5DepartureGridEntry,
@@ -51,6 +52,8 @@ from app.schemas.m5_planner import (
 )
 from app.services.m5.optimizer import optimize_top5_from_db
 from app.services.m5.simulator import as_aware
+from app.services.m5.taste import taste_reasons
+from app.services.place_facts import stop_cost
 from app.services.place_insights import bookable_statuses, schedulable
 
 _HOLD_TTL_MINUTES = 15
@@ -181,7 +184,19 @@ def select_and_hold_plan(
 
     locked_slots: dict[str, ExperienceSlot] = {}
     verified_experiences: dict[str, Experience] = {}
-    server_stop_costs: dict[str, int] = {}
+    # Prices come from the catalogue, never from the browser. Keyed by the row they price, not by the browser's stop ids.
+    repository = ExperienceRepository(db)
+    slot_costs: dict[str, CostEvaluation] = {}
+    visit_prices = {
+        poi_id: repository.price(pois[poi_id])
+        for poi_id in {stop.poi_id for stop in payload.plan.stops if stop.stop_kind == "FREE_VISIT"}
+    }
+    visit_costs = {
+        poi_id: compute_stop_cost(
+            StopPricing(price_per_person_vnd=price.per_person_vnd, basis=price.basis, level=price.level), payload.trip_request.group_size
+        )
+        for poi_id, price in visit_prices.items()
+    }
     if slot_ids:
         slot_stmt = select(ExperienceSlot).where(ExperienceSlot.id.in_(slot_ids)).order_by(ExperienceSlot.id).with_for_update()
         for slot in db.scalars(slot_stmt).all():
@@ -225,7 +240,7 @@ def select_and_hold_plan(
                 price_per_group_vnd=int(exp.price_vnd) if exp.price_basis == PriceBasis.PER_GROUP.value else 0,
                 is_free_verified=(exp.price_vnd == 0),
             )
-            server_stop_costs[stop.stop_id] = compute_stop_cost(pricing, payload.trip_request.group_size, strict_budget=True).cost_vnd
+            slot_costs[slot.id] = compute_stop_cost(pricing, payload.trip_request.group_size, strict_budget=True)
 
             expected_ver = payload.expected_slot_versions.get(slot.id, stop.slot_version)
             if expected_ver is not None and int(slot.version) != int(expected_ver):
@@ -248,6 +263,8 @@ def select_and_hold_plan(
                     status_code=409,
                     detail={"code": "SLOT_UNAVAILABLE", "message": f"Ca {slot.id} hiện ở trạng thái {slot.status}.", "slot_id": slot.id},
                 )
+            if payload.confirm_hold and (refusal := repository.booking_refusal(exp, slot)):
+                raise HTTPException(status_code=409, detail={"code": refusal[0], "message": refusal[1], "slot_id": slot.id})
             requested_by_slot[slot.id] = requested_by_slot.get(slot.id, 0) + payload.trip_request.group_size
             rem = remaining_seats(slot, holds_map)
             if rem is not None and rem < requested_by_slot[slot.id]:
@@ -261,10 +278,11 @@ def select_and_hold_plan(
                     },
                 )
 
-    server_total_cost = sum(
-        server_stop_costs.get(stop.stop_id, max(0, stop.cost_vnd or 0))
+    stop_costs = [
+        slot_costs[stop.slot_id] if stop.stop_kind == "BOOKED_SLOT" else visit_costs[stop.poi_id]
         for stop in payload.plan.stops
-    )
+    ]
+    server_total_cost = sum(cost.cost_vnd for cost in stop_costs)  # an unknown price counts as 0
 
     # 4. Persist Itinerary, ItineraryStop (FREE_VISIT & BOOKED_SLOT), ItineraryLeg, ItineraryVersion
     itinerary = Itinerary(
@@ -300,6 +318,7 @@ def select_and_hold_plan(
             "must_visit_experience_ids": payload.trip_request.must_visit_experience_ids,
             "origin_label": payload.trip_request.origin.label,
             "destination_label": payload.trip_request.destination.label,
+            "trip_request": payload.trip_request.model_dump(mode="json"),  # private: it says who the traveler goes with
         },
     )
     db.add(itinerary)
@@ -308,9 +327,14 @@ def select_and_hold_plan(
     stop_by_stop_id: dict[str, ItineraryStop] = {}
     stop_id_map: dict[str, ItineraryStop] = {}
     stops_snapshot: list[dict] = []
-    for idx, stop in enumerate(payload.plan.stops, start=1):
+    taste = payload.trip_request.taste
+    for idx, (stop, cost) in enumerate(zip(payload.plan.stops, stop_costs), start=1):
+        poi = pois[stop.poi_id]
+        exp = verified_experiences[stop.experience_id] if stop.stop_kind == "BOOKED_SLOT" else None
+        reasons = taste_reasons(
+            poi, repository.insight(poi.id), taste, extra_tags=(exp.intent_tags or []) if exp else []
+        )[0] if taste else []
         db_stop_type = StopType.EXPERIENCE_SLOT.value if stop.stop_kind == "BOOKED_SLOT" else StopType.POI_VISIT.value
-        verified_cost = server_stop_costs.get(stop.stop_id, max(0, stop.cost_vnd or 0))
         row = ItineraryStop(
             id=str(uuid4()),
             itinerary_id=itinerary.id,
@@ -327,7 +351,9 @@ def select_and_hold_plan(
             departure_at=_as_utc(stop.departure_at),
             wait_duration_min=int(round(stop.wait_sec / 60.0)),
             activity_duration_min=int(round(stop.service_duration_sec / 60.0)),
-            cost_vnd=verified_cost,
+            cost_vnd=cost.cost_vnd,
+            cost_basis=cost.basis,
+            price_level=None if exp else visit_prices[poi.id].level,
             status="planned",
             is_locked=bool(stop.is_must or stop.is_locked_slot),
             locked=bool(stop.is_must or stop.is_locked_slot),
@@ -341,12 +367,16 @@ def select_and_hold_plan(
                 "stop_id": row.id,
                 "stop_kind": stop.stop_kind,
                 "poi_id": stop.poi_id,
+                "name": (exp.title or exp.name) if exp else poi.name,
                 "experience_id": row.experience_id,
                 "slot_id": row.slot_id,
                 "entrance_id": row.entrance_id,
                 "arrival_at": row.arrival_at.isoformat(),
                 "departure_at": row.departure_at.isoformat(),
-                "cost_vnd": row.cost_vnd,
+                "cost_vnd": stop_cost(row)[1],
+                "cost_basis": row.cost_basis,
+                "price_level": row.price_level,
+                "taste_reasons": [reason.model_dump() for reason in reasons],
             }
         )
 
@@ -385,7 +415,7 @@ def select_and_hold_plan(
             itinerary_id=itinerary.id,
             version_number=1,
             stops_snapshot=stops_snapshot,
-            total_cost_vnd=payload.plan.total_cost_vnd,
+            total_cost_vnd=server_total_cost,
             total_travel_time_s=payload.plan.total_travel_sec,
             preserved_intents_ratio=payload.plan.utility.fit_score,
             data_version=payload.plan.data_version,
@@ -402,7 +432,7 @@ def select_and_hold_plan(
             slot = locked_slots[stop.slot_id]
             exp = verified_experiences[stop.experience_id]
             stop_row = stop_by_stop_id[stop.stop_id]
-            booking_amount = server_stop_costs[stop.stop_id]
+            booking_amount = slot_costs[slot.id].cost_vnd
             booking = Booking(
                 id=str(uuid4()),
                 user_id=user.id,
@@ -421,9 +451,7 @@ def select_and_hold_plan(
             )
             db.add(booking)
             db.flush()
-            # Bump slot optimistic version so concurrent stale readers detect the state change
-            slot.version = int(slot.version or 1) + 1
-            slot.updated_at = now
+            # The slot keeps its version: held seats are counted apart, and its sources approve that version only.
             db.add(
                 BookingEvent(
                     id=str(uuid4()),
@@ -528,7 +556,7 @@ def replan_remaining_itinerary(
     )
     replan_start = base_start + timedelta(minutes=payload.delay_min)
     replan_end = as_aware(payload.new_end_at) if payload.new_end_at else as_aware(itinerary.return_deadline or itinerary.end_at)
-    spent_cost = sum(s.cost_vnd for s in completed_stops)
+    spent_cost = sum(stop_cost(s)[1] or 0 for s in completed_stops)
     total_budget = payload.new_budget_vnd if payload.new_budget_vnd is not None else int(itinerary.budget_vnd)
     remaining_budget = max(0, total_budget - spent_cost)
 
@@ -604,10 +632,9 @@ def replan_remaining_itinerary(
     new_rem_pois = [s.poi_id for s in best.stops]
     added = [p for p in new_rem_pois if p not in old_rem_pois]
     removed = [p for p in old_rem_pois if p not in new_rem_pois]
-    old_cost = sum(s.cost_vnd for s in remaining_existing)
-    # A saved visit without a recorded price basis stores 0 or a reserve, so its real price is not known.
+    old_costs = [stop_cost(s) for s in remaining_existing]
     exact_costs = not (best.cost_estimated or best.unknown_price_count) and all(
-        s.slot_id or s.cost_basis in ("listed", "free") for s in remaining_existing
+        basis in ("listed", "free") for basis, _ in old_costs
     )
     old_end = max((as_aware(s.departure_at) for s in remaining_existing), default=replan_start)
     ret_delta_min = int(round((as_aware(best.estimated_return_at) - old_end).total_seconds() / 60.0))
@@ -626,7 +653,7 @@ def replan_remaining_itinerary(
         added_poi_ids=added,
         removed_poi_ids=removed,
         retimed_stop_ids=[s.stop_id for s in best.stops],
-        cost_delta_vnd=best.total_cost_vnd - old_cost if exact_costs else None,
+        cost_delta_vnd=best.total_cost_vnd - sum(cost for _, cost in old_costs) if exact_costs else None,
         travel_delta_sec=best.total_travel_sec,
         return_time_delta_min=ret_delta_min,
         reasons=reasons,
@@ -680,6 +707,8 @@ def replan_remaining_itinerary(
                     wait_duration_min=int(round(stop.wait_sec / 60.0)),
                     activity_duration_min=int(round(stop.service_duration_sec / 60.0)),
                     cost_vnd=stop.cost_vnd or 0,
+                    cost_basis=stop.cost_basis,
+                    price_level=stop.price_level,
                     status="planned",
                     is_locked=bool(stop.is_must or stop.is_locked_slot),
                     locked=bool(stop.is_must or stop.is_locked_slot),
@@ -702,7 +731,7 @@ def replan_remaining_itinerary(
                 "stop_id": s.id,
                 "poi_id": s.poi_id,
                 "status": "completed",
-                "cost_vnd": s.cost_vnd,
+                "cost_vnd": stop_cost(s)[1],
                 "arrival_at": as_aware(s.arrival_at).isoformat(),
                 "departure_at": as_aware(s.departure_at).isoformat(),
             }

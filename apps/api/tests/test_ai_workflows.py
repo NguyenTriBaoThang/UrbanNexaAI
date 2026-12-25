@@ -168,6 +168,7 @@ def test_all_eight_versioned_prompt_workflows(client, db_session, sample_experie
         "proposal_code": proposal["code"], "base_version": advice.json()["base_version"],
     })
     assert accepted.status_code == 200, accepted.text
+    assert db_session.get(ItineraryStop, affected.id).cost_basis == "listed"  # follows the new slot
 
     feedback = client.post(f"/api/itineraries/{itinerary.id}/feedback/label", json={"review_text": "Rất hài lòng, tự tay đan giỏ.", "rating": 5}, headers=admin)
     assert feedback.status_code == 200, feedback.text

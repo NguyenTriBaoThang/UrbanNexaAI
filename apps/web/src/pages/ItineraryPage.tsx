@@ -820,7 +820,7 @@ export function ItineraryPage() {
                 <h2><button type="button" aria-pressed={selectedId === stop.experience_id} onClick={() => setSelectedId(stop.experience_id)}>{stop.name}</button></h2>
                 <p>{stop.poi.address}</p>
                 <p className="trip-facts">
-                  <strong>{stop.cost_vnd == null ? tr('Chưa có giá', 'Price unavailable') : stop.cost_vnd === 0 ? tr('Miễn phí', 'Free') : `${formatCurrency(stop.cost_vnd)} / ${tr('người', 'person')}`}</strong>
+                  <strong>{stop.cost_vnd == null ? tr('Chưa có giá', 'Price unavailable') : stop.cost_vnd === 0 ? tr('Miễn phí', 'Free') : `${formatCurrency(stop.cost_vnd)} ${tr('cả nhóm', 'per group')}`}</strong>
                   <span>{stop.duration_min} {tr('phút tại chỗ', 'min here')}</span>
                   <span className={stop.availability_known ? '' : 'is-warn'}>{stop.availability_known ? t('itinerary.reportedCapacity') : t('itinerary.callToConfirm')}</span>
                 </p>

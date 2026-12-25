@@ -373,7 +373,7 @@ def test_planner_uses_an_approved_experience_on_a_community_place(db_session, ap
     )
     service = PlannerService(db_session)
     result = service.plan(request, persist=False)
-    assert [s["poi"]["trust"] for s in result["stops"]] == ["community"]
+    assert [(s["poi"]["trust"], s["poi"]["data_mode"]) for s in result["stops"]] == [("community", "real")]
     assert "UNVERIFIED_DATA" in result["explanation"]["reason_codes"]
     assert not {"STALE_DATA", "VERIFIED_DATA"} & set(result["explanation"]["reason_codes"])
     with pytest.raises(NoFeasiblePlan) as error:
