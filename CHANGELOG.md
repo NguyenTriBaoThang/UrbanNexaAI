@@ -10,10 +10,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Conv
 ### Added
 - **Community places (`M1`):**
   - Place status `community` for places known from visitor stories, and the `place_insights` table (migration `0035_place_insights`).
-  - Insight bundle importer (`apps/api/scripts/import_insights.py`) with `--dry-run` and `--allow-shrink`. It validates the whole bundle, matches existing places, keeps administrator edits, follows merged places, and withdraws points missing from the latest bundle.
+  - Insight bundle importer (`apps/api/scripts/import_insights.py`) with `--dry-run`, `--allow-shrink` and `--allow-older`. It validates the whole bundle, matches existing places, keeps administrator edits, follows merged places, and withdraws points missing from the latest bundle.
   - `insight` on `GET /api/pois` and `GET /api/pois/{poi_id}`, and the repeatable `label` filter on `GET /api/pois`.
   - Traveler web: visitor summary, tips, cautions and a status badge on place pages; filters by company, interest and visitor type on the Places page.
   - Portal: a tab for `community` places in the admin place list.
+- `GET /api/admin/geo-catalog/pois`: catalog search for administrators, hidden and draft places included.
 - [M1 product document](./docs/product/M1-dia-diem.md): status rules, import and withdrawal, the state of the 32 planned items, and known defects.
 - Agent settings, and a commit check that rejects AI attribution lines.
 
@@ -25,6 +26,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Conv
 - Duplicate datasets, one-off place scripts and an unused ported reference project.
 
 ### Fixed
+- Places that are hidden, draft, rejected or pending, and simulated ones when `REAL_DATA_ONLY=true`, no longer appear in Top 5 plans, chat, the public geo catalog, corridor search or H3 cells. A plan that contains one can no longer be saved.
+- Archived places are no longer suggested along a route or as a replacement stop.
+- The geo catalog returns no price, instead of 0, for a place whose price is unknown.
+- Place pages show the place's own description next to the visitor summary, and an administrator's edit of a community place replaces the summary.
+- Publishing a geo catalog draft keeps the tags, description, ticket information and source credit that the draft does not contain. The new-place form no longer suggests opening hours.
+- The planner says so when a linked place cannot be scheduled.
+- One malformed visitor story no longer breaks the whole place list.
+- The portable catalog export leaves out places known only from visitor stories.
+- Rolling back migration `0035_place_insights` archives the places the importer created; importing the bundle again restores them.
 - Archived places no longer appear in home collections.
 - Routing quota pause no longer gains a second from float rounding.
 

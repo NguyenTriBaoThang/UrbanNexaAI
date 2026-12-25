@@ -424,10 +424,10 @@ sequenceDiagram
 
 1. The whole bundle is validated first (`app/schemas/place_insights.py`). One bad point stops the run.
 2. A point that matches an existing place adds its insight and leaves the place's fields and status alone. A point with no match creates a place with `verification_status = community`.
-3. Each bundle is the full list. A missing point is withdrawn: the insight goes inactive, and a place the import created is archived, never deleted.
+3. Each bundle is the full list. A missing point is withdrawn: the insight goes inactive, and a place the import created is archived, never deleted. A bundle made before the last imported one is refused unless `--allow-older` is given.
 4. Fields an administrator edited are not overwritten. A place an administrator hid stays hidden.
 
-`community` places appear on place pages, in the place list and its label filters, and in directions. They also appear in a home collection when an administrator adds them. The planner (`M5`), chat (`M3`), corridor suggestions and booking leave them out. Label codes live in `packages/shared/src/insight-labels.json`, with an identical copy in `apps/api/app/core/insight_labels.json` that a test compares. See [M1](./docs/product/M1-dia-diem.md) for the status rules and open defects.
+`community` places appear on place pages, in the place list and its label filters, and in directions. They also appear in a home collection when an administrator adds them. The planner (`M5`), chat (`M3`), corridor suggestions and booking leave them out. Label codes live in `packages/shared/src/insight-labels.json`, with an identical copy in `apps/api/app/core/insight_labels.json` that a test compares. See [M1](./docs/product/M1-dia-diem.md) for the status rules and open defects. The conditions that decide where a place may appear live in `apps/api/app/services/place_insights.py`.
 
 ---
 

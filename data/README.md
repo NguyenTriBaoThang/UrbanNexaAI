@@ -146,7 +146,7 @@ python -m scripts.import_insights ../../data/private/<bundle>.json --dry-run
 python -m scripts.import_insights ../../data/private/<bundle>.json
 ~~~
 
-Each bundle is the full list, so a point missing from it is withdrawn. A bundle that would withdraw more than 20% of the active points stops unless you add `--allow-shrink`. See [M1](../docs/product/M1-dia-diem.md) for the matching and withdrawal rules.
+Each bundle is the full list, so a point missing from it is withdrawn. A bundle that would withdraw more than 20% of the active points stops unless you add `--allow-shrink`. A bundle made before the last imported one stops unless you add `--allow-older`. See [M1](../docs/product/M1-dia-diem.md) for the matching and withdrawal rules.
 
 ---
 

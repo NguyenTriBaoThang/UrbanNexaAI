@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | **Contract Version** | `1.0.0-m0` (API OpenAPI `0.1.0`) |
-| **OpenAPI Snapshot** | [docs/openapi.json](./openapi.json) (231 paths · 271 operations · 150 schemas) |
+| **OpenAPI Snapshot** | [docs/openapi.json](./openapi.json) (307 paths · 353 operations · 259 schemas) |
 | **Interactive Swagger** | `GET /docs` · `GET /openapi.json` |
 | **Base URLs** | Local: `http://localhost:8000` · Target Prod: `https://api.urbannexa.ai` |
 | **Contract Fixtures, Governance & Mock** | [docs/contracts/module_contracts.json](./contracts/module_contracts.json) · [GOVERNANCE.md](./contracts/GOVERNANCE.md) · [m0_contracts.json](./contracts/fixtures/m0_contracts.json) · `scripts/mock_api_server.py` |
@@ -105,6 +105,8 @@ When the [Valhalla walking pilot](./baselines/M2-04-valhalla-walking.md) is read
 - `GET /api/ops/status` reports `future_open_slots` for verified experiences at active providers. This count includes slots that may still fail capacity or evidence checks. `providers_without_active_account` counts active providers with verified experiences and no active provider login.
 - `GET /api/pois` and `GET /api/pois/{poi_id}` return `insight`: what visitors say about the place (`summary`, `tips`, `cautions`, `labels` as `{code: "ke"|"suy"}`, `people_count`, `latest_month`, `diet_note`, `position`), or `null`. A place known only from these stories has `verification_status: "community"`, `data_mode: "real"`, `data_status: "unverified"` and empty `source_evidence`.
 - `GET /api/pois?label=ai:gia_dinh&label=gu:chup_anh` filters by repeatable label codes: codes of one group are alternatives, every requested group must match, and only `"ke"` labels count. An unknown code returns `422 UNKNOWN_LABEL`.
+- A `poi` nested in another response (an experience, an itinerary stop) has no visitor story: its `insight` is always `null`. Read `GET /api/pois/{poi_id}` for it.
+- `GET /api/catalog/pois`, `POST /api/catalog/corridor` and `GET /api/h3/cells*` leave out `draft`, `hidden`, `rejected` and `pending` places, and simulated ones when `REAL_DATA_ONLY=true`. `min_price_vnd: null` means the price is unknown. Administrators search every published record with `GET /api/admin/geo-catalog/pois` (`admin:places`).
 
 ---
 

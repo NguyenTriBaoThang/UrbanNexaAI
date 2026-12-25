@@ -4,9 +4,9 @@ M1 giữ danh mục địa điểm chung cho cả nền tảng: tên, tọa đ�
 
 Tài liệu này thay bản kế hoạch M1 ban đầu, vốn chỉ là danh sách 32 việc cần làm. Tình trạng ghi theo code ngày 25/12/2026:
 
-- 2 việc xong, 29 việc xong một phần, 1 việc chưa có. Chi tiết ở [bảng 32 việc](#32-việc-của-kế-hoạch-ban-đầu).
+- 1 việc xong, 30 việc xong một phần, 1 việc chưa có. Chi tiết ở [bảng 32 việc](#32-việc-của-kế-hoạch-ban-đầu).
 - Luồng nhập và hiện lời kể đã có code và test.
-- Phải sửa trước tiên: địa điểm quản trị viên đã ẩn vẫn vào Top 5, chat và một API công khai. Xem [lỗi cần sửa trước](#lỗi-cần-sửa-trước).
+- Còn mở: cảnh 3D vẫn hiện hình nền của địa điểm bị ẩn. Xem [lỗi còn mở](#lỗi-còn-mở).
 
 ## Ai cần M1
 
@@ -23,7 +23,7 @@ Tài liệu này thay bản kế hoạch M1 ban đầu, vốn chỉ là danh sá
 - **Gói lời kể**: một file JSON theo định dạng `saigon-insights-v1`. Mỗi điểm có tóm tắt đã viết lại, mẹo, điều cần lưu ý, nhãn, số người kể và tháng gần nhất. Vị trí lấy từ OpenStreetMap hoặc Overture Maps.
 - **Dữ liệu mô phỏng**: dùng để thử và trình diễn.
 
-Trong gói lời kể, mỗi nhãn có một trong hai mức. `ke` nghĩa là có người kể điều đó. `suy` nghĩa là suy ra từ ngữ cảnh. Bộ lọc và trang địa điểm chỉ dùng `ke`.
+Trong gói lời kể, mỗi nhãn có một trong hai mức. `ke` nghĩa là có người kể điều đó. `suy` nghĩa là suy ra từ loại địa điểm hoặc món ăn. Bộ lọc và trang địa điểm chỉ dùng `ke`.
 
 Thiếu thì ghi là thiếu. Giờ mở cửa chỉ có khi OpenStreetMap có. Không có địa chỉ thì ghi tên khu vực, không đặt ra số nhà.
 
@@ -39,12 +39,12 @@ Mức tin cậy nằm ở cột `pois.verification_status`.
 | Trang địa điểm, danh sách | Có | Có, kèm nhãn "Có người đi thật kể" | Chỉ khi `REAL_DATA_ONLY=false` |
 | Bộ lọc theo lời kể | Có, nếu địa điểm có lời kể | Có | Như dòng trên, nếu có lời kể |
 | Chỉ đường | Có | Có | Chỉ khi `REAL_DATA_ONLY=false` |
-| Lịch trình Top 5 | Có | Chưa | Có (xem ghi chú) |
-| Chat | Có | Chưa | Tìm kiếm trong chat có (xem ghi chú) |
+| Lịch trình Top 5 | Có | Chưa | Chỉ khi `REAL_DATA_ONLY=false` |
+| Chat | Có | Chưa | Chỉ khi `REAL_DATA_ONLY=false` |
 | Đặt chỗ | Có, khi trải nghiệm đã xác minh và còn ca | Không | Không |
 | Bộ sưu tập trang chủ | Có, khi quản trị viên chọn | Có, khi quản trị viên chọn. Không có gì tự thêm | Chỉ khi `REAL_DATA_ONLY=false` |
 
-Ghi chú: Top 5 và phần tìm kiếm của chat không xét `REAL_DATA_ONLY`. Chúng lấy mọi địa điểm đang công bố, trừ mức "có người kể". Đây là một phần của [lỗi cần sửa trước](#lỗi-cần-sửa-trước).
+Địa điểm nháp, chờ duyệt, bị ẩn hoặc bị từ chối không vào chỗ nào trong bảng. Danh mục bản đồ công khai (`/api/catalog/pois`, hành lang, ô lưới) còn hiện thêm địa điểm chưa xác minh (`unverified`) và đang chờ xem lại (`pending_review`), kèm đúng mức đó. Các điều kiện này khai báo một lần ở `apps/api/app/services/place_insights.py`.
 
 Địa điểm "có người kể" chưa vào Top 5 và chat vì hai chỗ đó đang tính giá vé bị thiếu là 0 đồng và gọi mọi địa điểm là đã xác minh. Web cũng ẩn nút thêm vào chuyến đi và nút hỏi AI ở các địa điểm này.
 
@@ -83,6 +83,8 @@ Lệnh in số điểm thêm, đổi, giữ nguyên, rút và bỏ qua, kèm lý
 - Muốn rút một điểm, nhập gói mới không có điểm đó. Lời kể ngừng hiện. Địa điểm do gói tạo ra được lưu trữ, không bị xóa, và mở lại khi điểm quay về.
 - Gói làm mất hơn 20% số điểm đang hiện sẽ bị dừng. Nếu cố ý thì thêm `--allow-shrink`.
 - Muốn rút hết, nhập gói có `points` rỗng kèm `--allow-shrink`.
+- Gói tạo trước gói đã nhập gần nhất bị từ chối, để không mở lại điểm đã rút. Nếu cố ý thì thêm `--allow-older`. Ngày này lấy từ lần nhập gần nhất có thay đổi.
+- Lùi migration `0035_place_insights` sẽ lưu trữ mọi địa điểm do gói tạo ra, trừ địa điểm đã xác minh. Nâng cấp lại rồi nhập gói thì chúng mở lại, trừ địa điểm quản trị viên đã ẩn.
 
 Nhập lại cùng một gói thì không có gì thay đổi. Code ở `apps/api/scripts/import_insights.py`, luật kiểm nội dung ở `apps/api/app/schemas/place_insights.py`.
 
@@ -90,22 +92,17 @@ Nhập lại cùng một gói thì không có gì thay đổi. Code ở `apps/ap
 
 Mở portal, vào Địa điểm, tab "Có người kể".
 
-- **Sửa**: mức tin cậy giữ nguyên. Lần nhập sau không ghi đè trường đã sửa tay.
+- **Sửa**: mức tin cậy giữ nguyên. Lần nhập sau không ghi đè trường đã sửa tay. Mô tả đã sửa hiện trên trang địa điểm, thay cho tóm tắt trong gói. Địa điểm có sẵn từ trước thì hiện cả mô tả của nó và phần lời kể.
 - **Xuất bản**: cần một link nguồn HTTPS. Địa điểm chuyển thành đã xác minh, bằng chứng có hạn 365 ngày.
-- **Ẩn**: địa điểm rời trang địa điểm và danh sách. Lần nhập sau không mở lại. Portal chưa có nút đưa địa điểm đã ẩn về mức "có người kể". Ẩn hiện còn lỗi, xem mục dưới.
+- **Ẩn**: địa điểm rời trang địa điểm, danh sách, danh mục bản đồ, Top 5 và chat. Lần nhập sau không mở lại. Portal chưa có nút đưa địa điểm đã ẩn về mức "có người kể". Hình nền trong cảnh 3D là ngoại lệ, xem mục dưới.
 - **Gộp trùng**: làm ở trang quản trị bản đồ `/admin/geo-catalog`. Lần nhập sau đi theo địa điểm được giữ lại.
 
-Bản nháp có phiên bản, xem trước tác động, quay lui, cổng, ranh giới phường và lưới ô cũng nằm ở `/admin/geo-catalog`. Trang Địa điểm sửa thẳng vào dữ liệu và không tạo phiên bản.
+Bản nháp có phiên bản, xem trước tác động, quay lui, cổng, ranh giới phường và lưới ô cũng nằm ở `/admin/geo-catalog`. Phát hành chỉ ghi những trường có trong bản nháp. Trang Địa điểm sửa thẳng vào dữ liệu và không tạo phiên bản.
 
-## Lỗi cần sửa trước
+## Lỗi còn mở
 
-Lỗi 1, 2, 4 đã chạy thử trên cơ sở dữ liệu test ngày 25/12/2026. Lỗi 3 đã chạy thử ở phần API; phần biểu mẫu và lỗi 5 là đọc từ code.
-
-1. **Địa điểm bị ẩn vẫn vào Top 5 và chat.** `generate_m5_candidates`, `search_unified_pois` và `_load_poi_aliases` chỉ loại mức `community`. Nút Ẩn đổi mức thành `hidden`, nên một địa điểm "có người kể" vừa bị ẩn lại lọt vào Top 5 và chat. Địa điểm nháp và bị từ chối cũng vậy.
-2. **`/api/catalog/pois` trả cả địa điểm nháp, bị ẩn và bị từ chối.** `search_catalog_pois` chỉ xét `catalog_status`, không xét mức tin cậy. Endpoint này công khai.
-3. **Lưu nháp ở `/admin/geo-catalog` làm mất dữ liệu.** Biểu mẫu không gửi tag, mô tả và thông tin vé. Khi phát hành, ba trường này bị xóa trắng.
-4. **Giá thiếu bị trả là 0.** `_poi_visit_mode_and_price` trả giá 0 cho địa điểm không có trải nghiệm.
-5. **Giờ mở cửa điền sẵn.** Biểu mẫu tạo địa điểm mới ở `/admin/geo-catalog` có sẵn `08:00-21:00`. Quên xóa là thành giờ bịa.
+- **Cảnh 3D còn hiện hình nền của địa điểm bị ẩn.** Danh sách điểm và ô lưới trong cảnh đã bỏ địa điểm không công khai. Riêng lớp hình nền tòa nhà (`models_3d_registry.py`) chỉ xét `catalog_status`, nên vẫn trả hình nền kèm tên của địa điểm bị ẩn, nháp hoặc bị từ chối.
+- **Bản nháp lưu trước ngày 25/12/2026 còn chứa giá trị trống.** Trước ngày đó, bản nháp ở `/admin/geo-catalog` ghi trống các trường mà biểu mẫu không có, như tag, mô tả, thông tin vé, ghi công nguồn. Lưu lại bản nháp trước khi phát hành để không xóa nhầm.
 
 Hai điều dễ hiểu nhầm khi đọc dữ liệu:
 
@@ -124,8 +121,8 @@ Cách ghi:
 
 | Tình trạng | Số việc |
 |---|---:|
-| Xong | 2 |
-| Một phần | 29 |
+| Xong | 1 |
+| Một phần | 30 |
 | Chưa có | 1 |
 | Bỏ | 0 |
 | Chưa kiểm được | 0 |
@@ -134,12 +131,12 @@ Cách ghi:
 
 | Mã | Việc | Tình trạng | Dẫn chứng | Còn thiếu so với tiêu chí |
 |---|---|---|---|---|
-| M1-01 | Chuẩn địa điểm | Một phần | TG: `test_new_draft_poi_is_invisible_until_published`, `test_draft_does_not_change_public_data_and_publish_uses_optimistic_lock` | Nháp tạo ở trang Địa điểm và địa điểm bị ẩn vẫn lọt ra `/api/catalog/pois` (`search_catalog_pois`) |
+| M1-01 | Chuẩn địa điểm | Một phần | TG: `test_new_draft_poi_is_invisible_until_published`, `test_draft_does_not_change_public_data_and_publish_uses_optimistic_lock`, `test_public_reads_leave_out_places_that_are_not_public` | Lớp hình nền trong cảnh 3D vẫn trả tên địa điểm bị ẩn hoặc nháp |
 | M1-02 | Cổng và hình nền tòa nhà | Một phần | `app/services/catalog_mapops.py`: `create_poi_entrance`, `create_footprint_and_link`, `link_shared_footprint_to_poi`; nối theo mã, không theo tên | Chưa có test cho một địa điểm nhiều cổng và nhiều địa điểm chung một hình |
-| M1-03 | Giờ hoạt động | Một phần | TG: `test_multi_window_hours_with_lunch_break_and_unknown_is_not_closed`, `test_overnight_window_and_temporary_closure`, `test_holiday_override_and_text_parser` | Trang bản đồ điền sẵn `08:00-21:00` cho địa điểm mới |
+| M1-03 | Giờ hoạt động | Một phần | TG: `test_multi_window_hours_with_lunch_break_and_unknown_is_not_closed`, `test_overnight_window_and_temporary_closure`, `test_holiday_override_and_text_parser` | Trang bản đồ chỉ nhận giờ dạng chữ, chưa nhập được ngày lễ và đóng cửa tạm thời |
 | M1-04 | Trải nghiệm và ca | Xong | `tests/test_frame_schema.py`: `test_experience_slot_requires_non_null_slot_and_experience`, `test_frame_fixture_roundtrip_and_legacy_bridge` | Không thiếu. Trong lịch trình, ghé tự do lưu là `poi_visit`, đặt ca là `experience_slot` |
 | M1-05 | Đối chiếu mã cũ | Một phần | TG: `test_dedup_scoring_distinguishes_branches_buildings_and_duplicates`, `test_cross_ward_duplicates_are_found_and_merge_keeps_history` | `sync_legacy_trip_place_aliases` chưa có test và chỉ đếm cặp gần giống, không đưa vào hàng chờ. Chat còn nối dữ liệu cũ theo tên (`_build_legacy_trip_place_bridge`) |
-| M1-06 | Nạp và làm sạch | Xong | TG: `test_staging_import_is_idempotent_and_reports_missing_fields`; `tests/test_import_insights.py`: `test_import_twice_changes_nothing` | Đạt tiêu chí. Địa chỉ mới chỉ cắt khoảng trắng, chưa chuẩn hóa |
+| M1-06 | Nạp và làm sạch | Một phần | TG: `test_staging_import_is_idempotent_and_reports_missing_fields`; `tests/test_import_insights.py`: `test_import_twice_changes_nothing` | Địa chỉ mới chỉ cắt khoảng trắng, chưa chuẩn hóa |
 | M1-07 | Xác minh dữ liệu | Một phần | TG: `test_unverified_poi_with_no_evidence_is_never_scored_as_verified`; `tests/test_sourced_catalog.py`: `test_catalog_requires_current_sources_and_hides_expired_slot` | `_poi_evidence_state` vẫn trả "verified" cho địa điểm chỉ có link nguồn, không có bằng chứng |
 | M1-08 | Dữ liệu thí điểm | Một phần | `scripts/export_geo_catalog_report.py` xuất bảng tỷ lệ thiếu | Mới có công cụ. Chưa có bộ 80–120 địa điểm đã khảo sát và 15–20 trải nghiệm có ca thật; dữ liệu mẫu không được tính |
 
@@ -151,8 +148,8 @@ Cách ghi:
 | M1-10 | Ranh giới phường | Một phần | TG: `test_assignment_comes_from_polygon_and_flags_shared_borders`, `test_polygon_validation_quarantines_self_intersection_and_keeps_holes` | Mã phường lấy từ ranh giới, nhưng ranh giới đang có là hình chữ nhật viết tay |
 | M1-11 | Chỉ mục không gian | Một phần | GiST trong `migrations/versions/0001_initial.py`; TG: `test_radius_and_corridor_cross_ward_borders_and_keep_mandatory` | Bán kính tính bằng Python. Chưa có phép so với `ST_DWithin` |
 | M1-12 | Độ đủ của ứng viên | Một phần | TG: `test_hybrid_lookup_matches_full_polygon_scan_for_every_ward`; giữ điểm bắt buộc: `test_radius_and_corridor_cross_ward_borders_and_keep_mandatory` | Mới đo theo phường. Chưa đo theo bán kính và hành lang |
-| M1-13 | API ô | Một phần | `app/services/catalog_hybrid_query.py`: `summarize_h3_cells`; TG: `test_public_catalog_endpoints_and_admin_routes_are_protected` | "Phiên bản danh mục" chỉ là phiên bản của địa điểm sửa gần nhất (`current_catalog_version`). Số đếm gồm cả địa điểm bị ẩn |
-| M1-14 | API danh mục | Một phần | `app/api/routes/catalog_geo.py`; TG: `test_search_hides_drafts_resolves_aliases_and_filters_hours` | Trả giá 0 khi thiếu giá, lọt địa điểm bị ẩn. Phần chuyến đi còn đọc bảng riêng `trip_places` (`app/services/trip/places.py`) |
+| M1-13 | API ô | Một phần | `app/services/catalog_hybrid_query.py`: `summarize_h3_cells`; TG: `test_public_catalog_endpoints_and_admin_routes_are_protected` | "Phiên bản danh mục" chỉ là phiên bản của địa điểm sửa gần nhất (`current_catalog_version`). |
+| M1-14 | API danh mục | Một phần | `app/api/routes/catalog_geo.py`; TG: `test_search_hides_drafts_resolves_aliases_and_filters_hours`, `test_unknown_price_is_none_not_zero` | Phần chuyến đi còn đọc bảng riêng `trip_places` (`app/services/trip/places.py`) |
 | M1-15 | Phân công | Một phần | `app/services/catalog_mapops.py`: `create_mapops_task`; TG: `test_overlapping_open_task_scopes_are_rejected` | Từ một ô chưa mở được danh sách việc của ô đó. Biểu mẫu thiếu người nhận và hạn |
 | M1-16 | Ưu tiên khảo sát | Một phần | `app/services/catalog_mapops.py`: `compute_scope_priority` | Lượt xem luôn bằng 0 vì hàm đếm loại `place` còn web gửi `poi`. Trọng số là hằng số trong code, API không cho đổi. Chưa có test |
 
@@ -160,8 +157,8 @@ Cách ghi:
 
 | Mã | Việc | Tình trạng | Dẫn chứng | Còn thiếu so với tiêu chí |
 |---|---|---|---|---|
-| M1-17 | Màn hình lưới ô | Một phần | Trang bản đồ: `resolutionFromZoom`, chú giải, lọc phường, bảng chi tiết ô | Chưa vẽ cổng, chỉ tải 120 địa điểm. Chưa có test giao diện; lần rà này chỉ đọc code |
-| M1-18 | Sửa trên bản đồ | Một phần | Trang bản đồ: bản nháp hiện độ dời và ô cũ, ô mới; TG: `test_draft_does_not_change_public_data_and_publish_uses_optimistic_lock` | Chưa kéo được ghim. Thiếu giá, thời lượng, tag, ca. Thêm hoặc ẩn cổng tác động ngay dữ liệu thật. Phát hành làm mất tag và mô tả |
+| M1-17 | Màn hình lưới ô | Một phần | Trang bản đồ: `resolutionFromZoom`, chú giải, lọc phường, bảng chi tiết ô | Chưa vẽ cổng, chỉ tải 120 địa điểm. Số đếm và chi tiết của ô chỉ tính địa điểm công khai, trong khi danh sách có cả địa điểm bị ẩn. Chưa có test giao diện; lần rà này chỉ đọc code |
+| M1-18 | Sửa trên bản đồ | Một phần | Trang bản đồ: bản nháp hiện độ dời và ô cũ, ô mới; TG: `test_draft_does_not_change_public_data_and_publish_uses_optimistic_lock` | Chưa kéo được ghim. Thiếu giá, thời lượng, tag, ca. Thêm hoặc ẩn cổng tác động ngay dữ liệu thật |
 | M1-19 | Xem trước tác động | Một phần | `app/api/routes/admin_geo_catalog.py`: `api_preview_poi_impact` | Chỉ tính từ một điểm đi. Màn hình hiện số lịch, chưa hiện danh sách. Chưa có test |
 | M1-20 | Quyền duyệt | Một phần | TG: `test_provider_cannot_propose_changes_to_someone_elses_poi`, `test_draft_does_not_change_public_data_and_publish_uses_optimistic_lock` | Hai bản nháp cùng tạo từ một phiên bản vẫn phát hành nối tiếp được, bản sau đè bản trước. Chưa có nút từ chối đề xuất |
 | M1-21 | Phát hành trọn gói | Một phần | `app/services/catalog_mapops.py`: `publish_poi_atomic` ghi một lần; TG: `test_rollback_creates_a_new_version_instead_of_overwriting` | Chưa có test lỗi giữa chừng và cơ chế chạy lại khi lỗi. Quay lui không khôi phục cổng |
@@ -192,7 +189,7 @@ python -m pytest -q tests/test_geo_catalog.py tests/test_place_insights.py tests
 
 ## Việc tiếp theo
 
-1. Sửa năm lỗi ở mục [lỗi cần sửa trước](#lỗi-cần-sửa-trước), lỗi 1 và 2 làm đầu tiên.
+1. Bỏ hình nền của địa điểm bị ẩn khỏi cảnh 3D. Xem [lỗi còn mở](#lỗi-còn-mở).
 2. Chốt quyền dùng dữ liệu lời kể. Việc đưa lên bản công khai chờ câu trả lời này.
 3. Đưa địa điểm "có người kể" vào lịch trình và chat, xếp theo gu (M3, M5). Trước đó phải bỏ cách coi giá thiếu là 0 đồng.
 4. Làm giao diện cho nội dung mới, gồm bản tiếng Anh của lời kể.
