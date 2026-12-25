@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import json
 from datetime import datetime
+from functools import lru_cache
+from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
@@ -11,7 +14,7 @@ from sqlalchemy.orm import Session
 from app.api.guards import public, require_user
 from app.api.permissions import P
 from app.db.session import get_db
-from app.models.entities import AdministrativeBoundary, AdministrativeUnit, User
+from app.models.entities import AdministrativeBoundary, AdministrativeUnit, POI, User
 from app.schemas.geo_catalog import (
     AdministrativeUnitView,
     CatalogSearchResponse,
@@ -21,7 +24,13 @@ from app.schemas.geo_catalog import (
     ProviderProposalRequest,
 )
 from app.services.catalog_boundaries import active_boundary_version, ensure_pilot_boundaries_seeded
-from app.services.catalog_h3_geometry import is_valid_h3_cell, resolution_for_zoom, validate_lat_lon
+from app.services.catalog_h3_geometry import (
+    extract_multipolygon,
+    is_valid_h3_cell,
+    point_in_multipolygon_detail,
+    resolution_for_zoom,
+    validate_lat_lon,
+)
 from app.services.catalog_hybrid_query import (
     get_h3_cell_detail,
     search_catalog_pois,
@@ -275,3 +284,174 @@ def api_submit_provider_proposal(
         raise HTTPException(status_code=403, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+_VN34_DATA_CANDIDATES = (
+    Path(__file__).resolve().parents[3] / "data" / "vn_34_provinces_2025.geojson",
+    Path(__file__).resolve().parents[4] / "apps" / "web" / "public" / "data" / "vn_34_provinces_2025.geojson",
+)
+
+
+@lru_cache(maxsize=1)
+def _load_vn34_dataset() -> tuple[dict, list[tuple[str, list[float], list]]]:
+    for path in _VN34_DATA_CANDIDATES:
+        if path.is_file():
+            doc = json.loads(path.read_text(encoding="utf-8"))
+            indexed: list[tuple[str, list[float], list]] = []
+            for feat in doc.get("features", []):
+                props = feat.get("properties") or {}
+                code = str(props.get("code") or "")
+                bbox = props.get("bbox") or [-90.0, -180.0, 90.0, 180.0]
+                try:
+                    mp = extract_multipolygon(feat.get("geometry") or {})
+                except ValueError:
+                    mp = []
+                indexed.append((code, bbox, mp))
+            return doc, indexed
+    return {"type": "FeatureCollection", "boundary_version": "vn-34-provinces-2025.1", "features": []}, []
+
+
+def _match_poi_province_code(
+    poi: POI,
+    indexed: list[tuple[str, list[float], list]],
+) -> str | None:
+    explicit = (poi.details or {}).get("province_code")
+    if explicit:
+        return str(explicit).zfill(2)
+    lat, lon = poi.latitude, poi.longitude
+    for code, bbox, mp in indexed:
+        min_lat, min_lon, max_lat, max_lon = bbox
+        if not (min_lat - 0.05 <= lat <= max_lat + 0.05 and min_lon - 0.05 <= lon <= max_lon + 0.05):
+            continue
+        if mp and point_in_multipolygon_detail(lat, lon, mp) in {"inside", "on_boundary"}:
+            return code
+    # Fallback: closest bbox match for coastal / island POIs near simplified shorelines
+    for code, bbox, _ in indexed:
+        min_lat, min_lon, max_lat, max_lon = bbox
+        if min_lat - 0.08 <= lat <= max_lat + 0.08 and min_lon - 0.08 <= lon <= max_lon + 0.08:
+            return code
+    return None
+
+
+def _serialize_province_poi_card(poi: POI) -> dict:
+    details = poi.details or {}
+    interior = details.get("interior_3d") if isinstance(details.get("interior_3d"), dict) else None
+    images = details.get("images") if isinstance(details.get("images"), list) else []
+    cover = None
+    for img in images:
+        if isinstance(img, dict) and (img.get("local_url") or img.get("url")):
+            cover = img.get("local_url") or img.get("url")
+            break
+    if not cover and poi.image_urls:
+        cover = poi.image_urls[0]
+    return {
+        "id": poi.id,
+        "name": poi.name,
+        "category": poi.category,
+        "district": poi.district,
+        "address": poi.address,
+        "latitude": poi.latitude,
+        "longitude": poi.longitude,
+        "cover_url": cover,
+        "is_landmark": bool(poi.is_landmark),
+        "verification_status": poi.verification_status,
+        "has_interior_3d": interior is not None,
+        "interior_scene_key": interior.get("scene_key") if interior else None,
+        "interior_title_vi": interior.get("title_vi") if interior else None,
+    }
+
+
+@router.get(
+    "/boundaries/vietnam-34",
+    dependencies=[Depends(public("Vietnam 34 post-2025 provinces GeoJSON with landmark photos and live POI counts"))],
+)
+def api_get_vietnam_34_provinces(
+    include_geometry: bool = Query(default=True),
+    db: Session = Depends(get_db),
+):
+    doc, indexed = _load_vn34_dataset()
+    published_pois = db.scalars(
+        select(POI).where(POI.catalog_status == "published")
+    ).all()
+
+    counts: dict[str, int] = {}
+    interior_counts: dict[str, int] = {}
+    featured_by_code: dict[str, list[dict]] = {}
+
+    for poi in published_pois:
+        if (poi.name or "").startswith("Điểm demo "):
+            continue
+        code = _match_poi_province_code(poi, indexed)
+        if not code:
+            continue
+        counts[code] = counts.get(code, 0) + 1
+        card = _serialize_province_poi_card(poi)
+        if card["has_interior_3d"]:
+            interior_counts[code] = interior_counts.get(code, 0) + 1
+        featured_by_code.setdefault(code, []).append(card)
+
+    enriched_features = []
+    for feat in doc.get("features", []):
+        props = dict(feat.get("properties") or {})
+        code = str(props.get("code") or "")
+        cards = featured_by_code.get(code, [])
+        cards.sort(key=lambda c: (not c["has_interior_3d"], not c["is_landmark"], not bool(c["cover_url"]), c["name"]))
+        props["poi_count"] = counts.get(code, 0)
+        props["interior_3d_count"] = interior_counts.get(code, 0)
+        props["featured_pois"] = cards[:6]
+        item = {
+            "type": "Feature",
+            "id": feat.get("id"),
+            "properties": props,
+        }
+        if include_geometry:
+            item["geometry"] = feat.get("geometry")
+        enriched_features.append(item)
+
+    return {
+        "type": "FeatureCollection",
+        "name": doc.get("name", "vietnam_34_provinces_2025"),
+        "boundary_version": doc.get("boundary_version", "vn-34-provinces-2025.1"),
+        "resolution_ref": doc.get("resolution_ref"),
+        "source": doc.get("source"),
+        "province_count": len(enriched_features),
+        "total_pois_mapped": sum(counts.values()),
+        "total_interior_3d_pois": sum(interior_counts.values()),
+        "features": enriched_features,
+    }
+
+
+@router.get(
+    "/boundaries/vietnam-34/{code}/pois",
+    dependencies=[Depends(public("Published POIs inside a Vietnam post-2025 province"))],
+)
+def api_get_vietnam_34_province_pois(
+    code: str,
+    limit: int = Query(default=40, ge=1, le=200),
+    db: Session = Depends(get_db),
+):
+    norm_code = code.strip().zfill(2)
+    doc, indexed = _load_vn34_dataset()
+    province_feat = next(
+        (f for f in doc.get("features", []) if str((f.get("properties") or {}).get("code") or "") == norm_code),
+        None,
+    )
+    if province_feat is None:
+        raise HTTPException(status_code=404, detail={"code": "PROVINCE_NOT_FOUND", "message": f"Unknown province code: {code}"})
+
+    published_pois = db.scalars(select(POI).where(POI.catalog_status == "published")).all()
+    cards = []
+    for poi in published_pois:
+        if (poi.name or "").startswith("Điểm demo "):
+            continue
+        if _match_poi_province_code(poi, indexed) == norm_code:
+            cards.append(_serialize_province_poi_card(poi))
+
+    cards.sort(key=lambda c: (not c["has_interior_3d"], not c["is_landmark"], not bool(c["cover_url"]), c["name"]))
+    props = province_feat.get("properties") or {}
+    return {
+        "province_code": norm_code,
+        "province_name": props.get("name"),
+        "total": len(cards),
+        "items": cards[:limit],
+    }
