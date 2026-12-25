@@ -19,6 +19,7 @@ from app.services.evidence_service import is_current_and_unexpired
 from app.services.m5.cost import StopPricing, compute_stop_cost
 from app.services.m5.inventory import SharedInventoryService
 from app.services.m5.simulator import CandidateNode, TimeInterval, as_aware
+from app.services.place_insights import schedulable, schedulable_statuses
 from app.services.routing_entrances import select_entrance_for_poi
 
 
@@ -187,11 +188,10 @@ def generate_m5_candidates(
     excl_exp_set = set(request.excluded_experience_ids)
     intent_w = request.normalized_intent_weights()
 
-    # Load published POIs with experiences, slots, entrances
+    # Load the POIs a plan may use, with experiences, slots, entrances
     pois = db.scalars(
         select(POI)
-        # Giai đoạn 2 mới dùng điểm community: hiện thiếu giá vé bị tính là 0đ và chat gọi mọi thẻ là "xác minh".
-        .where(POI.catalog_status == "published", POI.verification_status != "community")
+        .where(schedulable())
         .options(
             selectinload(POI.experiences).selectinload(Experience.slots),
             selectinload(POI.entrances),
@@ -301,6 +301,8 @@ def generate_m5_candidates(
         booked_added_for_poi = False
 
         for exp in exps:
+            if exp.verification_status not in schedulable_statuses():
+                continue  # travelers may not see it: no diagnostic either
             if request.require_verified and exp.verification_status != "verified":
                 diagnostics.append(
                     CandidateDiagnostic(poi_id=poi.id, experience_id=exp.id, reason_code="UNVERIFIED_EXPERIENCE", detail=exp.name)

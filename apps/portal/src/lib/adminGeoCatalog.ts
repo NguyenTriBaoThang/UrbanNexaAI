@@ -302,9 +302,10 @@ export interface KpiReportResponse {
 }
 
 export const adminGeoCatalogApi = {
-  searchPois: async (params?: Record<string, unknown>) =>
+  /** Unlike the public /catalog/pois, this also returns hidden, draft, rejected and pending places. */
+  searchPois: async (params?: { id?: string; q?: string; admin_unit_id?: string; page?: number; page_size?: number }) =>
     (await http.get<{ items: GeoCatalogPOI[]; total: number; catalog_version: string; boundary_version: string | null }>(
-      '/catalog/pois',
+      '/admin/geo-catalog/pois',
       { params },
     )).data,
 

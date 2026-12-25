@@ -22,6 +22,7 @@ from app.services.catalog_hours import evaluate_poi_hours, has_known_hours
 from app.services.e5_search_service import E5NotConfigured, E5ProviderError, E5SearchService
 from app.services.evidence_service import is_current_and_unexpired
 from app.services.m3.intents import fold_vn
+from app.services.place_insights import schedulable
 
 logger = logging.getLogger("urbannexa.m3.retrieval")
 
@@ -214,11 +215,10 @@ def search_unified_pois(
     check_now = now or datetime.now(timezone.utc)
     must_set = set(req.must_visit_poi_ids)
 
-    # M3-09: Only query published canonical POIs!
+    # M3-09: Only query published canonical POIs the chat may offer!
     pois = db.scalars(
         select(POI)
-        # Giai đoạn 2 mới dùng điểm community: hiện thiếu giá vé bị tính là 0đ và chat gọi mọi thẻ là "xác minh".
-        .where(POI.catalog_status == "published", POI.verification_status != "community")
+        .where(schedulable())
         .options(
             selectinload(POI.entrances),
             selectinload(POI.experiences).selectinload(Experience.slots),

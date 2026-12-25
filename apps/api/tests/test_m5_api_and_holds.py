@@ -169,6 +169,26 @@ def test_m5_19_select_and_hold_prevents_overbooking_and_enforces_idempotency_and
     assert db_session.query(Booking).filter(Booking.slot_id == slot.id).count() == 1
 
 
+def test_save_plan_rejects_a_place_hidden_after_the_preview(client, db_session, sample_experience, monkeypatch):
+    monkeypatch.setattr(settings, "routing_provider", "mock")
+    base_poi, _, _ = _seed_m5_catalog(db_session, sample_experience)
+    body = _m5_request(base_poi.latitude, base_poi.longitude, must_visit_experience_ids=[sample_experience.id])
+    plan = client.post("/api/itineraries/top5", json=body).json()["plans"][0]
+    headers = _make_traveler(client, db_session, "hidden-m5@example.com")
+    payload = {"plan": plan, "trip_request": body, "idempotency_key": "idem-m5-hidden"}
+    path = "/api/itineraries/top5/select-and-hold"
+    for column, value in (("verification_status", "hidden"), ("verification_status", "community"), ("catalog_status", "archived")):
+        old = getattr(base_poi, column)
+        setattr(base_poi, column, value)
+        db_session.commit()
+        refused = client.post(path, json=payload, headers=headers)
+        assert (refused.status_code, refused.json()["error"]["code"]) == (409, "CATALOG_POI_MISSING"), value
+        setattr(base_poi, column, old)
+        db_session.commit()
+    assert db_session.query(Itinerary).count() == 0
+    assert client.post(path, json=payload, headers=headers).status_code == 201
+
+
 def test_m5_20_replan_remaining_preserves_completed_stops_and_confirmed_bookings(
     client, db_session, sample_experience, monkeypatch
 ):

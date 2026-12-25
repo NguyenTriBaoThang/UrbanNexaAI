@@ -29,6 +29,7 @@ from app.models.entities import (
 )
 from app.schemas.geo_catalog import (
     BoundaryImportRequest,
+    CatalogSearchResponse,
     DuplicateDecisionRequest,
     DuplicateScanRequest,
     EntranceInput,
@@ -58,7 +59,7 @@ from app.services.catalog_dedup import (
     sync_legacy_trip_place_aliases,
 )
 from app.services.catalog_h3_geometry import lat_lon_to_cell, validate_lat_lon
-from app.services.catalog_hybrid_query import run_hybrid_spatial_benchmark_and_ablation
+from app.services.catalog_hybrid_query import run_hybrid_spatial_benchmark_and_ablation, search_catalog_pois
 from app.services.catalog_mapops import (
     OptimisticLockConflictError,
     TaskScopeConflictError,
@@ -90,6 +91,21 @@ router = APIRouter(prefix="/api/admin/geo-catalog", tags=["admin-geo-catalog"])
 # ---------------------------------------------------------------------------
 # Drafts, Impact Preview, Atomic Publish & Rollback
 # ---------------------------------------------------------------------------
+
+
+@router.get("/pois", response_model=CatalogSearchResponse, dependencies=[Depends(require_user(P.ADMIN_PLACES))])
+def api_admin_search_catalog_pois(
+    id: str | None = Query(default=None, description="Direct POI id, stable_key, or redirect alias"),
+    q: str | None = Query(default=None, max_length=160),
+    admin_unit_id: str | None = Query(default=None, max_length=64),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=24, ge=1, le=200),
+    db: Session = Depends(get_db),
+):
+    """The public catalog search plus the places travelers may not see (hidden, draft, rejected, pending, simulated)."""
+    return search_catalog_pois(
+        db, poi_id=id, q=q, admin_unit_id=admin_unit_id, page=page, page_size=page_size, include_hidden=True,
+    )
 
 
 @router.post("/pois/draft")

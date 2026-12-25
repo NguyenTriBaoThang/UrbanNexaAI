@@ -14,7 +14,7 @@ from app.services.evidence_service import (
     slot_is_operationally_verified,
     target_revision,
 )
-from app.services.place_insights import visible_poi_statuses
+from app.services.place_insights import schedulable_statuses, visible_poi_statuses
 from app.services.pilot_area import (
     is_pilot_district,
     is_pilot_location,
@@ -50,7 +50,7 @@ class ExperienceRepository:
             .where(Provider.is_active.is_(True))
             .options(joinedload(Experience.poi), slot_loader)
         )
-        allowed_statuses = ["verified"] if settings.real_data_only else ["verified", "simulated"]
+        allowed_statuses = schedulable_statuses()
         query = query.where(
             Experience.verification_status.in_(allowed_statuses),
             POI.verification_status.in_(allowed_statuses),
@@ -79,7 +79,7 @@ class ExperienceRepository:
         return {experience_id: (count, round(float(average), 1)) for experience_id, count, average in rows}
 
     def get_experience(self, experience_id: str) -> Experience | None:
-        allowed_statuses = ["verified"] if settings.real_data_only else ["verified", "simulated"]
+        allowed_statuses = schedulable_statuses()
         item = self.db.scalar(
             select(Experience)
             .join(POI)

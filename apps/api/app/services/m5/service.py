@@ -51,6 +51,7 @@ from app.schemas.m5_planner import (
 )
 from app.services.m5.optimizer import optimize_top5_from_db
 from app.services.m5.simulator import as_aware
+from app.services.place_insights import schedulable
 
 _HOLD_TTL_MINUTES = 15
 
@@ -147,13 +148,13 @@ def select_and_hold_plan(
             detail={"code": "EMPTY_PLAN_STOPS", "message": "Phương án phải có ít nhất một điểm dừng."},
         )
 
-    # 2. Verify POI catalog existence & per-stop version freshness (handles mixed-version catalogs cleanly)
+    # 2. Verify the POIs may still be scheduled & per-stop version freshness (handles mixed-version catalogs cleanly)
     poi_ids = [stop.poi_id for stop in payload.plan.stops]
-    pois = {p.id: p for p in db.scalars(select(POI).where(POI.id.in_(poi_ids))).all()}
+    pois = {p.id: p for p in db.scalars(select(POI).where(POI.id.in_(poi_ids), schedulable())).all()}
     if len(pois) != len(set(poi_ids)):
         raise HTTPException(
             status_code=409,
-            detail={"code": "CATALOG_POI_MISSING", "message": "Một số địa điểm trong phương án không còn tồn tại."},
+            detail={"code": "CATALOG_POI_MISSING", "message": "Một số địa điểm trong phương án không còn được phục vụ. Vui lòng tạo lại gợi ý."},
         )
     drifted = [
         stop.poi_id

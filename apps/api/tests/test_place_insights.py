@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 from geoalchemy2.elements import WKTElement
-from sqlalchemy import event
+from sqlalchemy import event, select
 
 from app.core.config import settings
 from app.core.enums import VerificationStatus
@@ -16,9 +16,13 @@ from app.services.chat_response_service import _catalog_context
 from app.services.m3.orchestrator import _load_poi_aliases
 from app.services.m3.retrieval import search_unified_pois
 from app.services.m5.candidates import generate_m5_candidates
-from app.services.place_insights import DIET_LABELS, LABELS, visible_poi_statuses
+from app.services.place_insights import (
+    DIET_LABELS, LABELS, in_public_geo_catalog, schedulable, visible_poi_statuses,
+)
 from app.services.routing_entrances import select_entrance_for_poi
 from app.services.routing_service import _coordinates
+from tests.conftest import add_slot
+from tests.helpers import bearer_for, make_user
 
 
 def _poi(db_session, name: str, status: str) -> POI:
@@ -112,19 +116,61 @@ def test_community_place_shows_in_home_collections(client, db_session, community
     assert client.get("/api/content/home").json()["collections"] == []
 
 
-def test_community_place_stays_out_of_top5_and_chat(db_session, community_poi):
-    def found():
-        nodes, _, _ = generate_m5_candidates(db_session, m5_request(near=community_poi))
-        return (
-            community_poi.id in {n.poi_id for n in nodes},
-            community_poi.id in {i.poi_id for i in search_unified_pois(db_session, m3_request(community_poi.name)).items},
-            community_poi.id in _load_poi_aliases(db_session)[1],
-            community_poi.id in {p.id for p in _catalog_context(community_poi.name, db_session)[0]},
-        )
+def _found(db_session, poi: POI) -> tuple[bool, bool, bool, bool]:
+    """Whether the place reaches the Top 5 (candidates or diagnostics), the chat search, its aliases and its context."""
+    nodes, diagnostics, _ = generate_m5_candidates(db_session, m5_request(near=poi))
+    return (
+        poi.id in {n.poi_id for n in nodes} | {d.poi_id for d in diagnostics},
+        poi.id in {i.poi_id for i in search_unified_pois(db_session, m3_request(poi.name)).items},
+        poi.id in _load_poi_aliases(db_session)[1],
+        poi.id in {p.id for p in _catalog_context(poi.name, db_session)[0]},
+    )
 
-    assert found() == (False, False, False, False)
+
+def test_community_place_stays_out_of_top5_and_chat(db_session, community_poi):
+    assert _found(db_session, community_poi) == (False, False, False, False)
     community_poi.verification_status = "simulated"; db_session.commit()  # control: same data, other status
-    assert found() == (True, True, True, True)
+    assert _found(db_session, community_poi) == (True, True, True, True)
+
+
+@pytest.mark.parametrize("action", ["hide", "draft"])
+def test_place_an_admin_hides_stays_out_of_top5_and_chat(client, db_session, community_poi, verified_poi, monkeypatch, action):
+    monkeypatch.setattr(settings, "real_data_only", True)
+    headers = bearer_for(make_user(db_session, "admin"))
+    response = client.post(f"/api/admin/places/{community_poi.id}/status", json={"action": action}, headers=headers)
+    assert response.status_code == 200, response.text
+    assert community_poi.verification_status in {"hidden", "draft"}
+    assert _found(db_session, community_poi) == (False, False, False, False)
+    assert _found(db_session, verified_poi)[:3] == (True, True, True)  # control
+
+
+# status -> may be scheduled, is in the public geo catalog; simulated ones only outside real-data mode
+STATUS_RULES = {
+    "verified": (True, True), "community": (False, True), "unverified": (False, True), "pending_review": (False, True),
+    "draft": (False, False), "hidden": (False, False), "rejected": (False, False), "pending": (False, False),
+}
+
+
+@pytest.mark.parametrize("real", [True, False])
+def test_shared_predicates(db_session, monkeypatch, real):
+    monkeypatch.setattr(settings, "real_data_only", real)
+    rules = STATUS_RULES | {"simulated": (not real, not real), "mock": (False, not real)}
+    for status in rules:
+        _poi(db_session, status, status)
+        _poi(db_session, f"archived {status}", status).catalog_status = "archived"
+    db_session.commit()
+    names = [set(db_session.scalars(select(POI.name).where(rule()))) for rule in (schedulable, in_public_geo_catalog)]
+    assert names == [{status for status, allowed in rules.items() if allowed[i]} for i in (0, 1)]
+
+
+@pytest.mark.parametrize("status, offered", [("simulated", True), ("pending", False), ("hidden", False), ("rejected", False)])
+def test_top5_offers_only_experiences_travelers_may_see(db_session, sample_experience, status, offered):
+    sample_experience.verification_status = status
+    add_slot(db_session, sample_experience, start="2030-10-01T02:00:00+00:00")
+    db_session.commit()
+    nodes, diagnostics, _ = generate_m5_candidates(db_session, m5_request(near=sample_experience.poi))
+    assert (sample_experience.id in {n.experience_id for n in nodes}) is offered
+    assert sample_experience.name not in {d.detail for d in diagnostics}
 
 
 def test_directions_treat_community_like_verified_place_without_entrance(db_session, community_poi, verified_poi, monkeypatch):

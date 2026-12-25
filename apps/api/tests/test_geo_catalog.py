@@ -264,6 +264,59 @@ def test_radius_and_corridor_cross_ward_borders_and_keep_mandatory(seeded):
     assert {a.id, b.id, far.id} <= set(ids) and ids[0] == far.id
 
 
+def _public_reads(client, poi, params) -> dict[str, bool]:
+    """Whether each public read shows the place."""
+    cell = lat_lon_to_cell(poi.latitude, poi.longitude, 9)
+    line = {"coordinates": [[poi.latitude - 0.001, poi.longitude], [poi.latitude + 0.001, poi.longitude]], "buffer_m": 200}
+    unit = params["admin_unit_id"]
+    responses = {
+        "list": client.get("/api/catalog/pois", params={"page_size": 200}),
+        "id": client.get("/api/catalog/pois", params={"id": poi.id}),
+        "stable key": client.get("/api/catalog/pois", params={"id": poi.stable_key}),
+        "alias": client.get("/api/catalog/pois", params={"id": f"alias-{poi.id}"}),
+        "unit": client.get("/api/catalog/pois", params={"admin_unit_id": unit, "page_size": 200}),
+        "corridor": client.post("/api/catalog/corridor", json=line | {"page_size": 100}),
+        "mandatory": client.post("/api/catalog/corridor", json=line | {"mandatory_poi_ids": [poi.id]}),
+        "cell": client.get(f"/api/h3/cells/{cell}"),
+    }
+    assert {r.status_code for r in responses.values()} == {200}
+    return {
+        name: poi.id in {item["id"] for item in response.json()["pois" if name == "cell" else "items"]}
+        for name, response in responses.items()
+    }
+
+
+@pytest.mark.parametrize("built_lookup", [True, False])
+def test_public_reads_leave_out_places_that_are_not_public(client, seeded, monkeypatch, built_lookup):
+    from app.core.config import settings
+    from tests.helpers import bearer_for, make_user
+
+    monkeypatch.setattr(settings, "real_data_only", True)
+    shown = dict.fromkeys(["verified", "community", "unverified", "pending_review"], True)
+    places = {}
+    for status in [*shown, "draft", "hidden", "rejected", "pending", "simulated"]:
+        poi = places[status] = _poi(seeded, f"Quán {status}", 10.7770, 106.7050, verification_status=status, stable_key=f"key-{status}")
+        seeded.add(POIAlias(poi_id=poi.id, alias_type="legacy_id", alias_value=f"alias-{poi.id}"))
+    seeded.commit()
+    if built_lookup:
+        rebuild_admin_h3_lookup(seeded)
+    unit = seeded.scalar(select(AdministrativeUnit).where(AdministrativeUnit.code == "07901002")).id
+    for status, poi in places.items():
+        assert set(_public_reads(client, poi, {"admin_unit_id": unit}).values()) == {shown.get(status, False)}, status
+    cells = client.get("/api/h3/cells", params={"resolution": 9, "include_empty": False}).json()
+    assert cells["total_unique_pois"] == sum(c["published_poi_count"] for c in cells["cells"]) == len(shown)
+
+    path = "/api/admin/geo-catalog/pois"
+    assert client.get(path).status_code == 401
+    assert client.get(path, headers=bearer_for(make_user(seeded, "traveler"))).status_code == 403
+    admin = bearer_for(make_user(seeded, "admin"))
+    for params in ({"page_size": 120}, {"admin_unit_id": unit, "page_size": 120}):
+        listed = client.get(path, params=params, headers=admin).json()
+        assert {item["id"] for item in listed["items"]} == {poi.id for poi in places.values()}
+    for key in (places["hidden"].id, "key-hidden", f"alias-{places['hidden'].id}"):
+        assert [i["id"] for i in client.get(path, params={"id": key}, headers=admin).json()["items"]] == [places["hidden"].id]
+
+
 # --------------------------------------------------------------------------- publish / versions / outbox
 
 
