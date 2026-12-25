@@ -81,7 +81,7 @@ def _poi_evidence_state(poi: POI, evidence_by_poi: dict[str, list[Evidence]], no
 def _poi_visit_mode_and_price(poi: POI, slotted_exp_ids: set[str] | None = None) -> tuple[str, int | None]:
     exps: list[Experience] = list(poi.experiences or [])
     if not exps:
-        return "FREE_VISIT", 0
+        return "FREE_VISIT", None  # nothing to book; whether entry is free is unknown
     if slotted_exp_ids is not None:
         has_slots = any(exp.id in slotted_exp_ids for exp in exps)
         has_unslotted = any(exp.id not in slotted_exp_ids for exp in exps)

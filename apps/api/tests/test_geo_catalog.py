@@ -317,6 +317,13 @@ def test_public_reads_leave_out_places_that_are_not_public(client, seeded, monke
         assert [i["id"] for i in client.get(path, params={"id": key}, headers=admin).json()["items"]] == [places["hidden"].id]
 
 
+def test_unknown_price_is_none_not_zero(seeded, sample_experience):
+    plain = _poi(seeded, "Không có trải nghiệm", 10.7770, 106.7000)
+    prices = {i.id: i.min_price_vnd for i in search_catalog_pois(seeded, page_size=50).items}
+    assert prices == {plain.id: None, sample_experience.poi_id: 100_000}
+    assert plain.id in {i.id for i in search_catalog_pois(seeded, max_budget_vnd=1, page_size=50).items}
+
+
 # --------------------------------------------------------------------------- publish / versions / outbox
 
 
@@ -342,6 +349,26 @@ def test_draft_does_not_change_public_data_and_publish_uses_optimistic_lock(seed
     assert len(published) == 1
     event = seeded.scalars(select(CatalogOutboxEvent).where(CatalogOutboxEvent.aggregate_id == poi.id)).first()
     assert event.event_type == "PoiPublished" and event.status == "pending"
+
+
+def test_publish_writes_only_the_fields_of_the_draft(seeded):
+    kept = dict(description="Mô tả cũ", tags=["hẻm"], ticket_info="50.000 đ", source_attribution="OpenStreetMap contributors",
+                opening_hours="08:00-17:00", structured_hours={"days": {"mon": []}}, aliases=["Tên khác"], source_url="https://example.test/a")
+    poi = _poi(seeded, "Chợ", 10.7725, 106.6980, address="Lê Lợi", **kept)
+
+    out = save_poi_draft(seeded, _draft_payload(poi, name="Chợ mới"))
+    assert set(out["preview"]["diff"]) <= {"name", "h3_r9", "ward_code"}
+    publish_poi_atomic(seeded, poi.id, POIPublishRequest(expected_revision=poi.data_revision))
+    seeded.refresh(poi)
+    assert poi.name == "Chợ mới"
+    assert {name: getattr(poi, name) for name in kept} == kept
+
+    empty = dict(description="", tags=[], ticket_info=None, source_attribution=None, opening_hours=None, structured_hours=None,
+                 aliases=[], source_url=None)
+    save_poi_draft(seeded, _draft_payload(poi, **empty))
+    publish_poi_atomic(seeded, poi.id, POIPublishRequest(expected_revision=poi.data_revision))
+    seeded.refresh(poi)
+    assert {name: getattr(poi, name) for name in kept} == empty | {"structured_hours": {}}
 
 
 def test_new_draft_poi_is_invisible_until_published(seeded):
