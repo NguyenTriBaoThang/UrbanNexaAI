@@ -26,11 +26,13 @@ def visible_poi_statuses() -> list[str]:
 
 
 def schedulable_statuses() -> list[str]:
-    """Statuses of places and experiences a plan or the chat may offer.
+    """Statuses of places a plan or the chat may offer: every place travelers may see."""
+    return visible_poi_statuses()
 
-    Community places wait for the next phase: a missing price still counts as 0 there, and the chat calls every card verified.
-    """
-    return [status for status in visible_poi_statuses() if status != "community"]
+
+def bookable_statuses() -> list[str]:
+    """Statuses of experiences travelers may book, whatever the status of their place."""
+    return ["verified"] + ([] if settings.real_data_only else ["simulated"])
 
 
 def schedulable() -> ColumnElement[bool]:

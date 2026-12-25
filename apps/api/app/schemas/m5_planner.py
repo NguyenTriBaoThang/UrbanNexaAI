@@ -5,8 +5,9 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator, model_validator
 
+from app.core.enums import CostBasis, PriceLevel, Trust
 from app.schemas.routing import TravelMode
 
 
@@ -129,8 +130,10 @@ class M5Stop(BaseModel):
     travel_sec_from_prev: int = Field(ge=0)
     wait_sec: int = Field(ge=0)
     service_duration_sec: int = Field(ge=0)
-    cost_vnd: int = Field(ge=0)
+    cost_vnd: int | None = Field(default=None, ge=0)  # whole group; None when the price is unknown
     cost_unknown: bool = False
+    cost_basis: CostBasis = "unknown"
+    price_level: PriceLevel | None = None
     is_must: bool = False
     is_locked_slot: bool = False
     is_indoor: bool = True
@@ -138,6 +141,9 @@ class M5Stop(BaseModel):
     remaining_seats: int | None = None
     data_version: str = "v1"
     verification_status: str = "verified"
+    trust: Trust = "recheck"
+    people_count: int | None = None  # visitors who told us about the place
+    hours_known: bool = False
     reasons: list[str] = Field(default_factory=list)
     source_url: str | None = None
     verified_at: datetime | None = None
@@ -208,6 +214,18 @@ class M5PlanCandidate(BaseModel):
     data_version: str = "v1"
     network_version: str = "v1"
     confirmation_token: str | None = None
+
+    @computed_field
+    @property
+    def cost_estimated(self) -> bool:
+        """The total holds a reserve guessed from a price level."""
+        return any(stop.cost_basis == "level" for stop in self.stops)
+
+    @computed_field
+    @property
+    def unknown_price_count(self) -> int:
+        """Stops the total leaves out because nobody knows their price."""
+        return sum(stop.cost_basis == "unknown" for stop in self.stops)
 
 
 class CandidateDiagnostic(BaseModel):

@@ -257,7 +257,7 @@ def select_and_hold_plan(
                 )
 
     server_total_cost = sum(
-        server_stop_costs.get(stop.stop_id, max(0, stop.cost_vnd))
+        server_stop_costs.get(stop.stop_id, max(0, stop.cost_vnd or 0))
         for stop in payload.plan.stops
     )
 
@@ -305,7 +305,7 @@ def select_and_hold_plan(
     stops_snapshot: list[dict] = []
     for idx, stop in enumerate(payload.plan.stops, start=1):
         db_stop_type = StopType.EXPERIENCE_SLOT.value if stop.stop_kind == "BOOKED_SLOT" else StopType.POI_VISIT.value
-        verified_cost = server_stop_costs.get(stop.stop_id, max(0, stop.cost_vnd))
+        verified_cost = server_stop_costs.get(stop.stop_id, max(0, stop.cost_vnd or 0))
         row = ItineraryStop(
             id=str(uuid4()),
             itinerary_id=itinerary.id,
@@ -671,7 +671,7 @@ def replan_remaining_itinerary(
                     departure_at=_as_utc(stop.departure_at),
                     wait_duration_min=int(round(stop.wait_sec / 60.0)),
                     activity_duration_min=int(round(stop.service_duration_sec / 60.0)),
-                    cost_vnd=stop.cost_vnd,
+                    cost_vnd=stop.cost_vnd or 0,
                     status="planned",
                     is_locked=bool(stop.is_must or stop.is_locked_slot),
                     locked=bool(stop.is_must or stop.is_locked_slot),

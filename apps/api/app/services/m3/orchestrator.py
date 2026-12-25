@@ -124,6 +124,13 @@ def _slots_to_structured_request(
     )
 
 
+def _cost_text(plan: M5PlanCandidate) -> str:
+    if plan.unknown_price_count and plan.unknown_price_count == len(plan.stops):
+        return "chưa rõ giá"
+    text = f"{'ước tính ' if plan.cost_estimated else ''}{plan.total_cost_vnd:,} ₫"
+    return f"{text}, chưa gồm {plan.unknown_price_count} điểm chưa rõ giá" if plan.unknown_price_count else text
+
+
 def _format_plan_comparison(plans: list[M5PlanCandidate], fewer_reason: str | None) -> str:
     if not plans:
         return "Không tìm thấy phương án khả thi nào thỏa toàn bộ điều kiện hiện tại."
@@ -133,7 +140,7 @@ def _format_plan_comparison(plans: list[M5PlanCandidate], fewer_reason: str | No
         ret_str = as_aware(p.estimated_return_at).astimezone(VN_TZ).strftime("%H:%M")
         lines.append(
             f"• Phương án #{p.rank} (U={p.utility.total_utility:.3f}, phù hợp {p.utility.fit_score:.2f}): "
-            f"{stops_str} | Nhóm: {p.total_cost_vnd:,} ₫ | Đi {round(p.total_travel_sec / 60)}p, chờ {round(p.total_wait_sec / 60)}p | Về lúc {ret_str}."
+            f"{stops_str} | Nhóm: {_cost_text(p)} | Đi {round(p.total_travel_sec / 60)}p, chờ {round(p.total_wait_sec / 60)}p | Về lúc {ret_str}."
         )
         if p.strengths:
             lines.append(f"  + Điểm mạnh: {p.strengths[0]}")
@@ -359,7 +366,7 @@ def handle_concierge_turn(
                 f"{c.name} ({c.branch_label})" if c.branch_label else c.name
                 for c in poi_cards[:4]
             )
-            reply_parts.append(f"Mình tìm thấy {len(poi_cards)} địa điểm từ catalog xác minh: {names}.")
+            reply_parts.append(f"Mình tìm thấy {len(poi_cards)} địa điểm trong danh mục: {names}.")
         else:
             reply_parts.append("Chưa tìm thấy địa điểm phù hợp trong catalog hiện có cho truy vấn này.")
 
@@ -529,9 +536,11 @@ def handle_concierge_turn(
                         "structured_request": updated_req.model_dump(mode="json"),
                         "plans": [p.model_dump(mode="json") for p in reopt.plans],
                     }
+                    unsure = any(p.cost_estimated or p.unknown_price_count for p in (cand, base_plan) if p)
+                    cost_note = f"chi phí nhóm {_cost_text(cand)}" if unsure else f"chênh lệch chi phí {edit_diff_preview.cost_delta_vnd:+,} ₫"
                     reply_parts.append(
                         f"Đã tạo bản xem trước chỉnh sửa (revision {updated_req.request_revision}): "
-                        f"chênh lệch chi phí {edit_diff_preview.cost_delta_vnd:+,} ₫, giữ nguyên các điểm bắt buộc và điểm đã đi. "
+                        f"{cost_note}, giữ nguyên các điểm bắt buộc và điểm đã đi. "
                         "Thay đổi chỉ được áp dụng sau khi bạn bấm xác nhận."
                     )
                 elif reopt is not None:

@@ -219,7 +219,7 @@ class PlannerService:
             slot_end_at=end_at,
         )
         if request.require_verified:
-            experiences = [item for item in experiences if item.verification_status == "verified"]
+            experiences = [item for item in experiences if item.verification_status == item.poi.verification_status == "verified"]
             if not experiences:
                 raise NoFeasiblePlan(
                     "The pilot has no experiences with current verified sources. Add verified data or explicitly use demo mode.",
@@ -430,7 +430,7 @@ class PlannerService:
             elif experience.verification_status == "simulated" and experience.poi.verification_status == "simulated":
                 reason_codes.add("SIMULATED_DATA")
             else:
-                reason_codes.add("STALE_DATA")
+                reason_codes.add("UNVERIFIED_DATA" if experience.poi.verification_status == "community" else "STALE_DATA")
             if next_item["locked"]:
                 reason_codes.add("LOCKED_ACTIVITY")
             if not next_item["capacity_known"]:
@@ -603,6 +603,7 @@ class PlannerService:
                            and self.repository.is_fresh_slot(item["slot"]))
             else "simulated" if (item["experience"].verification_status == "simulated"
                                  and item["experience"].poi.verification_status == "simulated")
+            else "unverified" if item["experience"].poi.verification_status == "community"
             else "stale"
             for item in chosen
         }
@@ -758,6 +759,7 @@ class PlannerService:
                     "latitude": experience.poi.latitude, "longitude": experience.poi.longitude,
                     "category": experience.poi.category, "address": experience.poi.address,
                     "verification_status": experience.poi.verification_status,
+                    "trust": self.repository.trust(experience.poi),
                     "community_rating_average": round(float(rating_average), 1) if rating_average is not None else None,
                     "community_rating_count": int(rating_count or 0),
                     "data_mode": "real" if poi_verified else "simulated",

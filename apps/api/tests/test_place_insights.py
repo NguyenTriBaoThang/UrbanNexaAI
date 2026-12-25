@@ -1,6 +1,6 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from unittest.mock import patch
+from types import SimpleNamespace
 
 import pytest
 from geoalchemy2.elements import WKTElement
@@ -8,19 +8,26 @@ from sqlalchemy import event, select
 
 from app.core.config import settings
 from app.core.enums import VerificationStatus
-from app.models.entities import POI, POIAlias, POIEntrance, SiteCollection
+from app.models.entities import POI, Experience, Itinerary, POIAlias, POIEntrance, SiteCollection
 from app.models.insight_entities import PlaceInsight
 from app.repositories.experience_repository import ExperienceRepository
 from app.schemas.m3_chat import M3RetrievalSearchRequest
 from app.schemas.m5_planner import StructuredTripRequest
+from app.schemas.planner import PlanRequest
 from app.schemas.routing import RouteEndpoint
+from app.services.catalog_hybrid_query import search_catalog_pois
 from app.services.chat_response_service import _catalog_context
-from app.services.m3.orchestrator import _load_poi_aliases
+from app.services.m3.grounding import verify_response_grounding
+from app.services.m3.orchestrator import _format_plan_comparison, _load_poi_aliases
 from app.services.m3.retrieval import search_unified_pois
 from app.services.m5.candidates import generate_m5_candidates
+from app.services.m5.optimizer import optimize_top5_from_db
+from app.services.m5.ranking import _dominates
 from app.services.place_insights import (
     DIET_LABELS, LABELS, in_public_geo_catalog, schedulable, visible_poi_statuses,
 )
+from app.services.planner_service import NoFeasiblePlan, PlannerService
+from app.services.replanning_service import ReplanningService
 from app.services.routing_entrances import select_entrance_for_poi
 from app.services.routing_service import _coordinates
 from tests.conftest import add_slot
@@ -129,8 +136,9 @@ def _found(db_session, poi: POI) -> tuple[bool, bool, bool, bool]:
     )
 
 
-def test_community_place_stays_out_of_top5_and_chat(db_session, community_poi):
-    assert _found(db_session, community_poi) == (False, False, False, False)
+def test_community_place_reaches_top5_and_chat_search(db_session, community_poi):
+    # The chat's own catalog context waits until its wording stops calling every place verified.
+    assert _found(db_session, community_poi) == (True, True, True, False)
     community_poi.verification_status = "simulated"; db_session.commit()  # control: same data, other status
     assert _found(db_session, community_poi) == (True, True, True, True)
 
@@ -148,7 +156,7 @@ def test_place_an_admin_hides_stays_out_of_top5_and_chat(client, db_session, com
 
 # status -> may be scheduled, is in the public geo catalog; simulated ones only outside real-data mode
 STATUS_RULES = {
-    "verified": (True, True), "community": (False, True), "unverified": (False, True), "pending_review": (False, True),
+    "verified": (True, True), "community": (True, True), "unverified": (False, True), "pending_review": (False, True),
     "draft": (False, False), "hidden": (False, False), "rejected": (False, False), "pending": (False, False),
 }
 
@@ -186,9 +194,191 @@ def test_directions_treat_community_like_verified_place_without_entrance(db_sess
     assert _coordinates(RouteEndpoint(latitude=10.775, longitude=106.7, entrance_id=entrance.id), db_session) == (10.775, 106.7)
 
 
-def test_experience_on_community_place_is_not_bookable(client, community_experience, monkeypatch):
+def test_verified_experience_on_community_place_is_bookable(client, community_experience, evidence_for, monkeypatch):
     monkeypatch.setattr(settings, "real_data_only", True)
-    assert client.get(f"/api/experiences/{community_experience.id}").status_code == 404
+    evidence_for(community_experience)
+    response = client.get(f"/api/experiences/{community_experience.id}")
+    assert response.status_code == 200
+    assert (response.json()["poi"]["trust"], response.json()["poi"]["data_status"]) == ("community", "unverified")
+
+
+def test_community_status_never_makes_an_experience_bookable(db_session, community_experience):
+    community_experience.verification_status = "community"; db_session.commit()
+    assert ExperienceRepository(db_session).get_experience(community_experience.id) is None
+    add_slot(db_session, community_experience, start="2030-10-01T02:00:00+00:00")
+    nodes, _, _ = generate_m5_candidates(db_session, m5_request(near=community_experience.poi))
+    assert {n.stop_kind for n in nodes} == {"FREE_VISIT"}
+
+
+def test_free_visit_node_carries_its_price_basis_and_trust(db_session, community_poi):
+    node = next(n for n in generate_m5_candidates(db_session, m5_request(near=community_poi))[0] if n.poi_id == community_poi.id)
+    assert (node.pricing.basis, node.trust, node.people_count) == ("unknown", "community", 2)
+
+
+def test_require_verified_leaves_community_and_expired_places_out(db_session, community_poi, verified_poi, evidence_for):
+    request = m5_request(near=community_poi).model_copy(update={"require_verified": True})
+    source = evidence_for(verified_poi)
+    assert {n.poi_id for n in generate_m5_candidates(db_session, request)[0]} == {verified_poi.id}
+    source.expires_at = datetime.now(timezone.utc) - timedelta(days=1); db_session.commit()
+    assert generate_m5_candidates(db_session, request)[0] == []
+
+
+EXPIRED = {"expires_at": datetime.now(timezone.utc) - timedelta(days=1)}
+
+
+def test_place_with_an_expired_source_stays_listed_but_not_as_verified(client, db_session, verified_poi, evidence_for, monkeypatch):
+    monkeypatch.setattr(settings, "real_data_only", True)
+    evidence_for(verified_poi, **EXPIRED)
+    assert client.get(f"/api/pois/{verified_poi.id}?scope=citywide").json()["trust"] == "recheck"
+    assert [p["trust"] for p in client.get("/api/pois?scope=citywide").json()] == ["recheck"]
+    assert client.get("/api/pois?scope=citywide&verified_only=true").json() == []
+    assert _found(db_session, verified_poi)[3] is False  # the chat still calls its catalog context verified
+
+
+def test_verified_place_with_stories_but_no_source_is_listed_as_community(client, db_session, community_poi, monkeypatch):
+    monkeypatch.setattr(settings, "real_data_only", True)
+    community_poi.verification_status = "verified"; db_session.commit()
+    assert client.get(f"/api/pois/{community_poi.id}?scope=citywide").json()["trust"] == "community"
+    db_session.get(PlaceInsight, community_poi.id).active = False; db_session.commit()
+    assert client.get(f"/api/pois/{community_poi.id}?scope=citywide").status_code == 404
+
+
+def test_current_source_makes_a_place_verified(client, verified_poi, evidence_for, monkeypatch):
+    monkeypatch.setattr(settings, "real_data_only", True)
+    evidence_for(verified_poi)
+    assert [p["trust"] for p in client.get("/api/pois?scope=citywide&verified_only=true").json()] == ["verified"]
+
+
+def test_lapsed_hours_are_left_out_wherever_travelers_read_them(client, db_session, verified_poi, evidence_for):
+    verified_poi.opening_hours, verified_poi.h3_r9 = "08:00-20:00", None
+    verified_poi.details = {"open_hours": "8-20", "venue_facts": {"public_hours": "8-20", "note": "giữ"}}
+    source = evidence_for(verified_poi, "opening_hours")
+
+    def read():
+        place = client.get(f"/api/pois/{verified_poi.id}?scope=citywide").json()
+        geo = client.get("/api/catalog/pois", params={"id": verified_poi.id}).json()["items"][0]
+        card = search_unified_pois(db_session, m3_request(verified_poi.name)).items[0]
+        node = generate_m5_candidates(db_session, m5_request(near=verified_poi))[0][0]
+        return place["opening_hours"], place["details"], geo["opening_hours"], card.opening_hours, node.hours_known
+
+    hours = "08:00-20:00"
+    assert read() == (hours, verified_poi.details, hours, hours, True)
+    source.expires_at = EXPIRED["expires_at"]; db_session.commit()
+    assert read() == (None, {"venue_facts": {"note": "giữ"}}, None, None, False)
+    # An admin saves back what the list shows, so there the old hours stay.
+    assert search_catalog_pois(db_session, poi_id=verified_poi.id, include_hidden=True).items[0].opening_hours == hours
+
+
+def test_chat_card_never_shows_zero_for_an_unknown_price(db_session, community_poi, sample_experience):
+    def card():
+        return search_unified_pois(db_session, m3_request(community_poi.name)).items[0]
+
+    assert (card().price_vnd, card().price_unknown) == (None, True)
+    community_poi.ticket_info = "Miễn phí"; db_session.commit()
+    assert (card().price_vnd, card().price_unknown) == (0, False)
+    sample_experience.poi, sample_experience.verification_status = community_poi, "pending"; db_session.commit()
+    assert (card().price_vnd, card().price_unknown) == (None, True)
+
+
+@pytest.mark.parametrize("status, sourced, trust", [("verified", True, "verified"), ("verified", False, "recheck"), ("simulated", False, "simulated")])
+def test_slot_trust_follows_the_experience(db_session, community_experience, evidence_for, status, sourced, trust):
+    community_experience.verification_status = status
+    add_slot(db_session, community_experience, start="2030-10-01T02:00:00+00:00")
+    if sourced:
+        evidence_for(community_experience)
+    node = next(n for n in generate_m5_candidates(db_session, m5_request(near=community_experience.poi))[0] if n.stop_kind == "BOOKED_SLOT")
+    assert (node.trust, node.pricing.basis) == (trust, "listed")
+
+
+def test_plan_total_leaves_unknown_prices_out(client, db_session, community_poi, monkeypatch):
+    monkeypatch.setattr(settings, "routing_provider", "mock")
+    level = _labelled(db_session, "Quán có mức giá", {"tien:vua": "ke"})
+    for poi in (community_poi, level):
+        poi.opening_hours = "08:00-20:00"
+    db_session.commit()
+    request = m5_request(near=community_poi).model_copy(update={"min_stops": 2})  # with the final route check on
+    both = optimize_top5_from_db(db_session, request).plans[0]
+    stops = {s.poi_id: s for s in both.stops}
+    assert (stops[level.id].cost_vnd, stops[level.id].cost_basis, stops[level.id].price_level) == (300_000, "level", "vua")
+    assert (stops[community_poi.id].cost_vnd, stops[community_poi.id].cost_basis) == (None, "unknown")
+    assert (stops[community_poi.id].trust, stops[community_poi.id].people_count, stops[community_poi.id].hours_known) == ("community", 2, True)
+    assert (both.total_cost_vnd, both.cost_estimated, both.unknown_price_count) == (300_000, True, 1)
+    assert both.confidence_level == "low"
+    assert not any("chi phí" in text.casefold() for text in both.strengths)
+
+    text = _format_plan_comparison([both], None)
+    assert "ước tính 300,000 ₫, chưa gồm 1 điểm chưa rõ giá" in text
+    unknown_only = both.model_copy(update={"stops": [stops[community_poi.id]], "total_cost_vnd": 0})
+    assert "0 ₫" not in _format_plan_comparison([unknown_only], None)
+    assert verify_response_grounding(
+        reply_text=text, poi_cards=[], route_card=None, plan_previews=[both], valid_poi_ids={community_poi.id, level.id},
+    ).is_grounded
+
+    saved = client.post("/api/itineraries/top5/select-and-hold", headers=bearer_for(make_user(db_session, "traveler")), json={
+        "plan": both.model_dump(mode="json"), "trip_request": request.model_dump(mode="json"), "idempotency_key": "idem-unknown-price",
+    })
+    assert saved.status_code == 201, saved.text
+    assert db_session.get(Itinerary, saved.json()["itinerary_id"]).estimated_cost_vnd == 300_000
+
+
+def test_unknown_price_never_beats_a_known_one():
+    def plan(cost: int, unknown: tuple[str, ...] = ()) -> SimpleNamespace:
+        stops = [SimpleNamespace(poi_id=poi_id, cost_basis="unknown") for poi_id in unknown]
+        return SimpleNamespace(utility=SimpleNamespace(fit_score=0.5), sim=SimpleNamespace(
+            stops=stops, total_cost_vnd=cost, total_travel_sec=60, total_wait_sec=0))
+
+    assert _dominates(plan(0), plan(100))
+    assert not _dominates(plan(0, ("a",)), plan(100))
+    assert _dominates(plan(0, ("a",)), plan(100, ("a", "b")))
+
+
+def test_zero_budget_takes_only_free_places(db_session, community_poi):
+    community_poi.opening_hours = "08:00-20:00"; db_session.commit()
+    request = m5_request(near=community_poi).model_copy(update={"budget_vnd": 0, "verify_final_routes": False})
+    assert optimize_top5_from_db(db_session, request).plans == []
+    community_poi.ticket_info = "Miễn phí"; db_session.commit()
+    plan = optimize_top5_from_db(db_session, request).plans[0]
+    assert [(s.cost_vnd, s.cost_basis) for s in plan.stops] == [(0, "free")]
+
+
+@pytest.fixture
+def approved_slot(db_session, community_experience, evidence_for):
+    """An open slot, with its own source, of an approved experience on a community place."""
+    now = datetime.now(timezone.utc)
+    slot = add_slot(db_session, community_experience, start="2030-10-01T02:00:00+00:00", status="open")
+    slot.confirmed_at, slot.expires_at = now - timedelta(days=1), now + timedelta(days=1)
+    for target in (community_experience, slot):
+        evidence_for(target)
+    return slot
+
+
+def test_replanning_offers_an_approved_experience_on_a_community_place(db_session, approved_slot):
+    lost = Experience(name="Ca bị hủy", title="Ca bị hủy", description="", intent_tags=["handicraft"], is_hands_on=False)
+    affected = SimpleNamespace(id="s1", experience_id="lost", experience=lost, is_locked=False, locked=False, cost_vnd=0,
+                               poi=SimpleNamespace(latitude=10.775, longitude=106.7))
+    itinerary = SimpleNamespace(
+        start_time=datetime(2030, 10, 1, 1, tzinfo=timezone.utc), return_deadline=datetime(2030, 10, 1, 9, tzinfo=timezone.utc),
+        target_intents={"handicraft": 1.0}, budget_vnd=1_000_000, group_size=2, travel_mode="motorcycle",
+        origin_latitude=None, origin_longitude=None, destination_latitude=None, destination_longitude=None,
+    )
+    options = ReplanningService(db_session, None)._options(itinerary, affected, [affected])
+    assert [option.slot.id for option in options] == [approved_slot.id]
+
+
+def test_planner_uses_an_approved_experience_on_a_community_place(db_session, approved_slot, monkeypatch):
+    monkeypatch.setattr("app.services.planner_service.daily_forecast", lambda *args: None)
+    request = PlanRequest(
+        start_at="2030-10-01T01:00:00Z", end_at="2030-10-01T09:00:00Z", group_size=2, budget_vnd=1_000_000,
+        intent_weights={"handicraft": 1.0},
+    )
+    service = PlannerService(db_session)
+    result = service.plan(request, persist=False)
+    assert [s["poi"]["trust"] for s in result["stops"]] == ["community"]
+    assert "UNVERIFIED_DATA" in result["explanation"]["reason_codes"]
+    assert not {"STALE_DATA", "VERIFIED_DATA"} & set(result["explanation"]["reason_codes"])
+    with pytest.raises(NoFeasiblePlan) as error:
+        service.plan(request.model_copy(update={"require_verified": True}), persist=False)
+    assert error.value.code == "VERIFIED_CATALOG_EMPTY"
 
 
 INSIGHT_FIELDS = {"summary", "tips", "cautions", "labels", "people_count", "latest_month", "diet_note", "position"}
@@ -249,14 +439,13 @@ def test_inferred_label_does_not_match_filter(client, db_session):
     assert _listed(client, "ai:cap_doi") == set()
 
 
-def test_label_filter_together_with_verified_only(client, db_session):
+def test_label_filter_together_with_verified_only(client, db_session, evidence_for):
     _labelled(db_session, "A", {"ai:cap_doi": "ke"})
-    _labelled(db_session, "B", {"ai:cap_doi": "ke"}).verification_status = "verified"
-    _poi(db_session, "C", "verified")
-    db_session.commit()
-    repository_rule = patch.object(ExperienceRepository, "_is_listable", return_value=True)  # evidence is not the subject here
-    with repository_rule:
-        response = client.get("/api/pois", params={"scope": "citywide", "label": "ai:cap_doi", "verified_only": True})
+    told = _labelled(db_session, "B", {"ai:cap_doi": "ke"})
+    told.verification_status = "verified"
+    for poi in (told, _poi(db_session, "C", "verified")):
+        evidence_for(poi)
+    response = client.get("/api/pois", params={"scope": "citywide", "label": "ai:cap_doi", "verified_only": True})
     assert [p["name"] for p in response.json()] == ["B"]
 
 
@@ -272,6 +461,7 @@ def test_malformed_insight_is_skipped_and_logged_without_its_text(client, db_ses
     assert client.get(f"/api/pois/{bad.id}?scope=citywide").json()["insight"] is None
     assert _listed(client, "ai:cap_doi") == {"Lành"}
     assert bad.id in caplog.text and good.id not in caplog.text and "Bí mật" not in caplog.text
+    assert {n.poi_id for n in generate_m5_candidates(db_session, m5_request(near=bad))[0]} == {good.id, bad.id}
 
 
 def test_unknown_label_is_422(client):

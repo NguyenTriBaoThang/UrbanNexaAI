@@ -2,9 +2,11 @@ from datetime import datetime, timezone
 from math import asin, cos, radians, sin, sqrt
 
 from app.core.enums import SlotStatus
+from app.models.entities import POI
 from app.repositories.experience_repository import ExperienceRepository
 from app.repositories.catalog_capacity import held_seats_by_slot, remaining_seats
 from app.schemas.common import ExperienceRead, ORMModel, POIRead, SlotRead
+from app.services.place_facts import without_hours
 
 
 def _catalogue_read[Model: ORMModel](schema: type[Model], row: object, **computed: object) -> Model:
@@ -17,6 +19,15 @@ def _catalogue_read[Model: ORMModel](schema: type[Model], row: object, **compute
         if value is not missing:
             computed[name] = value
     return schema.model_validate(computed)
+
+
+def place_read(repository: ExperienceRepository, poi: POI, **computed: object) -> POIRead:
+    """Public view of a place, the same wherever it is shown: how far to trust it, and no opening hours whose source lapsed."""
+    if poi.verification_status == "community":
+        computed["data_status"] = "unverified"
+    if repository.hours_expired(poi):
+        computed |= {"opening_hours": None, "details": without_hours(poi.details or {})}
+    return _catalogue_read(POIRead, poi, trust=repository.trust(poi), **computed)
 
 
 def _upcoming(slots):
@@ -136,8 +147,8 @@ class ExperienceService:
     def serialize(self, item, slots, is_real: bool, held: dict[str, int] | None = None) -> ExperienceRead:
         mode = "real" if is_real else "simulated"
         held = held or {}
-        poi = _catalogue_read(
-            POIRead,
+        poi = place_read(
+            self.repository,
             item.poi,
             data_mode=mode,
             source_evidence=self.repository.source_evidence("poi", item.poi.id, item.poi.data_revision) if is_real else [],

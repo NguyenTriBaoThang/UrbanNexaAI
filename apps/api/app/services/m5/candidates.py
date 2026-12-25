@@ -6,12 +6,13 @@ import logging
 from datetime import datetime, time as dt_time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import or_, select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.enums import PriceBasis, normalize_intent_tag
 from app.db.spatial import geodesic_distance_meters
 from app.models.entities import Evidence, Experience, ExperienceSlot, POI
+from app.models.insight_entities import PlaceInsight
 from app.schemas.m5_planner import CandidateDiagnostic, StructuredTripRequest
 from app.services.catalog_h3_geometry import cells_covering_radius, lat_lon_to_cell
 from app.services.catalog_hours import evaluate_poi_hours, has_known_hours, parse_opening_hours_text
@@ -19,7 +20,8 @@ from app.services.evidence_service import is_current_and_unexpired
 from app.services.m5.cost import StopPricing, compute_stop_cost
 from app.services.m5.inventory import SharedInventoryService
 from app.services.m5.simulator import CandidateNode, TimeInterval, as_aware
-from app.services.place_insights import schedulable, schedulable_statuses
+from app.services.place_facts import experience_trust, hours_expired, place_price, place_trust
+from app.services.place_insights import bookable_statuses, schedulable, schedulable_statuses
 from app.services.routing_entrances import select_entrance_for_poi
 
 
@@ -209,11 +211,18 @@ def generate_m5_candidates(
     # Load evidence freshness once
     poi_ids_all = [p.id for p in pois]
     ev_rows = db.scalars(
-        select(Evidence).where(Evidence.target_type == "poi", Evidence.target_id.in_(poi_ids_all))
+        select(Evidence).where(Evidence.verification_status == "verified", or_(
+            and_(Evidence.target_type == "poi", Evidence.target_id.in_(poi_ids_all)),
+            and_(Evidence.target_type == "experience", Evidence.target_id.in_([e.id for p in pois for e in p.experiences])),
+        ))
     ).all()
-    evidence_by_poi: dict[str, list[Evidence]] = {}
+    evidence_by_target: dict[tuple[str | None, str | None], list[Evidence]] = {}
     for ev in ev_rows:
-        evidence_by_poi.setdefault(ev.target_id, []).append(ev)
+        evidence_by_target.setdefault((ev.target_type, ev.target_id), []).append(ev)
+    insights = {
+        row.poi_id: row for row in db.scalars(select(PlaceInsight).where(PlaceInsight.active.is_(True)))
+        if isinstance(row.labels, dict)  # a malformed row costs its own story, never the whole plan
+    }
 
     # Compute H3 coverage around origin/destination midpoint + radius
     mid_lat = (request.origin.latitude + request.destination.latitude) / 2.0
@@ -256,7 +265,12 @@ def generate_m5_candidates(
             diagnostics.append(CandidateDiagnostic(poi_id=poi.id, reason_code="EXCLUDED_BY_USER", detail=poi.name))
             continue
 
-        if request.require_verified and poi.verification_status != "verified":
+        ev_list = evidence_by_target.get(("poi", poi.id)) or []
+        insight = insights.get(poi.id)
+        people_count = insight.people_count if insight else None
+        trust = place_trust(poi, insight, ev_list, check_now)
+
+        if request.require_verified and trust != "verified":
             diagnostics.append(CandidateDiagnostic(poi_id=poi.id, reason_code="UNVERIFIED_POI", detail=poi.name))
             if not is_mandatory:
                 continue
@@ -297,8 +311,7 @@ def generate_m5_candidates(
         )
         allowed_modes = tuple(matched_ent.allowed_modes or ()) if matched_ent is not None else ()
 
-        ev_list = evidence_by_poi.get(poi.id) or []
-        valid_ev = next((e for e in ev_list if e.verification_status == "verified" and is_current_and_unexpired(e, check_now)), None)
+        valid_ev = next((e for e in ev_list if is_current_and_unexpired(e, check_now)), None)
         verified_at = valid_ev.verified_at if valid_ev else None
         source_url = (valid_ev.source_uri if valid_ev else None) or poi.source_url
         quality = float(poi.quality_score) if poi.quality_score is not None else (0.85 if poi.verification_status == "verified" else 0.65)
@@ -307,10 +320,11 @@ def generate_m5_candidates(
         booked_added_for_poi = False
 
         for exp in exps:
-            offered = poi_offered and exp.verification_status in schedulable_statuses()
+            offered = poi_offered and exp.verification_status in bookable_statuses()
             if not offered and not any(slot.id in booked_slot_ids for slot in exp.slots or []):
                 continue  # travelers may not see it: no diagnostic either
-            if request.require_verified and exp.verification_status != "verified":
+            exp_trust = experience_trust(exp, evidence_by_target.get(("experience", exp.id)) or [], check_now)
+            if request.require_verified and exp_trust != "verified":
                 diagnostics.append(
                     CandidateDiagnostic(poi_id=poi.id, experience_id=exp.id, reason_code="UNVERIFIED_EXPERIENCE", detail=exp.name)
                 )
@@ -393,6 +407,8 @@ def generate_m5_candidates(
                             is_indoor=bool(exp.is_indoor),
                             quality_score=quality,
                             verification_status=exp.verification_status,
+                            trust=exp_trust,
+                            people_count=people_count,
                             data_version=poi.data_version or "v1",
                             source_url=source_url,
                             verified_at=verified_at,
@@ -409,21 +425,16 @@ def generate_m5_candidates(
                     CandidateDiagnostic(poi_id=poi.id, reason_code="OUTDOOR_RAIN_FILTERED", detail=poi.name)
                 )
                 continue
-            intervals, hours_known = _extract_opening_intervals_for_date(poi, request.start_at)
+            intervals, hours_known = (
+                ((), False) if hours_expired(poi, ev_list, check_now)
+                else _extract_opening_intervals_for_date(poi, request.start_at)
+            )
             if hours_known and not intervals and not is_must_poi:
                 diagnostics.append(
                     CandidateDiagnostic(poi_id=poi.id, reason_code="CLOSED_AT_WINDOW", detail=poi.name)
                 )
                 continue
-            free_pricing = StopPricing(price_per_person_vnd=0, is_free_verified=True)
-            if poi.ticket_info and any(ch.isdigit() for ch in poi.ticket_info) and "miễn phí" not in poi.ticket_info.lower() and "free" not in poi.ticket_info.lower():
-                # Ticket info mentions a price we didn't parse structurally -> mark unknown instead of assuming 0!
-                free_pricing = StopPricing(price_per_person_vnd=None, is_free_verified=False)
-                diagnostics.append(
-                    CandidateDiagnostic(poi_id=poi.id, reason_code="PRICE_UNKNOWN", detail=f"{poi.name}: {poi.ticket_info}")
-                )
-                if not is_must_poi:
-                    continue
+            price = place_price(poi, insight, ev_list, check_now)
 
             dur_min = _DEFAULT_FREE_DURATION_MIN.get(_canonical_group(poi.category), 45)
             fits = _build_group_fits(
@@ -442,7 +453,7 @@ def generate_m5_candidates(
                     latitude=entrance_lat,
                     longitude=entrance_lon,
                     service_duration_sec=dur_min * 60,
-                    pricing=free_pricing,
+                    pricing=StopPricing(price_per_person_vnd=price.per_person_vnd, basis=price.basis, level=price.level),
                     group_fits=fits,
                     entrance_id=entrance_id,
                     entrance_label=entrance_label,
@@ -453,6 +464,8 @@ def generate_m5_candidates(
                     is_indoor=(poi.category not in {"nature", "park"}),
                     quality_score=quality,
                     verification_status=poi.verification_status,
+                    trust=trust,
+                    people_count=people_count,
                     data_version=poi.data_version or "v1",
                     source_url=source_url,
                     verified_at=verified_at,

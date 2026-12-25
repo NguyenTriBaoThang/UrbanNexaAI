@@ -66,7 +66,8 @@ def verify_response_grounding(
     for plan in plan_previews:
         allowed_numbers.add(plan.total_cost_vnd)
         for stop in plan.stops:
-            allowed_numbers.add(stop.cost_vnd)
+            if stop.cost_vnd is not None:
+                allowed_numbers.add(stop.cost_vnd)
 
     if allowed_numbers:
         for m in re.finditer(r"(\d{1,3}(?:[.,]\d{3})+)\s*(?:₫|vnd|đ)", reply_text, re.IGNORECASE):

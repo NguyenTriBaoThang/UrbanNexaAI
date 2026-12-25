@@ -1,4 +1,5 @@
-from collections.abc import Generator
+from collections.abc import Callable, Generator
+from datetime import datetime, timedelta, timezone
 import os
 
 import pytest
@@ -22,8 +23,9 @@ from app.db.base import Base
 from app.services.rbac_service import sync_catalog
 from app.db.session import get_db
 from app.main import app
-from app.models.entities import Experience, ExperienceSlot, POI, Provider
+from app.models.entities import Evidence, Experience, ExperienceSlot, POI, Provider
 from app.core.config import settings
+from app.services.evidence_service import REQUIRED_FIELDS, TARGET_MODELS, target_revision
 
 # Keep simulation available only to explicit legacy fixtures; runtime defaults to real-only.
 settings.real_data_only = False
@@ -79,9 +81,24 @@ def sample_experience(db_session: Session) -> Experience:
     return experience
 
 
-def add_slot(db_session: Session, experience: Experience, start: str = "2030-10-01T02:00:00+00:00", available: int | None = 4, status: str = "available") -> ExperienceSlot:
-    from datetime import datetime
+@pytest.fixture
+def evidence_for(db_session: Session) -> Callable[..., Evidence]:
+    """Add an approved, unexpired source that covers every required field of a place, an experience or a slot."""
+    def add(target: POI | Experience | ExperienceSlot, *extra_fields: str, **values) -> Evidence:
+        now = datetime.now(timezone.utc)
+        kind = next(name for name, model in TARGET_MODELS.items() if isinstance(target, model))
+        row = Evidence(**{
+            "source_uri": "https://example.org/source", "source_type": "official_website", "target_type": kind, "target_id": target.id,
+            "target_revision": target_revision(kind, target), "fields_covered": sorted(REQUIRED_FIELDS[kind] | set(extra_fields)),
+            "verification_status": "verified", "observed_at": now - timedelta(days=2), "expires_at": now + timedelta(days=30),
+        } | values)
+        db_session.add(row)
+        db_session.commit()
+        return row
+    return add
 
+
+def add_slot(db_session: Session, experience: Experience, start: str = "2030-10-01T02:00:00+00:00", available: int | None = 4, status: str = "available") -> ExperienceSlot:
     start_at = datetime.fromisoformat(start)
     slot = ExperienceSlot(
         experience_id=experience.id, start_at=start_at,

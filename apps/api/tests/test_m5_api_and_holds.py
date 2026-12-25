@@ -178,7 +178,7 @@ def test_save_plan_rejects_a_place_hidden_after_the_preview(client, db_session, 
     headers = _make_traveler(client, db_session, "hidden-m5@example.com")
     payload = {"plan": plan, "trip_request": body, "idempotency_key": "idem-m5-hidden"}
     path = "/api/itineraries/top5/select-and-hold"
-    for column, value in (("verification_status", "hidden"), ("verification_status", "community"), ("catalog_status", "archived")):
+    for column, value in (("verification_status", "hidden"), ("catalog_status", "archived")):
         old = getattr(base_poi, column)
         setattr(base_poi, column, value)
         db_session.commit()

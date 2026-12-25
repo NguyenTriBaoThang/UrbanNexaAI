@@ -30,6 +30,7 @@ from app.schemas.ai import (
 )
 from app.services.offline_chat_fallback import build_offline_constraints
 from app.services.open_meteo_service import OpenMeteoUnavailable, daily_forecast
+from app.services.place_insights import bookable_statuses
 from app.services.prompt_service import InvalidStructuredOutput, PromptRunner
 
 
@@ -212,8 +213,9 @@ def _weather_reply(payload: ChatMessage, provider: StructuredOutputProvider, db:
 
 def _catalog_context(message: str, db: Session) -> tuple[list[POI], str]:
     folded = _fold(message)
-    # Giai đoạn 2 mới dùng điểm community: hiện thiếu giá vé bị tính là 0đ và chat gọi mọi thẻ là "xác minh".
-    pois = [poi for poi in ExperienceRepository(db).list_pois() if poi.verification_status != "community"]
+    # This chat still calls every place verified, so it takes no community place and none whose source lapsed.
+    repository = ExperienceRepository(db)
+    pois = [poi for poi in repository.list_pois() if repository.trust(poi) in ("verified", "simulated")]
     named = [poi for poi in pois if len(_fold(poi.name)) >= 3 and _fold(poi.name) in folded]
     if named:
         selected = sorted(named, key=lambda poi: len(_fold(poi.name)), reverse=True)[:5]
@@ -236,7 +238,7 @@ def _catalog_context(message: str, db: Session) -> tuple[list[POI], str]:
     ).unique().all()
     experience_by_poi: dict[str, list[Experience]] = {}
     for experience in experiences:
-        if settings.real_data_only and (experience.verification_status != "verified" or experience.poi.verification_status != "verified"):
+        if experience.verification_status not in bookable_statuses():
             continue
         experience_by_poi.setdefault(experience.poi_id, []).append(experience)
 

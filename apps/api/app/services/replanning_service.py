@@ -8,7 +8,6 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.adapters.llm.provider import StructuredOutputProvider
-from app.core.config import settings
 from app.core.enums import ItineraryStatus, PriceBasis, normalize_intent_tag
 from app.models.entities import (
     DecisionLog,
@@ -22,11 +21,12 @@ from app.models.entities import (
     POI,
 )
 from app.prompts.registry import catalog
+from app.repositories.experience_repository import ExperienceRepository
 from app.schemas.ai import ReplanProposal, ReplanProposals, XAIExplanation
 from app.services.availability_service import AvailabilityService
-from app.services.evidence_service import entity_is_operationally_verified, slot_is_operationally_verified
+from app.services.evidence_service import slot_is_operationally_verified
 from app.services.ml_ranker_service import MLRankerUnavailable, ranker_service
-from app.services.place_insights import schedulable, schedulable_statuses
+from app.services.place_insights import bookable_statuses, schedulable
 from app.services.prompt_service import InvalidStructuredOutput, PromptRunner
 from app.services.routing_service import RoutingService
 
@@ -139,17 +139,12 @@ class ReplanningService:
             select(Experience)
             .join(POI)
             .where(Experience.id != affected.experience_id,
-                   Experience.verification_status.in_(schedulable_statuses()),
+                   Experience.verification_status.in_(bookable_statuses()),
                    schedulable())
             .options(selectinload(Experience.slots), joinedload(Experience.poi))
         ).all()
-        experiences = [experience for experience in experiences if (
-            not settings.real_data_only and experience.verification_status == "simulated"
-            and experience.poi.verification_status == "simulated"
-        ) or (
-            entity_is_operationally_verified(self.db, "experience", experience)
-            and entity_is_operationally_verified(self.db, "poi", experience.poi)
-        )]
+        repository = ExperienceRepository(self.db)
+        experiences = [experience for experience in experiences if repository.is_public(experience)]
         candidates: list[ReplanCandidate] = []
         old_travel = 0
         if previous:

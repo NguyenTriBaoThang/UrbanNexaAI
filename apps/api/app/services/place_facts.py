@@ -9,15 +9,11 @@ import re
 import unicodedata
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Literal
 
-from app.models.entities import Evidence, POI
+from app.core.enums import CostBasis, PriceLevel, Trust
+from app.models.entities import Evidence, Experience, POI
 from app.models.insight_entities import PlaceInsight
 from app.services.evidence_service import REQUIRED_FIELDS, covered_fields, is_current_and_unexpired
-
-CostBasis = Literal["listed", "free", "level", "unknown"]
-PriceLevel = Literal["binh_dan", "vua", "thoai_mai"]
-Trust = Literal["verified", "recheck", "community", "simulated"]
 
 # Estimated spend per person behind each price level (under 60k, 60-300k, over 300k). Never a quoted price.
 LEVEL_RESERVE_VND: dict[PriceLevel, int] = {"binh_dan": 50_000, "vua": 150_000, "thoai_mai": 400_000}
@@ -48,12 +44,13 @@ class PlacePrice:
     level: PriceLevel | None = None
 
 
-def _approved(poi: POI, evidence: list[Evidence]) -> list[Evidence]:
-    return [e for e in evidence if e.target_type == "poi" and e.target_id == poi.id and e.verification_status == "verified"]
+def _approved(target: POI | Experience, evidence: list[Evidence]) -> list[Evidence]:
+    kind = "poi" if isinstance(target, POI) else "experience"
+    return [e for e in evidence if e.target_type == kind and e.target_id == target.id and e.verification_status == "verified"]
 
 
-def _current(poi: POI, evidence: list[Evidence], now: datetime) -> list[Evidence]:
-    return [e for e in _approved(poi, evidence) if e.target_revision == poi.data_revision and is_current_and_unexpired(e, now)]
+def _current(target: POI | Experience, evidence: list[Evidence], now: datetime) -> list[Evidence]:
+    return [e for e in _approved(target, evidence) if e.target_revision == target.data_revision and is_current_and_unexpired(e, now)]
 
 
 def place_price(poi: POI, insight: PlaceInsight | None, evidence: list[Evidence], now: datetime) -> PlacePrice:
@@ -83,9 +80,27 @@ def place_trust(poi: POI, insight: PlaceInsight | None, evidence: list[Evidence]
     return "community" if insight and insight.active else "recheck"
 
 
+def experience_trust(experience: Experience, evidence: list[Evidence], now: datetime) -> Trust:
+    """An experience is judged by its own sources, never by those of its place."""
+    if experience.verification_status == "simulated":
+        return "simulated"
+    sourced = REQUIRED_FIELDS["experience"] <= covered_fields(_current(experience, evidence, now))
+    return "verified" if experience.verification_status == "verified" and sourced else "recheck"
+
+
+def once_sourced(poi: POI, evidence: list[Evidence]) -> bool:
+    """True once approved sources covered every required field, even if they have lapsed since."""
+    return REQUIRED_FIELDS["poi"] <= covered_fields(_approved(poi, evidence))
+
+
 def hours_expired(poi: POI, evidence: list[Evidence], now: datetime) -> bool:
     """True once an approved source covered the hours and none of them is still current."""
     def covers_hours(rows: list[Evidence]) -> bool:
         return "opening_hours" in covered_fields(rows)
 
     return covers_hours(_approved(poi, evidence)) and not covers_hours(_current(poi, evidence, now))
+
+
+def without_hours(details: dict) -> dict:
+    """The raw source details minus every opening-hours entry, at any depth."""
+    return {key: without_hours(value) if isinstance(value, dict) else value for key, value in details.items() if "hours" not in key}

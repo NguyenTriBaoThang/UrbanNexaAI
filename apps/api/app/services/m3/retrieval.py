@@ -22,7 +22,8 @@ from app.services.catalog_hours import evaluate_poi_hours, has_known_hours
 from app.services.e5_search_service import E5NotConfigured, E5ProviderError, E5SearchService
 from app.services.evidence_service import is_current_and_unexpired
 from app.services.m3.intents import fold_vn
-from app.services.place_insights import schedulable
+from app.services.place_facts import hours_expired, place_price
+from app.services.place_insights import bookable_statuses, schedulable
 
 logger = logging.getLogger("urbannexa.m3.retrieval")
 
@@ -252,7 +253,7 @@ def search_unified_pois(
     # Detect duplicate names to populate branch disambiguation labels (M3-11)
     name_counts = Counter(fold_vn(p.name) for p in pois)
 
-    filtered: list[tuple[POI, int | None, list[str], str, int | None, bool]] = []
+    filtered: list[tuple[POI, int | None, list[str], str, str | None, int | None, bool]] = []
     for poi in pois:
         is_must = poi.id in must_set
         if req.category and not is_must:
@@ -270,9 +271,11 @@ def search_unified_pois(
 
         # M3-13 Context filtering + explicit unknown flags (NEVER turn unknown into guaranteed feasible)
         unknown_flags: list[str] = []
-        hours_known = has_known_hours(poi.structured_hours, poi.opening_hours)
+        lapsed = hours_expired(poi, evidence_by_poi.get(poi.id) or [], check_now)
+        structured_hours, opening_hours = (None, None) if lapsed else (poi.structured_hours, poi.opening_hours)
+        hours_known = has_known_hours(structured_hours, opening_hours)
         if req.open_at is not None:
-            h_eval = evaluate_poi_hours(poi.structured_hours, poi.opening_hours, req.open_at)
+            h_eval = evaluate_poi_hours(structured_hours, opening_hours, req.open_at)
             open_state = h_eval.state
             if open_state == "closed" and not is_must:
                 continue
@@ -290,25 +293,18 @@ def search_unified_pois(
             if not exps and poi.category in {"nature", "park"}:
                 continue
 
-        prices = [int(e.price_vnd) for e in exps if e.price_vnd is not None]
-        if prices:
-            price_vnd: int | None = min(prices)
-            price_unknown = False
-        elif poi.ticket_info and any(ch.isdigit() for ch in poi.ticket_info) and "miễn phí" not in poi.ticket_info.lower():
-            price_vnd = None
-            price_unknown = True
+        prices = [int(e.price_vnd) for e in exps if e.price_vnd is not None and e.verification_status in bookable_statuses()]
+        # Without the stories no price level comes back, so the card never shows a reserve as a price.
+        price_vnd = min(prices) if prices else place_price(poi, None, evidence_by_poi.get(poi.id) or [], check_now).per_person_vnd
+        price_unknown = price_vnd is None
+        if price_unknown:
             unknown_flags.append("PRICE_UNKNOWN")
-        else:
-            price_vnd = 0 if not exps else None
-            price_unknown = price_vnd is None
-            if price_unknown:
-                unknown_flags.append("PRICE_UNKNOWN")
 
         if req.max_budget_vnd is not None and not is_must:
             if price_vnd is not None and price_vnd * (req.party_size or 1) > req.max_budget_vnd:
                 continue
 
-        filtered.append((poi, dist_m, unknown_flags, open_state, price_vnd, price_unknown))
+        filtered.append((poi, dist_m, unknown_flags, open_state, opening_hours, price_vnd, price_unknown))
 
     if not filtered:
         return M3RetrievalSearchResponse(mode=req.mode, semantic_backend="none", total_candidates=0, items=[])
@@ -331,7 +327,7 @@ def search_unified_pois(
         match_scores = lex_scores
 
     cards: list[POIEvidenceCard] = []
-    for idx, (poi, dist_m, unknown_flags, open_state, price_vnd, price_unknown) in enumerate(filtered):
+    for idx, (poi, dist_m, unknown_flags, open_state, opening_hours, price_vnd, price_unknown) in enumerate(filtered):
         m_score = match_scores[idx]
         # Skip completely unrelated non-must POIs in lexical mode
         if req.mode == "lexical" and m_score <= 0.0 and poi.id not in must_set:
@@ -412,7 +408,7 @@ def search_unified_pois(
                 entrance_label=active_ent.label if active_ent else None,
                 price_vnd=price_vnd,
                 price_unknown=price_unknown,
-                opening_hours=poi.opening_hours,
+                opening_hours=opening_hours,
                 open_state=open_state,
                 verified_at=verified_at,
                 source_url=source_url,

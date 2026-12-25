@@ -37,13 +37,18 @@ def deduplicate_scored(candidates: list[ScoredCandidate]) -> list[ScoredCandidat
     return list(best_by_sig.values())
 
 
+def _unknown_price_pois(cand: ScoredCandidate) -> set[str]:
+    return {stop.poi_id for stop in cand.sim.stops if stop.cost_basis == "unknown"}
+
+
 def _dominates(a: ScoredCandidate, b: ScoredCandidate) -> bool:
     """True iff `a` is >= `b` on (fit↑, -cost↑, -travel↑, -wait↑) and strictly better on >= 1 axis."""
     va = (a.utility.fit_score, -a.sim.total_cost_vnd, -a.sim.total_travel_sec, -a.sim.total_wait_sec)
     vb = (b.utility.fit_score, -b.sim.total_cost_vnd, -b.sim.total_travel_sec, -b.sim.total_wait_sec)
     ge_all = all(x >= y - _EPS for x, y in zip(va, vb))
     gt_any = any(x > y + _EPS for x, y in zip(va, vb))
-    return ge_all and gt_any
+    # The total leaves unknown prices out, so `a` is only known to cost no more when `b` leaves out the same stops.
+    return ge_all and gt_any and _unknown_price_pois(a) <= _unknown_price_pois(b)
 
 
 def filter_pareto_nondominated(candidates: list[ScoredCandidate]) -> tuple[list[ScoredCandidate], int]:
@@ -100,17 +105,25 @@ def _describe_strengths_and_tradeoffs(
     strengths: list[str] = []
     trade_offs: list[str] = []
 
-    min_cost = min(c.sim.total_cost_vnd for c in pool)
+    any_unknown = bool(_unknown_price_pois(cand))
+    # A plan with an unknown price is never the cheapest one, nor the one others are measured against.
+    cheapest = None if any_unknown else min(
+        (c for c in pool if not _unknown_price_pois(c)), key=lambda c: c.sim.total_cost_vnd,
+    )
+    any_level = any(s.cost_basis == "level" for s in cand.sim.stops)
     min_travel = min(c.sim.total_travel_sec for c in pool)
     max_fit = max(c.utility.fit_score for c in pool)
     min_wait = min(c.sim.total_wait_sec for c in pool)
 
     if cand.utility.fit_score >= max_fit - 0.005:
         strengths.append(f"Độ phù hợp sở thích cao nhất ({cand.utility.fit_score:.2f})")
-    if cand.sim.total_cost_vnd <= min_cost:
-        strengths.append(f"Tiết kiệm chi phí nhất ({cand.sim.total_cost_vnd:,} ₫)")
-    elif cand.sim.total_cost_vnd > min_cost:
-        trade_offs.append(f"Chi phí cao hơn phương án rẻ nhất {cand.sim.total_cost_vnd - min_cost:,} ₫")
+    if cheapest is not None:
+        extra = cand.sim.total_cost_vnd - cheapest.sim.total_cost_vnd
+        if extra <= 0:
+            strengths.append(f"Tiết kiệm chi phí nhất ({'ước tính ' if any_level else ''}{cand.sim.total_cost_vnd:,} ₫)")
+        else:
+            estimated = any_level or any(s.cost_basis == "level" for s in cheapest.sim.stops)
+            trade_offs.append(f"Chi phí cao hơn phương án rẻ nhất {'ước tính ' if estimated else ''}{extra:,} ₫")
     if cand.sim.total_travel_sec <= min_travel:
         strengths.append(f"Thời gian di chuyển ngắn nhất ({round(cand.sim.total_travel_sec / 60)} phút)")
     elif cand.sim.total_travel_sec - min_travel >= 120:
@@ -125,9 +138,8 @@ def _describe_strengths_and_tradeoffs(
     if not strengths:
         strengths.append(f"Cân bằng tốt giữa sở thích ({cand.utility.fit_score:.2f}) và lịch trình")
 
-    all_verified = all(s.verification_status == "verified" for s in cand.sim.stops)
-    any_unknown = any(s.cost_unknown for s in cand.sim.stops)
-    if all_verified and not any_unknown:
+    all_verified = all(s.trust == "verified" for s in cand.sim.stops)
+    if all_verified and not any_unknown and not any_level:
         confidence = "high"
     elif any_unknown:
         confidence = "low"

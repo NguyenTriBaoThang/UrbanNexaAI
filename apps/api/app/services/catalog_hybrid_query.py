@@ -46,6 +46,7 @@ from app.services.catalog_h3_geometry import (
 )
 from app.services.catalog_hours import evaluate_poi_hours, has_known_hours
 from app.services.evidence_service import is_current_and_unexpired
+from app.services.place_facts import hours_expired
 from app.services.place_insights import in_public_geo_catalog
 
 
@@ -129,9 +130,13 @@ def serialize_catalog_poi(
     distance_m: float | None = None,
     resolved_from_alias: str | None = None,
     now: datetime | None = None,
+    keep_expired_hours: bool = False,
 ) -> CatalogPOIItem:
+    """`keep_expired_hours` is for the admin page, which saves back the hours it was given."""
     eval_now = now or datetime.now(timezone.utc)
-    hours_eval = evaluate_poi_hours(poi.structured_hours, poi.opening_hours, when)
+    lapsed = not keep_expired_hours and hours_expired(poi, evidence_by_poi.get(poi.id) or [], eval_now)
+    structured_hours, opening_hours = (None, None) if lapsed else (poi.structured_hours, poi.opening_hours)
+    hours_eval = evaluate_poi_hours(structured_hours, opening_hours, when)
     visit_mode, min_price = _poi_visit_mode_and_price(poi, slotted_exp_ids=slotted_exp_ids)
     active_entrances = [
         EntranceView(
@@ -177,7 +182,7 @@ def serialize_catalog_poi(
         published_version=poi.published_version,
         data_revision=poi.data_revision,
         data_version=poi.data_version,
-        opening_hours=poi.opening_hours,
+        opening_hours=opening_hours,
         open_state=hours_eval.state,  # type: ignore[arg-type]
         visit_mode=visit_mode,  # type: ignore[arg-type]
         min_price_vnd=min_price,
@@ -420,6 +425,7 @@ def search_catalog_pois(
                     when=open_at,
                     resolved_from_alias=resolved_alias_from,
                     now=eval_now,
+                    keep_expired_hours=include_hidden,
                 )
             ],
             total=1,
@@ -544,6 +550,7 @@ def search_catalog_pois(
             when=open_at,
             distance_m=d,
             now=eval_now,
+            keep_expired_hours=include_hidden,
         )
         for p, d in page_slice
     ]

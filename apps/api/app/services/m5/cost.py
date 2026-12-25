@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from app.services.place_facts import CostBasis, PriceLevel
+from app.core.enums import CostBasis, PriceLevel
 
 
 @dataclass(frozen=True)

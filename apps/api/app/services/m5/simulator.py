@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Callable, Protocol
 
+from app.core.enums import Trust
 from app.schemas.m5_planner import M5Leg, M5Stop, StopKind, StructuredTripRequest
 from app.services.m5.cost import CostEvaluation, StopPricing, check_budget_feasibility, compute_stop_cost
 from app.services.m5.inventory import SlotInventoryState
@@ -52,6 +53,8 @@ class CandidateNode:
     is_indoor: bool = True
     quality_score: float = 0.75
     verification_status: str = "verified"
+    trust: Trust = "recheck"
+    people_count: int | None = None
     data_version: str = "v1"
     source_url: str | None = None
     verified_at: datetime | None = None
@@ -401,8 +404,10 @@ def simulate_sequence(
                 travel_sec_from_prev=step.travel_sec,
                 wait_sec=step.wait_sec,
                 service_duration_sec=service_sec,
-                cost_vnd=step.stop_cost_vnd,
+                cost_vnd=None if step.cost_eval.is_unknown else step.stop_cost_vnd,
                 cost_unknown=step.cost_eval.is_unknown,
+                cost_basis=step.cost_eval.basis,
+                price_level=node.pricing.level,
                 is_must=is_must,
                 is_locked_slot=node.slot_id in locked_slot_set if node.slot_id else False,
                 is_indoor=node.is_indoor,
@@ -410,6 +415,9 @@ def simulate_sequence(
                 remaining_seats=node.slot_inventory.remaining_available if node.slot_inventory else None,
                 data_version=node.data_version,
                 verification_status=node.verification_status,
+                trust=node.trust,
+                people_count=node.people_count,
+                hours_known=node.hours_known,
                 reasons=list(node.reasons),
                 source_url=node.source_url,
                 verified_at=node.verified_at,
