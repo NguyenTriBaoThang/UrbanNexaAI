@@ -169,6 +169,7 @@ def test_upgrade_empty_sqlite_to_current_schema(tmp_path: Path):
             "chat_user_preferences",
             "landmark_assets",
             "landmark_transform_versions",
+            "place_insights",
         } <= tables
 
 
@@ -245,6 +246,7 @@ def test_alembic_single_head_and_migration_on_db_copy(tmp_path: Path):
         "quotes",
         "users",
         "itinerary_legs",
+        "place_insights",
     }.issubset(tables)
     assert "operator_org_id" in user_cols
     assert {"stable_key", "h3_r9", "data_version", "admin_unit_id", "ward_code"}.issubset(poi_cols)

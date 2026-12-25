@@ -212,7 +212,8 @@ def _weather_reply(payload: ChatMessage, provider: StructuredOutputProvider, db:
 
 def _catalog_context(message: str, db: Session) -> tuple[list[POI], str]:
     folded = _fold(message)
-    pois = ExperienceRepository(db).list_pois()
+    # Giai đoạn 2 mới dùng điểm community: hiện thiếu giá vé bị tính là 0đ và chat gọi mọi thẻ là "xác minh".
+    pois = [poi for poi in ExperienceRepository(db).list_pois() if poi.verification_status != "community"]
     named = [poi for poi in pois if len(_fold(poi.name)) >= 3 and _fold(poi.name) in folded]
     if named:
         selected = sorted(named, key=lambda poi: len(_fold(poi.name)), reverse=True)[:5]

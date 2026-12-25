@@ -213,7 +213,7 @@ def home_content(db: Session = Depends(get_db)):
     collections = db.scalars(select(SiteCollection).where(SiteCollection.is_active.is_(True)).order_by(SiteCollection.sort_order, SiteCollection.created_at)).all()
     place_ids = {pid for c in collections for pid in c.place_ids or []}
     # Only places travelers may see; hidden or draft ones silently drop out of a collection.
-    places = {p.id: p for p in db.scalars(select(POI).where(POI.id.in_(place_ids), POI.verification_status.in_(visible_poi_statuses())))} if place_ids else {}
+    places = {p.id: p for p in db.scalars(select(POI).where(POI.id.in_(place_ids), POI.verification_status.in_(visible_poi_statuses()), POI.catalog_status == "published"))} if place_ids else {}
     articles = db.scalars(select(SiteArticle).where(SiteArticle.status == "published").order_by(SiteArticle.published_at.desc()).limit(6)).all()
     return {
         "banners": [banner_view(b) for b in banners],

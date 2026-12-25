@@ -54,6 +54,7 @@ export function AdminPlacesPage() {
         <Tabs value={status} onChange={setStatus} items={[
           { value: 'all', label: 'Tất cả', count: counts.all ?? 0 }, { value: 'verified', label: 'Đang hiển thị', count: counts.verified ?? 0 },
           { value: 'pending', label: 'Chờ duyệt', count: counts.pending ?? 0 }, { value: 'draft', label: 'Nháp', count: counts.draft ?? 0 }, { value: 'hidden', label: 'Đã ẩn', count: counts.hidden ?? 0 },
+          { value: 'community', label: 'Có người kể', count: counts.community ?? 0 },
           ...(counts.simulated ? [{ value: 'simulated' as const, label: 'Dữ liệu demo', count: counts.simulated }] : []),
         ]} />
         <div className="ml-auto flex rounded-lg bg-slate-100 p-1">

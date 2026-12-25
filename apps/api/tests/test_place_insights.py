@@ -11,6 +11,7 @@ from app.models.insight_entities import PlaceInsight
 from app.schemas.m3_chat import M3RetrievalSearchRequest
 from app.schemas.m5_planner import StructuredTripRequest
 from app.schemas.routing import RouteEndpoint
+from app.services.chat_response_service import _catalog_context
 from app.services.m3.orchestrator import _load_poi_aliases
 from app.services.m3.retrieval import search_unified_pois
 from app.services.m5.candidates import generate_m5_candidates
@@ -34,7 +35,7 @@ def _poi(db_session, name: str, status: str) -> POI:
 def community_poi(db_session) -> POI:
     poi = _poi(db_session, "Quán Chè Hẻm Nhỏ", VerificationStatus.COMMUNITY.value)
     db_session.add(PlaceInsight(
-        poi_id=poi.id, source_key="test:che-hem-nho", area="Quận 1", roles=["eat"], labels={"ai:mot_minh": "Một mình"},
+        poi_id=poi.id, source_key="test:che-hem-nho", area="govap", roles=["tam_linh"], labels={"ai:mot_minh": "ke"},
         summary="Chè ngon.", tips=[], cautions=[], people_count=2, latest_month="2026-11", position={},
         generated_at=datetime.now(timezone.utc), active=True, created_poi=True,
     ))
@@ -105,6 +106,8 @@ def test_community_place_shows_in_home_collections(client, db_session, community
     db_session.commit()
     places = client.get("/api/content/home").json()["collections"][0]["places"]
     assert [p["id"] for p in places] == [community_poi.id]
+    community_poi.catalog_status = "archived"; db_session.commit()
+    assert client.get("/api/content/home").json()["collections"] == []
 
 
 def test_community_place_stays_out_of_top5_and_chat(db_session, community_poi):
@@ -114,11 +117,12 @@ def test_community_place_stays_out_of_top5_and_chat(db_session, community_poi):
             community_poi.id in {n.poi_id for n in nodes},
             community_poi.id in {i.poi_id for i in search_unified_pois(db_session, m3_request(community_poi.name)).items},
             community_poi.id in _load_poi_aliases(db_session)[1],
+            community_poi.id in {p.id for p in _catalog_context(community_poi.name, db_session)[0]},
         )
 
-    assert found() == (False, False, False)
+    assert found() == (False, False, False, False)
     community_poi.verification_status = "simulated"; db_session.commit()  # control: same data, other status
-    assert found() == (True, True, True)
+    assert found() == (True, True, True, True)
 
 
 def test_directions_treat_community_like_verified_place_without_entrance(db_session, community_poi, verified_poi, monkeypatch):
