@@ -110,6 +110,18 @@ export interface SessionInfo {
   current: boolean
 }
 
+export interface PlaceInsight {
+  summary: string
+  tips: string[]
+  cautions: string[]
+  /** Full codes ("ai:mot_minh"): "ke" a visitor said so, "suy" inferred. */
+  labels: Record<string, 'ke' | 'suy'>
+  people_count: number
+  latest_month: string
+  diet_note: string | null
+  position: { source: 'osm' | 'overture'; ref: string; license: string }
+}
+
 export interface POI {
   id: string
   name: string
@@ -151,6 +163,7 @@ export interface POI {
   data_status?: 'verified' | 'stale' | 'simulated' | 'unverified'
   community_rating_average?: number | null
   community_rating_count?: number
+  insight?: PlaceInsight | null
 }
 
 export interface SourcePhoto {

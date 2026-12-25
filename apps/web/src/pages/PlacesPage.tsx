@@ -12,6 +12,7 @@ const CATEGORY_TABS = [
   { id: 'an-uong', ids: ['an-uong', 'food'] },
   { id: 'cafe', ids: ['cafe'] },
   { id: 'giai-tri', ids: ['giai-tri'] },
+  { id: 'shopping', ids: ['shopping'] },
   { id: 'cho-o', ids: ['cho-o', 'accommodation'] },
   { id: 'handicraft', ids: ['handicraft'] },
   { id: 'nature', ids: ['nature'] },
