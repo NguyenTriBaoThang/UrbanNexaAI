@@ -6,11 +6,11 @@ Cùng điểm xuất phát Sài Gòn, mỗi ảnh thử bố cục trên một m
 
 | Hướng | Đẹp /15 | Điện ảnh /15 | UX /15 | Chuyển động /10 | 3D /10 | Thương hiệu /10 | Tốc độ /10 | Đáp ứng /5 | Tiếp cận /5 | Đồng bộ /5 | Tổng /100 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| [A · Cinematic Vietnam](assets/redesign/concepts/concept-a.webp) | 13 | 14 | 8 | 7 | 3 | 8 | 7 | 3 | 3 | 3 | 69 |
-| [B · Immersive 3D GeoAI](assets/redesign/concepts/concept-b.webp) | 12 | 11 | 10 | 8 | 9 | 8 | 4 | 3 | 3 | 3 | 71 |
-| [C · Premium Editorial Travel](assets/redesign/concepts/concept-c.webp) | 13 | 9 | 12 | 6 | 3 | 9 | 9 | 4 | 4 | 4 | 73 |
-| [D · Futuristic AI Travel](assets/redesign/concepts/concept-d.webp) | 10 | 6 | 13 | 6 | 3 | 5 | 9 | 5 | 4 | 4 | 65 |
-| [E · Hybrid Cinematic GeoAI](assets/redesign/concepts/concept-e.webp) | 13 | 13 | 12 | 8 | 8 | 9 | 7 | 4 | 3 | 4 | 81 |
+| [A · Cinematic Vietnam](../../assets/redesign/concepts/concept-a.webp) | 13 | 14 | 8 | 7 | 3 | 8 | 7 | 3 | 3 | 3 | 69 |
+| [B · Immersive 3D GeoAI](../../assets/redesign/concepts/concept-b.webp) | 12 | 11 | 10 | 8 | 9 | 8 | 4 | 3 | 3 | 3 | 71 |
+| [C · Premium Editorial Travel](../../assets/redesign/concepts/concept-c.webp) | 13 | 9 | 12 | 6 | 3 | 9 | 9 | 4 | 4 | 4 | 73 |
+| [D · Futuristic AI Travel](../../assets/redesign/concepts/concept-d.webp) | 10 | 6 | 13 | 6 | 3 | 5 | 9 | 5 | 4 | 4 | 65 |
+| [E · Hybrid Cinematic GeoAI](../../assets/redesign/concepts/concept-e.webp) | 13 | 13 | 12 | 8 | 8 | 9 | 7 | 4 | 3 | 4 | 81 |
 
 ## Quyết định
 
@@ -24,4 +24,4 @@ Chọn **E** làm trang mở đầu, **B** cho tương tác không gian và **C*
 
 ## Ghi công ảnh trong bảng ý tưởng
 
-A dùng waterfront, B dùng bitexco, C dùng post, E dùng saigon. D dùng chữ trên nền màu. Xem [nguồn, tác giả và giấy phép từng ảnh](apps/web/public/cinema/credits.html). Các bản chỉnh cỡ và cắt ảnh giữ giấy phép tương ứng, gồm CC BY-SA cho B, C và E. Ảnh mẫu của các trang tham khảo không được đóng gói trong dự án.
+A dùng waterfront, B dùng bitexco, C dùng post, E dùng saigon. D dùng chữ trên nền màu. Xem [nguồn, tác giả và giấy phép từng ảnh](../../apps/web/public/cinema/credits.html). Các bản chỉnh cỡ và cắt ảnh giữ giấy phép tương ứng, gồm CC BY-SA cho B, C và E. Ảnh mẫu của các trang tham khảo không được đóng gói trong dự án.

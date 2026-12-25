@@ -44,6 +44,6 @@ Khi chụp hàng loạt với tối đa hai tab chạy đồng thời trong mỗ
 ## Công việc đã làm và giới hạn
 
 - Tách mã theo route, tải mô hình khi chọn, nén ảnh và dùng kích thước ảnh theo màn hình. Tự lưu font giúp bỏ phụ thuộc tải font từ nơi khác.
-- Từ 36,65–100,63 MB mỗi GLB xuống 1,62–2,51 MB cho bản trưng bày. Xem [quy trình và số mặt](3D_EXPERIENCE.md). Bản đồ chi tiết vẫn có thể tải tệp hiệu chỉnh lớn.
+- Từ 36,65–100,63 MB mỗi GLB xuống 1,62–2,51 MB cho bản trưng bày. Xem [quy trình và số mặt](docs/design/3D_EXPERIENCE.md). Bản đồ chi tiết vẫn có thể tải tệp hiệu chỉnh lớn.
 - Màn đối tác trước đây có thể tạo hàng nghìn dòng slot cùng lúc, làm treo lượt chụp. Mỗi trang hiện dựng tối đa 6 trải nghiệm × 8 khung giờ. Phản hồi API vẫn trả toàn bộ dữ liệu, cần cân nhắc phân trang server khi quy mô tăng.
 - Vite còn cảnh báo chunk. Bản build Web đã đo có index 501,59 kB, module types chứa mã 3D dùng chung 581,14 kB và Goong 749,55 kB trước gzip. Không tăng ngưỡng cảnh báo. Chưa kiểm tra thiết bị vật lý, mạng di động chậm hoặc pin và nhiệt.

@@ -4,7 +4,7 @@
 
 Kiểm kê nhánh feature/cinematic-3d-redesign từ a8366d5. Quét danh mục 1.447 tệp Git, lập chỉ mục cấu trúc cho 1.239 tệp văn bản đọc được, đối chiếu 339 khai báo route FastAPI và đọc metadata của 9 GLB. Đọc chọn lọc README, ARCHITECTURE, hai router, các màn hình chính, cấu hình build, shared contracts, luồng phiên, SSE, đặt chỗ, định tuyến và mô hình. Đây là kiểm kê tự động kết hợp đọc mã trọng điểm. Các tệp nhị phân, nội dung từng dòng của mọi module và hành vi mọi endpoint chưa được kiểm toán thủ công.
 
-Xem [danh mục trang](PAGE_INVENTORY.md), [12 nguồn có ảnh xem trước](DESIGN_REFERENCES.md) và [5 concept được dựng trước khi chọn](DESIGN_CONCEPTS.md). Đối chiếu ảnh trang gốc trong [before](assets/redesign/before) với ảnh sau thay đổi trong [after](assets/redesign/after). Ảnh sử dụng dữ liệu QA, kích thước, thời gian chụp và tình trạng tải dữ liệu có thể khác nhau.
+Xem [danh mục trang](../../PAGE_INVENTORY.md), [12 nguồn có ảnh xem trước](DESIGN_REFERENCES.md) và [5 concept được dựng trước khi chọn](DESIGN_CONCEPTS.md). Đối chiếu ảnh trang gốc trong [before](../../assets/redesign/before) với ảnh sau thay đổi trong [after](../../assets/redesign/after). Ảnh sử dụng dữ liệu QA, kích thước, thời gian chụp và tình trạng tải dữ liệu có thể khác nhau.
 
 ## Những gì cần thay đổi
 

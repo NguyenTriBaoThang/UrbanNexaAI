@@ -27,4 +27,4 @@ Số liệu đọc từ tệp. Tạo bản xem trước ngoại tuyến bằng g
 
 Chưa cung cấp mô hình địa hình có cao độ, ảnh bưu thiếp xuất tệp, camera bay xuyên phố tự động mới, sương theo thời tiết, WebGPU hay hiệu ứng độ sâu trường ảnh. Khung trưng bày có phối cảnh và thay đổi góc theo cuộn. Tuyến thực vẫn dùng công cụ bản đồ của dự án. Không chuyển các đường minh họa thành chỉ đường.
 
-Xem [ảnh thử từng mô hình](assets/redesign/studio) và [báo cáo QA](VISUAL_QA_REPORT.md).
+Xem [ảnh thử từng mô hình](../../assets/redesign/studio) và [báo cáo QA](../../VISUAL_QA_REPORT.md).

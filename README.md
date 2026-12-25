@@ -519,7 +519,7 @@ UrbanNexaAI/
 
 - **[System Architecture](./ARCHITECTURE.md)** — Service boundaries, entity relationships and request sequences.
 - **[API Reference](./docs/api.md)** · **[OpenAPI Snapshot](./docs/openapi.json)** — Endpoints, payloads and response contracts.
-- **[Traveler Web](./apps/web/README.md)** · **[3D Experience](./3D_EXPERIENCE.md)** — Frontend routes, map controls and landmark assets.
+- **[Traveler Web](./apps/web/README.md)** · **[3D Experience](./docs/design/3D_EXPERIENCE.md)** — Frontend routes, map controls and landmark assets.
 - **[Backend API](./apps/api/README.md)** · **[Shared Contracts](./packages/shared/README.md)** — Services, migrations, schemas and tests.
 - **[Partner & Admin Portal](./apps/portal/README.md)** · **[Page Inventory](./PAGE_INVENTORY.md)** — Workspaces, permissions and navigation.
 - **[Model Versioning](./MODEL_VERSIONING.md)** · **[Model Registry](./models/README.md)** — Feature definitions, training data and evaluation criteria.

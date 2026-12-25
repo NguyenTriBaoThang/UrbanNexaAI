@@ -139,7 +139,7 @@ A public research dataset, [Historical database of urban flooding in Ho Chi Minh
 
 For an explicitly weak-label experiment, `data/experimental/flood_training_weak_labels.csv` labels whether the public source contains a report at a named location-month. Its 0 labels mean only “no matching record in this source,” not “confirmed dry.” It is not compatible with the verified Flood Colab schema or the production flood-risk API; see `data/experimental/README.md` for sampling, exclusions, attribution, and limitations.
 
-If you want to run that limited experiment anyway, open [`notebooks/LocalExplorerAI_Flood_Report_Weak_Label_Experiment_Colab.ipynb`](../notebooks/LocalExplorerAI_Flood_Report_Weak_Label_Experiment_Colab.ipynb) in Colab and upload `data/experimental/flood_training_weak_labels.csv`, or place it at `MyDrive/LocalExplorerAI/dataset/experimental/flood_training_weak_labels.csv`. It exports a research artifact to `MyDrive/LocalExplorerAI/models/flood-report-experiment/`. Do not install it in `models/flood-risk/` or use it to make route-safety decisions.
+If you want to run that limited experiment anyway, open `notebooks/LocalExplorerAI_Flood_Report_Weak_Label_Experiment_Colab.ipynb` in Colab and upload `data/experimental/flood_training_weak_labels.csv`, or place it at `MyDrive/LocalExplorerAI/dataset/experimental/flood_training_weak_labels.csv`. It exports a research artifact to `MyDrive/LocalExplorerAI/models/flood-report-experiment/`. Do not install it in `models/flood-risk/` or use it to make route-safety decisions.
 
 The provided report-presence artifact is stored in `models/flood-report-experiment/` for reference only. The API does not load or serve this model.
 
