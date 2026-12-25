@@ -4,7 +4,7 @@ import { Navigation, Search, X } from 'lucide-react'
 import { getPOIs } from '../api/client'
 import { areaLabel, categoryHue, categoryIcon, isKnownCategory } from '../categories'
 import { useTranslation } from '../i18n'
-import { filterGroups, matchesLabels, readLabels, writeLabels } from '../insightLabels'
+import { filterGroups, labelName, matchesLabels, readLabels, writeLabels } from '../insightLabels'
 import type { POI } from '../types'
 
 const CATEGORY_TABS = [
@@ -181,7 +181,12 @@ export function PlacesPage() {
     setQuery('')
     setSelectedCategory('all')
     setSelectedDistrict('all')
-    if (labelKey) setLabels([])
+    setSearchParams((params) => {
+      const next = writeLabels(params, [])
+      next.delete('q')
+      next.delete('category')
+      return next
+    }, { replace: true })
   }
 
   return (
@@ -323,6 +328,7 @@ export function PlacesPage() {
             : `Showing ${displayedPlaces.length} of ${filteredPlaces.length} places`}
           {selectedCategory !== 'all' ? `, ${t(`places.cat.${selectedCategory}`)}` : ''}
           {selectedDistrict !== 'all' ? `, ${selectedDistrict}` : ''}
+          {selectedLabels.map((code) => `, ${labelName(code, locale)}`).join('')}
         </span>
         {hasActiveFilter && (
           <button
