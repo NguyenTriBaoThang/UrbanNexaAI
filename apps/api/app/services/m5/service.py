@@ -581,7 +581,6 @@ def replan_remaining_itinerary(
         excluded_poi_ids=list(dict.fromkeys(p for p in excluded_pois if p not in protected_pois)),
         buffer_min=buffer_min,
         max_stops=max(1, min(6, len(remaining_existing) + len(payload.add_must_poi_ids) + 1)),
-        verify_final_routes=False,
     )
 
     opt = optimize_top5_from_db(db, req, booked_slot_ids=frozenset(booked_slot_ids))

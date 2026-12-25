@@ -31663,6 +31663,7 @@
               "type": "number"
             },
             "type": "object",
+            "maxProperties": 20,
             "title": "Intent Weights"
           },
           "taste": {

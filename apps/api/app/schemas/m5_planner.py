@@ -84,7 +84,7 @@ class StructuredTripRequest(BaseModel):
     group_size: int = Field(ge=1, le=50)
     budget_vnd: int = Field(ge=0)
     travel_mode: TravelMode = "motorcycle"
-    intent_weights: dict[str, float] = Field(default_factory=dict)
+    intent_weights: dict[str, float] = Field(default_factory=dict, max_length=20)
     taste: TripTaste | None = None
     must_visit_poi_ids: list[str] = Field(default_factory=list, max_length=12)
     must_visit_experience_ids: list[str] = Field(default_factory=list, max_length=12)

@@ -1,4 +1,4 @@
-"""How a place fits the visitor's taste, and what visitor stories say about when to go."""
+"""How a place fits the visitor's taste and pace, and what visitor stories say about when to go."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ from app.core.enums import normalize_intent_tag
 from app.models.entities import POI
 from app.models.insight_entities import PlaceInsight
 from app.schemas.m5_planner import StopReason, TripTaste
+from app.services.m5.simulator import CandidateNode
 from app.services.place_insights import LABELS
 
 # Hours of the day; 24 means midnight. Suggestions only: never shown as opening hours.
@@ -44,6 +45,7 @@ _GROUP_NAMES = {
 }
 # (lowest fit, added to the fit of the kind of place): a label never ranks a place below the same one without it.
 _INTEREST_FIT = {"ke": (0.9, 0.05), "suy": (0.7, 0.0)}
+_HOURS_PER_STOP = {"thong_tha": 3, "vua": 2, "day": 1.5}
 _MATCH_BONUS = {"ke": 0.1, "suy": 0.05}
 _AVOID_PENALTY = {"ke": 0.2, "suy": 0.1}
 # {} is the label's name. Only "ke" may speak for visitors; "suy" is our guess and must read like one.
@@ -197,3 +199,30 @@ def taste_reasons(
         vi, en = _GROUP_NAMES[group]
         reasons.append(StopReason(code=group, vi=f"Gần với gu của bạn: {vi}", en=f"Close to your taste: {en}", source="catalog"))
     return reasons[:2], next(iter(_from_labels((f"ngai:{code}" for code in taste.avoid), labels)), None)
+
+
+def pick_by_taste(nodes: list[CandidateNode], keys: list[str], limit: int) -> list[CandidateNode]:
+    """Let each interest in turn take its best place left; places that fit none of them get the seats left over."""
+    queues = [
+        iter(sorted(
+            (n for n in nodes if n.group_fits.get(key, 0.0) > 0),
+            key=lambda n: (-n.group_fits[key], -n.quality_score, n.node_id),
+        ))
+        for key in keys
+    ]
+    picked: dict[str, CandidateNode] = {}
+    while queues:
+        for queue in list(queues):
+            node = next((n for n in queue if n.node_id not in picked), None)
+            if node is None:
+                queues.remove(queue)
+            else:
+                picked[node.node_id] = node
+    rest = sorted((n for n in nodes if n.node_id not in picked), key=lambda n: (-n.quality_score, n.node_id))
+    return [*picked.values(), *rest][:limit]
+
+
+def pace_stops(pace: str, hours: float, must_count: int) -> tuple[int, int]:
+    """Fewest and most stops for a pace. The most always leaves room for every required place."""
+    fewest = max(1, min(6, int(hours / _HOURS_PER_STOP[pace])))
+    return fewest, max(min(6, fewest + 1), must_count)

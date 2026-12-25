@@ -208,7 +208,8 @@ def greedy_insertion_solve(
                     utility=ub,
                     canonical_signature=build_canonical_signature(trial),
                 )
-                plans.append(sc)
+                if len(trial) >= request.min_stops:
+                    plans.append(sc)
                 if best_next is None or sc.utility.total_utility > best_next.utility.total_utility:
                     best_next = sc
         if best_next is None:

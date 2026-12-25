@@ -10,6 +10,7 @@ from geoalchemy2.elements import WKTElement
 
 from app.core.config import settings
 from app.models.entities import Booking, Itinerary, ItineraryLeg, POI, POIEntrance, User
+from app.services.m5 import verifier
 from tests.conftest import add_slot
 from tests.helpers import sign_in
 
@@ -256,6 +257,9 @@ def test_m5_20_replan_remaining_preserves_completed_stops_and_confirmed_bookings
     booking.status = "confirmed"
     db_session.commit()
 
+    asked = []
+    resolve = verifier.resolve_detailed_route
+    monkeypatch.setattr(verifier, "resolve_detailed_route", lambda *args: asked.append(args) or resolve(*args))
     replan_res = client.post(
         f"/api/itineraries/{itin_id}/replan-remaining",
         json={"delay_min": 15, "remove_poi_ids": [base_poi.id], "apply_changes": False},
@@ -264,6 +268,7 @@ def test_m5_20_replan_remaining_preserves_completed_stops_and_confirmed_bookings
     assert replan_res.status_code == 200, replan_res.text
     rdata = replan_res.json()
     assert slot.id in rdata["diff"]["preserved_booked_slot_ids"]
+    assert asked  # the plan it would save has its times checked by the routing service
     db_session.refresh(booking)
     assert booking.status == "confirmed"
 

@@ -1,9 +1,10 @@
-"""Suggested visiting hours, the gap between main meals, and ranking places by the visitor's taste."""
+"""Suggested visiting hours, the gap between main meals, and planning by the visitor's taste and pace."""
 
 from __future__ import annotations
 
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 
 import pytest
 from pydantic import ValidationError
@@ -13,12 +14,13 @@ from app.models.insight_entities import PlaceInsight
 from app.schemas.m5_planner import GeoPoint, SlotLock, StructuredTripRequest, TripTaste
 from app.services.m5.candidates import generate_m5_candidates
 from app.services.m5.cost import StopPricing
-from app.services.m5.optimizer import optimize_top5_from_candidates, optimize_top5_from_db
+from app.services.m5 import optimizer, verifier
+from app.services.m5.optimizer import build_estimated_matrix, optimize_top5_from_candidates, optimize_top5_from_db
 from app.services.m5.scoring import compute_utility
 from app.services.m5.simulator import (
     DESTINATION_NODE_ID, ORIGIN_NODE_ID, CandidateNode, DictTravelMatrix, TimeInterval, simulate_sequence,
 )
-from app.services.m5.taste import suggested_windows, taste_fits, taste_reasons
+from app.services.m5.taste import pace_stops, pick_by_taste, suggested_windows, taste_fits, taste_reasons
 from app.services.place_insights import DIET_NOTE, LABELS
 from tests.conftest import add_slot
 from tests.test_place_insights import _poi, community_poi, m5_request  # noqa: F401  (fixture)
@@ -429,10 +431,10 @@ def test_too_few_vegetarian_places_is_said_out_loud(db_session):
     assert nothing.plans == [] and _codes(nothing.notices) == {"NOT_ENOUGH_VEGETARIAN"}
 
     between_meals = vegetarian.model_copy(update={"start_at": _at("14:00"), "end_at": _at("17:00")})
-    assert optimize_top5_from_db(db_session, between_meals).notices == []
-    assert optimize_top5_from_db(db_session, m5_request(poi)).notices == []
+    assert "NOT_ENOUGH_VEGETARIAN" not in _codes(optimize_top5_from_db(db_session, between_meals).notices)
+    assert "NOT_ENOUGH_VEGETARIAN" not in _codes(optimize_top5_from_db(db_session, m5_request(poi)).notices)
     _story(db_session, "Quán chay thứ hai", ["an_toi"], {"an:chay": "ke"})
-    assert optimize_top5_from_db(db_session, vegetarian).notices == []
+    assert "NOT_ENOUGH_VEGETARIAN" not in _codes(optimize_top5_from_db(db_session, vegetarian).notices)
 
 
 def test_no_taste_keeps_the_old_formula(db_session, community_poi):
@@ -495,7 +497,8 @@ def test_narrow_beam_keeps_the_places_that_fit_better():
         replace(_node(name, ("08:00", "21:00")), group_fits={"ca_phe": fit})
         for name, fit in (("A", 0.9), ("B", 0.1), ("C", 0.1), ("D", 0.1), ("E", 0.1), ("F", 0.8), ("G", 0.85))
     ]
-    result = _solve(nodes, "08:00", "12:00", "beam", min_stops=3, max_stops=3, beam_width=4, taste=TripTaste(likes=["ca_phe"]))
+    taste = TripTaste(likes=["ca_phe"], pace="day")  # 5 hours: at least 3 stops
+    result = _solve(nodes, "08:00", "13:00", "beam", beam_width=4, taste=taste)
     assert {s.poi_id for s in result.plans[0].stops} == {"A", "F", "G"}
 
 
@@ -523,4 +526,258 @@ def test_reasons_reach_the_api(client, community_poi):
     response = client.post("/api/itineraries/top5", json=body | {"taste": {"companions": "mot_minh"}}).json()
     stop = response["plans"][0]["stops"][0]
     assert stop["taste_reasons"][0]["vi"] == "Người kể hay đi một mình" and stop["taste_caution"] is None
-    assert response["notices"] == []
+    # One place for a 7 hour trip, and the mock provider only estimates.
+    assert [n["code"] for n in response["notices"]] == ["FEWER_STOPS_THAN_PACE", "TRAVEL_TIME_ESTIMATED"]
+
+
+def _liking(name: str, **fits: float) -> CandidateNode:
+    return replace(_node(name, ("08:00", "21:00")), group_fits=fits)
+
+
+def test_one_taste_cannot_take_every_seat():
+    cafes = [_liking(f"cafe-{i:02}", ca_phe=0.9, lich_su=0.0) for i in range(30)]
+    history = [_liking(f"history-{i}", ca_phe=0.0, lich_su=0.5 + i / 100) for i in range(5)]
+    picked = pick_by_taste(cafes + history, ["ca_phe", "lich_su"], 24)
+    assert len(picked) == len({n.node_id for n in picked}) == 24
+    assert {n.node_id for n in history} <= {n.node_id for n in picked}
+    assert [n.node_id for n in picked[:4]] == ["cafe-00", "history-4", "cafe-01", "history-3"]
+
+
+def test_a_place_no_taste_wants_only_takes_a_seat_left_over():
+    nodes = [_liking("other", ca_phe=0.0), _liking("weak", ca_phe=0.1), _liking("best", ca_phe=0.9)]
+    assert [n.node_id for n in pick_by_taste(nodes, ["ca_phe"], 2)] == ["best", "weak"]
+    assert [n.node_id for n in pick_by_taste(nodes, ["ca_phe", "lich_su"], 24)] == ["best", "weak", "other"]
+
+
+def test_required_places_do_not_use_up_the_seats(db_session):
+    places = [_poi(db_session, f"Quán {i}", "community") for i in range(4)]
+    request = m5_request(places[0]).model_copy(update={"must_visit_poi_ids": [places[0].id, places[1].id]})
+    nodes = generate_m5_candidates(db_session, request, max_candidates=1)[0]
+    assert len(nodes) == 3 and {places[0].id, places[1].id} <= {n.poi_id for n in nodes}
+
+
+@pytest.mark.parametrize("pace, hours, expected", [("thong_tha", 5, 1), ("vua", 5, 2), ("day", 5, 3), ("day", 14, 6), ("vua", 1, 1)])
+def test_pace_sets_the_minimum(pace, hours, expected):
+    assert pace_stops(pace, hours, 0)[0] == expected
+
+
+def test_pace_never_drops_required_places():
+    assert pace_stops("thong_tha", 5, 4)[1] >= 4
+    assert pace_stops("thong_tha", 5, 0) == (1, 2) and pace_stops("day", 14, 0) == (6, 6)
+    nodes = [_liking(name, ca_phe=0.9) for name in "ABCD"]
+    result = _solve(nodes, "08:00", "13:00", "beam", taste=TripTaste(pace="thong_tha"), must_visit_poi_ids=list("ABCD"))
+    assert result.plans and all(len(p.stops) == 4 for p in result.plans)
+
+
+@pytest.mark.parametrize("mode", SOLVERS)
+def test_every_solver_keeps_the_minimum(mode):
+    nodes = [_liking(name, ca_phe=fit) for name, fit in zip("ABCD", (0.9, 0.2, 0.2, 0.2))]
+    result = _solve(nodes, "08:00", "18:00", mode, min_stops=3, max_stops=4)
+    assert result.plans and all(len(p.stops) >= 3 for p in result.plans)
+
+    # Without a taste nobody asked for a pace: the traveler's own minimum is never lowered.
+    too_few = _solve(nodes[:2], "08:00", "18:00", mode, min_stops=3, max_stops=4)
+    assert too_few.plans == [] and too_few.notices == []
+
+
+@pytest.mark.parametrize("mode", SOLVERS)
+def test_pace_overrides_the_stop_limits(mode):
+    nodes = [_liking(name, ca_phe=0.9) for name in "ABCDE"]
+    result = _solve(nodes, "08:00", "13:00", mode, taste=TripTaste(pace="day"), min_stops=1, max_stops=1)
+    assert result.plans and all(3 <= len(p.stops) <= 4 for p in result.plans)
+    assert result.notices == []
+
+
+def test_pace_relaxes_and_says_so(db_session, community_poi):
+    request = m5_request(community_poi).model_copy(update={"taste": TripTaste(pace="day")})
+    response = optimize_top5_from_db(db_session, request)
+    assert response.plans and "FEWER_STOPS_THAN_PACE" in _codes(response.notices)
+    assert all(len(p.stops) == 1 for p in response.plans)
+    assert "FEWER_STOPS_THAN_PACE" not in _codes(optimize_top5_from_db(db_session, m5_request(community_poi)).notices)
+
+
+def test_all_relaxing_runs_share_one_time_budget(monkeypatch):
+    given = []
+
+    def slow_solver(candidates, request, matrix, **_):
+        given.append((request.min_stops, request.time_budget_ms))
+        clock[0] += request.time_budget_ms / 1000  # uses everything it was given
+        return SimpleNamespace(scored_plans=[], search_status="search_limit_reached", infeasibility_reasons=["NO_FEASIBLE_PLAN"])
+
+    clock = [0.0]
+    monkeypatch.setattr(optimizer, "time", SimpleNamespace(perf_counter=lambda: clock[0]))
+    monkeypatch.setattr(optimizer, "beam_search_solve", slow_solver)
+    result = _solve([_liking("A", ca_phe=0.9)], "08:00", "18:00", "beam", taste=TripTaste(pace="day"), time_budget_ms=1000)
+    assert [minimum for minimum, _ in given] == [6, 5, 4, 3, 2, 1]
+    assert sum(budget for _, budget in given) <= 1000 and given[-1][1] > 0
+    assert result.plans == [] and result.search_status == "search_limit_reached"
+
+
+def _spread_out(db_session, count: int) -> list[POI]:
+    """Places far enough apart that no two legs join the same pair of points."""
+    places = [_poi(db_session, f"Quán {i:02}", "community") for i in range(count)]
+    for i, poi in enumerate(places):
+        poi.category = "sightseeing"  # not a meal, so nothing has to wait
+        poi.latitude, poi.longitude = 10.765 + (i % 5) * 0.004, 106.69 + (i // 5) * 0.004
+    db_session.commit()
+    return places
+
+
+def _routes(monkeypatch, answer=None) -> list[tuple]:
+    """Stand in for the routing service. `answer(n, origin, destination)` may raise or change the n-th route."""
+    asked = []
+
+    def resolve(request, _db):
+        asked.append(tuple((p.latitude, p.longitude) for p in (request.origin, request.destination)))
+        route = {"status": "ok", "duration_sec": 600, "distance_m": 2000, "geometry": None, "network_version": "road-1",
+                 "is_realtime": False, "reason_code": None}
+        return SimpleNamespace(route=SimpleNamespace(**route | ((answer and answer(len(asked), *asked[-1])) or {})))
+
+    monkeypatch.setattr(verifier, "resolve_detailed_route", resolve)
+    return asked
+
+
+def test_estimated_matrix_is_local_and_marked():
+    nodes = [_liking("A", ca_phe=0.9), replace(_liking("B", ca_phe=0.9), latitude=10.795)]
+    matrix = build_estimated_matrix(_request("08:00", "12:00"), nodes)
+    edge = matrix.get_edge("A", "B", _at("08:00"))
+    assert 2800 < edge.distance_m < 3000  # 2.2 km in a straight line, times 1.3
+    assert edge.is_estimated and edge.status == "fallback_haversine" and edge.duration_sec > 0
+    ids = [ORIGIN_NODE_ID, DESTINATION_NODE_ID, "A", "B"]
+    assert all(matrix.get_edge(a, b, _at("08:00")).duration_sec is not None for a in ids for b in ids)
+
+
+def test_comparing_candidates_makes_no_routing_call(db_session, monkeypatch):
+    places, asked = _spread_out(db_session, 24), _routes(monkeypatch)
+    request = m5_request(places[0]).model_copy(update={"taste": TripTaste(pace="day"), "verify_final_routes": False})
+    response = optimize_top5_from_db(db_session, request)
+    assert response.evaluated_candidates_count == 24 and len(response.plans) == 5
+    assert asked == [] and "TRAVEL_TIME_ESTIMATED" in _codes(response.notices)
+    assert all(leg.is_estimated for p in response.plans for leg in p.legs)
+
+    response = optimize_top5_from_db(db_session, request.model_copy(update={"verify_final_routes": True}))
+    assert len(response.plans) == 5 and 0 < len(asked) <= verifier.MAX_ROUTE_CALLS == 30
+    assert len(set(asked)) == len(asked)  # a pair two plans share is asked once
+
+
+def test_routing_failure_still_returns_plans(db_session, monkeypatch):
+    def fail(n, *_):
+        if n >= 3:
+            raise RuntimeError("down")
+
+    places, asked = _spread_out(db_session, 8), _routes(monkeypatch, fail)
+    request = m5_request(places[0]).model_copy(update={"taste": TripTaste(pace="vua")})  # 7 hours: 3 stops, 4 legs
+    response = optimize_top5_from_db(db_session, request)
+    assert response.plans and not any(p.route_verified for p in response.plans)
+    assert "TRAVEL_TIME_ESTIMATED" in _codes(response.notices)
+    assert [n.vi for n in response.notices if n.code == "TRAVEL_TIME_ESTIMATED"] == ["Thời gian đi là ước tính"]
+    assert len(asked) == 3  # not asked again once it failed
+    legs = [leg for p in response.plans for leg in p.legs]
+    assert {(leg.status, leg.is_estimated) for leg in legs if leg.network_version != "road-1"} == {("fallback_haversine", True)}
+
+
+@pytest.mark.parametrize("reason, calls", [("ROUTING_PROVIDER_ERROR", 1), ("ENTRANCE_UNAVAILABLE", 2)])
+def test_a_route_the_service_could_not_answer_is_estimated(db_session, monkeypatch, reason, calls):
+    place = _spread_out(db_session, 3)[2]
+    asked = _routes(monkeypatch, lambda *_: {"status": "unavailable", "reason_code": reason, "duration_sec": None})
+    request = m5_request(place).model_copy(update={
+        "must_visit_poi_ids": [place.id], "max_stops": 1,
+        "origin": GeoPoint(latitude=10.78, longitude=106.7), "destination": GeoPoint(latitude=10.785, longitude=106.7),
+    })
+    response = optimize_top5_from_db(db_session, request)
+    assert len(response.plans) == 1 and not response.plans[0].route_verified
+    assert len(asked) == calls  # one bad entrance says nothing about the other legs
+
+
+def test_routing_limits_leave_the_rest_estimated(db_session, monkeypatch):
+    places, asked = _spread_out(db_session, 24), _routes(monkeypatch)
+    request = m5_request(places[0]).model_copy(update={"taste": TripTaste(pace="day")})
+    monkeypatch.setattr(verifier, "MAX_ROUTE_CALLS", 6)
+    plans = optimize_top5_from_db(db_session, request).plans
+    assert len(asked) == 6 and plans[0].route_verified and not plans[-1].route_verified
+
+    asked.clear()
+    monkeypatch.setattr(verifier, "ROUTE_BUDGET_SEC", 0.0)
+    response = optimize_top5_from_db(db_session, request)
+    assert asked == [] and response.plans and "TRAVEL_TIME_ESTIMATED" in _codes(response.notices)
+
+
+def test_all_routes_answered_needs_no_notice(db_session, monkeypatch):
+    places = _spread_out(db_session, 3)
+    _routes(monkeypatch)
+    response = optimize_top5_from_db(db_session, m5_request(places[0]).model_copy(update={"max_stops": 1}))
+    assert response.plans and all(p.route_verified for p in response.plans) and response.notices == []
+
+
+def test_a_place_no_road_reaches_is_still_dropped(db_session, monkeypatch):
+    places = _spread_out(db_session, 6)
+    island = (places[5].latitude, places[5].longitude)
+    _routes(monkeypatch, lambda _n, a, b: {"status": "unreachable", "duration_sec": None} if island in (a, b) else None)
+    request = m5_request(places[0]).model_copy(update={"max_stops": 1})
+    plans = optimize_top5_from_db(db_session, request).plans
+    assert plans and places[5].id not in {s.poi_id for p in plans for s in p.stops}
+    required = optimize_top5_from_db(db_session, request.model_copy(update={"must_visit_poi_ids": [places[5].id]}))
+    assert required.plans == [] and required.infeasibility_reasons == ["ROUTE_UNREACHABLE"]
+    assert "còn 0 phương án" in required.fewer_than_five_reason
+
+
+def test_pace_relaxes_when_real_roads_are_too_slow(db_session, monkeypatch):
+    places = _spread_out(db_session, 4)
+    _routes(monkeypatch, lambda *_: {"duration_sec": 5400})
+    request = m5_request(places[0]).model_copy(update={"taste": TripTaste(pace="day")})  # 7 hours: 4 stops need 5 legs
+    response = optimize_top5_from_db(db_session, request)
+    assert response.plans and all(p.route_verified and len(p.stops) < 4 for p in response.plans)
+    assert "FEWER_STOPS_THAN_PACE" in _codes(response.notices)
+
+
+def test_strengths_follow_the_verified_times(db_session, monkeypatch):
+    places = _spread_out(db_session, 6)
+    start = (places[0].latitude, places[0].longitude)
+    slow = {}
+    # The nearest place by distance turns out to be the slowest one by road.
+    _routes(monkeypatch, lambda _n, a, b: {"duration_sec": slow.setdefault(b if a == start else a, 3000 - 400 * len(slow))})
+    plans = optimize_top5_from_db(db_session, m5_request(places[0]).model_copy(update={"max_stops": 1})).plans
+    assert len(plans) > 1 and len({p.total_travel_sec for p in plans}) > 1
+    shortest = min(p.total_travel_sec for p in plans)
+    for plan in plans:
+        assert any("Thời gian di chuyển ngắn nhất" in s for s in plan.strengths) == (plan.total_travel_sec == shortest)
+        assert any("Di chuyển nhiều hơn" in t for t in plan.trade_offs) == (plan.total_travel_sec - shortest >= 120)
+
+
+def test_backfilled_plan_is_described_too():
+    nodes = [replace(_liking(name, general=0.9), latitude=10.775 + i / 100) for i, name in enumerate("AB")]
+    request = _request("08:00", "18:00", max_stops=1, verify_final_routes=True)
+    matrix = _matrix(nodes)
+    solved = optimizer.beam_search_solve(nodes, request, matrix, allow_unknown_hours=True).scored_plans
+    first = optimize_top5_from_candidates(request, nodes[:1], matrix, allow_unknown_hours=True, data_version="v7").plans
+    routes = verifier.FinalRouteLookup(None, request, nodes, matrix)
+    routes.failed = True
+    plans, reasons = verifier.verify_finalist_routes(
+        routes, first, {c.canonical_signature: c for c in solved}, [c for c in solved if c.nodes[0].node_id == "B"],
+        request, allow_unknown_hours=True,
+    )
+    assert reasons == [] and [p.stops[0].poi_id for p in plans] == ["A", "B"] and [p.rank for p in plans] == [1, 2]
+    assert plans[1].strengths and plans[1].confidence_level == "medium" and plans[1].data_version == "v7"
+    assert all(leg.is_estimated and leg.status != "ok" for p in plans for leg in p.legs)
+
+
+@pytest.mark.parametrize("verify", [False, True])
+def test_plan_with_an_unknown_price_is_never_called_cheapest(db_session, monkeypatch, verify):
+    places = _spread_out(db_session, 4)
+    _routes(monkeypatch)
+    for poi in places[:2]:
+        poi.ticket_info = "Miễn phí"
+    db_session.commit()
+    request = m5_request(places[0]).model_copy(update={"max_stops": 1, "quality_delta": 1.0, "verify_final_routes": verify})
+    plans = optimize_top5_from_db(db_session, request).plans
+    assert {bool(p.unknown_price_count) for p in plans} == {True, False}
+    assert not any("Tiết kiệm" in s for p in plans if p.unknown_price_count for s in p.strengths)
+    assert any("Tiết kiệm" in s for p in plans if not p.unknown_price_count for s in p.strengths)
+
+
+def test_too_many_interest_weights_are_rejected(client, community_poi):
+    body = m5_request(community_poi).model_dump(mode="json")
+    weights = {f"k{i}": 1.0 for i in range(21)}
+    assert client.post("/api/itineraries/top5", json=body | {"intent_weights": weights}).status_code == 422
+    del weights["k20"]
+    assert client.post("/api/itineraries/top5", json=body | {"intent_weights": weights}).status_code == 200

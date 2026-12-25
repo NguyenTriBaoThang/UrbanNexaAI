@@ -20,7 +20,9 @@ from app.services.evidence_service import is_current_and_unexpired
 from app.services.m5.cost import StopPricing, compute_stop_cost
 from app.services.m5.inventory import SharedInventoryService
 from app.services.m5.simulator import CandidateNode, TimeInterval, as_aware
-from app.services.m5.taste import canonical_group, catalog_fits, suggested_windows, taste_fits, taste_reasons
+from app.services.m5.taste import (
+    canonical_group, catalog_fits, pick_by_taste, suggested_windows, taste_fits, taste_reasons,
+)
 from app.services.place_facts import experience_trust, hours_expired, place_price, place_trust
 from app.services.place_insights import DIET_NOTE, bookable_statuses, schedulable, schedulable_statuses
 from app.services.routing_entrances import select_entrance_for_poi
@@ -478,7 +480,7 @@ def generate_m5_candidates(
     ):
         notices.append(_NOT_ENOUGH_VEGETARIAN)
 
-    # Cap non-mandatory candidates deterministically while preserving ALL mandatory & diverse category coverage
+    # The cap is for optional candidates only, shared fairly between the interests; mandatory ones always stay
     mandatory = [
         c for c in candidates
         if c.poi_id in must_poi_set
@@ -486,13 +488,5 @@ def generate_m5_candidates(
         or (c.slot_id is not None and c.slot_id in locked_slot_set)
     ]
     optional = [c for c in candidates if c not in mandatory]
-    optional.sort(
-        key=lambda c: (
-            -max(c.group_fits.values(), default=0.0),
-            -c.quality_score,
-            c.node_id,
-        )
-    )
-    budget_opt = max(0, max_candidates - len(mandatory))
-    final_candidates = mandatory + optional[:budget_opt]
+    final_candidates = mandatory + pick_by_taste(optional, list(request.normalized_intent_weights()), max_candidates)
     return final_candidates, diagnostics, latest_data_version
