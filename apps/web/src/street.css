@@ -502,6 +502,7 @@ body { font-size: 15px; line-height: 1.55; letter-spacing: 0; background-image: 
 .exp-source a { font-weight: 450; color: inherit; }
 .status-badge-3d { display: inline-flex; align-items: center; gap: 5px; padding: 0; background: none; border: 0; color: var(--nx-muted); font: 600 14px/1.3 var(--nx-sans); }
 .status-verified { color: var(--nx-ok); }
+.status-community { color: var(--nx-accent); }
 .status-pending { color: var(--nx-warn); }
 .status-badge-3d svg { animation: none; }
 
@@ -546,6 +547,8 @@ body { font-size: 15px; line-height: 1.55; letter-spacing: 0; background-image: 
   .exp-card { grid-template-columns: 1fr; }
   .exp-photo { min-height: 180px; }
   :is(.category-pills-strip, .places-cat-strip, .places-district-strip) { flex-wrap: nowrap; overflow-x: auto; margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); scrollbar-width: none; }
+  /* A scrolling row clips the focus ring of its chips unless it has room above and below. Same overall spacing. */
+  .places-district-strip { padding-block: 6px; margin-block: -6px 10px; }
 }
 
 /* ---------- Text pages: about, guides, partners, features ---------- */
@@ -919,6 +922,18 @@ body:has(.map3d-page) .mapbot-launcher { display: none; } /* this page has its o
 .place-kind { margin: 0 0 4px; color: var(--nx-muted); }
 .place-kind svg { display: inline; margin-right: 4px; vertical-align: -3px; }
 .place-page p.status-badge-3d { margin: 0; }
+.place-insight { margin-top: 16px; }
+.place-insight-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-bottom: 14px; color: var(--nx-muted); font-size: 14px; }
+.place-page .place-insight .place-lead { margin-bottom: 8px; }
+.place-insight-note { max-width: 65ch; margin: 0; color: var(--nx-muted); font-size: 14px; }
+.place-page .place-insight dl { margin-top: 22px; }
+.place-insight ul { margin: 0; padding: 0; list-style: none; }
+.place-insight dd { max-width: 65ch; }
+.place-insight dd li + li { margin-top: 4px; }
+.place-insight dd p { margin: 2px 0 0; }
+.place-insight-names { display: flex; flex-wrap: wrap; }
+.place-insight dd .place-insight-names li { margin: 0; }
+.place-insight-names li:not(:last-child)::after { content: '·'; margin-inline: 8px; }
 .place-do { display: flex; flex-wrap: wrap; gap: 10px; margin: 26px 0 0; }
 .place-page section, .place-source { margin-top: 48px; }
 .place-page h2 { margin: 0 0 16px; font-size: 26px; }
@@ -942,14 +957,14 @@ body:has(.map3d-page) .mapbot-launcher { display: none; } /* this page has its o
 .place-page dt { color: var(--nx-muted); font-size: 14px; }
 .place-page dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
 .place-source dl { gap: 8px; margin-top: 16px; }
-.place-source dl > div { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 16px; }
+:is(.place-source, .place-insight) dl > div { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 16px; }
 .place-cols > aside { display: grid; gap: 4px; padding: 26px; background: var(--nx-sheet); border: 1px solid var(--nx-line); border-radius: var(--nx-radius); }
 .place-cols > aside > a { margin-top: 18px; font-weight: 600; }
 @media (max-width: 1000px) { .place-cols { grid-template-columns: minmax(0, 1fr); gap: 36px; } }
 @media (max-width: 700px) {
   .place-page h1 { margin-inline: 12px; }
   .place-page h1 .plate { padding: 12px 18px 13px; }
-  .place-source dl > div { grid-template-columns: 1fr; gap: 0; }
+  :is(.place-source, .place-insight) dl > div { grid-template-columns: 1fr; gap: 0; }
 }
 
 /* ---------- Map: stops are house-number plates, the route is one cobalt line ---------- */

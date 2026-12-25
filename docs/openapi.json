@@ -2316,6 +2316,19 @@
               "default": false,
               "title": "Verified Only"
             }
+          },
+          {
+            "name": "label",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "default": [],
+              "title": "Label"
+            }
           }
         ],
         "responses": {
@@ -3950,6 +3963,115 @@
             "content": {
               "application/json": {
                 "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/geo-catalog/pois": {
+      "get": {
+        "tags": [
+          "admin-geo-catalog"
+        ],
+        "summary": "Api Admin Search Catalog Pois",
+        "description": "The public catalog search plus the places travelers may not see (hidden, draft, rejected, pending, simulated).",
+        "operationId": "api_admin_search_catalog_pois_api_admin_geo_catalog_pois_get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Direct POI id, stable_key, or redirect alias",
+              "title": "Id"
+            },
+            "description": "Direct POI id, stable_key, or redirect alias"
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 160
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "name": "admin_unit_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Admin Unit Id"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 24,
+              "title": "Page Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogSearchResponse"
+                }
               }
             }
           },
@@ -21133,6 +21255,38 @@
         ],
         "title": "InsertionCostResponse"
       },
+      "InsightPosition": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "osm",
+              "overture"
+            ],
+            "title": "Source"
+          },
+          "ref": {
+            "type": "string",
+            "title": "Ref"
+          },
+          "license": {
+            "type": "string",
+            "enum": [
+              "ODbL-1.0",
+              "CDLA-Permissive-2.0"
+            ],
+            "title": "License"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "source",
+          "ref",
+          "license"
+        ],
+        "title": "InsightPosition"
+      },
       "IntegrationSettingsUpdate": {
         "properties": {
           "values": {
@@ -25613,6 +25767,16 @@
             "title": "Community Rating Count",
             "default": 0
           },
+          "insight": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlaceInsightRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "experiences": {
             "items": {
               "$ref": "#/components/schemas/ExperienceRead"
@@ -26316,6 +26480,16 @@
             "type": "integer",
             "title": "Community Rating Count",
             "default": 0
+          },
+          "insight": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlaceInsightRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -27054,6 +27228,74 @@
           "longitude"
         ],
         "title": "PlaceDraft"
+      },
+      "PlaceInsightRead": {
+        "properties": {
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "tips": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tips"
+          },
+          "cautions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Cautions"
+          },
+          "labels": {
+            "additionalProperties": {
+              "type": "string",
+              "enum": [
+                "ke",
+                "suy"
+              ]
+            },
+            "type": "object",
+            "title": "Labels"
+          },
+          "people_count": {
+            "type": "integer",
+            "title": "People Count"
+          },
+          "latest_month": {
+            "type": "string",
+            "title": "Latest Month"
+          },
+          "diet_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diet Note"
+          },
+          "position": {
+            "$ref": "#/components/schemas/InsightPosition"
+          }
+        },
+        "type": "object",
+        "required": [
+          "summary",
+          "tips",
+          "cautions",
+          "labels",
+          "people_count",
+          "latest_month",
+          "diet_note",
+          "position"
+        ],
+        "title": "PlaceInsightRead",
+        "description": "What travelers see of a stored insight. Import bookkeeping stays out."
       },
       "PlaceReviewWrite": {
         "properties": {

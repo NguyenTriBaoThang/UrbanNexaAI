@@ -82,15 +82,13 @@ See [data/experimental/ranking/README.md](./experimental/ranking/README.md).
 | File | Description |
 |---|---|
 | data/sai_gon_places.json | JSON catalog of cultural, historical, food, and workshop places in Ho Chi Minh City, focused on District 1, District 3, and Cho Lon |
-| Places/Sai_Gon_Places.xlsx | Original field-survey workbook |
+| data/raw/Sai_Gon_Places.xlsx | Original field-survey workbook |
 
 **Fields intended for each place:** Name, kind, normalized address, GPS coordinates, opening hours, ticket price, indoor/outdoor, tags, historical/architectural description, field photos, and visitor ratings.
 
 **Data workflow:**
 ~~~text
-crawl_district1_places.py → download_district1_photos.py → attach_district1_photos_to_catalog.py
-→ generate_full_places_data.py → apply_enriched_places.py
-→ deep_check_excel.py / check_places_detail.py (integrity checks)
+crawl_district1_places.py → download_district1_photos.py
 ~~~
 
 A file listed here is not necessarily present in the live catalog. The workbook's 177 rows currently require field-level source evidence before they can be published; see [place import staging](../docs/place-import-staging.md).
@@ -135,6 +133,20 @@ All actions are recorded in the audit_logs table.
 ## 9. Verified flood-risk training
 
 `data/training/flood_risk_verified_template.csv` is header-only by design. It requires direct evidence and reviewer provenance for every label; negative labels require at least 95% observed coverage for the road-edge interval. Run `scripts/train_verified_flood_risk.py` only after collecting an authorized dataset that meets the documented counts and chronological-split requirements. The raw 425 flood-report rows and report-absence weak labels are not valid negative observations.
+
+---
+
+## 10. Insight bundles — data/private/
+
+`data/private/` holds insight bundles: what visitors say about places, as one JSON file in the `saigon-insights-v1` format. Git ignores the folder. Never commit a bundle, and keep it off public deployments until the right to use the data is settled.
+
+~~~bash
+# From apps/api: preview, then import
+python -m scripts.import_insights ../../data/private/<bundle>.json --dry-run
+python -m scripts.import_insights ../../data/private/<bundle>.json
+~~~
+
+Each bundle is the full list, so a point missing from it is withdrawn. A bundle that would withdraw more than 20% of the active points stops unless you add `--allow-shrink`. A bundle made before the last imported one stops unless you add `--allow-older`. See [M1](../docs/product/M1-dia-diem.md) for the matching and withdrawal rules.
 
 ---
 

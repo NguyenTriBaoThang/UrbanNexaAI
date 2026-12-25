@@ -86,7 +86,8 @@ apps/web/src/
 │   └── trip/             # Directions helpers, SSE parser, timeline & road leg utilities
 ├── layouts/              # AppLayout (Sticky glass navbar, "Thêm" menu, theme toggle, footer)
 ├── pages/                # Route page components
-├── styles.css            # Base tokens & component layout rules
+├── styles.css            # Tailwind entry; imports styles/*.css in cascade order (order matters)
+├── styles/               # Base tokens & layout rules, one file per screen
 ├── design-system.css     # Shared typography, radii & elevation scale
 ├── home-saigon-guide.css # Saigon guidebook hero & grid foundations
 └── travel-3d.css         # Unified Light/Dark Saigon palette & 3D perspective system

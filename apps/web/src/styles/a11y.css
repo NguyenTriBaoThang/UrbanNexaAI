@@ -1,0 +1,65 @@
+/* ---- Readability and accessibility pass ---- */
+/* Balanced line breaks keep a single word from sitting alone on the last line of a heading. */
+h1,
+h2,
+h3,
+.page-heading-3d,
+.section-title-3d { text-wrap: balance; }
+
+/* The header call to action is a secondary control: an outlined button, so it does not compete with the page's own primary button. */
+.header-cta-3d {
+  background: color-mix(in srgb, var(--nx-accent) 12%, transparent);
+  color: var(--emerald-glow, var(--nx-accent));
+  border: 1px solid var(--nx-accent);
+  box-shadow: none;
+}
+.header-cta-3d:hover { background: color-mix(in srgb, var(--nx-accent) 14%, transparent); color: var(--emerald-glow, var(--nx-accent)); transform: none; box-shadow: none; }
+.header-cta-3d:active { transform: none; box-shadow: none; }
+:root[data-theme="light"] .header-cta-3d { background: color-mix(in srgb, var(--nx-accent) 10%, transparent); color: var(--nx-accent); border-color: var(--nx-accent); }
+:root[data-theme="light"] .header-cta-3d:hover { background: color-mix(in srgb, var(--nx-accent) 14%, transparent); color: var(--nx-accent); }
+
+/* Touch screens: every control gets at least a 44px target. Small icon controls keep their look; the hit area grows. */
+@media (pointer: coarse) {
+  .locale-btn-pill,
+.theme-toggle-3d,
+.menu-toggle-3d,
+.mode-btn,
+.auth-hint-text,
+.source-evidence-link,
+.footer-links-col a,
+.brand-3d,
+.footer-brand-title,
+.auth-brand-logo { position: relative; }
+  .locale-btn-pill::after,
+.theme-toggle-3d::after,
+.menu-toggle-3d::after,
+.mode-btn::after,
+.auth-hint-text::after,
+.source-evidence-link::after,
+.footer-links-col a::after,
+.brand-3d::after,
+.footer-brand-title::after,
+.auth-brand-logo::after { content: ''; position: absolute; inset: -12px -8px; }
+  .search-box-3d input,
+.toolbar-input-card input,
+.auth-input-shell input,
+.field-group-3d input,
+.field-group-3d select { min-height: 44px; }
+  .cat-pill-btn,
+.info-chip,
+.auth-tab-btn,
+.pd-btn,
+.view-all-link,
+.toggle-password-btn { min-height: 44px; min-width: 44px; }
+  .toggle-password-btn { display: inline-flex; align-items: center; justify-content: center; }
+  .footer-links-col a { padding-block: 6px; }
+  [class*="bg-slate-950"] button { min-height: 44px; }
+}
+.auth-oauth-hint small,
+.auth-oauth-hint code { font-size: 12px; }
+
+/* Title row: on narrow screens the status badge goes under the text instead of squeezing the lead paragraph. */
+@media (max-width: 720px) {
+  .page-title-row-3d { flex-direction: column; align-items: flex-start; gap: 12px; }
+}
+/* Keep the last words of the hero title together (no single-word last line). */

@@ -1,4 +1,4 @@
-import { inclusiveDays, matchChatStops } from '../components/trip/plannerTransfer'
+import { hasUnusableLock, inclusiveDays, matchChatStops } from '../components/trip/plannerTransfer'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import {
   ArrowRight,
@@ -97,6 +97,7 @@ export function PlannerPage() {
   const [transport, setTransport] = useTripField('transport')
   const [selectedIntents, setSelectedIntents] = useTripField('intents')
   const [pois, setPois] = useState<POI[]>([])
+  const [poisLoaded, setPoisLoaded] = useState(false)
   const [lockedPois, setLockedPois] = useTripField('lockedPois')
   // Place and experience pages link here with ?poi=<id> so the chosen place is already on the list.
   const [searchParams] = useSearchParams()
@@ -104,6 +105,7 @@ export function PlannerPage() {
     const ids = searchParams.getAll('poi')
     if (ids.length) setLockedPois((current) => [...new Set([...current, ...ids])])
   }, [searchParams, setLockedPois])
+  const lockUnusable = poisLoaded && hasUnusableLock(searchParams.getAll('poi'), pois)
   const [poiSearch, setPoiSearch] = useState('')
   const [originId, setOriginId] = useTripField('originId')
   const [destinationId, setDestinationId] = useTripField('destinationId')
@@ -213,7 +215,14 @@ export function PlannerPage() {
 
 
   useEffect(() => {
-    void getPOIs('pilot', !trip.demo).then(setPois).catch(() => setPois([]))
+    void getPOIs('pilot', !trip.demo).then((items) => {
+      // The solver cannot schedule community places yet. A lock the list does not offer (say ?poi=<community id>,
+      // in or outside the pilot area) could not be unticked and would fail the whole plan.
+      const offered = items.filter((poi) => poi.verification_status !== 'community')
+      setPois(offered)
+      setPoisLoaded(true)
+      setLockedPois((current) => current.filter((id) => offered.some((poi) => poi.id === id)))
+    }).catch(() => { setPois([]); setPoisLoaded(false) })
     void getRoutingCapabilities().then((capabilities) => {
       setRoutingCapabilities(capabilities)
       setTransport((current) => capabilities.supported_modes.includes(current)
@@ -471,6 +480,7 @@ export function PlannerPage() {
       <div className="planner-grid-3d">
         {/* Main Form */}
         <form id="planner-form" className="planner-form-3d" onSubmit={submit}>
+          {lockUnusable && <p className="form-alert-3d" role="status">{locale === 'en' ? 'The place you picked cannot be scheduled yet, so it is not in this plan.' : 'Địa điểm bạn chọn chưa xếp vào lịch trình được nên không có trong kế hoạch này.'}</p>}
           {customizing && <p className="form-alert-3d" role="status">{locale === 'en' ? 'Stops from your chosen option are selected. Remove any in the journey bar above, change your criteria, then request new suggestions.' : 'Đã chọn các trải nghiệm của phương án này. Bạn có thể bỏ từng trải nghiệm trên thanh Hành trình phía trên, sửa thời gian/ngân sách rồi tìm gợi ý lại.'}</p>}
           <div className="form-card-3d">
             <div className="form-card-header">

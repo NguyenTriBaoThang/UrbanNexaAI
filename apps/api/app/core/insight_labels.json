@@ -1,0 +1,367 @@
+{
+  "groups": [
+    {
+      "id": "ai",
+      "vi": "Đi với ai",
+      "en": "Going with",
+      "filter": true,
+      "labels": [
+        {
+          "id": "mot_minh",
+          "vi": "Một mình",
+          "en": "Solo"
+        },
+        {
+          "id": "cap_doi",
+          "vi": "Cặp đôi",
+          "en": "Couple"
+        },
+        {
+          "id": "ban_be",
+          "vi": "Nhóm bạn",
+          "en": "Friends"
+        },
+        {
+          "id": "gia_dinh",
+          "vi": "Gia đình có bé",
+          "en": "Family with kids"
+        },
+        {
+          "id": "nguoi_lon",
+          "vi": "Cùng ba mẹ, ông bà",
+          "en": "With parents or grandparents"
+        },
+        {
+          "id": "nhom_dong",
+          "vi": "Nhóm đông",
+          "en": "Large group"
+        }
+      ]
+    },
+    {
+      "id": "gu",
+      "vi": "Gu",
+      "en": "Interests",
+      "filter": true,
+      "labels": [
+        {
+          "id": "an_uong",
+          "vi": "Ăn uống",
+          "en": "Food"
+        },
+        {
+          "id": "ca_phe",
+          "vi": "Cà phê",
+          "en": "Coffee"
+        },
+        {
+          "id": "nhau",
+          "vi": "Nhậu",
+          "en": "Drinks and snacks"
+        },
+        {
+          "id": "bar_nhac",
+          "vi": "Bar, nhạc sống",
+          "en": "Bars and live music"
+        },
+        {
+          "id": "lich_su",
+          "vi": "Lịch sử",
+          "en": "History"
+        },
+        {
+          "id": "nghe_thuat",
+          "vi": "Nghệ thuật",
+          "en": "Art"
+        },
+        {
+          "id": "tam_linh",
+          "vi": "Tâm linh",
+          "en": "Spiritual"
+        },
+        {
+          "id": "thien_nhien",
+          "vi": "Thiên nhiên",
+          "en": "Nature"
+        },
+        {
+          "id": "chup_anh",
+          "vi": "Chụp ảnh",
+          "en": "Photos"
+        },
+        {
+          "id": "mua_sam",
+          "vi": "Chợ, mua sắm",
+          "en": "Markets and shopping"
+        },
+        {
+          "id": "vui_choi",
+          "vi": "Vui chơi",
+          "en": "Fun"
+        },
+        {
+          "id": "the_thao",
+          "vi": "Thể thao",
+          "en": "Sports"
+        }
+      ]
+    },
+    {
+      "id": "la",
+      "vi": "Bạn là",
+      "en": "You are",
+      "filter": true,
+      "labels": [
+        {
+          "id": "lan_dau",
+          "vi": "Lần đầu tới Sài Gòn",
+          "en": "First time in Saigon"
+        },
+        {
+          "id": "moi_toi",
+          "vi": "Mới chuyển tới",
+          "en": "New in town"
+        },
+        {
+          "id": "o_lau",
+          "vi": "Ở Sài Gòn lâu",
+          "en": "Long-time local"
+        }
+      ]
+    },
+    {
+      "id": "khung",
+      "vi": "Khung giờ",
+      "en": "Time of day",
+      "filter": false,
+      "labels": [
+        {
+          "id": "sang",
+          "vi": "Buổi sáng",
+          "en": "Morning"
+        },
+        {
+          "id": "chieu",
+          "vi": "Buổi chiều",
+          "en": "Afternoon"
+        },
+        {
+          "id": "toi",
+          "vi": "Buổi tối",
+          "en": "Evening"
+        },
+        {
+          "id": "dem",
+          "vi": "Khuya",
+          "en": "Late night"
+        }
+      ]
+    },
+    {
+      "id": "an",
+      "vi": "Ăn",
+      "en": "Food style",
+      "filter": false,
+      "labels": [
+        {
+          "id": "bac",
+          "vi": "Món Bắc",
+          "en": "Northern"
+        },
+        {
+          "id": "trung",
+          "vi": "Món Trung",
+          "en": "Central"
+        },
+        {
+          "id": "nam",
+          "vi": "Món Nam, miền Tây",
+          "en": "Southern"
+        },
+        {
+          "id": "hoa",
+          "vi": "Món Hoa",
+          "en": "Chinese"
+        },
+        {
+          "id": "nuoc_ngoai",
+          "vi": "Món nước ngoài",
+          "en": "International"
+        },
+        {
+          "id": "chay",
+          "vi": "Có món chay",
+          "en": "Vegetarian options"
+        },
+        {
+          "id": "khong_bo",
+          "vi": "Không bò",
+          "en": "No beef"
+        },
+        {
+          "id": "khong_cay",
+          "vi": "Không cay",
+          "en": "Not spicy"
+        },
+        {
+          "id": "cay",
+          "vi": "Cay",
+          "en": "Spicy"
+        },
+        {
+          "id": "thanh_dam",
+          "vi": "Thanh đạm",
+          "en": "Light"
+        },
+        {
+          "id": "cho_be",
+          "vi": "Hợp cho bé",
+          "en": "Kid-friendly food"
+        },
+        {
+          "id": "di_ung",
+          "vi": "Tránh lạc, hải sản",
+          "en": "Avoids peanuts, seafood"
+        }
+      ]
+    },
+    {
+      "id": "tien",
+      "vi": "Ngân sách",
+      "en": "Budget",
+      "filter": false,
+      "labels": [
+        {
+          "id": "binh_dan",
+          "vi": "Bình dân",
+          "en": "Budget"
+        },
+        {
+          "id": "vua",
+          "vi": "Vừa phải",
+          "en": "Mid-range"
+        },
+        {
+          "id": "thoai_mai",
+          "vi": "Thoải mái",
+          "en": "Upscale"
+        }
+      ]
+    },
+    {
+      "id": "kk",
+      "vi": "Không khí",
+      "en": "Atmosphere",
+      "filter": false,
+      "labels": [
+        {
+          "id": "yen_tinh",
+          "vi": "Yên tĩnh",
+          "en": "Quiet"
+        },
+        {
+          "id": "dong_vui",
+          "vi": "Đông vui",
+          "en": "Lively"
+        }
+      ]
+    },
+    {
+      "id": "tn",
+      "vi": "Tiện nghi",
+      "en": "Comfort",
+      "filter": false,
+      "labels": [
+        {
+          "id": "em_ai",
+          "vi": "Êm ái",
+          "en": "Comfortable"
+        },
+        {
+          "id": "ban_dia",
+          "vi": "Bản địa",
+          "en": "Street-style"
+        }
+      ]
+    },
+    {
+      "id": "gx",
+      "vi": "Gửi xe",
+      "en": "Parking",
+      "filter": false,
+      "labels": [
+        {
+          "id": "co_cho_gui",
+          "vi": "Có chỗ gửi xe",
+          "en": "Parking available"
+        },
+        {
+          "id": "o_to_do_duoc",
+          "vi": "Ô tô đỗ được",
+          "en": "Car parking"
+        },
+        {
+          "id": "mien_phi",
+          "vi": "Gửi xe miễn phí",
+          "en": "Free parking"
+        },
+        {
+          "id": "co_phi",
+          "vi": "Gửi xe có phí",
+          "en": "Paid parking"
+        }
+      ]
+    },
+    {
+      "id": "ngai",
+      "vi": "Cần lưu ý",
+      "en": "Watch out for",
+      "filter": false,
+      "labels": [
+        {
+          "id": "xep_hang",
+          "vi": "Xếp hàng",
+          "en": "Queues"
+        },
+        {
+          "id": "nang_nong",
+          "vi": "Nắng nóng",
+          "en": "Heat"
+        },
+        {
+          "id": "ket_xe",
+          "vi": "Kẹt xe",
+          "en": "Traffic"
+        },
+        {
+          "id": "on",
+          "vi": "Ồn",
+          "en": "Noise"
+        },
+        {
+          "id": "chat_chem",
+          "vi": "Giá cao so với chỗ khác",
+          "en": "Pricey for what it is"
+        },
+        {
+          "id": "gui_xe",
+          "vi": "Khó gửi xe",
+          "en": "Hard to park"
+        }
+      ]
+    },
+    {
+      "id": "troi",
+      "vi": "Thời tiết",
+      "en": "Weather",
+      "filter": false,
+      "labels": [
+        {
+          "id": "mua",
+          "vi": "Đi được lúc mưa",
+          "en": "Fine in the rain"
+        }
+      ]
+    }
+  ]
+}

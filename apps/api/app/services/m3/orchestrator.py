@@ -58,6 +58,7 @@ from app.services.m5.optimizer import optimize_top5_from_db
 from app.services.m5.service import evaluate_departure_grid, select_and_hold_plan
 from app.services.m5.simulator import as_aware
 from app.services.open_meteo_service import OpenMeteoUnavailable, daily_forecast
+from app.services.place_insights import schedulable
 from app.services.routing_service import resolve_detailed_route
 
 logger = logging.getLogger("urbannexa.m3.orchestrator")
@@ -67,7 +68,7 @@ M3_FALLBACK_VERSION = "m3-offline-1.0.0"
 
 
 def _load_poi_aliases(db: Session) -> tuple[dict[str, tuple[str, str]], set[str]]:
-    pois = db.scalars(select(POI).where(POI.catalog_status == "published")).all()
+    pois = db.scalars(select(POI).where(schedulable())).all()
     aliases: dict[str, tuple[str, str]] = {}
     valid_ids: set[str] = set()
     for p in pois:

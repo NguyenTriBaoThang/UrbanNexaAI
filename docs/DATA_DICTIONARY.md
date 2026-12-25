@@ -3,10 +3,10 @@
 | Field | Value |
 |---|---|
 | **Document Version** | `1.0.0-m0` |
-| **Database Baseline** | PostgreSQL 16 + PostGIS 3.4 (SQLite in test/local dev), Alembic head `0031_m0_frame_schema` (`docs/schema/frame_ddl.sql`) |
+| **Database Baseline** | PostgreSQL 16 + PostGIS 3.4 (SQLite in test/local dev), Alembic head `0035_place_insights` (frame schema `0031`: `docs/schema/frame_ddl.sql`) |
 | **Canonical CRS & Spatial Index** | Geometry `SRID 4326` (WGS84), Geography (meters) for metric distance, H3 Resolution `9` (`h3_r9`) |
 | **Canonical Timezone & Currency** | `Asia/Ho_Chi_Minh` (`+07:00`, stored UTC `DateTime(timezone=True)`), `VND` (`BigInteger`, integer minorless) |
-| **Source Code Reference** | `apps/api/app/models/entities.py`, `apps/api/app/schemas/` |
+| **Source Code Reference** | `apps/api/app/models/entities.py`, `apps/api/app/models/insight_entities.py`, `apps/api/app/schemas/` |
 
 > **Status Legend:**  
 > - **Existing DB:** Present in current SQLAlchemy ORM (`entities.py`) and Alembic `0030` schema.  
@@ -28,14 +28,14 @@
 | `longitude` | Existing DB | `DOUBLE` | `NO` | degrees | Range `[-180.0, 180.0]` WGS84 | GPS / OSM / Admin | `data_revision` | `M1` |
 | `geom` | Existing DB | `geometry(Point, 4326)` | `NO` | degrees | PostGIS GiST index (`ix_pois_geom`) | Derived `(lon, lat)` | `data_revision` | `M0`/`M1` |
 | `h3_r9` | Frame M0-20 (`0031`) | `VARCHAR(15)` | `YES` | H3 cell | Resolution 9 hex index derived from `(lat, lon)` | `h3.latlng_to_cell(lat, lon, 9)` | `data_version` | `M1` |
-| `category` | Existing DB | `VARCHAR(40)` | `NO` | — | Controlled taxonomy (`heritage`, `culture`, `food`, `workshop`, `nature`, `relaxation`) | Admin QA | `data_revision` | `M1` |
+| `category` | Existing DB | `VARCHAR(40)` | `NO` | — | Controlled taxonomy (`heritage`, `culture`, `food`, `workshop`, `nature`, `relaxation`); places created by an insight bundle use `cafe`, `an-uong`, `tham-quan`, `shopping`, `giai-tri`, `cho-o`, `nature`, `relaxation` | Admin QA / Insight bundle | `data_revision` | `M1` |
 | `opening_hours` | Existing DB | `VARCHAR(200)` | `YES` | — | Canonical weekly schedule or OSM opening-hours string | Evidence / Admin | `data_revision` | `M1` |
 | `tags` | Existing DB | `JSONB` | `NO` | — | Default `[]`; search & semantic keywords | Admin / AI Tagger | `data_revision` | `M1`/`M3` |
 | `image_urls` | Existing DB | `JSONB` | `NO` | — | Default `[]`; licensed local/remote photo URLs | Commons / Partner | `data_revision` | `M1` |
 | `is_in_pilot_polygon` | Existing DB | `BOOLEAN` | `NO` | — | `true` inside Pilot Area boundary | Spatial check | `data_revision` | `M1` |
 | `is_landmark` | Existing DB | `BOOLEAN` | `NO` | — | Default `false`; marks 3D Digital Twin landmarks | Admin / `M4` | `data_revision` | `M1`/`M4` |
 | `submitted_by_provider_id` | Existing DB | `VARCHAR(36)` | `YES` | — | FK → `providers.id` (`ON DELETE SET NULL`) | Portal Submission | — | `M1` |
-| `verification_status` | Existing DB | `VARCHAR(24)` | `NO` | — | `simulated`, `pending`, `verified`, `rejected` (fail-closed) | Admin QA | `data_revision` | `M1` |
+| `verification_status` | Existing DB | `VARCHAR(24)` | `NO` | — | `simulated`, `pending`, `verified`, `rejected` (fail-closed); `community` = told by visitors, not checked against a source (`0035`) | Admin QA / Insight bundle | `data_revision` | `M1` |
 | `source_attribution` | Existing DB | `TEXT` | `YES` | — | Dataset/attribution credit (e.g., OSM ODbL) | Ingestion | `data_revision` | `M1` |
 | `source_url` | Existing DB | `VARCHAR(1000)` | `YES` | — | Provenance reference URI | Ingestion | `data_revision` | `M1` |
 | `google_place_id` | Existing DB | `VARCHAR(255)` | `YES` | — | External rating lookup reference only | Matching / Admin | — | `M1` |
@@ -43,6 +43,29 @@
 | `data_revision` | Existing DB | `INTEGER` | `NO` | — | Monotonic revision integer (`>= 1`) incremented on verified updates | System | `data_revision` | `M1` |
 | `data_version` | Frame M0-20 (`0031`) | `VARCHAR(64)` | `NO` | — | Catalog snapshot version tag (default `'v1'`) | Catalog Release | `data_version` | `M1` |
 | `created_at` / `updated_at` | Existing DB | `TIMESTAMPTZ` | `NO` | UTC | Audit timestamps | System | — | `M0` |
+
+### 1.1 `PlaceInsight` (`place_insights` table, `0035_place_insights`)
+
+> What visitors say about a place, at most one row per POI. Written only by `apps/api/scripts/import_insights.py`. The API returns it as `insight`, without the bookkeeping fields.
+
+| Field | Type | Nullable | Rule / Constraint |
+|---|---|---|---|
+| `poi_id` | `VARCHAR(36)` | `NO` | PK; FK → `pois.id` (`ON DELETE CASCADE`) |
+| `source_key` | `VARCHAR(128)` | `NO` | Unique key of the point in the bundle |
+| `area` | `VARCHAR(120)` | `NO` | Area code (`q1`, `cholon`, `thaodien`, ...); see `AREAS` in `app/schemas/place_insights.py` |
+| `roles` | `JSONB` | `NO` | Role codes; the first one sets the category of a created place |
+| `labels` | `JSONB` | `NO` | `{code: "ke" \| "suy"}`: told by a visitor or inferred. Filters count only `ke`. Codes: `packages/shared/src/insight-labels.json` |
+| `summary` | `TEXT` | `NO` | Rewritten summary, Vietnamese only |
+| `tips` / `cautions` | `JSONB` | `NO` | Up to 3 sentences each, Vietnamese only |
+| `people_count` | `INTEGER` | `NO` | Number of people who told about the place (`>= 1`) |
+| `latest_month` | `VARCHAR(7)` | `NO` | `YYYY-MM` of the most recent account |
+| `position` | `JSONB` | `NO` | `source` (`osm`, `overture`), `ref`, `license` of the coordinates |
+| `diet_note` | `TEXT` | `YES` | Fixed sentence, required when a diet label is present |
+| `poi_values` | `JSONB` | `NO` | POI columns as last written by the import. A column that now differs was edited by an administrator and is left alone |
+| `generated_at` | `TIMESTAMPTZ` | `NO` | When the bundle was made |
+| `active` | `BOOLEAN` | `NO` | `false` once the point is missing from the latest bundle |
+| `created_poi` | `BOOLEAN` | `NO` | `true` while the import owns the POI it created and may update, archive or reopen it |
+| `updated_at` | `TIMESTAMPTZ` | `NO` | Last change of the row |
 
 ---
 

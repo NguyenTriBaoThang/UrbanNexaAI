@@ -69,7 +69,7 @@
 | **Partner / Operator / Admin Portal** | `apps/portal/` | Multi-role workspace for Partner slot ops, Operator B2B quoting, Admin POI QA, RBAC & integrations | React 18.3, Vite 6, Tailwind CSS, Leaflet, Three.js |
 | **Documentation Site** | `docs-site/` | Static technical showcase deployed to GitHub Pages | React 18.3, Vite 6 (`base: './'`, hash routing) |
 | **FastAPI Backend** | `apps/api/` | Modular REST/SSE API, security middleware, planner engine, ML gate, payment & routing adapters | FastAPI, Pydantic v2, SQLAlchemy 2.0, Alembic (head `0030`), PyJWT, Argon2-cffi |
-| **ML & 3D Assets** | `models/`, `models_3d/`, `data/`, `Places/` | Model artifacts/metadata, GLB calibration registry, curated/raw datasets | Git LFS for `.glb`, XGBoost/Scikit-learn, `calibration.json` |
+| **ML & 3D Assets** | `models/`, `models_3d/`, `data/` | Model artifacts/metadata, GLB calibration registry, curated/raw datasets | Git LFS for `.glb`, XGBoost/Scikit-learn, `calibration.json` |
 
 ### 4.2 Backend Boundary Rules
 - **API Layer (`app/api/routes/`):** Validates schemas (`app/schemas/`), enforces RBAC policies (`app/api/guards.py`, `app/api/permissions.py`), delegates business logic to `app/services/`.

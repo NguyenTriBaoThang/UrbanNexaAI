@@ -51,7 +51,7 @@ from app.services.catalog_hybrid_query import (
     summarize_h3_cells,
 )
 
-REPO_ROOT = Path(__file__).resolve().parents[4]
+REPO_ROOT = (lambda p: p[min(4, len(p) - 1)])(Path(__file__).resolve().parents)
 WEB_PUBLIC_DIR = REPO_ROOT / "apps" / "web" / "public"
 CALIBRATION_JSON_PATH = REPO_ROOT / "models_3d" / "calibration.json"
 

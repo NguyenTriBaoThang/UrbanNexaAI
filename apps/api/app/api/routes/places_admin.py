@@ -19,7 +19,6 @@ from app.services.evidence_service import REQUIRED_FIELDS
 router = APIRouter(prefix="/api/admin/places", tags=["admin places"])
 # How long an administrator's publication vouches for the required POI fields before it must be re-confirmed.
 PUBLICATION_VALIDITY = timedelta(days=365)
-STATUSES = ("verified", "pending", "draft", "hidden", "rejected", "simulated")
 
 
 def _now() -> datetime:

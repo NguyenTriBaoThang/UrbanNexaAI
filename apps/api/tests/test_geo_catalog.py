@@ -264,6 +264,66 @@ def test_radius_and_corridor_cross_ward_borders_and_keep_mandatory(seeded):
     assert {a.id, b.id, far.id} <= set(ids) and ids[0] == far.id
 
 
+def _public_reads(client, poi, params) -> dict[str, bool]:
+    """Whether each public read shows the place."""
+    cell = lat_lon_to_cell(poi.latitude, poi.longitude, 9)
+    line = {"coordinates": [[poi.latitude - 0.001, poi.longitude], [poi.latitude + 0.001, poi.longitude]], "buffer_m": 200}
+    unit = params["admin_unit_id"]
+    responses = {
+        "list": client.get("/api/catalog/pois", params={"page_size": 200}),
+        "id": client.get("/api/catalog/pois", params={"id": poi.id}),
+        "stable key": client.get("/api/catalog/pois", params={"id": poi.stable_key}),
+        "alias": client.get("/api/catalog/pois", params={"id": f"alias-{poi.id}"}),
+        "unit": client.get("/api/catalog/pois", params={"admin_unit_id": unit, "page_size": 200}),
+        "corridor": client.post("/api/catalog/corridor", json=line | {"page_size": 100}),
+        "mandatory": client.post("/api/catalog/corridor", json=line | {"mandatory_poi_ids": [poi.id]}),
+        "cell": client.get(f"/api/h3/cells/{cell}"),
+    }
+    assert {r.status_code for r in responses.values()} == {200}
+    return {
+        name: poi.id in {item["id"] for item in response.json()["pois" if name == "cell" else "items"]}
+        for name, response in responses.items()
+    }
+
+
+@pytest.mark.parametrize("built_lookup", [True, False])
+def test_public_reads_leave_out_places_that_are_not_public(client, seeded, monkeypatch, built_lookup):
+    from app.core.config import settings
+    from tests.helpers import bearer_for, make_user
+
+    monkeypatch.setattr(settings, "real_data_only", True)
+    shown = dict.fromkeys(["verified", "community", "unverified", "pending_review"], True)
+    places = {}
+    for status in [*shown, "draft", "hidden", "rejected", "pending", "simulated"]:
+        poi = places[status] = _poi(seeded, f"Quán {status}", 10.7770, 106.7050, verification_status=status, stable_key=f"key-{status}")
+        seeded.add(POIAlias(poi_id=poi.id, alias_type="legacy_id", alias_value=f"alias-{poi.id}"))
+    seeded.commit()
+    if built_lookup:
+        rebuild_admin_h3_lookup(seeded)
+    unit = seeded.scalar(select(AdministrativeUnit).where(AdministrativeUnit.code == "07901002")).id
+    for status, poi in places.items():
+        assert set(_public_reads(client, poi, {"admin_unit_id": unit}).values()) == {shown.get(status, False)}, status
+    cells = client.get("/api/h3/cells", params={"resolution": 9, "include_empty": False}).json()
+    assert cells["total_unique_pois"] == sum(c["published_poi_count"] for c in cells["cells"]) == len(shown)
+
+    path = "/api/admin/geo-catalog/pois"
+    assert client.get(path).status_code == 401
+    assert client.get(path, headers=bearer_for(make_user(seeded, "traveler"))).status_code == 403
+    admin = bearer_for(make_user(seeded, "admin"))
+    for params in ({"page_size": 120}, {"admin_unit_id": unit, "page_size": 120}):
+        listed = client.get(path, params=params, headers=admin).json()
+        assert {item["id"] for item in listed["items"]} == {poi.id for poi in places.values()}
+    for key in (places["hidden"].id, "key-hidden", f"alias-{places['hidden'].id}"):
+        assert [i["id"] for i in client.get(path, params={"id": key}, headers=admin).json()["items"]] == [places["hidden"].id]
+
+
+def test_unknown_price_is_none_not_zero(seeded, sample_experience):
+    plain = _poi(seeded, "Không có trải nghiệm", 10.7770, 106.7000)
+    prices = {i.id: i.min_price_vnd for i in search_catalog_pois(seeded, page_size=50).items}
+    assert prices == {plain.id: None, sample_experience.poi_id: 100_000}
+    assert plain.id in {i.id for i in search_catalog_pois(seeded, max_budget_vnd=1, page_size=50).items}
+
+
 # --------------------------------------------------------------------------- publish / versions / outbox
 
 
@@ -289,6 +349,26 @@ def test_draft_does_not_change_public_data_and_publish_uses_optimistic_lock(seed
     assert len(published) == 1
     event = seeded.scalars(select(CatalogOutboxEvent).where(CatalogOutboxEvent.aggregate_id == poi.id)).first()
     assert event.event_type == "PoiPublished" and event.status == "pending"
+
+
+def test_publish_writes_only_the_fields_of_the_draft(seeded):
+    kept = dict(description="Mô tả cũ", tags=["hẻm"], ticket_info="50.000 đ", source_attribution="OpenStreetMap contributors",
+                opening_hours="08:00-17:00", structured_hours={"days": {"mon": []}}, aliases=["Tên khác"], source_url="https://example.test/a")
+    poi = _poi(seeded, "Chợ", 10.7725, 106.6980, address="Lê Lợi", **kept)
+
+    out = save_poi_draft(seeded, _draft_payload(poi, name="Chợ mới"))
+    assert set(out["preview"]["diff"]) <= {"name", "h3_r9", "ward_code"}
+    publish_poi_atomic(seeded, poi.id, POIPublishRequest(expected_revision=poi.data_revision))
+    seeded.refresh(poi)
+    assert poi.name == "Chợ mới"
+    assert {name: getattr(poi, name) for name in kept} == kept
+
+    empty = dict(description="", tags=[], ticket_info=None, source_attribution=None, opening_hours=None, structured_hours=None,
+                 aliases=[], source_url=None)
+    save_poi_draft(seeded, _draft_payload(poi, **empty))
+    publish_poi_atomic(seeded, poi.id, POIPublishRequest(expected_revision=poi.data_revision))
+    seeded.refresh(poi)
+    assert {name: getattr(poi, name) for name in kept} == empty | {"structured_hours": {}}
 
 
 def test_new_draft_poi_is_invisible_until_published(seeded):

@@ -30,7 +30,6 @@ data/dataset:
   - changed-files:
       - any-glob-to-any-file:
           - 'data/**/*'
-          - 'Places/**/*'
 
 models/ai:
   - changed-files:
@@ -49,7 +48,6 @@ module/m0-foundation:
 module/m1-poi-qa:
   - changed-files:
       - any-glob-to-any-file:
-          - 'Places/**/*'
           - 'apps/api/app/api/routes/catalog.py'
           - 'apps/api/app/api/routes/places_admin.py'
           - 'apps/api/app/api/routes/admin.py'

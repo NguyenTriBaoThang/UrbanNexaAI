@@ -624,12 +624,8 @@ def save_poi_draft(
         max_ver = db.scalar(select(func.max(POIVersion.version_number)).where(POIVersion.poi_id == poi.id)) or 0
         next_ver_num = max(max_ver, poi.published_version) + 1
 
-    draft_snapshot = {
-        "name": req.name.strip(),
+    optional = {
         "aliases": list(req.aliases),
-        "category": req.category.strip().lower(),
-        "latitude": lat,
-        "longitude": lon,
         "address": req.address.strip(),
         "description": req.description,
         "opening_hours": req.opening_hours,
@@ -638,6 +634,14 @@ def save_poi_draft(
         "tags": list(req.tags),
         "source_url": req.source_url,
         "source_attribution": req.source_attribution,
+    }
+    draft_snapshot = {
+        "name": req.name.strip(),
+        "category": req.category.strip().lower(),
+        "latitude": lat,
+        "longitude": lon,
+        # Only what the editor sent: publishing leaves the other fields alone, and an empty value sent on purpose clears.
+        **{name: value for name, value in optional.items() if name in req.model_fields_set},
         "h3_r9": new_r9,
         "h3_r8": new_r8,
         "admin_unit_id": assign.admin_unit_id,
@@ -649,7 +653,7 @@ def save_poi_draft(
             else before_snap.get("entrances", [])
         ),
     }
-    diff = _compute_snapshot_diff(before_snap, draft_snapshot) if before_snap else {"created": draft_snapshot}
+    diff = _compute_snapshot_diff(before_snap, before_snap | draft_snapshot) if before_snap else {"created": draft_snapshot}
     coord_shift_m = (
         round(geodesic_distance_meters(poi.latitude, poi.longitude, lat, lon), 2) if before_snap else 0.0
     )
@@ -834,7 +838,7 @@ def publish_poi_atomic(
         poi.address = str(snap.get("address", poi.address or ""))
         poi.description = str(snap.get("description", poi.description or ""))
         poi.opening_hours = snap.get("opening_hours", poi.opening_hours)
-        poi.structured_hours = dict(snap.get("structured_hours") or poi.structured_hours or {})
+        poi.structured_hours = dict(snap.get("structured_hours", poi.structured_hours) or {})
         poi.ticket_info = snap.get("ticket_info", poi.ticket_info)
         poi.tags = list(snap.get("tags", poi.tags or []))
         poi.source_url = snap.get("source_url", poi.source_url)

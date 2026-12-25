@@ -1,10 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { ArrowLeft, ShieldCheck } from 'lucide-react'
+import { ArrowLeft, ShieldCheck, Users } from 'lucide-react'
 import { categoryHue, categoryIcon } from '../categories'
 import { Link, useParams } from 'react-router-dom'
 import { getPOI } from '../api/client'
 import { useEntityView } from '../analytics'
+import { PlaceInsight } from '../components/PlaceInsight'
 import { useTranslation } from '../i18n'
+import { ownText } from '../insightLabels'
 import type { POIDetail, SourcePhoto } from '../types'
 
 function textValue(value: unknown): string {
@@ -167,14 +169,29 @@ export function PlaceDetailPage() {
   )
 
 
+  // An admin corrects a community place through its description, so that replaces the visitor summary.
+  // Any other place keeps its own description, and the summary follows it.
+  const own = place.insight ? ownText(sourceDescription || place.description, place.insight) : ''
+
   const isCandidate = details.catalog_mode === 'hcmc_catalog_candidate'
   const CategoryIcon = categoryIcon(place.category)
+  const isCommunity = place.verification_status === 'community'
+  const kind = (
+    <p className="place-kind">
+      <CategoryIcon size={18} aria-hidden="true" /> {[cat.label, isVi ? place.district?.replace(/^District /, 'Quận ') : place.district].filter(Boolean).join(', ')}
+    </p>
+  )
+  const badge = place.verification_status === 'verified'
+    ? <p className="status-badge-3d status-verified"><ShieldCheck size={17} aria-hidden="true" /> {t('placeDetail.verified')}</p>
+    : isCommunity
+      ? <p className="status-badge-3d status-community"><Users size={17} aria-hidden="true" /> {t('insight.badge')}</p>
+      : <p className="status-badge-3d status-pending">{t('placeDetail.unverified')}</p>
   const facts: [string, ReactNode][] = [
     [t('placeDetail.address'), <>
       {place.address || t('placeDetail.noAddress')}{' '}
       {place.address && <button type="button" className="link-btn" onClick={copyAddress}>{copied ? t('common.copied') : t('common.copy')}</button>}
     </>],
-    [t('placeDetail.openingHours'), openingHours || unavailable],
+    [t('placeDetail.openingHours'), openingHours || (isCommunity ? t('placeDetail.hoursUnknown') : unavailable)],
     [t('placeDetail.referencePrice'), fee],
     [t('placeDetail.wheelchair'), details.wheelchair || unavailable],
     ...(details.contact_phone ? [[t('placeDetail.phone'), <a href={`tel:${details.contact_phone}`}>{details.contact_phone}</a>] as [string, ReactNode]] : []),
@@ -191,7 +208,7 @@ export function PlaceDetailPage() {
     ] as [string, ReactNode][]) : []),
     [t('placeDetail.initialSource'), place.source_url && <a href={place.source_url} target="_blank" rel="noreferrer">{t('placeDetail.openSourceRecord')}</a>],
     [t('placeDetail.license'), details.data_license ? String(details.data_license) : ''],
-    [t('placeDetail.dataStatus'), isCandidate ? t('placeDetail.statusCandidate') : sourceEvidence.length > 0 ? t('placeDetail.statusVerified') : t('placeDetail.statusOsm')],
+    [t('placeDetail.dataStatus'), isCommunity ? t('insight.badge') : isCandidate ? t('placeDetail.statusCandidate') : sourceEvidence.length > 0 ? t('placeDetail.statusVerified') : t('placeDetail.statusOsm')],
     [t('placeDetail.recordedAt'), details.updated_at ? formatDateTime(String(details.updated_at)) : ''],
     [t('placeDetail.osmRecord'), details.osm_id ? <a href={mapUrl} target="_blank" rel="noreferrer">osm:{String(details.osm_type || 'node')}/{String(details.osm_id)}</a> : ''],
     [t('placeDetail.evidence'), sourceEvidence.map((ev) => ev.source_type || 'proof').join(', ')],
@@ -211,17 +228,22 @@ export function PlaceDetailPage() {
 
       <div className="place-cols">
         <div>
-          <p className="place-lead">{displayDesc}</p>
-          <p className="place-kind">
-            <CategoryIcon size={18} aria-hidden="true" /> {[cat.label, isVi ? place.district?.replace(/^District /, 'Quận ') : place.district].filter(Boolean).join(', ')}
-          </p>
-          <p className={place.verification_status === 'verified' ? 'status-badge-3d status-verified' : 'status-badge-3d status-pending'}>
-            {place.verification_status === 'verified' ? <><ShieldCheck size={17} aria-hidden="true" /> {t('placeDetail.verified')}</> : t('placeDetail.unverified')}
-          </p>
+          {place.insight ? <>
+            {own && !isCommunity && <p className="place-lead">{displayDesc}</p>}
+            {kind}
+            <PlaceInsight insight={own && isCommunity ? { ...place.insight, summary: own } : place.insight} showPosition={isCommunity}>{badge}</PlaceInsight>
+          </> : <>
+            <p className="place-lead">{displayDesc}</p>
+            {kind}
+            {badge}
+          </>}
           <div className="place-do">
             <Link className="btn-mark" to={`/directions?dest=${encodeURIComponent(place.id)}`}>{isVi ? 'Chỉ đường tới đây' : 'Directions here'}</Link>
-            <Link className="btn-line" to={`/planner?poi=${encodeURIComponent(id)}`}>{t('placeDetail.planTrip')}</Link>
-            <Link className="btn-line" to={`/chat?prompt=${encodeURIComponent(t('placeDetail.askAiPromptDetailed', { name: place.name }))}`}>{t('placeDetail.askAi')}</Link>
+            {/* The trip solver and the chat leave community places out for now: no dead ends. */}
+            {!isCommunity && <>
+              <Link className="btn-line" to={`/planner?poi=${encodeURIComponent(id)}`}>{t('placeDetail.planTrip')}</Link>
+              <Link className="btn-line" to={`/chat?prompt=${encodeURIComponent(t('placeDetail.askAiPromptDetailed', { name: place.name }))}`}>{t('placeDetail.askAi')}</Link>
+            </>}
           </div>
 
           {experiences.length > 0 && (

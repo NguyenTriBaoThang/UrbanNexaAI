@@ -1,0 +1,361 @@
+/* Home Page Hero Section (3D Integrated)                                     */
+
+/* 3D WebGL Cityscape Canvas */
+
+.city-hero-3d-wrapper {
+  width: 100%;
+  height: 100%;
+  position: relative;
+}
+
+/* Live Goong GL map used in the landing-page hero. */
+.mapgl3d-hero,
+.mapgl3d-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.mapgl3d-hero {
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--nx-sheet);
+}
+
+.mapgl3d-canvas .mapboxgl-canvas {
+  outline: none;
+}
+
+.mapgl3d-topbar {
+  position: absolute;
+  z-index: 5;
+  top: 14px;
+  left: 14px;
+  right: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.mapgl3d-controls,
+.mapgl3d-bottom-left,
+.mapgl3d-bottom-right {
+  color: var(--nx-accent);
+  border: 1px solid var(--nx-line);
+  background: color-mix(in srgb, var(--nx-night) 86%, transparent);
+  box-shadow: none;
+}
+
+.mapgl3d-status-dot {
+  flex: 0 0 auto;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--nx-plate);
+  box-shadow: none;
+}
+
+.mapgl3d-controls {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--nx-control);
+  pointer-events: auto;
+}
+
+.mapgl3d-controls button {
+  display: grid;
+  place-items: center;
+  width: 29px;
+  height: 29px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--nx-accent);
+  cursor: pointer;
+  transition: color 160ms ease, background 160ms ease;
+}
+
+.mapgl3d-controls button:hover,
+.mapgl3d-controls button.active {
+  color: var(--nx-accent);
+  background: color-mix(in srgb, var(--nx-accent) 14%, transparent);
+}
+
+.mapgl3d-bottom-left,
+.mapgl3d-bottom-right {
+  position: absolute;
+  z-index: 4;
+  bottom: 28px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: calc(50% - 24px);
+  padding: 6px 10px;
+  border-radius: var(--nx-control);
+  font-size: 12px;
+  line-height: 1.2;
+  color: var(--nx-accent);
+  pointer-events: none;
+}
+
+.mapgl3d-bottom-left {
+  left: 14px;
+}
+
+.mapgl3d-bottom-right {
+  right: 14px;
+  color: var(--nx-accent);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.mapgl3d-poi-marker {
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  border: 2px solid var(--nx-accent);
+  border-radius: 50% 50% 50% 4px;
+  background: var(--nx-plate);
+  box-shadow: none;
+  transform: rotate(-45deg);
+}
+
+.mapgl3d-poi-marker span {
+  color: var(--nx-accent);
+  font-size: 12px;
+  font-weight: 700;
+  transform: rotate(45deg);
+}
+
+.mapgl3d-loading,
+.mapgl3d-error {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: color-mix(in srgb, var(--nx-night) 86%, transparent);
+  color: var(--nx-accent);
+  font-size: 13px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.mapgl3d-error {
+  color: var(--nx-bad);
+}
+
+.city-hero-3d-inline {
+  min-height: 100%;
+  overflow: hidden;
+  background: var(--nx-sheet);
+}
+
+.city-hero-3d-inline canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.city-hero-3d-header {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  right: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  z-index: 10;
+  pointer-events: none;
+}
+
+.district-pill {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: var(--nx-control);
+  background: rgba(var(--surface-rgb), 0.85);
+  border: 1px solid var(--border-subtle);
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.district-pill strong {
+  color: var(--tx-emerald);
+}
+
+.pulse-beacon {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--nx-plate);
+  box-shadow: none;
+  animation: pulseBeacon 1.5s infinite;
+}
+
+@keyframes pulseBeacon {
+  0% { transform: scale(0.95); opacity: 0.8; }
+  50% { transform: scale(1.4); opacity: 1; }
+  100% { transform: scale(0.95); opacity: 0.8; }
+}
+
+.view-mode-controls {
+  pointer-events: auto;
+  display: flex;
+  gap: 6px;
+  background: rgba(var(--surface-rgb), 0.85);
+  padding: 4px;
+  border-radius: var(--nx-control);
+  border: 1px solid var(--border-subtle);
+}
+
+.mode-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.mode-btn:hover {
+  color: var(--text-strong);
+}
+
+.mode-active {
+  background: color-mix(in srgb, var(--nx-accent) 14%, transparent);
+  color: var(--tx-emerald);
+  border: 1px solid var(--nx-line);
+}
+
+.city-3d-tooltip {
+  position: absolute;
+  transform: translate(-50%, -120%);
+  pointer-events: none;
+  z-index: 50;
+  transition: left 0.1s ease-out, top 0.1s ease-out;
+}
+
+.tooltip-content {
+  background: rgba(var(--surface-rgb), 0.95);
+  border: 1px solid var(--nx-line);
+  padding: 10px 14px;
+  border-radius: var(--nx-control);
+  box-shadow: var(--nx-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 170px;
+}
+
+.tooltip-tag {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--tx-emerald);
+}
+
+.tooltip-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-strong);
+}
+
+.tooltip-meta {
+  font-size: 12px;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.hero-3d-floating-stats {
+  position: absolute;
+  bottom: 44px;
+  left: 16px;
+  z-index: 10;
+  pointer-events: none;
+}
+
+.stat-capsule {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(var(--surface-rgb), 0.85);
+  border: 1px solid var(--border-subtle);
+  padding: 6px 14px;
+  border-radius: var(--nx-control);
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.hero-3d-bottom-badge {
+  position: absolute;
+  bottom: 12px;
+  left: 16px;
+  right: 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  color: var(--text-dim);
+  pointer-events: none;
+  z-index: 10;
+}
+/* Vibe Section & 3D Tilt Cards                                               */
+
+.section-header-center {
+  text-align: center;
+  max-width: 680px;
+  margin: 0 auto 48px;
+}
+
+.section-header-split {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin-bottom: 36px;
+}
+
+.section-eyebrow {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--emerald-glow);
+  margin-bottom: 12px;
+}
+
+.section-title-3d {
+  font-family: var(--nx-sans);
+  font-size: clamp(30px, 3.5vw, 44px);
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--text-strong);
+  margin: 0 0 14px 0;
+  letter-spacing: -0.02em;
+}
+/* Showcase Grid & Cards                                                      */
+
+.view-all-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--emerald-glow);
+}
+/* Philosophy & 3D Highlight Boxes                                            */
+/* Closing CTA Banner 3D                                                      */

@@ -30,6 +30,7 @@ from app.schemas.routing import (
     SimulatedPositionRequest,
     SimulatedPositionResponse,
 )
+from app.services.place_insights import schedulable
 from app.services.routing_entrances import is_open_at_hours, select_entrance_for_poi
 from app.services.routing_service import resolve_route
 
@@ -149,9 +150,8 @@ def search_corridor_pois(request: CorridorSearchRequest, db: Session) -> Corrido
     lat_pad = (request.buffer_m + 50.0) / 111_320.0
     lon_pad = (request.buffer_m + 50.0) / (111_320.0 * max(0.2, math.cos(math.radians(sum(lats) / len(lats)))))
 
-    visible = ["verified"] if settings.real_data_only else ["verified", "simulated"]
     query = select(POI).where(
-        POI.verification_status.in_(visible),
+        schedulable(),
         POI.latitude.between(min(lats) - lat_pad, max(lats) + lat_pad),
         POI.longitude.between(min(lons) - lon_pad, max(lons) + lon_pad),
     )

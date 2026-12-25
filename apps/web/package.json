@@ -14,7 +14,7 @@
     "build": "tsc --noEmit --incremental false --pretty -p tsconfig.json && vite build",
     "preview": "vite preview --host 0.0.0.0",
     "lint": "tsc --noEmit --incremental false --pretty -p tsconfig.json",
-    "test": "node scripts/test-trip.mjs && node scripts/test-digital-twin.mjs"
+    "test": "node scripts/test-trip.mjs && node scripts/test-digital-twin.mjs && node scripts/test-insights.mjs"
   },
   "dependencies": {
     "@goongmaps/goong-js": "^1.0.9",

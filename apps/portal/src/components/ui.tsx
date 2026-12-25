@@ -143,6 +143,7 @@ export function Badge({ tone = 'gray', dot, children }: { tone?: Tone; dot?: boo
 const STATUS: Record<string, [string, Tone]> = {
   // partner profile
   pending: ['Chờ duyệt', 'amber'], verified: ['Đã duyệt', 'green'], rejected: ['Từ chối', 'red'], suspended: ['Tạm khóa', 'red'],
+  community: ['Có người kể', 'violet'],
   mock: ['Demo', 'gray'], simulated: ['Demo', 'gray'], hidden: ['Đã ẩn', 'gray'], draft: ['Nháp', 'gray'], published: ['Đã đăng', 'green'],
   // slots
   open: ['Còn chỗ', 'green'], available: ['Còn chỗ', 'green'], full: ['Hết chỗ', 'amber'], cancelled: ['Đã hủy', 'gray'],

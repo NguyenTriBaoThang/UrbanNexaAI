@@ -233,7 +233,7 @@ export type SessionInfo = {
 
 /* ---------- Portal platform (places, content, analytics, reviews) ---------- */
 
-export type PlaceStatus = 'verified' | 'pending' | 'draft' | 'hidden' | 'rejected' | 'simulated'
+export type PlaceStatus = 'verified' | 'pending' | 'draft' | 'hidden' | 'rejected' | 'simulated' | 'community'
 
 export type PlaceDraft = {
   name: string

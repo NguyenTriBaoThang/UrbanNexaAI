@@ -151,6 +151,13 @@ def test_all_eight_versioned_prompt_workflows(client, db_session, sample_experie
     db_session.add(affected)
     db_session.commit()
 
+    other_poi.catalog_status = "archived"
+    db_session.commit()
+    nothing = client.post(f"/api/itineraries/{itinerary.id}/replan-advice", json={"event_id": event.id})
+    assert nothing.status_code == 409 or nothing.json()["proposals"] == [], nothing.text  # a merged-away place is no option
+    other_poi.catalog_status = "published"
+    db_session.commit()
+
     advice = client.post(f"/api/itineraries/{itinerary.id}/replan-advice", json={"event_id": event.id})
     assert advice.status_code == 200, advice.text
     assert advice.json()["prompt_version"] == "3.2.0"

@@ -270,3 +270,10 @@ def test_encrypted_key_used_only_on_outbound_requests(client, db_session, monkey
     geocoded = client.get("/api/geocoding/forward", params={"address": "Test address"})
     assert geocoded.status_code == 200 and KEY not in geocoded.text
     assert http[0][0].url.params["api_key"] == KEY
+
+
+def test_quota_pause_is_not_rounded_up_by_float_error(monkeypatch):
+    from app.adapters.routing import goong
+    for now in (0.1 * n for n in range(1, 5000)):
+        monkeypatch.setattr(goong, "monotonic", lambda now=now: now)
+        assert goong._QuotaWindow().remaining(60) == 60

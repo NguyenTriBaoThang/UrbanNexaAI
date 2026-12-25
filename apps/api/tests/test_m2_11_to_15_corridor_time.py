@@ -56,6 +56,8 @@ def test_m2_11_corridor_excludes_unreachable_nearby_poi(db_session, monkeypatch)
     good = _poi(db_session, "Reachable Cafe", 10.7765, 106.6995)
     blocked = _poi(db_session, "River Blocked Cafe", 10.7762, 106.6991)
     closed = _poi(db_session, "Closed Night Bar", 10.7760, 106.6990, opening_hours="19:00-23:00")
+    archived = _poi(db_session, "Merged Cafe", 10.7764, 106.6994)
+    archived.catalog_status = "archived"
     db_session.commit()
 
     def fake_route(self, origin, destination, mode, *, include_maneuvers=False):
@@ -78,6 +80,7 @@ def test_m2_11_corridor_excludes_unreachable_nearby_poi(db_session, monkeypatch)
     excluded_map = {e.poi_id: e.reason for e in res.excluded}
     assert excluded_map[blocked.id] == "UNREACHABLE_ROUTE"
     assert excluded_map[closed.id] == "CLOSED_AT_TIME"
+    assert archived.id not in excluded_map
 
 
 def test_m2_12_insertion_cost_returns_detour_and_wait(db_session):

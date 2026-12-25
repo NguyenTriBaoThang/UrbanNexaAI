@@ -8,7 +8,7 @@ export interface RoadItem {
 
 function build(vi: boolean) {
   const t = (v: string, e: string) => (vi ? v : e)
-  /* Demo walkthrough: order and content follow DEMO_SCRIPT.md (5–7 minute live demo). */
+  /* Demo walkthrough: order and content follow docs/pitch/DEMO_SCRIPT.md (5–7 minute live demo). */
   const DEMO_STEPS = [
     {
       time: '0:00–0:45',
@@ -117,7 +117,7 @@ function build(vi: boolean) {
     },
   ]
 
-  /* Project story: from COMPETITION_SUBMISSION.md. */
+  /* Project story: from docs/pitch/COMPETITION_SUBMISSION.md. */
   const STORY = [
     {
       label: t('Vấn đề', 'Problem'),

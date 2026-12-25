@@ -12,7 +12,7 @@
 
 ## 1. Visual Direction & Design Tokens
 
-Real footage and photographs of Saigon carry the strong colour. The interface around them stays calm: river-mist neutrals, seven muted tones of equal lightness, and lamplight gold for the main action. Details in [DESIGN.md](../DESIGN.md).
+Real footage and photographs of Saigon carry the strong colour. The interface around them stays calm: river-mist neutrals, seven muted tones of equal lightness, and lamplight gold for the main action. Details in [DESIGN.md](design/DESIGN.md).
 
 - **Themes:** light (`#F3F5F6` paper, `#17222E` ink) and dark (`#0F161E` paper, `#EAEFF3` ink), both checked for AA contrast.
 - **Typography:** `Archivo` across Web and Portal, condensed for headings, `tabular-nums` for prices, durations, distances and slot capacities.

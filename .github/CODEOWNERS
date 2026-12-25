@@ -25,7 +25,6 @@
 /apps/api/migrations/                           @NguyenTriBaoThang
 
 # M1 — POI Data Layer, Staging QA, H3 Indexing & Admin Portal
-/Places/                                        @NguyenTriBaoThang
 /data/raw/                                      @NguyenTriBaoThang
 /apps/api/app/api/routes/catalog.py             @NguyenTriBaoThang
 /apps/api/app/api/routes/places_admin.py        @NguyenTriBaoThang

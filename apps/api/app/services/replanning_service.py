@@ -26,6 +26,7 @@ from app.schemas.ai import ReplanProposal, ReplanProposals, XAIExplanation
 from app.services.availability_service import AvailabilityService
 from app.services.evidence_service import entity_is_operationally_verified, slot_is_operationally_verified
 from app.services.ml_ranker_service import MLRankerUnavailable, ranker_service
+from app.services.place_insights import schedulable, schedulable_statuses
 from app.services.prompt_service import InvalidStructuredOutput, PromptRunner
 from app.services.routing_service import RoutingService
 
@@ -134,13 +135,12 @@ class ReplanningService:
         mode = {"motorcycle": "motorcycle", "car": "driving"}.get(itinerary.travel_mode, itinerary.travel_mode)
         now = datetime.now(timezone.utc)
 
-        allowed_statuses = ["verified"] if settings.real_data_only else ["verified", "simulated"]
         experiences = self.db.scalars(
             select(Experience)
             .join(POI)
             .where(Experience.id != affected.experience_id,
-                   Experience.verification_status.in_(allowed_statuses),
-                   POI.verification_status.in_(allowed_statuses))
+                   Experience.verification_status.in_(schedulable_statuses()),
+                   schedulable())
             .options(selectinload(Experience.slots), joinedload(Experience.poi))
         ).all()
         experiences = [experience for experience in experiences if (

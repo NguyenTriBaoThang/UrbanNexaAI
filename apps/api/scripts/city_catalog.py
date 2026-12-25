@@ -100,7 +100,7 @@ def _export_rows(conn, name, fields, condition):
 
 def export_city(engine):
     # Only previously distributed demo records may remain in the hidden set.
-    legacy_file = Path(__file__).resolve().parents[3] / "data/datasets/catalog.json"
+    legacy_file = Path(__file__).resolve().parents[3] / "data/portable/catalog.json"
     old = json.loads(legacy_file.read_text(encoding="utf-8"))["tables"]
     known_pois = {(p["name"], p["latitude"], p["longitude"]) for p in old["pois"]}
     known_activities = {(e["name"], e["price_vnd"]) for e in old["experiences"]}

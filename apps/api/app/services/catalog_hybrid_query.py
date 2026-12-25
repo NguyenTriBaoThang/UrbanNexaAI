@@ -6,7 +6,7 @@ import statistics
 import time
 from datetime import datetime, timezone
 
-from sqlalchemy import func, or_, select, text
+from sqlalchemy import ColumnElement, func, or_, select, text
 from sqlalchemy.orm import Session, selectinload
 
 from app.db.spatial import geodesic_distance_meters
@@ -46,6 +46,7 @@ from app.services.catalog_h3_geometry import (
 )
 from app.services.catalog_hours import evaluate_poi_hours, has_known_hours
 from app.services.evidence_service import is_current_and_unexpired
+from app.services.place_insights import in_public_geo_catalog
 
 
 def current_catalog_version(db: Session) -> str:
@@ -53,6 +54,11 @@ def current_catalog_version(db: Session) -> str:
         select(POI.data_version).where(POI.catalog_status == "published").order_by(POI.updated_at.desc()).limit(1)
     ).first()
     return row or "v1"
+
+
+def _listed(include_hidden: bool) -> ColumnElement[bool]:
+    """Public places only, or every published record for the admin page."""
+    return POI.catalog_status == "published" if include_hidden else in_public_geo_catalog()
 
 
 def _poi_evidence_state(poi: POI, evidence_by_poi: dict[str, list[Evidence]], now: datetime) -> str:
@@ -75,7 +81,7 @@ def _poi_evidence_state(poi: POI, evidence_by_poi: dict[str, list[Evidence]], no
 def _poi_visit_mode_and_price(poi: POI, slotted_exp_ids: set[str] | None = None) -> tuple[str, int | None]:
     exps: list[Experience] = list(poi.experiences or [])
     if not exps:
-        return "FREE_VISIT", 0
+        return "FREE_VISIT", None  # nothing to book; whether entry is free is unknown
     if slotted_exp_ids is not None:
         has_slots = any(exp.id in slotted_exp_ids for exp in exps)
         has_unslotted = any(exp.id not in slotted_exp_ids for exp in exps)
@@ -196,21 +202,23 @@ def _load_evidence_map(db: Session, poi_ids: list[str]) -> dict[str, list[Eviden
     return out
 
 
-def resolve_poi_id_or_alias(db: Session, identifier: str) -> tuple[str | None, str | None]:
+def resolve_poi_id_or_alias(
+    db: Session, identifier: str, *, include_hidden: bool = False
+) -> tuple[str | None, str | None]:
     """Resolve direct POI id, stable_key, or POIAlias redirect to canonical POI id."""
-    direct = db.get(POI, identifier)
-    if direct is not None and direct.catalog_status == "published":
-        return direct.id, None
-    by_stable = db.scalars(select(POI).where(POI.stable_key == identifier, POI.catalog_status == "published")).first()
+    listed = _listed(include_hidden)
+    if db.scalar(select(POI.id).where(POI.id == identifier, listed)):
+        return identifier, None
+    by_stable = db.scalar(select(POI.id).where(POI.stable_key == identifier, listed))
     if by_stable is not None:
-        return by_stable.id, (identifier if by_stable.id != identifier else None)
+        return by_stable, identifier
     alias_row = db.scalars(
         select(POIAlias).where(POIAlias.alias_value == identifier, POIAlias.is_active.is_(True))
     ).first()
     if alias_row is not None:
-        target = db.get(POI, alias_row.poi_id)
-        if target is not None and target.catalog_status == "published":
-            return target.id, identifier
+        target = db.scalar(select(POI.id).where(POI.id == alias_row.poi_id, listed))
+        if target is not None:
+            return target, identifier
     return None, None
 
 
@@ -235,8 +243,10 @@ def query_pois_by_admin_unit_hybrid(
     *,
     boundary_version: str | None = None,
     force_full_polygon: bool = False,
+    include_hidden: bool = False,
 ) -> tuple[set[str], str]:
     """Two-stage H3 lookup (`core` fast-accept + `border` polygon check) with full-spatial fallback."""
+    listed = _listed(include_hidden)
     b_ver = active_boundary_version(db, boundary_version)
     unit_ids, primary_unit = _resolve_target_unit_ids(db, admin_unit_ref)
     if not unit_ids:
@@ -245,7 +255,7 @@ def query_pois_by_admin_unit_hybrid(
     # Historical pre-merger unit query: check POI details history or polygon fallback
     if primary_unit is not None and primary_unit.status == "merged":
         matched_hist: set[str] = set()
-        for poi in db.scalars(select(POI).where(POI.catalog_status == "published")).all():
+        for poi in db.scalars(select(POI).where(listed)).all():
             hist = (poi.details or {}).get("admin_unit_history") or []
             if poi.admin_unit_id == primary_unit.id or any(
                 h.get("ward_code") == primary_unit.code or h.get("admin_unit_id") == primary_unit.id for h in hist
@@ -256,7 +266,7 @@ def query_pois_by_admin_unit_hybrid(
 
     if not b_ver:
         rows = db.scalars(
-            select(POI.id).where(POI.catalog_status == "published", POI.admin_unit_id.in_(unit_ids))
+            select(POI.id).where(listed, POI.admin_unit_id.in_(unit_ids))
         ).all()
         return set(rows), "direct_column_fallback"
 
@@ -290,7 +300,7 @@ def query_pois_by_admin_unit_hybrid(
     if not lookup_rows:
         if not unit_mps:
             rows = db.scalars(
-                select(POI.id).where(POI.catalog_status == "published", POI.admin_unit_id.in_(unit_ids))
+                select(POI.id).where(listed, POI.admin_unit_id.in_(unit_ids))
             ).all()
             return set(rows), "direct_column_fallback"
         min_lat = min(b.bbox_min_lat for b, _ in unit_mps) - 0.0002
@@ -299,7 +309,7 @@ def query_pois_by_admin_unit_hybrid(
         max_lon = max(b.bbox_max_lon for b, _ in unit_mps) + 0.0002
         candidates = db.scalars(
             select(POI).where(
-                POI.catalog_status == "published",
+                listed,
                 POI.latitude.between(min_lat, max_lat),
                 POI.longitude.between(min_lon, max_lon),
             )
@@ -323,7 +333,7 @@ def query_pois_by_admin_unit_hybrid(
 
     candidates = db.scalars(
         select(POI).where(
-            POI.catalog_status == "published",
+            listed,
             or_(POI.h3_r9.in_(list(all_cells)), POI.h3_r9.is_(None)),
         )
     ).all()
@@ -360,8 +370,12 @@ def search_catalog_pois(
     mandatory_poi_ids: list[str] | None = None,
     page: int = 1,
     page_size: int = 24,
+    include_hidden: bool = False,
 ) -> CatalogSearchResponse:
-    """Unified hybrid GeoAI catalog query for routing, chat, 3D view, planner and the web apps."""
+    """Unified hybrid GeoAI catalog query for routing, chat, 3D view, planner and the web apps.
+
+    `include_hidden` adds places travelers may not see. Only admin routes may set it.
+    """
     eval_now = datetime.now(timezone.utc)
     b_ver = active_boundary_version(db, boundary_version)
     cat_ver = current_catalog_version(db)
@@ -369,7 +383,7 @@ def search_catalog_pois(
 
     resolved_alias_from: str | None = None
     if poi_id:
-        resolved_id, resolved_alias_from = resolve_poi_id_or_alias(db, poi_id)
+        resolved_id, resolved_alias_from = resolve_poi_id_or_alias(db, poi_id, include_hidden=include_hidden)
         if resolved_id is None:
             return CatalogSearchResponse(
                 items=[],
@@ -384,7 +398,7 @@ def search_catalog_pois(
         poi_obj = db.scalars(
             select(POI)
             .options(selectinload(POI.entrances), selectinload(POI.experiences).selectinload(Experience.slots))
-            .where(POI.id == resolved_id, POI.catalog_status == "published")
+            .where(POI.id == resolved_id, _listed(include_hidden))
         ).first()
         if poi_obj is None:
             return CatalogSearchResponse(
@@ -422,11 +436,13 @@ def search_catalog_pois(
         if party_size is not None
         else selectinload(POI.experiences)
     )
-    stmt = select(POI).options(selectinload(POI.entrances), exp_loader).where(POI.catalog_status == "published")
+    stmt = select(POI).options(selectinload(POI.entrances), exp_loader).where(_listed(include_hidden))
     strategies: list[str] = []
 
     if admin_unit_id:
-        unit_poi_ids, unit_strategy = query_pois_by_admin_unit_hybrid(db, admin_unit_id, boundary_version=b_ver)
+        unit_poi_ids, unit_strategy = query_pois_by_admin_unit_hybrid(
+            db, admin_unit_id, boundary_version=b_ver, include_hidden=include_hidden
+        )
         strategies.append(unit_strategy)
         allowed_ids = unit_poi_ids | mandatory_set
         if not allowed_ids:
@@ -559,7 +575,7 @@ def search_corridor_pois(db: Session, req: CorridorSearchRequest) -> CatalogSear
     stmt = (
         select(POI)
         .options(selectinload(POI.entrances), selectinload(POI.experiences).selectinload(Experience.slots))
-        .where(POI.catalog_status == "published", or_(*conds))
+        .where(in_public_geo_catalog(), or_(*conds))
     )
     if req.category:
         stmt = stmt.where(or_(POI.category.ilike(req.category.strip()), POI.id.in_(list(mandatory_set))))
@@ -628,7 +644,7 @@ def summarize_h3_cells(
         if party_size is not None
         else [selectinload(POI.entrances)]
     )
-    stmt = select(POI).options(*cell_loader_opts).where(POI.catalog_status == "published")
+    stmt = select(POI).options(*cell_loader_opts).where(in_public_geo_catalog())
     if bbox is not None:
         min_lat, min_lon, max_lat, max_lon = bbox
         stmt = stmt.where(POI.latitude.between(min_lat, max_lat), POI.longitude.between(min_lon, max_lon))
@@ -773,7 +789,7 @@ def get_h3_cell_detail(
     all_pois = db.scalars(
         select(POI)
         .options(selectinload(POI.entrances), selectinload(POI.experiences).selectinload(Experience.slots))
-        .where(POI.catalog_status == "published")
+        .where(in_public_geo_catalog())
     ).all()
 
     matched_pois: list[POI] = []

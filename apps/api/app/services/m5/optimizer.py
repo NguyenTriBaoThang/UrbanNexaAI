@@ -200,9 +200,10 @@ def optimize_top5_from_db(
     request: StructuredTripRequest,
     *,
     now: datetime | None = None,
+    booked_slot_ids: frozenset[str] = frozenset(),
 ) -> M5Top5Response:
     """End-to-end DB-backed M5 Top-5 optimizer consuming M1 catalog & M2 directed matrix."""
-    candidates, diagnostics, data_version = generate_m5_candidates(db, request, max_candidates=24, now=now)
+    candidates, diagnostics, data_version = generate_m5_candidates(db, request, max_candidates=24, now=now, booked_slot_ids=booked_slot_ids)
     if not candidates:
         return M5Top5Response(
             request_id=f"m5-{uuid4().hex[:12]}",
