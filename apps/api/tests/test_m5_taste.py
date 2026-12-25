@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 import pytest
 
 from app.models.insight_entities import PlaceInsight
-from app.schemas.m5_planner import GeoPoint, StructuredTripRequest
+from app.schemas.m5_planner import GeoPoint, SlotLock, StructuredTripRequest
 from app.services.m5.candidates import generate_m5_candidates
 from app.services.m5.cost import StopPricing
 from app.services.m5.optimizer import optimize_top5_from_candidates, optimize_top5_from_db
@@ -16,7 +16,7 @@ from app.services.m5.simulator import (
     DESTINATION_NODE_ID, ORIGIN_NODE_ID, CandidateNode, DictTravelMatrix, TimeInterval,
 )
 from app.services.m5.taste import suggested_windows
-from tests.test_place_insights import community_poi, m5_request  # noqa: F401  (fixture)
+from tests.test_place_insights import _poi, community_poi, m5_request  # noqa: F401  (fixture)
 
 SOLVERS = ("beam", "greedy", "exhaustive")
 GAP = timedelta(hours=3)
@@ -173,3 +173,68 @@ def test_an_optional_meal_never_makes_a_required_one_wait(mode):
     assert result.plans
     for plan in result.plans:
         assert "A" in [s.poi_id for s in plan.stops] and plan.total_wait_sec == 0
+
+
+def _night_request(poi, **overrides) -> StructuredTripRequest:
+    return m5_request(poi).model_copy(update={"start_at": _at("21:00"), "end_at": _at("23:00"), **overrides})
+
+
+def test_required_place_with_unknown_hours_is_not_refused_by_a_guess(db_session):
+    poi = _poi(db_session, "Quán chưa rõ giờ", "community")  # no story, so no roles: suggested 8-21
+    request = _night_request(poi, must_visit_poi_ids=[poi.id])
+    stops = [s for p in optimize_top5_from_db(db_session, request).plans for s in p.stops]
+    assert stops and all(s.poi_id == poi.id and s.hours_known is False for s in stops)
+
+
+def test_required_place_keeps_its_suggested_window_when_it_fits(db_session):
+    poi = _poi(db_session, "Quán chưa rõ giờ", "community")
+    request = m5_request(poi).model_copy(update={"must_visit_poi_ids": [poi.id]})
+    day = _at("00:00")
+    assert generate_m5_candidates(db_session, request)[0][0].opening_intervals == (
+        TimeInterval(day + timedelta(hours=8), day + timedelta(hours=21)),
+    )
+
+
+def test_missing_a_guessed_window_is_not_an_opening_hours_conflict(db_session):
+    poi = _poi(db_session, "Quán chưa rõ giờ", "community")
+    result = optimize_top5_from_db(db_session, _night_request(poi))
+    assert result.plans == []
+    assert "SUGGESTED_HOURS_CONFLICT" in result.infeasibility_reasons
+    assert "OPENING_HOURS_CONFLICT" not in result.infeasibility_reasons
+
+
+def test_required_place_with_known_hours_stays_refused(db_session):
+    poi = _poi(db_session, "Quán có giờ", "community")
+    poi.structured_hours = {"days": {"tue": [{"open": "09:00", "close": "11:00"}]}}
+    db_session.commit()
+    result = optimize_top5_from_db(db_session, _night_request(poi, must_visit_poi_ids=[poi.id]))
+    assert result.plans == [] and "OPENING_HOURS_CONFLICT" in result.infeasibility_reasons
+
+
+@pytest.mark.parametrize("mode", SOLVERS)
+def test_a_locked_slot_meal_lets_the_next_required_meal_wait(mode):
+    booked = replace(
+        _node("A", meal=True), stop_kind="BOOKED_SLOT", experience_id="exp-a", slot_id="slot-a",
+        slot_start_at=_at("11:00"), slot_end_at=_at("11:45"),
+    )
+    result = _solve(
+        [booked, _node("B", ("08:00", "21:00"), meal=True)], "11:00", "21:00", mode,
+        locked_slots=[SlotLock(slot_id="slot-a")], must_visit_poi_ids=["B"],
+    )
+    assert result.plans and all(_meal_gaps(p, {"A", "B"}) == [GAP] for p in result.plans)
+
+
+def test_beam_keeps_the_order_whose_last_meal_was_required():
+    meal_times = (("11:00", "11:30"), ("15:00", "15:30"))
+    nodes = [
+        _node("A", *meal_times, meal=True, minutes=30),
+        _node("B", *meal_times, meal=True, minutes=30),
+        _node("D", ("16:00", "16:30"), minutes=30),
+        _node("C", ("16:30", "21:00"), meal=True),
+    ]
+    # Both orders leave their second meal at 15:30. A then B travels less, but only B then A lets C wait.
+    result = _solve(
+        nodes, "10:00", "21:00", "beam", slow=[("B", "A")], min_stops=4, max_stops=4,
+        must_visit_poi_ids=["A", "C", "D"],
+    )
+    assert [[s.poi_id for s in p.stops] for p in result.plans] == [["B", "A", "D", "C"]]

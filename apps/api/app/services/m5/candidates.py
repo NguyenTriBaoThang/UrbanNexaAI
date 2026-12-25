@@ -448,11 +448,19 @@ def generate_m5_candidates(
                     CandidateDiagnostic(poi_id=poi.id, reason_code="CLOSED_AT_WINDOW", detail=poi.name)
                 )
                 continue
+            dur_min = _DEFAULT_FREE_DURATION_MIN.get(_canonical_group(poi.category), 45)
             if not hours_known:
                 intervals = _suggested_intervals(insight, request.start_at)
+                trip = TimeInterval(as_aware(request.start_at), as_aware(request.end_at))
+                last_leave = trip.end_at - timedelta(minutes=request.buffer_min)
+                # A guess must not refuse a place the traveler chose.
+                if is_must_poi and not any(
+                    min(iv.end_at, last_leave) - max(iv.start_at, trip.start_at) >= timedelta(minutes=dur_min)
+                    for iv in intervals
+                ):
+                    intervals = (trip,)
             price = place_price(poi, insight, ev_list, check_now)
 
-            dur_min = _DEFAULT_FREE_DURATION_MIN.get(_canonical_group(poi.category), 45)
             fits = _build_group_fits(
                 category=poi.category,
                 tags=list(poi.tags or []),

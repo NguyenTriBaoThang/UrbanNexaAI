@@ -260,7 +260,10 @@ def simulate_step(
             if chosen_start is None or chosen_end is None:
                 return StepTransition(
                     feasible=False,
-                    reason_code="MEAL_TOO_SOON" if too_soon else "OPENING_HOURS_CONFLICT",
+                    # A guessed window is not the place's opening hours, so it gets its own code.
+                    reason_code="MEAL_TOO_SOON" if too_soon else (
+                        "OPENING_HOURS_CONFLICT" if candidate.hours_known else "SUGGESTED_HOURS_CONFLICT"
+                    ),
                     arrival_at=arrival_at,
                     edge=edge,
                 )
