@@ -6,7 +6,7 @@ UrbanNexaAI incorporates and references third-party datasets, media assets,
 3D models, and open-source packages subject to their respective licenses:
 
 1. OpenStreetMap (OSM) & Overpass POI Data
-   - Files: data/raw/district1_osm_places*.json, data/datasets/district1_osm_places*.json
+   - Files: data/raw/district1_osm_places*.json, data/datasets/district1_osm_places_with_local_photos.json
    - License: Open Database License (ODbL) 1.0 — © OpenStreetMap contributors
    - URL: https://www.openstreetmap.org/copyright
 

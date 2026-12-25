@@ -82,7 +82,7 @@ See [data/experimental/ranking/README.md](./experimental/ranking/README.md).
 | File | Description |
 |---|---|
 | data/sai_gon_places.json | JSON catalog of cultural, historical, food, and workshop places in Ho Chi Minh City, focused on District 1, District 3, and Cho Lon |
-| Places/Sai_Gon_Places.xlsx | Original field-survey workbook |
+| data/raw/Sai_Gon_Places.xlsx | Original field-survey workbook |
 
 **Fields intended for each place:** Name, kind, normalized address, GPS coordinates, opening hours, ticket price, indoor/outdoor, tags, historical/architectural description, field photos, and visitor ratings.
 

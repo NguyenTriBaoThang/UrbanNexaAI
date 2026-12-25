@@ -1,6 +1,6 @@
-# Local Explorer AI — Places directory
+# Local Explorer AI — Saigon places workbook
 
-The Places/ directory stores the original field-survey workbook for the tourism, culture, food, and arts-workshop place catalog in Ho Chi Minh City.
+data/raw/Sai_Gon_Places.xlsx is the original field-survey workbook for the tourism, culture, food, and arts-workshop place catalog in Ho Chi Minh City.
 
 ---
 
@@ -8,7 +8,7 @@ The Places/ directory stores the original field-survey workbook for the tourism,
 
 | Property | Details |
 |---|---|
-| **File** | Places/Sai_Gon_Places.xlsx |
+| **File** | data/raw/Sai_Gon_Places.xlsx |
 | **Purpose** | Original field-survey data for cultural and heritage places, notable restaurants, and craft workshops, focused on District 1, District 3, and Cho Lon |
 | **Format** | Microsoft Excel (.xlsx) — source data before processing into JSON |
 

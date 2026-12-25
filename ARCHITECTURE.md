@@ -32,7 +32,7 @@ UrbanNexaAI/
 ├── docs-site/         # Static documentation portal (Vite + React, GitHub Pages)
 ├── models/            # Versioned ML artifacts & metadata (ai-ranker, quote-win, e5, flood-risk)
 ├── models_3d/         # 3D landmark calibration registry (calibration.json)
-├── data/ & Places/    # Curated/staged catalogs, OSM extracts, training & demo datasets
+├── data/              # Curated/staged catalogs, OSM extracts, training & demo datasets
 ├── scripts/           # DB ops, secret scan, GitHub backlog sync & ML pipelines
 └── docker-compose.yml # Orchestration (web :8080, portal :8081, api :8000, worker, postgis, redis)
 ```
@@ -385,7 +385,7 @@ sequenceDiagram
     participant DB as PostGIS / SQLite
     participant Worker as Outbox Worker
 
-    Note over Admin,DB: Nguồn dữ liệu: OSM Overpass, nguồn chính thống hoặc Places/Sai_Gon_Places.xlsx
+    Note over Admin,DB: Nguồn dữ liệu: OSM Overpass, nguồn chính thống hoặc data/raw/Sai_Gon_Places.xlsx
     Admin->>Portal: Mở Admin → Staging Places / Import Batch
     Portal->>API: GET /api/admin/place-imports/{batch_id}/candidates
     API->>PlacesAdmin: Kiểm tra quyền RBAC (admin:places + MFA)
