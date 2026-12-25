@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from uuid import uuid4
 
+import pytest
 from geoalchemy2.elements import WKTElement
 
 from app.core.config import settings
@@ -225,6 +226,43 @@ def test_m5_20_replan_remaining_preserves_completed_stops_and_confirmed_bookings
     assert slot.id in rdata["diff"]["preserved_booked_slot_ids"]
     db_session.refresh(booking)
     assert booking.status == "confirmed"
+
+
+@pytest.mark.parametrize("target,column,value", [
+    ("experience", "verification_status", "pending"),
+    ("poi", "verification_status", "hidden"),
+    ("poi", "catalog_status", "archived"),
+])
+def test_replan_keeps_a_booked_stop_that_left_the_public_catalog(
+    client, db_session, sample_experience, monkeypatch, target, column, value
+):
+    monkeypatch.setattr(settings, "routing_provider", "mock")
+    base_poi, _, slot = _seed_m5_catalog(db_session, sample_experience)
+    slot.available_reported = 10
+    db_session.commit()
+    req_body = _m5_request(base_poi.latitude, base_poi.longitude, must_visit_experience_ids=[sample_experience.id])
+    plan = client.post("/api/itineraries/top5", json=req_body).json()["plans"][0]
+    headers = _make_traveler(client, db_session, "replan-hidden@example.com")
+    held = client.post(
+        "/api/itineraries/top5/select-and-hold",
+        json={"plan": plan, "trip_request": req_body, "idempotency_key": "idem-replan-hidden"},
+        headers=headers,
+    ).json()
+    booking = db_session.get(Booking, held["holds"][0]["booking_id"])
+    booking.status = "confirmed"
+    setattr(sample_experience if target == "experience" else base_poi, column, value)
+    db_session.commit()
+
+    path = f"/api/itineraries/{held['itinerary_id']}/replan-remaining"
+    data = client.post(path, json={"delay_min": 5}, headers=headers).json()
+    assert data["feasible"] is True, data
+    assert [s["slot_id"] for s in data["preview_plan"]["stops"] if s["poi_id"] == base_poi.id] == [slot.id]
+
+    # A slot the traveler only names, without a live booking, does not open a hidden place.
+    booking.status = "cancelled"
+    db_session.commit()
+    data = client.post(path, json={"delay_min": 5, "locked_slot_ids": [slot.id]}, headers=headers).json()
+    assert data["feasible"] is False
 
 
 def test_m5_21_to_m5_24_departure_grid_eta_uncertainty_road_trip_and_ev(client, db_session, sample_experience, monkeypatch):

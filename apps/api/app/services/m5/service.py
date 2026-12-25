@@ -579,7 +579,7 @@ def replan_remaining_itinerary(
         verify_final_routes=False,
     )
 
-    opt = optimize_top5_from_db(db, req)
+    opt = optimize_top5_from_db(db, req, booked_slot_ids=frozenset(booked_slot_ids))
     if not opt.plans:
         return M5ReplanResponse(
             itinerary_id=itinerary.id,

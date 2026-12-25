@@ -6,7 +6,7 @@ import logging
 from datetime import datetime, time as dt_time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.enums import PriceBasis, normalize_intent_tag
@@ -173,10 +173,12 @@ def generate_m5_candidates(
     *,
     max_candidates: int = 40,
     now: datetime | None = None,
+    booked_slot_ids: frozenset[str] = frozenset(),
 ) -> tuple[list[CandidateNode], list[CandidateDiagnostic], str]:
     """Generate FREE_VISIT & BOOKED_SLOT candidates from M1 published catalog + H3/PostGIS.
 
     Always includes `must_visit` POIs/experiences and `locked_slots` even if outside radius/H3 cells.
+    `booked_slot_ids` are the traveler's own live bookings: they stay even when the place or experience was hidden since.
     """
     check_now = as_aware(now) if now else datetime.now(timezone.utc)
     must_poi_set = set(request.must_visit_poi_ids) | {lock.poi_id for lock in request.locked_slots if lock.poi_id}
@@ -191,7 +193,10 @@ def generate_m5_candidates(
     # Load the POIs a plan may use, with experiences, slots, entrances
     pois = db.scalars(
         select(POI)
-        .where(schedulable())
+        .where(or_(schedulable(), POI.id.in_(
+            select(Experience.poi_id).join(ExperienceSlot, ExperienceSlot.experience_id == Experience.id)
+            .where(ExperienceSlot.id.in_(booked_slot_ids))
+        )))
         .options(
             selectinload(POI.experiences).selectinload(Experience.slots),
             selectinload(POI.entrances),
@@ -237,6 +242,7 @@ def generate_m5_candidates(
     for poi in pois:
         if poi.data_version and poi.data_version != "v1":
             latest_data_version = poi.data_version
+        poi_offered = poi.catalog_status == "published" and poi.verification_status in schedulable_statuses()
         is_must_poi = poi.id in must_poi_set
         has_must_exp = any(e.id in must_exp_set for e in (poi.experiences or []))
         has_locked_slot = any(
@@ -301,7 +307,8 @@ def generate_m5_candidates(
         booked_added_for_poi = False
 
         for exp in exps:
-            if exp.verification_status not in schedulable_statuses():
+            offered = poi_offered and exp.verification_status in schedulable_statuses()
+            if not offered and not any(slot.id in booked_slot_ids for slot in exp.slots or []):
                 continue  # travelers may not see it: no diagnostic either
             if request.require_verified and exp.verification_status != "verified":
                 diagnostics.append(
@@ -334,6 +341,8 @@ def generate_m5_candidates(
             slots = list(exp.slots or [])
             if slots:
                 for slot in slots:
+                    if not offered and slot.id not in booked_slot_ids:
+                        continue
                     s_start = as_aware(slot.start_at)
                     s_end = as_aware(slot.end_at)
                     if s_end <= as_aware(request.start_at) or s_start >= as_aware(request.end_at):
@@ -393,7 +402,7 @@ def generate_m5_candidates(
                     booked_added_for_poi = True
 
         # Add FREE_VISIT node if POI has no booked slots (or is explicitly a public free-visit POI)
-        if not booked_added_for_poi:
+        if poi_offered and not booked_added_for_poi:
             is_free_indoor = poi.category not in {"nature", "park"}
             if request.indoor_only_if_rain and not is_free_indoor and not is_must_poi:
                 diagnostics.append(
