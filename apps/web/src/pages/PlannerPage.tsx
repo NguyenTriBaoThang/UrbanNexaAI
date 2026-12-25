@@ -213,7 +213,13 @@ export function PlannerPage() {
 
 
   useEffect(() => {
-    void getPOIs('pilot', !trip.demo).then(setPois).catch(() => setPois([]))
+    void getPOIs('pilot', !trip.demo).then((items) => {
+      // The solver cannot schedule community places yet. A lock the list does not offer (say ?poi=<community id>,
+      // in or outside the pilot area) could not be unticked and would fail the whole plan.
+      const offered = items.filter((poi) => poi.verification_status !== 'community')
+      setPois(offered)
+      setLockedPois((current) => current.filter((id) => offered.some((poi) => poi.id === id)))
+    }).catch(() => setPois([]))
     void getRoutingCapabilities().then((capabilities) => {
       setRoutingCapabilities(capabilities)
       setTransport((current) => capabilities.supported_modes.includes(current)

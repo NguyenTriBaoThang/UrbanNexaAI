@@ -233,8 +233,11 @@ export function PlaceDetailPage() {
           </>}
           <div className="place-do">
             <Link className="btn-mark" to={`/directions?dest=${encodeURIComponent(place.id)}`}>{isVi ? 'Chỉ đường tới đây' : 'Directions here'}</Link>
-            <Link className="btn-line" to={`/planner?poi=${encodeURIComponent(id)}`}>{t('placeDetail.planTrip')}</Link>
-            <Link className="btn-line" to={`/chat?prompt=${encodeURIComponent(t('placeDetail.askAiPromptDetailed', { name: place.name }))}`}>{t('placeDetail.askAi')}</Link>
+            {/* The trip solver and the chat leave community places out for now: no dead ends. */}
+            {!isCommunity && <>
+              <Link className="btn-line" to={`/planner?poi=${encodeURIComponent(id)}`}>{t('placeDetail.planTrip')}</Link>
+              <Link className="btn-line" to={`/chat?prompt=${encodeURIComponent(t('placeDetail.askAiPromptDetailed', { name: place.name }))}`}>{t('placeDetail.askAi')}</Link>
+            </>}
           </div>
 
           {experiences.length > 0 && (

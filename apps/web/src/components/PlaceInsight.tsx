@@ -22,7 +22,7 @@ export function PlaceInsight({ insight, showPosition, children }: { insight: Ins
   const diet = told(DIET_CODES)
   const month = insight.latest_month.split('-').reverse().join('/')
 
-  const stories = (items: string[]) => items.length > 0 && <ul lang="vi">{items.map((item) => <li key={item}>{item}</li>)}</ul>
+  const stories = (items: string[]) => items.length > 0 && <ul lang="vi">{items.map((item, i) => <li key={i}>{item}</li>)}</ul>
   const names = (codes: string[]) => codes.length > 0 && <ul className="place-insight-names">{codes.map((code) => <li key={code}>{labelName(code, locale)}</li>)}</ul>
   const [credit, creditUrl] = POSITION_CREDITS[insight.position.source]
 
@@ -32,7 +32,7 @@ export function PlaceInsight({ insight, showPosition, children }: { insight: Ins
     [t('insight.fits'), names(fits)],
     [insightGroups.find((group) => group.id === 'an')![locale], (diet.length > 0 || insight.diet_note) && <>
       {names(diet)}
-      {insight.diet_note && <p lang="vi">{insight.diet_note}</p>}
+      {insight.diet_note && (locale === 'vi' ? <p lang="vi">{insight.diet_note}</p> : <p>{t('insight.dietNote')}</p>)}
     </>],
     [t('insight.position'), showPosition && <a href={creditUrl} target="_blank" rel="noreferrer">{credit}</a>],
   ]
