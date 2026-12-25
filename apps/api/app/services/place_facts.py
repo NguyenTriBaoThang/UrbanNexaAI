@@ -29,7 +29,10 @@ _FREE_ENTRY = re.compile(
     r"|free (?:entry|admission)(?: to the garden)?(?: for (?:everyone|all))?"
 )
 # A later clause may only say that something besides entry costs money.
-_SIDE_COST = re.compile(r"(?:sự kiện|dịch vụ|mua sắm)(?: [^\W\d]+)*? (?:có thể thu phí|phát sinh (?:chi )?phí riêng)")
+_SIDE_COST = re.compile(
+    r"(?:(?:sự kiện(?: hoặc dịch vụ)?|dịch vụ)(?: riêng)?|dịch vụ bưu chính|mua sắm và ăn uống)"
+    r" (?:có thể thu phí|phát sinh (?:chi )?phí riêng)"
+)
 
 
 def _says_free(ticket_info: str) -> bool:
