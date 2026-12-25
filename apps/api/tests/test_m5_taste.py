@@ -20,6 +20,7 @@ from app.services.m5.simulator import (
 )
 from app.services.m5.taste import suggested_windows, taste_fits, taste_reasons
 from app.services.place_insights import DIET_NOTE, LABELS
+from tests.conftest import add_slot
 from tests.test_place_insights import _poi, community_poi, m5_request  # noqa: F401  (fixture)
 
 SOLVERS = ("beam", "greedy", "exhaustive")
@@ -253,7 +254,7 @@ def test_beam_keeps_the_order_whose_last_meal_was_required():
 
 
 def _place(category: str = "food", **values) -> POI:
-    return POI(id="p", name="Quán thử", category=category, tags=[], **values)
+    return POI(**{"id": "p", "name": "Quán thử", "category": category, "tags": [], **values})
 
 
 def _told(**labels: str) -> PlaceInsight:
@@ -291,6 +292,22 @@ def test_interest_without_a_label_falls_back_to_the_kind_of_place():
         "thien_nhien": "nature", "chup_anh": "tham-quan", "mua_sam": "shopping", "handicraft": "handicraft",
     }.items():
         assert _fit(None, _place(category), likes=[like]) > 0.8, like
+
+
+@pytest.mark.parametrize("tag, liked", [
+    ("tourism:museum", {"lich_su"}), ("historic:ruins", {"lich_su"}), ("tourism:gallery", {"nghe_thuat"}),
+    ("tourism:artwork", {"nghe_thuat"}), ("amenity:theatre", {"nghe_thuat"}), ("amenity:place_of_worship", {"tam_linh"}),
+    ("amenity:marketplace", {"mua_sam"}), ("shop:mall", {"mua_sam"}), ("shop:books", {"mua_sam"}), ("source:osm", set()),
+])
+def test_tags_say_what_a_place_to_see_is(tag, liked):
+    place = _place("tham-quan", tags=[tag])
+    likes = ["lich_su", "nghe_thuat", "tam_linh", "mua_sam", "chup_anh", "thien_nhien", "an_uong"]
+    fits = taste_fits(place, None, TripTaste(likes=likes), 0.65)
+    assert {like for like, fit in fits.items() if fit} == liked | {"chup_anh"}
+    assert {fits[like] for like in liked} <= {fits["chup_anh"]}  # as strong as a matching category
+    for like in liked:
+        reason = taste_reasons(place, None, TripTaste(likes=[like]))[0][0]
+        assert reason.source == "catalog" and reason.vi in ("Gần với gu của bạn: văn hoá", "Gần với gu của bạn: mua sắm")
 
 
 def test_other_answers_add_once_per_field_and_stay_within_one():
@@ -387,6 +404,21 @@ def test_vegetarian_is_hard_for_meals(db_session):
     assert stops and all(s.diet_note == DIET_NOTE for s in stops)
 
 
+def test_booked_experience_at_an_unlabelled_restaurant_follows_the_vegetarian_rule(db_session, sample_experience):
+    craft, sample_experience.poi = sample_experience.poi, _story(db_session, "Quán chưa rõ món chay", ["an_trua"], {})
+    slot = add_slot(db_session, sample_experience, start="2030-10-01T04:00:00+00:00")
+    request = m5_request(sample_experience.poi).model_copy(update={"excluded_poi_ids": [craft.id]})
+    assert [n.slot_id for n in generate_m5_candidates(db_session, request)[0]] == [slot.id]
+
+    vegetarian = request.model_copy(update={"taste": TripTaste(vegetarian=True)})
+    nodes, diagnostics, _ = generate_m5_candidates(db_session, vegetarian)
+    assert nodes == [] and {d.reason_code for d in diagnostics} == {"EXCLUDED_BY_USER", "VEGETARIAN_UNKNOWN"}
+
+    locked = vegetarian.model_copy(update={"locked_slots": [SlotLock(slot_id=slot.id)]})
+    plans = optimize_top5_from_db(db_session, locked).plans
+    assert plans and all([(s.slot_id, s.diet_note) for s in p.stops] == [(slot.id, DIET_NOTE)] for p in plans)
+
+
 def test_too_few_vegetarian_places_is_said_out_loud(db_session):
     poi = _story(db_session, "Quán có món chay", ["an_trua"], {"an:chay": "ke"})
     vegetarian = m5_request(poi).model_copy(update={"taste": TripTaste(vegetarian=True)})
@@ -469,12 +501,21 @@ def test_narrow_beam_keeps_the_places_that_fit_better():
 
 @pytest.mark.parametrize("taste", [
     {"likes": ["khong_co"]}, {"companions": "ca_phe"}, {"identity": ""}, {"vibe": ["on"]}, {"avoid": ["yen_tinh"]}, {"pace": "nhanh"},
+    {"likes": ["ca_phe"] * 15}, {"vibe": ["yen_tinh"] * 3}, {"avoid": ["on"] * 7},
 ])
 def test_unknown_taste_code_is_rejected(client, community_poi, taste):
     body = m5_request(community_poi).model_dump(mode="json")
     assert client.post("/api/itineraries/top5", json=body | {"taste": taste}).status_code == 422
     with pytest.raises(ValidationError):
         TripTaste(**taste)
+
+
+def test_every_code_can_be_picked_and_repeats_are_dropped():
+    codes = {group: [c.split(":")[1] for c in LABELS if c.startswith(f"{group}:")] for group in ("gu", "kk", "ngai")}
+    everything = {"likes": [*codes["gu"], "handicraft", "relaxation"], "vibe": codes["kk"], "avoid": codes["ngai"]}
+    assert TripTaste(**everything).model_dump(include=set(everything)) == everything
+    taste = TripTaste(likes=["ca_phe", "lich_su", "ca_phe"], vibe=["yen_tinh"] * 2, avoid=["on", "on"])
+    assert (taste.likes, taste.vibe, taste.avoid) == (["ca_phe", "lich_su"], ["yen_tinh"], ["on"])
 
 
 def test_reasons_reach_the_api(client, community_poi):

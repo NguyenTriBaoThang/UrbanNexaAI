@@ -24,10 +24,18 @@ _LABEL_WINDOWS = {"khung:sang": (7, 11), "khung:chieu": (13, 17), "khung:toi": (
 _ANY_TIME = (8, 21)
 
 # The kind of place behind each "gu" label, for places no story describes.
+# It also reads saved requests: select-and-hold stores the likes, so their `intent_weights` hold "gu" codes.
 _INTEREST_GROUP = {
     "an_uong": "food", "ca_phe": "coffee", "thien_nhien": "nature", "chup_anh": "sightseeing", "mua_sam": "shopping",
     **dict.fromkeys(["nhau", "bar_nhac", "vui_choi", "the_thao"], "entertainment"),
     **dict.fromkeys(["lich_su", "nghe_thuat", "tam_linh"], "culture"),
+}
+# Map tags that name the thing itself, for places filed under a broader kind such as "tham-quan". A final ":" takes any value.
+_INTEREST_TAGS = {
+    "lich_su": ("tourism:museum", "historic:"),
+    "nghe_thuat": ("tourism:gallery", "tourism:artwork", "amenity:theatre"),
+    "tam_linh": ("amenity:place_of_worship",),
+    "mua_sam": ("amenity:marketplace", "shop:mall", "shop:books"),
 }
 _GROUP_NAMES = {
     "food": ("ăn uống", "food"), "coffee": ("cà phê", "coffee"), "entertainment": ("giải trí", "entertainment"),
@@ -108,11 +116,15 @@ def catalog_fits(
     for req_key in interests:
         req_norm = canonical_group(_INTEREST_GROUP.get(req_key, req_key))
         req_low = req_key.strip().lower()
+        named = any(
+            tag == wanted or (wanted.endswith(":") and tag.startswith(wanted))
+            for wanted in _INTEREST_TAGS.get(req_key, ()) for tag in raw_tags
+        )
         if req_key == "general":
             fits[req_key] = round(max(0.55, min(1.0, quality_score)), 4)
-        elif req_low in raw_tags or req_norm in normalized_tags:
-            # Strong primary match when category matches directly, slightly lower for secondary tag
-            base = 0.92 if (req_norm == cat_norm or req_low == (category or "").strip().lower()) else 0.80
+        elif named or req_low in raw_tags or req_norm in normalized_tags:
+            # Strong primary match when the category or a map tag matches directly, slightly lower for secondary tag
+            base = 0.92 if (named or req_norm == cat_norm or req_low == (category or "").strip().lower()) else 0.80
             fits[req_key] = round(min(1.0, base * 0.85 + quality_score * 0.15), 4)
         else:
             fits[req_key] = 0.0
@@ -143,7 +155,7 @@ def taste_fits(
     )
     if taste.identity == "lan_dau" and poi.is_landmark:
         shift += 0.1
-    shift -= sum(_AVOID_PENALTY.get(labels.get(f"ngai:{code}"), 0.0) for code in dict.fromkeys(taste.avoid))
+    shift -= sum(_AVOID_PENALTY.get(labels.get(f"ngai:{code}"), 0.0) for code in taste.avoid)
     fits = {}
     for key, fit in base.items():
         floor, extra = _INTEREST_FIT.get(labels.get(f"gu:{key}"), (0.0, 0.0))
@@ -156,7 +168,7 @@ def taste_fits(
 def _from_labels(codes: Iterable[str], labels: dict[str, str]) -> list[StopReason]:
     """One sentence per label the place has, what visitors said first."""
     found = []
-    for code in dict.fromkeys(codes):
+    for code in codes:
         wording = _WORDING.get((code.split(":")[0], labels.get(code)))
         if wording:
             names = (LABELS[code]["vi"], LABELS[code]["en"])

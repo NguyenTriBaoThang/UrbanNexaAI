@@ -32352,6 +32352,7 @@
               "type": "string"
             },
             "type": "array",
+            "maxItems": 14,
             "title": "Likes"
           },
           "identity": {
@@ -32370,6 +32371,7 @@
               "type": "string"
             },
             "type": "array",
+            "maxItems": 2,
             "title": "Vibe"
           },
           "avoid": {
@@ -32377,6 +32379,7 @@
               "type": "string"
             },
             "type": "array",
+            "maxItems": 6,
             "title": "Avoid"
           },
           "vegetarian": {

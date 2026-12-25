@@ -39,16 +39,20 @@ class SlotLock(BaseModel):
 
 # Interests offered beside the "gu" labels; no visitor story carries them.
 EXTRA_LIKES = {"handicraft", "relaxation"}
+_TASTE_CODES = {
+    group: {code.split(":")[1] for code in LABELS if code.startswith(f"{group}:")} | (EXTRA_LIKES if group == "gu" else set())
+    for group in ("ai", "gu", "la", "kk", "ngai")
+}
 
 
 class TripTaste(BaseModel):
     """What the visitor told us about themselves. Every field is optional and holds label ids without their group."""
 
     companions: str | None = None
-    likes: list[str] = Field(default_factory=list)
+    likes: list[str] = Field(default_factory=list, max_length=len(_TASTE_CODES["gu"]))
     identity: str | None = None
-    vibe: list[str] = Field(default_factory=list)
-    avoid: list[str] = Field(default_factory=list)
+    vibe: list[str] = Field(default_factory=list, max_length=len(_TASTE_CODES["kk"]))
+    avoid: list[str] = Field(default_factory=list, max_length=len(_TASTE_CODES["ngai"]))
     vegetarian: bool = False
     pace: Literal["thong_tha", "vua", "day"] = "vua"
 
@@ -58,8 +62,9 @@ class TripTaste(BaseModel):
             "ai": [self.companions], "gu": self.likes, "la": [self.identity], "kk": self.vibe, "ngai": self.avoid,
         }.items():
             for code in codes:
-                if code is not None and f"{group}:{code}" not in LABELS and not (group == "gu" and code in EXTRA_LIKES):
+                if code is not None and code not in _TASTE_CODES[group]:
                     raise ValueError(f"Unknown taste code: {group}:{code}")
+        self.likes, self.vibe, self.avoid = (list(dict.fromkeys(codes)) for codes in (self.likes, self.vibe, self.avoid))
         return self
 
     def is_set(self) -> bool:
@@ -135,8 +140,7 @@ class StructuredTripRequest(BaseModel):
 
     def normalized_intent_weights(self) -> dict[str, float]:
         if self.taste and self.taste.likes:
-            likes = dict.fromkeys(self.taste.likes)
-            return dict.fromkeys(likes, 1.0 / len(likes))
+            return dict.fromkeys(self.taste.likes, 1.0 / len(self.taste.likes))
         positive = {k: float(v) for k, v in self.intent_weights.items() if float(v) > 0}
         if not positive:
             return {"general": 1.0}
