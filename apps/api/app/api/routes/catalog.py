@@ -1,7 +1,8 @@
+import logging
 from datetime import timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import AwareDatetime
+from pydantic import AwareDatetime, ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -24,6 +25,7 @@ from app.services.review_common import ranking_score
 from app.services.pilot_area import is_pilot_location
 from app.services.place_insights import LABELS
 
+logger = logging.getLogger("urbannexa.catalog")
 router = APIRouter(prefix="/api", tags=["catalog"])
 
 
@@ -44,9 +46,9 @@ def list_pois(scope: str = Query(default="pilot", pattern="^(pilot|citywide)$"),
         ]
     else:
         items = repository.list_pois(district=PILOT_DISTRICT)
-    insights = {row.poi_id: row for row in db.scalars(select(PlaceInsight).where(PlaceInsight.active.is_(True)))}
+    insights = {row.poi_id: read_insight(row) for row in db.scalars(select(PlaceInsight).where(PlaceInsight.active.is_(True)))}
     if wanted:  # OR inside a group, AND across groups; only labels a visitor actually told ("ke") count
-        told = {poi_id: {code for code, level in row.labels.items() if level == "ke"} for poi_id, row in insights.items()}
+        told = {poi_id: {code for code, level in row.labels.items() if level == "ke"} for poi_id, row in insights.items() if row}
         items = [item for item in items if all(codes & told.get(item.id, set()) for codes in wanted.values())]
     return [
         read_poi(repository, item, insights.get(item.id))
@@ -70,7 +72,7 @@ def get_poi(
     if not poi or poi.name.startswith("Điểm demo "):
         raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "POI not found"})
     insight = db.get(PlaceInsight, poi.id)
-    place = read_poi(repository, poi, insight if insight and insight.active else None)
+    place = read_poi(repository, poi, read_insight(insight) if insight and insight.active else None)
     experiences = db.scalars(
         select(Experience).where(Experience.poi_id == poi.id).order_by(Experience.name)
     ).all()
@@ -84,7 +86,16 @@ def get_poi(
     return POIDetailRead.model_validate(place_payload)
 
 
-def read_poi(repository: ExperienceRepository, poi, insight: PlaceInsight | None = None) -> POIRead:
+def read_insight(row: PlaceInsight) -> PlaceInsightRead | None:
+    """A malformed row costs its own story, never the whole list. The log names the place only."""
+    try:
+        return PlaceInsightRead.model_validate(row)
+    except ValidationError:
+        logger.warning("Skipped a malformed insight of POI %s", row.poi_id)
+        return None
+
+
+def read_poi(repository: ExperienceRepository, poi, insight: PlaceInsightRead | None = None) -> POIRead:
     base = POIRead.model_validate(poi)
     is_real = poi.verification_status == "verified"
     # Visitor stories are real but nobody verified them: neither "simulated" nor "verified".
@@ -94,7 +105,7 @@ def read_poi(repository: ExperienceRepository, poi, insight: PlaceInsight | None
         "data_status": "unverified" if community else base.data_status,
         "data_mode": "real" if is_real or community else "simulated",
         "source_evidence": repository.source_evidence("poi", poi.id, poi.data_revision) if is_real else [],
-        "insight": PlaceInsightRead.model_validate(insight) if insight else None,
+        "insight": insight,
     })
 
 

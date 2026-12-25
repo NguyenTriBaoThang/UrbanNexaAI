@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 from geoalchemy2.elements import WKTElement
@@ -9,6 +10,7 @@ from app.core.config import settings
 from app.core.enums import VerificationStatus
 from app.models.entities import POI, POIAlias, POIEntrance, SiteCollection
 from app.models.insight_entities import PlaceInsight
+from app.repositories.experience_repository import ExperienceRepository
 from app.schemas.m3_chat import M3RetrievalSearchRequest
 from app.schemas.m5_planner import StructuredTripRequest
 from app.schemas.routing import RouteEndpoint
@@ -245,6 +247,31 @@ def test_label_filter_or_within_group_and_across_groups(client, db_session):
 def test_inferred_label_does_not_match_filter(client, db_session):
     _labelled(db_session, "A", {"ai:cap_doi": "suy"})
     assert _listed(client, "ai:cap_doi") == set()
+
+
+def test_label_filter_together_with_verified_only(client, db_session):
+    _labelled(db_session, "A", {"ai:cap_doi": "ke"})
+    _labelled(db_session, "B", {"ai:cap_doi": "ke"}).verification_status = "verified"
+    _poi(db_session, "C", "verified")
+    db_session.commit()
+    repository_rule = patch.object(ExperienceRepository, "_is_listable", return_value=True)  # evidence is not the subject here
+    with repository_rule:
+        response = client.get("/api/pois", params={"scope": "citywide", "label": "ai:cap_doi", "verified_only": True})
+    assert [p["name"] for p in response.json()] == ["B"]
+
+
+@pytest.mark.parametrize("broken", [{"labels": {"ai:cap_doi": "bịa"}}, {"labels": ["ai:cap_doi"]}, {"position": {}}, {"tips": "Bí mật"}])
+def test_malformed_insight_is_skipped_and_logged_without_its_text(client, db_session, caplog, broken):
+    good, bad = (_labelled(db_session, name, {"ai:cap_doi": "ke"}) for name in ("Lành", "Hỏng"))
+    row = db_session.get(PlaceInsight, bad.id)
+    for name, value in ({"summary": "Bí mật"} | broken).items():
+        setattr(row, name, value)
+    db_session.commit()
+    places = {p["name"]: p["insight"] for p in client.get("/api/pois?scope=citywide").json()}
+    assert places["Lành"] and places["Hỏng"] is None
+    assert client.get(f"/api/pois/{bad.id}?scope=citywide").json()["insight"] is None
+    assert _listed(client, "ai:cap_doi") == {"Lành"}
+    assert bad.id in caplog.text and good.id not in caplog.text and "Bí mật" not in caplog.text
 
 
 def test_unknown_label_is_422(client):
