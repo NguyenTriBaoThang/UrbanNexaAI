@@ -22123,6 +22123,29 @@
         ],
         "title": "LinesBody"
       },
+      "LocalText": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "vi": {
+            "type": "string",
+            "title": "Vi"
+          },
+          "en": {
+            "type": "string",
+            "title": "En"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "vi",
+          "en"
+        ],
+        "title": "LocalText"
+      },
       "LoginRequest": {
         "properties": {
           "email": {
@@ -24879,6 +24902,35 @@
             "title": "Hours Known",
             "default": false
           },
+          "taste_reasons": {
+            "items": {
+              "$ref": "#/components/schemas/StopReason"
+            },
+            "type": "array",
+            "maxItems": 2,
+            "title": "Taste Reasons"
+          },
+          "taste_caution": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StopReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "diet_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diet Note"
+          },
           "reasons": {
             "items": {
               "type": "string"
@@ -24988,6 +25040,13 @@
             },
             "type": "array",
             "title": "Plans"
+          },
+          "notices": {
+            "items": {
+              "$ref": "#/components/schemas/LocalText"
+            },
+            "type": "array",
+            "title": "Notices"
           },
           "infeasibility_reasons": {
             "items": {
@@ -31254,6 +31313,39 @@
         ],
         "title": "Stop"
       },
+      "StopReason": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "vi": {
+            "type": "string",
+            "title": "Vi"
+          },
+          "en": {
+            "type": "string",
+            "title": "En"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "ke",
+              "suy",
+              "catalog"
+            ],
+            "title": "Source"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "vi",
+          "en",
+          "source"
+        ],
+        "title": "StopReason"
+      },
       "StoryAction": {
         "properties": {
           "revision": {
@@ -31572,6 +31664,16 @@
             },
             "type": "object",
             "title": "Intent Weights"
+          },
+          "taste": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TripTaste"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "must_visit_poi_ids": {
             "items": {
@@ -32231,6 +32333,71 @@
         "type": "object",
         "title": "TripAnswers",
         "description": "Câu trả lời cho event clarify; trường bỏ trống = người dùng không trả lời."
+      },
+      "TripTaste": {
+        "properties": {
+          "companions": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Companions"
+          },
+          "likes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Likes"
+          },
+          "identity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Identity"
+          },
+          "vibe": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Vibe"
+          },
+          "avoid": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Avoid"
+          },
+          "vegetarian": {
+            "type": "boolean",
+            "title": "Vegetarian",
+            "default": false
+          },
+          "pace": {
+            "type": "string",
+            "enum": [
+              "thong_tha",
+              "vua",
+              "day"
+            ],
+            "title": "Pace",
+            "default": "vua"
+          }
+        },
+        "type": "object",
+        "title": "TripTaste",
+        "description": "What the visitor told us about themselves. Every field is optional and holds label ids without their group."
       },
       "UploadBody": {
         "properties": {

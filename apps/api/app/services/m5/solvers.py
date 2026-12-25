@@ -11,7 +11,9 @@ from typing import Callable
 
 from app.schemas.m5_planner import SearchStatus, StructuredTripRequest
 from app.services.m5.ranking import ScoredCandidate, build_canonical_signature
-from app.services.m5.scoring import DEFAULT_UTILITY_WEIGHTS, UtilityWeights, compute_utility
+from app.services.m5.scoring import (
+    DEFAULT_UTILITY_WEIGHTS, UtilityWeights, blend_stop_fit, compute_utility, unknown_price_reserve,
+)
 from app.services.m5.simulator import (
     DESTINATION_NODE_ID,
     ORIGIN_NODE_ID,
@@ -423,6 +425,7 @@ class _BeamState:
 
 
 def _beam_heuristic(
+    nodes: list[CandidateNode],
     coverage: dict[str, float],
     intent_weights: dict[str, float],
     total_travel_sec: int,
@@ -434,6 +437,9 @@ def _beam_heuristic(
 ) -> float:
     horizon = float(request.horizon_sec())
     fit = sum(intent_weights[k] * coverage.get(k, 0.0) for k in intent_weights)
+    if request.has_taste():
+        fit = blend_stop_fit(fit, nodes)
+        curr_cost += unknown_price_reserve(nodes, request.group_size)
     travel_eff = max(0.0, 1.0 - total_travel_sec / horizon)
     wait_eff = max(0.0, 1.0 - total_wait_sec / horizon)
     eff = weights.effective_for_budget(request.budget_vnd)
@@ -582,7 +588,7 @@ def _run_beam_pass(
                 # Determine primary group bucket for multi-group beam diversity
                 best_g = max(intent_w.keys(), key=lambda g: next_cov.get(g, 0.0)) if intent_w else "general"
                 h_score = _beam_heuristic(
-                    next_cov, intent_w, next_travel, next_wait, next_cost, request, next_rem_must, weights
+                    next_nodes, next_cov, intent_w, next_travel, next_wait, next_cost, request, next_rem_must, weights
                 )
                 next_states.append(
                     _BeamState(

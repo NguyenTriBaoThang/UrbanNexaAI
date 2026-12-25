@@ -1,21 +1,25 @@
-"""Suggested visiting hours when opening hours are unknown, and the gap between main meals."""
+"""Suggested visiting hours, the gap between main meals, and ranking places by the visitor's taste."""
 
 from __future__ import annotations
 
 from dataclasses import replace
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 import pytest
+from pydantic import ValidationError
 
+from app.models.entities import POI
 from app.models.insight_entities import PlaceInsight
-from app.schemas.m5_planner import GeoPoint, SlotLock, StructuredTripRequest
+from app.schemas.m5_planner import GeoPoint, SlotLock, StructuredTripRequest, TripTaste
 from app.services.m5.candidates import generate_m5_candidates
 from app.services.m5.cost import StopPricing
 from app.services.m5.optimizer import optimize_top5_from_candidates, optimize_top5_from_db
+from app.services.m5.scoring import compute_utility
 from app.services.m5.simulator import (
-    DESTINATION_NODE_ID, ORIGIN_NODE_ID, CandidateNode, DictTravelMatrix, TimeInterval,
+    DESTINATION_NODE_ID, ORIGIN_NODE_ID, CandidateNode, DictTravelMatrix, TimeInterval, simulate_sequence,
 )
-from app.services.m5.taste import suggested_windows
+from app.services.m5.taste import suggested_windows, taste_fits, taste_reasons
+from app.services.place_insights import DIET_NOTE, LABELS
 from tests.test_place_insights import _poi, community_poi, m5_request  # noqa: F401  (fixture)
 
 SOLVERS = ("beam", "greedy", "exhaustive")
@@ -35,16 +39,24 @@ def _node(name: str, *windows: tuple[str, str], meal: bool = False, minutes: int
     )
 
 
-def _solve(nodes: list[CandidateNode], start: str, end: str, mode: str, slow=(), **overrides):
+def _request(start: str, end: str, **overrides) -> StructuredTripRequest:
     point = GeoPoint(latitude=10.775, longitude=106.7)
-    request = StructuredTripRequest(
-        origin=point, destination=point, start_at=_at(start), end_at=_at(end), group_size=2,
-        budget_vnd=600_000, solver_mode=mode, verify_final_routes=False, **overrides,
-    )
+    return StructuredTripRequest(**{
+        "origin": point, "destination": point, "start_at": _at(start), "end_at": _at(end), "group_size": 2,
+        "budget_vnd": 600_000, "verify_final_routes": False, **overrides,
+    })
+
+
+def _matrix(nodes: list[CandidateNode], slow=()) -> DictTravelMatrix:
     ids = [ORIGIN_NODE_ID, DESTINATION_NODE_ID, *(n.node_id for n in nodes)]
     edges = {(a, b): 0 for a in ids for b in ids if a != b}
     edges.update({pair: 1800 for pair in slow})
-    return optimize_top5_from_candidates(request, nodes, DictTravelMatrix(edges), allow_unknown_hours=True)
+    return DictTravelMatrix(edges)
+
+
+def _solve(nodes: list[CandidateNode], start: str, end: str, mode: str, slow=(), **overrides):
+    request = _request(start, end, solver_mode=mode, **overrides)
+    return optimize_top5_from_candidates(request, nodes, _matrix(nodes, slow), allow_unknown_hours=True)
 
 
 def _meal_gaps(plan, meals: set[str]) -> list[timedelta]:
@@ -238,3 +250,220 @@ def test_beam_keeps_the_order_whose_last_meal_was_required():
         must_visit_poi_ids=["A", "C", "D"],
     )
     assert [[s.poi_id for s in p.stops] for p in result.plans] == [["B", "A", "D", "C"]]
+
+
+def _place(category: str = "food", **values) -> POI:
+    return POI(id="p", name="Quán thử", category=category, tags=[], **values)
+
+
+def _told(**labels: str) -> PlaceInsight:
+    """Labels written as ai__cap_doi="ke"."""
+    return PlaceInsight(poi_id="p", roles=[], labels={key.replace("__", ":"): source for key, source in labels.items()})
+
+
+def _fit(insight: PlaceInsight | None, poi: POI | None = None, **taste) -> float:
+    taste = {"likes": ["ca_phe"], **taste}
+    return taste_fits(poi or _place(), insight, TripTaste(**taste), 0.65)[taste["likes"][0] if taste["likes"] else "general"]
+
+
+def test_told_label_beats_inferred_and_missing_label_is_neutral():
+    assert _fit(_told(gu__ca_phe="ke")) == 0.9
+    assert _fit(_told(gu__ca_phe="suy")) == 0.7
+    unlabelled = _told(gu__ca_phe="ke")
+    assert _fit(unlabelled, companions="cap_doi") == _fit(unlabelled)
+    assert _fit(None, companions="cap_doi", identity="o_lau", vibe=["yen_tinh"], avoid=["on"]) == _fit(None)
+
+
+def test_interest_without_a_label_falls_back_to_the_kind_of_place():
+    assert _fit(None, _place("cafe")) > 0.8 and _fit(None, _place("food")) == 0
+    for like, category in {
+        "an_uong": "an-uong", "nhau": "giai-tri", "the_thao": "giai-tri", "tam_linh": "culture",
+        "thien_nhien": "nature", "chup_anh": "tham-quan", "mua_sam": "shopping", "handicraft": "handicraft",
+    }.items():
+        assert _fit(None, _place(category), likes=[like]) > 0.8, like
+
+
+def test_other_answers_add_once_per_field_and_stay_within_one():
+    place = _told(gu__ca_phe="suy", ai__cap_doi="ke", la__o_lau="suy", kk__yen_tinh="ke", kk__dong_vui="ke")
+    assert _fit(place, companions="cap_doi") == 0.8
+    assert _fit(place, identity="o_lau") == 0.75
+    assert _fit(place, vibe=["yen_tinh", "dong_vui"]) == 0.8
+    assert _fit(_told(gu__ca_phe="ke", ai__cap_doi="ke", kk__yen_tinh="ke"), companions="cap_doi", vibe=["yen_tinh"]) == 1.0
+    assert _fit(None, likes=[], companions="cap_doi") == 0.65  # no interest picked: "general"
+
+
+def test_first_timers_are_sent_to_landmarks():
+    landmark, insight = _place("culture", is_landmark=True), _told(gu__ca_phe="suy")
+    assert _fit(insight, landmark, identity="lan_dau") == 0.8
+    assert _fit(insight, landmark, identity="o_lau") == 0.7
+    reasons, _ = taste_reasons(landmark, None, TripTaste(identity="lan_dau"))
+    assert [(r.code, r.source) for r in reasons] == [("landmark", "catalog")]
+
+
+def test_avoided_label_lowers_the_fit_and_becomes_the_caution():
+    noisy = _told(gu__ca_phe="ke", ngai__on="ke", ngai__xep_hang="suy")
+    assert _fit(noisy, avoid=["on"]) == 0.7
+    assert _fit(noisy, avoid=["xep_hang", "on"]) == 0.6
+    assert taste_reasons(_place(), noisy, TripTaste(avoid=["on"]))[1].code == "ngai:on"
+    assert taste_reasons(_place(), noisy, TripTaste(avoid=["xep_hang", "on"]))[1].code == "ngai:on"  # told first
+    assert taste_reasons(_place(), noisy, TripTaste(likes=["ca_phe"]))[1] is None  # nobody asked to avoid it
+
+
+def test_reasons_come_from_real_labels():
+    insight = _told(gu__ca_phe="suy", kk__yen_tinh="ke", ai__cap_doi="ke")
+    taste = TripTaste(companions="cap_doi", vibe=["yen_tinh"], likes=["ca_phe"])
+    reasons, caution = taste_reasons(_place(), insight, taste)
+    assert [r.vi for r in reasons] == ["Người kể hay đi cặp đôi", "Người kể thấy không gian yên tĩnh"]
+    assert [r.source for r in reasons] == ["ke", "ke"] and caution is None
+    assert taste_reasons(_place(), None, taste) == ([], None)
+
+
+def test_catalog_reason_names_the_kind_of_place_not_the_interest():
+    # A cinema is entertainment; nothing says people drink there.
+    reasons, _ = taste_reasons(_place("giai-tri"), None, TripTaste(likes=["nhau", "bar_nhac"]))
+    assert [(r.source, r.vi) for r in reasons] == [("catalog", "Gần với gu của bạn: giải trí")]
+
+
+def test_inferred_reason_is_not_worded_as_a_visitor_claim():
+    ids = {group: [code.split(":")[1] for code in LABELS if code.startswith(f"{group}:")] for group in ("ai", "gu", "la", "kk", "ngai")}
+    inferred = PlaceInsight(poi_id="p", roles=[], labels=dict.fromkeys(LABELS, "suy"))
+    tastes = [TripTaste(companions=x) for x in ids["ai"]] + [TripTaste(identity=x) for x in ids["la"]]
+    tastes += [TripTaste(likes=[x]) for x in [*ids["gu"], "handicraft", "relaxation"]]
+    tastes += [TripTaste(vibe=[x]) for x in ids["kk"]] + [TripTaste(avoid=[x]) for x in ids["ngai"]]
+    said = []
+    for insight in (inferred, None):
+        for category in ("cafe", "an-uong", "giai-tri", "tham-quan", "culture", "nature", "shopping", "handicraft", "relaxation"):
+            for taste in tastes:
+                reasons, caution = taste_reasons(_place(category, is_landmark=True), insight, taste)
+                said += [*reasons, *([caution] if caution else [])]
+    assert {r.source for r in said} == {"suy", "catalog"}
+    assert not any("kể" in r.vi or "visitor" in r.en.lower() for r in said)
+
+
+def _story(db_session, name: str, roles: list[str], labels: dict[str, str]) -> POI:
+    poi = _poi(db_session, name, "community")
+    db_session.add(PlaceInsight(
+        poi_id=poi.id, source_key=f"test:{poi.id}", area="thu", roles=roles, labels=labels, summary="Ngon.",
+        tips=[], cautions=[], people_count=1, latest_month="2026-11", position={},
+        generated_at=datetime.now(timezone.utc), active=True, created_poi=True,
+    ))
+    db_session.commit()
+    return poi
+
+
+def _codes(notices) -> set[str]:
+    return {n.code for n in notices}
+
+
+def test_vegetarian_is_hard_for_meals(db_session):
+    green = _story(db_session, "Quán có món chay", ["an_trua"], {"an:chay": "ke"})
+    unknown = _story(db_session, "Quán chưa rõ món chay", ["an_trua"], {})
+    cafe = _story(db_session, "Quán nước", ["ca_phe"], {})
+    request = m5_request(green).model_copy(update={"taste": TripTaste(vegetarian=True)})
+    response = optimize_top5_from_db(db_session, request)
+    notes = {s.poi_id: s.diet_note for p in response.plans for s in p.stops}
+    assert notes == {green.id: DIET_NOTE, cafe.id: None}
+    assert [d.reason_code for d in response.candidate_diagnostics if d.poi_id == unknown.id] == ["VEGETARIAN_UNKNOWN"]
+
+    # Chosen by the visitor: it stays, with the same note.
+    request = request.model_copy(update={"must_visit_poi_ids": [unknown.id]})
+    stops = [s for p in optimize_top5_from_db(db_session, request).plans for s in p.stops if s.poi_id == unknown.id]
+    assert stops and all(s.diet_note == DIET_NOTE for s in stops)
+
+
+def test_too_few_vegetarian_places_is_said_out_loud(db_session):
+    poi = _story(db_session, "Quán có món chay", ["an_trua"], {"an:chay": "ke"})
+    vegetarian = m5_request(poi).model_copy(update={"taste": TripTaste(vegetarian=True)})
+    response = optimize_top5_from_db(db_session, vegetarian)
+    assert "NOT_ENOUGH_VEGETARIAN" in {n.code for n in response.notices}
+    # Said even when nothing at all can be planned.
+    nothing = optimize_top5_from_db(db_session, vegetarian.model_copy(update={"excluded_poi_ids": [poi.id]}))
+    assert nothing.plans == [] and _codes(nothing.notices) == {"NOT_ENOUGH_VEGETARIAN"}
+
+    between_meals = vegetarian.model_copy(update={"start_at": _at("14:00"), "end_at": _at("17:00")})
+    assert optimize_top5_from_db(db_session, between_meals).notices == []
+    assert optimize_top5_from_db(db_session, m5_request(poi)).notices == []
+    _story(db_session, "Quán chay thứ hai", ["an_toi"], {"an:chay": "ke"})
+    assert optimize_top5_from_db(db_session, vegetarian).notices == []
+
+
+def test_no_taste_keeps_the_old_formula(db_session, community_poi):
+    request = m5_request(community_poi)
+    results = []
+    for taste in (None, TripTaste(), TripTaste(pace="day")):
+        plan = optimize_top5_from_db(db_session, request.model_copy(update={"taste": taste})).plans[0]
+        results.append(plan.utility)
+        assert plan.stops[0].taste_reasons == [] and plan.stops[0].taste_caution is None
+    assert results[0] == results[1] == results[2]
+    # v1: 0.55 fit + 0.20 travel + 0.15 budget + 0.10 wait; the unknown price costs nothing there
+    assert results[0].formula_version == "m5-utility-v1"
+    assert (results[0].fit_score, results[0].budget_efficiency) == (0.65, 1.0)
+
+    liked = request.model_copy(update={"taste": TripTaste(likes=["ca_phe"])})
+    assert optimize_top5_from_db(db_session, liked).plans[0].utility.formula_version == "m5-utility-v2"
+
+
+def test_interests_from_the_older_field_still_count_beside_a_taste(db_session, community_poi):
+    request = m5_request(community_poi).model_copy(update={
+        "intent_weights": {"food": 1.0}, "taste": TripTaste(companions="mot_minh"),
+    })
+    node = generate_m5_candidates(db_session, request)[0][0]
+    assert list(node.group_fits) == ["food"] and node.group_fits["food"] > 0.9  # kind of place, plus "ai:mot_minh"
+    assert [r.code for r in node.taste_reasons] == ["ai:mot_minh"]
+    likes = request.model_copy(update={"taste": TripTaste(likes=["ca_phe", "lich_su", "ca_phe"])})
+    assert likes.normalized_intent_weights() == {"ca_phe": 0.5, "lich_su": 0.5}
+
+
+def _utility(nodes, **overrides):
+    request = _request("08:00", "18:00", **overrides)
+    sim = simulate_sequence(nodes, request, _matrix(nodes), allow_unknown_price=True, allow_unknown_hours=True)
+    assert sim.feasible
+    return compute_utility(nodes, sim, request), sim
+
+
+def test_taste_formula_counts_every_stop():
+    nodes = [replace(_node(name, ("08:00", "21:00")), group_fits={"ca_phe": fit}) for name, fit in (("A", 0.9), ("B", 0.5))]
+    taste = TripTaste(likes=["ca_phe"])
+    assert _utility(nodes, taste=taste)[0].fit_score == pytest.approx(0.6 * 0.9 + 0.4 * 0.7)
+    assert _utility(nodes, intent_weights={"ca_phe": 1.0})[0].fit_score == pytest.approx(0.9)
+
+
+def test_unknown_price_never_scores_as_cheaper():
+    known, unknown = (
+        replace(_node(name, ("08:00", "21:00")), group_fits={"ca_phe": 0.9}, pricing=pricing)
+        for name, pricing in (("A", StopPricing(price_per_person_vnd=100_000)), ("B", StopPricing(None, basis="unknown")))
+    )
+    taste = TripTaste(likes=["ca_phe"])
+    utility, sim = _utility([unknown], taste=taste)
+    assert utility.budget_efficiency == pytest.approx(1 - 300_000 / 600_000) and sim.total_cost_vnd == 0
+    assert utility.total_utility < _utility([known], taste=taste)[0].total_utility
+    assert _utility([unknown], intent_weights={"ca_phe": 1.0})[0].budget_efficiency == 1.0  # v1 unchanged
+    assert _utility([unknown], taste=taste, budget_vnd=100_000)[0].budget_efficiency == 0.0  # still feasible
+
+
+def test_narrow_beam_keeps_the_places_that_fit_better():
+    # Once A is in, every pair covers the interest equally: only the fit of every stop tells F and G from the rest.
+    nodes = [
+        replace(_node(name, ("08:00", "21:00")), group_fits={"ca_phe": fit})
+        for name, fit in (("A", 0.9), ("B", 0.1), ("C", 0.1), ("D", 0.1), ("E", 0.1), ("F", 0.8), ("G", 0.85))
+    ]
+    result = _solve(nodes, "08:00", "12:00", "beam", min_stops=3, max_stops=3, beam_width=4, taste=TripTaste(likes=["ca_phe"]))
+    assert {s.poi_id for s in result.plans[0].stops} == {"A", "F", "G"}
+
+
+@pytest.mark.parametrize("taste", [
+    {"likes": ["khong_co"]}, {"companions": "ca_phe"}, {"identity": ""}, {"vibe": ["on"]}, {"avoid": ["yen_tinh"]}, {"pace": "nhanh"},
+])
+def test_unknown_taste_code_is_rejected(client, community_poi, taste):
+    body = m5_request(community_poi).model_dump(mode="json")
+    assert client.post("/api/itineraries/top5", json=body | {"taste": taste}).status_code == 422
+    with pytest.raises(ValidationError):
+        TripTaste(**taste)
+
+
+def test_reasons_reach_the_api(client, community_poi):
+    body = m5_request(community_poi).model_dump(mode="json")
+    response = client.post("/api/itineraries/top5", json=body | {"taste": {"companions": "mot_minh"}}).json()
+    stop = response["plans"][0]["stops"][0]
+    assert stop["taste_reasons"][0]["vi"] == "Người kể hay đi một mình" and stop["taste_caution"] is None
+    assert response["notices"] == []

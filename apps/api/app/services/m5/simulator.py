@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Callable, Protocol
 
 from app.core.enums import Trust
-from app.schemas.m5_planner import M5Leg, M5Stop, StopKind, StructuredTripRequest
+from app.schemas.m5_planner import M5Leg, M5Stop, StopKind, StopReason, StructuredTripRequest
 from app.services.m5.cost import CostEvaluation, StopPricing, check_budget_feasibility, compute_stop_cost
 from app.services.m5.inventory import SlotInventoryState
 
@@ -60,6 +60,9 @@ class CandidateNode:
     verified_at: datetime | None = None
     reasons: tuple[str, ...] = ()
     is_main_meal: bool = False
+    taste_reasons: tuple[StopReason, ...] = ()
+    taste_caution: StopReason | None = None
+    diet_note: str | None = None
 
 
 @dataclass(frozen=True)
@@ -455,6 +458,9 @@ def simulate_sequence(
                 trust=node.trust,
                 people_count=node.people_count,
                 hours_known=node.hours_known,
+                taste_reasons=list(node.taste_reasons),
+                taste_caution=node.taste_caution,
+                diet_note=node.diet_note,
                 reasons=list(node.reasons),
                 source_url=node.source_url,
                 verified_at=node.verified_at,

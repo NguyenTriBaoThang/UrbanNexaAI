@@ -8,7 +8,7 @@ from uuid import uuid4
 
 from sqlalchemy.orm import Session
 
-from app.schemas.m5_planner import M5Top5Response, StructuredTripRequest
+from app.schemas.m5_planner import LocalText, M5Top5Response, StructuredTripRequest
 from app.schemas.routing import MatrixEndpoint, MatrixRequest
 from app.services.m5.candidates import generate_m5_candidates
 from app.services.m5.ranking import select_diverse_top_k
@@ -102,6 +102,7 @@ def optimize_top5_from_candidates(
     data_version: str = "v1",
     network_version: str = "v1",
     diagnostics: list | None = None,
+    notices: list[LocalText] | None = None,
 ) -> M5Top5Response:
     """Pure deep entry point for M5 Top-5 optimization over explicit candidates & travel matrix."""
     t0 = time.perf_counter()
@@ -184,6 +185,7 @@ def optimize_top5_from_candidates(
         plans=plans,
         infeasibility_reasons=solved.infeasibility_reasons if not plans else [],
         candidate_diagnostics=list(diagnostics or []),
+        notices=list(notices or []),
         evaluated_candidates_count=len(candidates),
         feasible_pool_count=len(solved.scored_plans),
         pareto_front_count=pareto_count,
@@ -203,7 +205,10 @@ def optimize_top5_from_db(
     booked_slot_ids: frozenset[str] = frozenset(),
 ) -> M5Top5Response:
     """End-to-end DB-backed M5 Top-5 optimizer consuming M1 catalog & M2 directed matrix."""
-    candidates, diagnostics, data_version = generate_m5_candidates(db, request, max_candidates=24, now=now, booked_slot_ids=booked_slot_ids)
+    notices: list[LocalText] = []
+    candidates, diagnostics, data_version = generate_m5_candidates(
+        db, request, max_candidates=24, now=now, booked_slot_ids=booked_slot_ids, notices=notices
+    )
     if not candidates:
         return M5Top5Response(
             request_id=f"m5-{uuid4().hex[:12]}",
@@ -216,6 +221,7 @@ def optimize_top5_from_db(
             plans=[],
             infeasibility_reasons=["NO_CANDIDATE_POIS"],
             candidate_diagnostics=diagnostics,
+            notices=notices,
             evaluated_candidates_count=0,
             data_version=data_version,
             network_version="v1",
@@ -231,4 +237,5 @@ def optimize_top5_from_db(
         data_version=data_version,
         network_version=network_version,
         diagnostics=diagnostics,
+        notices=notices,
     )

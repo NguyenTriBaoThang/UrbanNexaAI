@@ -1,6 +1,14 @@
-"""What visitor stories say about when to go."""
+"""How a place fits the visitor's taste, and what visitor stories say about when to go."""
 
 from __future__ import annotations
+
+from collections.abc import Iterable
+
+from app.core.enums import normalize_intent_tag
+from app.models.entities import POI
+from app.models.insight_entities import PlaceInsight
+from app.schemas.m5_planner import StopReason, TripTaste
+from app.services.place_insights import LABELS
 
 # Hours of the day; 24 means midnight. Suggestions only: never shown as opening hours.
 _ROLE_WINDOWS: dict[str, tuple[float, float]] = {
@@ -15,6 +23,34 @@ _ROLE_WINDOWS: dict[str, tuple[float, float]] = {
 _LABEL_WINDOWS = {"khung:sang": (7, 11), "khung:chieu": (13, 17), "khung:toi": (18, 21.5), "khung:dem": (21, 24)}
 _ANY_TIME = (8, 21)
 
+# The kind of place behind each "gu" label, for places no story describes.
+_INTEREST_GROUP = {
+    "an_uong": "food", "ca_phe": "coffee", "thien_nhien": "nature", "chup_anh": "sightseeing", "mua_sam": "shopping",
+    **dict.fromkeys(["nhau", "bar_nhac", "vui_choi", "the_thao"], "entertainment"),
+    **dict.fromkeys(["lich_su", "nghe_thuat", "tam_linh"], "culture"),
+}
+_GROUP_NAMES = {
+    "food": ("ăn uống", "food"), "coffee": ("cà phê", "coffee"), "entertainment": ("giải trí", "entertainment"),
+    "culture": ("văn hoá", "culture"), "nature": ("thiên nhiên", "nature"), "sightseeing": ("tham quan", "sightseeing"),
+    "shopping": ("mua sắm", "shopping"), "handicraft": ("thủ công", "handicraft"), "relaxation": ("thư giãn", "relaxation"),
+}
+_INTEREST_FIT = {"ke": 0.9, "suy": 0.7}
+_MATCH_BONUS = {"ke": 0.1, "suy": 0.05}
+_AVOID_PENALTY = {"ke": 0.2, "suy": 0.1}
+# {} is the label's name. Only "ke" may speak for visitors; "suy" is our guess and must read like one.
+_WORDING = {
+    ("ai", "ke"): ("Người kể hay đi {}", "How visitors went: {}"),
+    ("ai", "suy"): ("Có thể hợp với chuyến đi {}", "May suit: {}"),
+    ("gu", "ke"): ("Người kể tới vì {}", "What visitors went for: {}"),
+    ("gu", "suy"): ("Có thể hợp với gu {}", "May suit an interest in: {}"),
+    ("la", "ke"): ("Có người kể {}", "Visitors who went: {}"),
+    ("la", "suy"): ("Có thể hợp với người {}", "May suit: {}"),
+    ("kk", "ke"): ("Người kể thấy không gian {}", "Visitors found it {}"),
+    ("kk", "suy"): ("Không gian có thể {}", "May be {}"),
+    ("ngai", "ke"): ("Người kể nhắc: {}", "Visitors mentioned: {}"),
+    ("ngai", "suy"): ("Có thể {}", "Worth checking: {}"),
+}
+
 
 def suggested_windows(roles: list[str], labels: dict[str, str]) -> list[tuple[float, float]]:
     """Merged hour windows to visit a place whose opening hours are unknown."""
@@ -27,3 +63,121 @@ def suggested_windows(roles: list[str], labels: dict[str, str]) -> list[tuple[fl
         else:
             merged.append((start, end))
     return merged
+
+
+def canonical_group(tag: str) -> str:
+    low = (tag or "").strip().lower()
+    mapping = {
+        "thủ_công": "handicraft",
+        "thu_cong": "handicraft",
+        "craft": "handicraft",
+        "ẩm_thực": "food",
+        "am_thuc": "food",
+        "dining": "food",
+        "văn_hóa": "culture",
+        "van_hoa": "culture",
+        "heritage": "culture",
+        "thư_giãn": "relaxation",
+        "thu_gian": "relaxation",
+        "wellness": "relaxation",
+        "cafe": "coffee",
+        "ca_phe": "coffee",
+        "an-uong": "food",
+        "giai-tri": "entertainment",
+        "tham-quan": "sightseeing",
+    }
+    return mapping.get(low, normalize_intent_tag(low) if low else "general")
+
+
+def catalog_fits(
+    *,
+    category: str,
+    tags: list[str],
+    interests: Iterable[str],
+    quality_score: float,
+) -> dict[str, float]:
+    """How well the kind of place, its tags and its quality fit each interest, leaving visitor stories aside."""
+    normalized_tags = {canonical_group(t) for t in tags if t}
+    cat_norm = canonical_group(category)
+    normalized_tags.add(cat_norm)
+    raw_tags = {t.strip().lower() for t in tags if t}
+    raw_tags.add((category or "").strip().lower())
+
+    fits: dict[str, float] = {}
+    for req_key in interests:
+        req_norm = canonical_group(_INTEREST_GROUP.get(req_key, req_key))
+        req_low = req_key.strip().lower()
+        if req_key == "general":
+            fits[req_key] = round(max(0.55, min(1.0, quality_score)), 4)
+        elif req_low in raw_tags or req_norm in normalized_tags:
+            # Strong primary match when category matches directly, slightly lower for secondary tag
+            base = 0.92 if (req_norm == cat_norm or req_low == (category or "").strip().lower()) else 0.80
+            fits[req_key] = round(min(1.0, base * 0.85 + quality_score * 0.15), 4)
+        else:
+            fits[req_key] = 0.0
+    return fits
+
+
+def taste_fits(
+    poi: POI,
+    insight: PlaceInsight | None,
+    taste: TripTaste,
+    quality: float,
+    *,
+    interests: Iterable[str] = (),
+    extra_tags: Iterable[str] = (),
+) -> dict[str, float]:
+    """Fit 0 to 1 per interest: `taste.likes`, else `interests`, else "general".
+
+    A label the place does not have is unknown, so it neither adds nor takes away.
+    """
+    labels = insight.labels if insight else {}
+    base = catalog_fits(
+        category=poi.category, tags=[*(poi.tags or []), *extra_tags],
+        interests=taste.likes or list(interests) or ["general"], quality_score=quality,
+    )
+    shift = sum(
+        max((_MATCH_BONUS.get(labels.get(code), 0.0) for code in codes), default=0.0)
+        for codes in ([f"ai:{taste.companions}"], [f"la:{taste.identity}"], [f"kk:{vibe}" for vibe in taste.vibe])
+    )
+    if taste.identity == "lan_dau" and poi.is_landmark:
+        shift += 0.1
+    shift -= sum(_AVOID_PENALTY.get(labels.get(f"ngai:{code}"), 0.0) for code in dict.fromkeys(taste.avoid))
+    return {
+        key: round(max(0.0, min(1.0, _INTEREST_FIT.get(labels.get(f"gu:{key}"), fit) + shift)), 4)
+        for key, fit in base.items()
+    }
+
+
+def _from_labels(codes: Iterable[str], labels: dict[str, str]) -> list[StopReason]:
+    """One sentence per label the place has, what visitors said first."""
+    found = []
+    for code in dict.fromkeys(codes):
+        wording = _WORDING.get((code.split(":")[0], labels.get(code)))
+        if wording:
+            names = (LABELS[code]["vi"], LABELS[code]["en"])
+            vi, en = (text.format(name[0].lower() + name[1:]) for text, name in zip(wording, names))
+            found.append(StopReason(code=code, vi=vi, en=en, source=labels[code]))
+    return sorted(found, key=lambda reason: reason.source != "ke")
+
+
+def taste_reasons(
+    poi: POI, insight: PlaceInsight | None, taste: TripTaste, *, extra_tags: Iterable[str] = ()
+) -> tuple[list[StopReason], StopReason | None]:
+    """Up to two reasons the place suits the visitor, and one thing they asked to avoid that it is known for."""
+    labels = insight.labels if insight else {}
+    reasons = _from_labels([
+        f"ai:{taste.companions}", *(f"gu:{like}" for like in taste.likes),
+        f"la:{taste.identity}", *(f"kk:{vibe}" for vibe in taste.vibe),
+    ], labels)
+    if taste.identity == "lan_dau" and poi.is_landmark:
+        reasons.append(StopReason(
+            code="landmark", vi="Địa danh, hợp cho lần đầu tới Sài Gòn", en="A landmark, for a first time in Saigon", source="catalog",
+        ))
+    # Name the kind of place, never the interest: a cinema is entertainment, which does not make it a place to drink.
+    unlabelled = [like for like in taste.likes if f"gu:{like}" not in labels]
+    fits = catalog_fits(category=poi.category, tags=[*(poi.tags or []), *extra_tags], interests=unlabelled, quality_score=1.0)
+    for group in dict.fromkeys(_INTEREST_GROUP.get(like, like) for like, fit in fits.items() if fit):
+        vi, en = _GROUP_NAMES[group]
+        reasons.append(StopReason(code=group, vi=f"Gần với gu của bạn: {vi}", en=f"Close to your taste: {en}", source="catalog"))
+    return reasons[:2], next(iter(_from_labels((f"ngai:{code}" for code in taste.avoid), labels)), None)

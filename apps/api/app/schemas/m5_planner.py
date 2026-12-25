@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validat
 
 from app.core.enums import CostBasis, PriceLevel, Trust
 from app.schemas.routing import TravelMode
+from app.services.place_insights import LABELS
 
 
 StopKind = Literal["FREE_VISIT", "BOOKED_SLOT"]
@@ -36,6 +37,36 @@ class SlotLock(BaseModel):
     slot_id: str = Field(min_length=1, max_length=120)
 
 
+# Interests offered beside the "gu" labels; no visitor story carries them.
+EXTRA_LIKES = {"handicraft", "relaxation"}
+
+
+class TripTaste(BaseModel):
+    """What the visitor told us about themselves. Every field is optional and holds label ids without their group."""
+
+    companions: str | None = None
+    likes: list[str] = Field(default_factory=list)
+    identity: str | None = None
+    vibe: list[str] = Field(default_factory=list)
+    avoid: list[str] = Field(default_factory=list)
+    vegetarian: bool = False
+    pace: Literal["thong_tha", "vua", "day"] = "vua"
+
+    @model_validator(mode="after")
+    def known_codes(self):
+        for group, codes in {
+            "ai": [self.companions], "gu": self.likes, "la": [self.identity], "kk": self.vibe, "ngai": self.avoid,
+        }.items():
+            for code in codes:
+                if code is not None and f"{group}:{code}" not in LABELS and not (group == "gu" and code in EXTRA_LIKES):
+                    raise ValueError(f"Unknown taste code: {group}:{code}")
+        return self
+
+    def is_set(self) -> bool:
+        """True once anything besides the pace was answered."""
+        return any((self.companions, self.likes, self.identity, self.vibe, self.avoid, self.vegetarian))
+
+
 class StructuredTripRequest(BaseModel):
     """Canonical trip request shared by M3 AI Chat, Planner Form, and M5 Top-5 Optimizer."""
 
@@ -49,6 +80,7 @@ class StructuredTripRequest(BaseModel):
     budget_vnd: int = Field(ge=0)
     travel_mode: TravelMode = "motorcycle"
     intent_weights: dict[str, float] = Field(default_factory=dict)
+    taste: TripTaste | None = None
     must_visit_poi_ids: list[str] = Field(default_factory=list, max_length=12)
     must_visit_experience_ids: list[str] = Field(default_factory=list, max_length=12)
     prefer_poi_ids: list[str] = Field(default_factory=list, max_length=20)
@@ -98,7 +130,13 @@ class StructuredTripRequest(BaseModel):
                 raise ValueError(f"intent_weights[{key!r}] must be non-negative")
         return self
 
+    def has_taste(self) -> bool:
+        return self.taste is not None and self.taste.is_set()
+
     def normalized_intent_weights(self) -> dict[str, float]:
+        if self.taste and self.taste.likes:
+            likes = dict.fromkeys(self.taste.likes)
+            return dict.fromkeys(likes, 1.0 / len(likes))
         positive = {k: float(v) for k, v in self.intent_weights.items() if float(v) > 0}
         if not positive:
             return {"general": 1.0}
@@ -107,6 +145,16 @@ class StructuredTripRequest(BaseModel):
 
     def horizon_sec(self) -> int:
         return max(1, int(round((self.end_at - self.start_at).total_seconds())))
+
+
+class LocalText(BaseModel):
+    code: str
+    vi: str
+    en: str
+
+
+class StopReason(LocalText):
+    source: Literal["ke", "suy", "catalog"]  # said by visitors, inferred from their stories, or known from the catalog
 
 
 class M5Stop(BaseModel):
@@ -144,6 +192,9 @@ class M5Stop(BaseModel):
     trust: Trust = "recheck"
     people_count: int | None = None  # visitors who told us about the place
     hours_known: bool = False
+    taste_reasons: list[StopReason] = Field(default_factory=list, max_length=2)
+    taste_caution: StopReason | None = None  # something the visitor asked to avoid
+    diet_note: str | None = None
     reasons: list[str] = Field(default_factory=list)
     source_url: str | None = None
     verified_at: datetime | None = None
@@ -245,6 +296,7 @@ class M5Top5Response(BaseModel):
     returned_count: int = Field(ge=0, le=5)
     fewer_than_five_reason: str | None = None
     plans: list[M5PlanCandidate] = Field(default_factory=list)
+    notices: list[LocalText] = Field(default_factory=list)
     infeasibility_reasons: list[str] = Field(default_factory=list)
     candidate_diagnostics: list[CandidateDiagnostic] = Field(default_factory=list)
     evaluated_candidates_count: int = 0
