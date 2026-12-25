@@ -22,14 +22,21 @@ Trust = Literal["verified", "recheck", "community", "simulated"]
 # Estimated spend per person behind each price level (under 60k, 60-300k, over 300k). Never a quoted price.
 LEVEL_RESERVE_VND: dict[PriceLevel, int] = {"binh_dan": 50_000, "vua": 150_000, "thoai_mai": 400_000}
 
-_FREE = ("miễn phí", "không thu vé", "free entry", "free admission")
-_MONEY = re.compile(r"\d{1,3}(?:[.,]\d{3})+|\d\s*(?:(?:k|đ|vnd|vnđ|đồng|nghìn|ngàn|triệu|usd)(?!\w)|[₫$])|\$\s*\d")
-
-# Free entry that is limited to someone or some time, or text that also sells a ticket. When in doubt, it matches.
-_CONDITIONAL = re.compile(
-    r"\b(?:cho(?! (?:mọi người|tất cả))|for(?! (?:everyone|all)\b)|trẻ|người lớn|học sinh|sinh viên|cao tuổi"
-    r"|child(?:ren)?|kids?|adults?|students?|seniors?|members?|chỉ|trừ|only|except|(?:mua|bán) vé|tickets?)\b"
+# Free entry is read only from wording recognised as a whole; anything else is unknown.
+_FREE_ENTRY = re.compile(
+    r"(?:(?:vào|tham quan) (?:(?:cửa|cổng|công viên|khu chợ|không gian công cộng) )?)?"
+    r"(?:miễn phí|không thu vé)(?: vào cửa| tham quan)?(?: cho (?:mọi người|tất cả))?"
+    r"|free (?:entry|admission)(?: to the garden)?(?: for (?:everyone|all))?"
 )
+# A later clause may only say that something besides entry costs money.
+_SIDE_COST = re.compile(r"(?:sự kiện|dịch vụ|mua sắm)(?: [^\W\d]+)*? (?:có thể thu phí|phát sinh (?:chi )?phí riêng)")
+
+
+def _says_free(ticket_info: str) -> bool:
+    text = unicodedata.normalize("NFC", " ".join(ticket_info.split())).casefold()
+    first, *rest = [clause.strip() for clause in re.split(r"[;.]", text) if clause.strip()] or [""]
+    return bool(_FREE_ENTRY.fullmatch(first)) and all(_SIDE_COST.fullmatch(clause) for clause in rest)
+
 
 @dataclass(frozen=True)
 class PlacePrice:
@@ -52,8 +59,7 @@ def place_price(poi: POI, insight: PlaceInsight | None, evidence: list[Evidence]
         return PlacePrice("free" if ticket == 0 else "listed", ticket)
     if any((x.price_vnd or 0) > 0 and x.verification_status not in ("hidden", "rejected") for x in poi.experiences):
         return PlacePrice("unknown")
-    text = unicodedata.normalize("NFC", poi.ticket_info or "").casefold()
-    if any(phrase in text for phrase in _FREE) and not (_MONEY.search(text) or _CONDITIONAL.search(text)):
+    if _says_free(poi.ticket_info or ""):
         return PlacePrice("free", 0)
     if insight and insight.active:
         levels = [level for level in LEVEL_RESERVE_VND if insight.labels.get(f"tien:{level}") == "ke"]
