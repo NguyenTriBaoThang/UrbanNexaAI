@@ -49,7 +49,6 @@
 
 # M4 — 3D GeoViz, Landmarks & Traveler Map UI
 /models_3d/                                     @NguyenTriBaoThang
-/apps/models_3d/                                @NguyenTriBaoThang
 /apps/api/app/api/routes/models_3d.py           @NguyenTriBaoThang
 /apps/api/app/api/routes/meshy.py               @NguyenTriBaoThang
 /apps/api/app/api/routes/landmark_stories.py    @NguyenTriBaoThang

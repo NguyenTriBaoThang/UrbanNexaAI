@@ -27,7 +27,7 @@ Trong gói lời kể, mỗi nhãn có một trong hai mức. `ke` nghĩa là c�
 
 Thiếu thì ghi là thiếu. Giờ mở cửa chỉ có khi OpenStreetMap có. Không có địa chỉ thì ghi tên khu vực, không đặt ra số nhà.
 
-Quyền dùng dữ liệu lời kể đang chờ chốt. Trước khi chốt, gói thật chỉ nằm trên máy, trong `data/private/` (git bỏ qua thư mục này), và không đưa lên bản chạy công khai.
+Chủ dự án đã đồng ý (25/12/2026) cho dùng công khai lời kể đã viết lại, gồm cả trên bản chạy công khai. Gói gốc vẫn chỉ nằm trong `data/private/` (git bỏ qua thư mục này) và không bao giờ commit.
 
 ## Ba mức tin cậy
 
@@ -190,8 +190,7 @@ python -m pytest -q tests/test_geo_catalog.py tests/test_place_insights.py tests
 ## Việc tiếp theo
 
 1. Bỏ hình nền của địa điểm bị ẩn khỏi cảnh 3D. Xem [lỗi còn mở](#lỗi-còn-mở).
-2. Chốt quyền dùng dữ liệu lời kể. Việc đưa lên bản công khai chờ câu trả lời này.
-3. Đưa địa điểm "có người kể" vào lịch trình và chat, xếp theo gu (M3, M5). Trước đó phải bỏ cách coi giá thiếu là 0 đồng.
-4. Làm giao diện cho nội dung mới, gồm bản tiếng Anh của lời kể.
-5. Thay ranh giới phường bằng dữ liệu thật, thêm hình nền tòa nhà và mã H3 chuẩn (M2, M4).
+2. Đưa địa điểm "có người kể" vào lịch trình và chat, xếp theo gu (M3, M5). Trước đó phải bỏ cách coi giá thiếu là 0 đồng.
+3. Làm giao diện cho nội dung mới, gồm bản tiếng Anh của lời kể.
+4. Thay ranh giới phường bằng dữ liệu thật, thêm hình nền tòa nhà và mã H3 chuẩn (M2, M4).
 6. Khảo sát thực địa bốn phường thí điểm: Tân Định, Sài Gòn, Bến Thành, Cầu Ông Lãnh. M1-08 và M1-28 chỉ xong khi có số liệu này.

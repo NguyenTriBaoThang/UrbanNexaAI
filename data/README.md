@@ -138,7 +138,7 @@ All actions are recorded in the audit_logs table.
 
 ## 10. Insight bundles — data/private/
 
-`data/private/` holds insight bundles: what visitors say about places, as one JSON file in the `saigon-insights-v1` format. Git ignores the folder. Never commit a bundle, and keep it off public deployments until the right to use the data is settled.
+`data/private/` holds insight bundles: what visitors say about places, as one JSON file in the `saigon-insights-v1` format. Git ignores the folder. Never commit a bundle. The owner approved public use of the rewritten stories on 2026-12-25, so a public deployment may import one.
 
 ~~~bash
 # From apps/api: preview, then import
