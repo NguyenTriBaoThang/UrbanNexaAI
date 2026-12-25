@@ -34,7 +34,8 @@ _GROUP_NAMES = {
     "culture": ("văn hoá", "culture"), "nature": ("thiên nhiên", "nature"), "sightseeing": ("tham quan", "sightseeing"),
     "shopping": ("mua sắm", "shopping"), "handicraft": ("thủ công", "handicraft"), "relaxation": ("thư giãn", "relaxation"),
 }
-_INTEREST_FIT = {"ke": 0.9, "suy": 0.7}
+# (lowest fit, added to the fit of the kind of place): a label never ranks a place below the same one without it.
+_INTEREST_FIT = {"ke": (0.9, 0.05), "suy": (0.7, 0.0)}
 _MATCH_BONUS = {"ke": 0.1, "suy": 0.05}
 _AVOID_PENALTY = {"ke": 0.2, "suy": 0.1}
 # {} is the label's name. Only "ke" may speak for visitors; "suy" is our guess and must read like one.
@@ -143,10 +144,13 @@ def taste_fits(
     if taste.identity == "lan_dau" and poi.is_landmark:
         shift += 0.1
     shift -= sum(_AVOID_PENALTY.get(labels.get(f"ngai:{code}"), 0.0) for code in dict.fromkeys(taste.avoid))
-    return {
-        key: round(max(0.0, min(1.0, _INTEREST_FIT.get(labels.get(f"gu:{key}"), fit) + shift)), 4)
-        for key, fit in base.items()
-    }
+    fits = {}
+    for key, fit in base.items():
+        floor, extra = _INTEREST_FIT.get(labels.get(f"gu:{key}"), (0.0, 0.0))
+        own = max(floor, fit + extra)
+        # Interests alone decide whether a place is relevant; the other answers only move one that is.
+        fits[key] = round(max(0.0, min(1.0, own + shift)), 4) if own else 0.0
+    return fits
 
 
 def _from_labels(codes: Iterable[str], labels: dict[str, str]) -> list[StopReason]:

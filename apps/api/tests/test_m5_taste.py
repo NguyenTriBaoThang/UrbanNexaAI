@@ -274,6 +274,16 @@ def test_told_label_beats_inferred_and_missing_label_is_neutral():
     assert _fit(None, companions="cap_doi", identity="o_lau", vibe=["yen_tinh"], avoid=["on"]) == _fit(None)
 
 
+@pytest.mark.parametrize("quality", [0.0, 0.65, 1.0])
+def test_a_label_never_ranks_a_place_below_the_same_place_without_it(quality):
+    def fit(category: str, source: str | None) -> float:
+        insight = _told(gu__ca_phe=source) if source else None
+        return taste_fits(_place(category), insight, TripTaste(likes=["ca_phe"]), quality)["ca_phe"]
+
+    assert fit("cafe", "ke") > fit("cafe", "suy") >= fit("cafe", None) > 0.7
+    assert (fit("food", "ke"), fit("food", "suy"), fit("food", None)) == (0.9, 0.7, 0.0)
+
+
 def test_interest_without_a_label_falls_back_to_the_kind_of_place():
     assert _fit(None, _place("cafe")) > 0.8 and _fit(None, _place("food")) == 0
     for like, category in {
@@ -290,6 +300,12 @@ def test_other_answers_add_once_per_field_and_stay_within_one():
     assert _fit(place, vibe=["yen_tinh", "dong_vui"]) == 0.8
     assert _fit(_told(gu__ca_phe="ke", ai__cap_doi="ke", kk__yen_tinh="ke"), companions="cap_doi", vibe=["yen_tinh"]) == 1.0
     assert _fit(None, likes=[], companions="cap_doi") == 0.65  # no interest picked: "general"
+
+
+def test_only_interests_make_a_place_relevant():
+    couples = _told(ai__cap_doi="ke")
+    assert _fit(couples, _place("food"), companions="cap_doi") == 0
+    assert _fit(couples, _place("cafe"), companions="cap_doi") > _fit(couples, _place("cafe"))
 
 
 def test_first_timers_are_sent_to_landmarks():
