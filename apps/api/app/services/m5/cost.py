@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from app.services.place_facts import CostBasis, PriceLevel
+
 
 @dataclass(frozen=True)
 class StopPricing:
@@ -15,6 +17,8 @@ class StopPricing:
     price_max_per_person_vnd: int | None = None
     price_max_per_group_vnd: int | None = None
     is_free_verified: bool = False
+    basis: CostBasis = "listed"
+    level: PriceLevel | None = None
 
 
 @dataclass(frozen=True)
@@ -23,6 +27,7 @@ class CostEvaluation:
     is_unknown: bool
     used_upper_bound: bool
     reason: str | None = None
+    basis: CostBasis = "listed"
 
 
 def compute_stop_cost(pricing: StopPricing, group_size: int, *, strict_budget: bool = True) -> CostEvaluation:
@@ -34,15 +39,17 @@ def compute_stop_cost(pricing: StopPricing, group_size: int, *, strict_budget: b
     if group_size < 1:
         raise ValueError("group_size must be >= 1")
 
-    if pricing.is_free_verified:
-        return CostEvaluation(cost_vnd=0, is_unknown=False, used_upper_bound=False)
+    if pricing.is_free_verified or pricing.basis == "free":
+        return CostEvaluation(cost_vnd=0, is_unknown=False, used_upper_bound=False, basis="free")
 
-    if pricing.price_per_person_vnd is None and pricing.price_per_group_vnd == 0 and pricing.fixed_fee_vnd == 0:
+    no_price = pricing.price_per_person_vnd is None and pricing.price_per_group_vnd == 0 and pricing.fixed_fee_vnd == 0
+    if pricing.basis == "unknown" or no_price:
         return CostEvaluation(
             cost_vnd=0,
             is_unknown=True,
             used_upper_bound=False,
             reason="PRICE_UNKNOWN",
+            basis="unknown",
         )
 
     per_person = pricing.price_per_person_vnd or 0
@@ -58,7 +65,7 @@ def compute_stop_cost(pricing: StopPricing, group_size: int, *, strict_budget: b
             used_upper = True
 
     total = max(0, int(per_person) * int(group_size) + int(per_group) + int(pricing.fixed_fee_vnd))
-    return CostEvaluation(cost_vnd=total, is_unknown=False, used_upper_bound=used_upper)
+    return CostEvaluation(cost_vnd=total, is_unknown=False, used_upper_bound=used_upper, basis=pricing.basis)
 
 
 def check_budget_feasibility(
@@ -69,12 +76,12 @@ def check_budget_feasibility(
     transport_cost_vnd: int = 0,
     allow_unknown_price: bool = False,
 ) -> tuple[bool, str | None]:
-    """Validate C <= B strictly. B == 0 allows only verified free stops."""
+    """Validate C <= B strictly. B == 0 allows only stops whose basis is "free"."""
     if candidate_eval.is_unknown and not allow_unknown_price:
         return False, "PRICE_UNKNOWN"
 
     total = accumulated_cost_vnd + candidate_eval.cost_vnd + max(0, transport_cost_vnd)
-    if budget_vnd == 0 and total > 0:
+    if budget_vnd == 0 and (candidate_eval.basis != "free" or total > 0):
         return False, "ZERO_BUDGET_REQUIRES_FREE"
     if total > budget_vnd:
         return False, "BUDGET_EXCEEDED"

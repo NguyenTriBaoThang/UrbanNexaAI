@@ -119,7 +119,7 @@ flowchart TB
 
 ## 4. Core Entity-Relationship Diagram (ERD)
 
-> Aligned with SQLAlchemy models in `apps/api/app/models/entities.py`, `auth_entities.py`, `trip_entities.py`, `insight_entities.py`, and Alembic head `0035_place_insights` (frame schema: `0031_m0_frame_schema`; `M0` owns the core frame schema & legacy bridge; `M1` owns domain/business migrations on `POI`/`POIEntrance`/`POIFootprint`).
+> Aligned with SQLAlchemy models in `apps/api/app/models/entities.py`, `auth_entities.py`, `trip_entities.py`, `insight_entities.py`, and Alembic head `0036_stop_pricing` (frame schema: `0031_m0_frame_schema`; `M0` owns the core frame schema & legacy bridge; `M1` owns domain/business migrations on `POI`/`POIEntrance`/`POIFootprint`).
 
 ```mermaid
 erDiagram

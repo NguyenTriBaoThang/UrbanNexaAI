@@ -345,6 +345,8 @@ class POI(Base):
     opening_hours: Mapped[str | None] = mapped_column(String(200), nullable=True)
     structured_hours: Mapped[dict] = mapped_column(JSON_DOCUMENT, default=dict)
     ticket_info: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    # Approved admission price per person: None is unknown, 0 is free. Counts only while a source covers it.
+    ticket_price_vnd: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     tags: Mapped[list[str]] = mapped_column(JSON_DOCUMENT, default=list)
     is_landmark: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false(), nullable=False)
     source_url: Mapped[str | None] = mapped_column(String(1000), nullable=True)
@@ -729,6 +731,8 @@ class ItineraryStop(Base):
     wait_duration_min: Mapped[int] = mapped_column(Integer, default=0)
     activity_duration_min: Mapped[int] = mapped_column(Integer, default=0)
     cost_vnd: Mapped[int] = mapped_column(BigInteger)
+    cost_basis: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    price_level: Mapped[str | None] = mapped_column(String(16), nullable=True)
     status: Mapped[str] = mapped_column(String(24), default="planned")
     is_locked: Mapped[bool] = mapped_column(Boolean, default=False)
     # Compatibility columns from the first project schema.
@@ -921,6 +925,7 @@ class Evidence(Base):
     target_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     target_revision: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     fields_covered: Mapped[list[str]] = mapped_column(JSON_DOCUMENT, default=list, nullable=False)
+    proposed_values: Mapped[dict | None] = mapped_column(JSON_DOCUMENT, nullable=True)
     observed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     verified_by: Mapped[str | None] = mapped_column(String(180), nullable=True)
     verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

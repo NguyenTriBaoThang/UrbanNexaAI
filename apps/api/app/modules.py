@@ -107,6 +107,7 @@ def classify_app_file(rel_path: str) -> str:
             "place_import",
             "place_review",
             "place_label",
+            "place_facts",
             "evidence_service",
             "pilot_area",
             "experience_repository",
