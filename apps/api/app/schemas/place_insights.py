@@ -116,6 +116,21 @@ class InsightPosition(_Strict):
         return value
 
 
+class PlaceInsightRead(BaseModel):
+    """What travelers see of a stored insight. Import bookkeeping stays out."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    summary: str
+    tips: list[str]
+    cautions: list[str]
+    labels: dict[str, Literal["ke", "suy"]]
+    people_count: int
+    latest_month: str
+    diet_note: str | None
+    position: InsightPosition
+
+
 class InsightPoint(_Strict):
     # Length limits follow the database columns, so a long value stops here and not halfway through the import.
     # POI.stable_key holds "insight:" + key in 120 characters.

@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 from geoalchemy2.elements import WKTElement
+from sqlalchemy import event
 
 from app.core.config import settings
 from app.core.enums import VerificationStatus
@@ -36,7 +37,8 @@ def community_poi(db_session) -> POI:
     poi = _poi(db_session, "Quán Chè Hẻm Nhỏ", VerificationStatus.COMMUNITY.value)
     db_session.add(PlaceInsight(
         poi_id=poi.id, source_key="test:che-hem-nho", area="govap", roles=["tam_linh"], labels={"ai:mot_minh": "ke"},
-        summary="Chè ngon.", tips=[], cautions=[], people_count=2, latest_month="2026-11", position={},
+        summary="Chè ngon.", tips=[], cautions=[], people_count=2, latest_month="2026-11",
+        position={"source": "osm", "ref": "node/1", "license": "ODbL-1.0"},
         generated_at=datetime.now(timezone.utc), active=True, created_poi=True,
     ))
     db_session.commit()
@@ -139,3 +141,84 @@ def test_directions_treat_community_like_verified_place_without_entrance(db_sess
 def test_experience_on_community_place_is_not_bookable(client, community_experience, monkeypatch):
     monkeypatch.setattr(settings, "real_data_only", True)
     assert client.get(f"/api/experiences/{community_experience.id}").status_code == 404
+
+
+INSIGHT_FIELDS = {"summary", "tips", "cautions", "labels", "people_count", "latest_month", "diet_note", "position"}
+
+
+def _labelled(db_session, name: str, labels: dict[str, str]) -> POI:
+    poi = _poi(db_session, name, VerificationStatus.COMMUNITY.value)
+    db_session.add(PlaceInsight(
+        poi_id=poi.id, source_key=f"test:{name}", area="q1", labels=labels, summary="Ổn.", people_count=1,
+        latest_month="2026-11", position={"source": "osm", "ref": "node/2", "license": "ODbL-1.0"},
+        generated_at=datetime.now(timezone.utc),
+    ))
+    db_session.commit()
+    return poi
+
+
+def _listed(client, *labels: str) -> set[str]:
+    response = client.get("/api/pois", params={"scope": "citywide", "label": list(labels)})
+    assert response.status_code == 200
+    return {p["name"] for p in response.json()}
+
+
+def test_insight_is_returned_without_internal_fields(client, community_poi):
+    detail = client.get(f"/api/pois/{community_poi.id}?scope=citywide").json()
+    listed = client.get("/api/pois?scope=citywide").json()[0]
+    for place in (detail, listed):
+        assert set(place["insight"]) == INSIGHT_FIELDS
+        assert place["insight"]["labels"] == {"ai:mot_minh": "ke"}
+        assert (place["data_mode"], place["data_status"], place["source_evidence"]) == ("real", "unverified", [])
+
+
+def test_place_without_insight_returns_null(client, sample_experience):
+    poi = client.get(f"/api/pois/{sample_experience.poi_id}?scope=citywide").json()
+    assert poi["insight"] is None
+    assert (poi["data_mode"], poi["data_status"]) == ("simulated", "simulated")
+
+
+def test_withdrawn_insight_on_existing_place_returns_null(client, db_session, community_poi):
+    db_session.get(PlaceInsight, community_poi.id).active = False
+    db_session.commit()
+    assert client.get(f"/api/pois/{community_poi.id}?scope=citywide").json()["insight"] is None
+    assert client.get("/api/pois?scope=citywide").json()[0]["insight"] is None
+    assert _listed(client, "ai:mot_minh") == set()
+
+
+def test_label_filter_or_within_group_and_across_groups(client, db_session):
+    _labelled(db_session, "A", {"ai:cap_doi": "ke", "gu:ca_phe": "ke"})
+    _labelled(db_session, "B", {"ai:ban_be": "ke", "gu:ca_phe": "ke"})
+    _labelled(db_session, "C", {"ai:cap_doi": "ke"})
+    _poi(db_session, "D", "simulated")
+    assert _listed(client) == {"A", "B", "C", "D"}
+    assert _listed(client, "ai:cap_doi", "ai:ban_be", "gu:ca_phe") == {"A", "B"}
+    assert _listed(client, "ai:cap_doi") == {"A", "C"}
+
+
+def test_inferred_label_does_not_match_filter(client, db_session):
+    _labelled(db_session, "A", {"ai:cap_doi": "suy"})
+    assert _listed(client, "ai:cap_doi") == set()
+
+
+def test_unknown_label_is_422(client):
+    response = client.get("/api/pois?label=ai:khong_co")
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "UNKNOWN_LABEL"
+
+
+def test_list_loads_insights_with_one_query(client, db_session):
+    for name in "ABC":
+        _labelled(db_session, name, {})
+    statements: list[str] = []
+
+    def record(conn, cursor, statement, *args):
+        statements.append(statement)
+
+    engine = db_session.get_bind()
+    event.listen(engine, "before_cursor_execute", record)
+    try:
+        assert len(client.get("/api/pois?scope=citywide").json()) == 3
+    finally:
+        event.remove(engine, "before_cursor_execute", record)
+    assert sum("place_insights" in statement for statement in statements) == 1

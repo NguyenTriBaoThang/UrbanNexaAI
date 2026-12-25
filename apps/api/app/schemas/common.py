@@ -3,6 +3,8 @@ from typing import Any, Generic, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.schemas.place_insights import PlaceInsightRead
+
 T = TypeVar("T")
 
 
@@ -114,6 +116,7 @@ class POIRead(ORMModel):
     data_status: str = "simulated"
     community_rating_average: float | None = None
     community_rating_count: int = 0
+    insight: PlaceInsightRead | None = None
 
 
 class PartnerSummary(BaseModel):
