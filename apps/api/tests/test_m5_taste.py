@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import datetime, timedelta
 
 import pytest
@@ -127,3 +128,39 @@ def test_beam_keeps_the_order_whose_earlier_meal_allows_dinner():
         must_visit_poi_ids=["A", "B", "C", "D"],
     )
     assert [[s.poi_id for s in p.stops] for p in result.plans] == [["A", "B", "C", "D"]]
+
+
+@pytest.mark.parametrize("mode", SOLVERS)
+def test_two_required_meals_wait_for_each_other(mode):
+    nodes = [_node(n, ("08:00", "21:00"), meal=True) for n in "AB"]
+    result = _solve(nodes, "11:00", "21:00", mode, must_visit_poi_ids=["A", "B"])
+    assert result.plans
+    for plan in result.plans:
+        assert all(g >= GAP for g in _meal_gaps(plan, {"A", "B"}))
+        assert plan.stops[1].wait_sec > 0 and plan.total_wait_sec == plan.stops[1].wait_sec
+
+
+@pytest.mark.parametrize("mode", SOLVERS)
+def test_an_optional_meal_is_never_waited_for(mode):
+    nodes = [_node(n, ("08:00", "21:00"), meal=True) for n in "AB"]
+    both_optional = _solve(nodes, "11:00", "21:00", mode)
+    assert both_optional.plans
+    assert all(len(p.stops) == 1 and p.total_wait_sec == 0 for p in both_optional.plans)
+
+    one_required = _solve(nodes, "11:00", "21:00", mode, must_visit_poi_ids=["A"])
+    assert one_required.plans
+    assert all(s.wait_sec == 0 for p in one_required.plans for s in p.stops if s.poi_id == "B")
+
+
+@pytest.mark.parametrize("mode", SOLVERS)
+def test_required_meal_whose_window_closes_before_the_gap_ends_says_why(mode):
+    nodes = [_node("A", ("11:00", "12:00"), meal=True), _node("B", ("08:00", "14:00"), meal=True)]
+    result = _solve(nodes, "11:00", "21:00", mode, must_visit_poi_ids=["A", "B"])
+    assert result.plans == [] and "MEAL_TOO_SOON" in result.infeasibility_reasons
+
+
+def test_required_experience_waits_too():
+    nodes = [_node("A", ("08:00", "21:00"), meal=True),
+             replace(_node("B", ("08:00", "21:00"), meal=True), experience_id="exp-b")]
+    result = _solve(nodes, "11:00", "21:00", "beam", must_visit_poi_ids=["A"], must_visit_experience_ids=["exp-b"])
+    assert result.plans and all(g >= GAP for p in result.plans for g in _meal_gaps(p, {"A", "B"}))

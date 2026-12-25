@@ -155,8 +155,14 @@ def greedy_insertion_solve(
         best_pos_u = -1.0
         for pos in range(len(seq) + 1):
             trial = seq[:pos] + [req_node] + seq[pos:]
-            # Relax must-check while still inserting musts one by one
-            trial_req = request.model_copy(update={"must_visit_poi_ids": [], "must_visit_experience_ids": [], "locked_slots": []})
+            # Relax must-check while still inserting musts one by one; those in the trial stay required
+            trial_req = request.model_copy(update={
+                "must_visit_poi_ids": [p for p in request.must_visit_poi_ids if p in {n.poi_id for n in trial}],
+                "must_visit_experience_ids": [
+                    e for e in request.must_visit_experience_ids if e in {n.experience_id for n in trial}
+                ],
+                "locked_slots": [lock for lock in request.locked_slots if lock.slot_id in {n.slot_id for n in trial}],
+            })
             sim = simulate_sequence(
                 trial, trial_req, matrix,
                 allow_unknown_price=allow_unknown_price,

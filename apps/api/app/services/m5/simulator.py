@@ -210,6 +210,11 @@ def simulate_step(
 
     not_before = last_meal_end_at + MIN_MEAL_GAP if candidate.is_main_meal and last_meal_end_at else None
     too_soon = False
+    # A stop the traveler asked for may wait out the gap; an optional one is dropped, so plans do not fill with idle time.
+    required = (
+        candidate.poi_id in request.must_visit_poi_ids
+        or candidate.experience_id in request.must_visit_experience_ids
+    )
 
     # Slot / opening-window temporal simulation
     if candidate.stop_kind == "BOOKED_SLOT":
@@ -242,7 +247,10 @@ def simulate_step(
                 if cand_end <= iv_end:
                     if not_before and cand_start < not_before:
                         too_soon = True  # a later window may still be far enough from the last meal
-                        continue
+                        waited_end = not_before + timedelta(seconds=candidate.service_duration_sec)
+                        if not required or waited_end > iv_end:
+                            continue
+                        cand_start, cand_end = not_before, waited_end
                     chosen_start = cand_start
                     chosen_end = cand_end
                     break
