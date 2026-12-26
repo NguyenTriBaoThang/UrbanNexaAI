@@ -750,6 +750,46 @@ def test_a_common_name_does_not_swallow_what_is_said(db_session, ask, cafes, nam
     assert (s.trip_date, s.start_time, s.end_time, s.group_size) == expected
 
 
+@pytest.mark.parametrize("name, text, expected", [
+    ("Bảo Tàng Mỹ Thuật", "ngày 28/12 Bảo Tàng Mỹ Thuật, 2 người", (date(2026, 12, 28), 2)),
+    ("Bảo Tàng Mỹ Thuật", "28-12 Bảo Tàng Mỹ Thuật với vợ", (date(2026, 12, 28), 2)),
+    ("Morning", "ngày 28/12 Morning có yên tĩnh không?", (date(2026, 12, 28), None)),
+    ("Morning", "28/12 Morning có ồn không?", (date(2026, 12, 28), None)),
+    ("Cơm Trưa", "ngày 28/12 cơm trưa có ồn không?", (date(2026, 12, 28), None)),
+    ("Quán Ba Người Bạn", "tối mai đi quán Ba Người Bạn", (date(2026, 12, 27), None)),
+    ("Tiệm Trà Hai Người", "tối mai nhóm 6 đi tiệm trà hai người", (date(2026, 12, 27), 6)),
+    ("Tiệm Trà Hai Người", "tomorrow evening tiem tra hai nguoi for 4 people", (date(2026, 12, 27), 4)),
+    ("Cà Phê 2 Người", "tối mai nhóm 6 đi cà phê 2 người", (date(2026, 12, 27), 6)),
+])
+def test_a_date_and_a_number_beside_a_name_are_kept(db_session, ask, cafes, name, text, expected):
+    _place(db_session, name)
+    s = ask(text).extracted_slots
+    assert (s.trip_date, s.group_size) == expected
+
+
+def test_a_date_before_a_name_moves_the_trip(db_session, ask, cafes):
+    _place(db_session, "Bảo Tàng Mỹ Thuật", "culture")
+    _place(db_session, "Tiệm Lá Phong Đỏ")
+    r = ask("đổi sang ngày 28/12 Tiệm Lá Phong Đỏ nhé", after=ask("Tối mai đi cà phê với người yêu"))
+    assert r.plan_previews and r.structured_request.start_at.astimezone(VN).date() == date(2026, 12, 28)
+    # "Bảo tàng" also asks for a place, so nothing is planned yet, but the day is noted.
+    r = ask("đổi sang ngày 28/12 Bảo Tàng Mỹ Thuật nhé", after=ask("Tối mai đi cà phê với người yêu"))
+    assert r.extracted_slots.trip_date == date(2026, 12, 28)
+
+
+def test_people_in_a_name_do_not_join_the_trip(db_session, ask, cafes):
+    _place(db_session, "Quán Ba Người Bạn")
+    assert ask("tối mai đi quán Ba Người Bạn", after=ask("Tối mai đi cà phê với người yêu")).structured_request.group_size == 2
+
+
+@pytest.mark.parametrize("said", ["18h", "từ 9h đến 12h", "500k", "ngân sách 1 triệu", "200k/người", "4 khách", "nhóm 6", "trễ 30", "28/12", "2026-12-28", "for 4"])
+def test_a_number_right_before_a_name_is_read_as_before_any_word(db_session, ask, cafes, said):
+    known = ask(f"tối mai {said} Zeta Bvlgari").extracted_slots  # not in the catalog
+    _place(db_session, "Bảo Tàng Mỹ Thuật", "culture")
+    named = ask(f"tối mai {said} Bảo Tàng Mỹ Thuật").extracted_slots
+    assert [getattr(named, key) for key in orchestrator._TRIP_FACTS] == [getattr(known, key) for key in orchestrator._TRIP_FACTS]
+
+
 def test_a_common_name_does_not_swallow_a_change(db_session, ask, cafes):
     _place(db_session, "Cà Phê Sáng")
     r = ask("đổi sang cà phê sáng mai", after=ask("Tối mai đi cà phê với người yêu"))

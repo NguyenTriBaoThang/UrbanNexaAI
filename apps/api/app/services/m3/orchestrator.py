@@ -181,7 +181,10 @@ class _Change:
     unclear: bool = False  # a part of it could not be read, so none of it is done
 
 
-_PEOPLE = re.compile(r"\b(?:người|nguoi)\b", re.IGNORECASE)
+# In no word list and not the start of a unit, so what stands beside it is read as beside any name. "28/12 quán" would be a count of
+# places, and "30 p…" half an hour.
+_A_NAME = "Zorba"
+_PEOPLE_AT_END = re.compile(r"(?:người|nguoi)$", re.IGNORECASE)
 _DAY_OR_PEOPLE = re.compile(r"\s+(?:mai|nay|người|nguoi)\b", re.IGNORECASE)
 
 
@@ -190,7 +193,7 @@ def _names_in(folded: str, names: dict[str, list[str]]) -> list[str]:
 
 
 def _without_names(message: str, names: dict[str, list[str]], written: set[str], *, short: bool = False) -> str:
-    """The message with "quán" for each place it names. A short name may be ordinary words, as "Buổi Sáng", so one of two words
+    """The message with a neutral word for each place it names. A short name may be ordinary words, as "Buổi Sáng", so one of two words
     counts only as it is written in the catalog, and one of a single word never does, unless `short`. "Cà phê sáng mai" is a coffee
     tomorrow, not the place "Cà Phê Sáng"."""
     text = unicodedata.normalize("NFC", message)
@@ -200,13 +203,14 @@ def _without_names(message: str, names: dict[str, list[str]], written: set[str],
         for found in re.finditer(rf"(?<!\w){re.escape(name)}(?!\w)", plain):
             begin, end = found.span()
             words, as_written = len(name.split()), text[begin:end] in written
-            own_words = _DAY_OR_PEOPLE.match(text, end) or (  # "đi cà phê 2 người", unless who comes along is said beside it
-                not short and _PEOPLE.search(text, begin, end) and not _PEOPLE.search(f"{text[:begin]} . {text[end:]}"))
+            own_words = _DAY_OR_PEOPLE.match(text, end) or (  # "đi cà phê 2 người", unless how many is said beside it
+                not short and _PEOPLE_AT_END.search(text[begin:end])
+                and extract_vietnamese_slots(f"{text[:begin]}{_A_NAME}{text[end:]}").group_size is None)
             sure = (short or words > 2 or (words == 2 and as_written)) and (as_written or not own_words)
             if sure and not any(begin < other_end and other_begin < end for other_begin, other_end in spans):
                 spans.append((begin, end))
     for begin, end in sorted(spans, reverse=True):
-        text = f"{text[:begin]}quán{text[end:]}"
+        text = f"{text[:begin]}{_A_NAME}{text[end:]}"
     return text
 
 
