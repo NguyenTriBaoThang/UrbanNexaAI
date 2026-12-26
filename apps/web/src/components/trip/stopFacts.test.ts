@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { priceText, proposalKey, proposalStop, totalText, tripTotal, trustText, type StopFacts } from './stopFacts'
+import { keepOwnerNotes, priceText, proposalKey, proposalStop, totalText, tripTotal, trustText, type StopFacts } from './stopFacts'
 
 const s: StopFacts = { cost_basis: 'free', cost_vnd: 0, trust: 'verified' }
 
@@ -19,6 +19,12 @@ test('every price level reads as an estimate', () => {
     assert.match(priceText(stop, 2, 'vi'), /khoảng/)
     assert.match(priceText(stop, 2, 'en'), /about/)
   }
+})
+
+test('English levels keep the limits of the levels', () => {
+  const en = (price_level: string) => priceText({ ...s, cost_basis: 'level', price_level, cost_vnd: 100000 }, 2, 'en')
+  assert.equal(en('binh_dan'), 'Budget, under about 60,000 VND per person')
+  assert.equal(en('thoai_mai'), 'Upscale, over about 300,000 VND per person')
 })
 
 test('a price nobody knows is never a number', () => {
@@ -51,4 +57,17 @@ test('a proposal names a free visit by its stop and a time slot by its slot', ()
   assert.deepEqual(free, { stop_id: 'stop-1' })
   assert.deepEqual(slot, { experience_id: 'exp', slot_id: 'slot' })
   assert.deepEqual([proposalKey(free), proposalKey(slot)], ['stop-1', 'exp:slot'])
+})
+
+test('the view everyone gets does not wipe the notes of the owner', () => {
+  const reason = { code: 'ai:cap_doi', vi: 'Người kể hay đi cặp đôi', en: 'How visitors went: couple', source: 'ke' as const }
+  const notes = { taste_reasons: [reason], taste_caution: { ...reason, code: 'ngai:on' }, diet_note: 'Hỏi lại quán trước khi gọi món.' }
+  const none = { taste_reasons: [], taste_caution: null, diet_note: null }
+  const stop = (id: string, poi: string, cost_vnd: number, rest: typeof notes | typeof none) => ({ id, poi: { id: poi }, cost_vnd, ...rest })
+  const current = [stop('kept', 'p1', 1, notes), stop('removed', 'p2', 1, notes), stop('swapped', 'p3', 1, notes)]
+  const next = [stop('new', 'p4', 2, none), stop('kept', 'p1', 2, none), stop('swapped', 'p5', 2, none)]
+  assert.deepEqual(keepOwnerNotes(next, current), [
+    stop('new', 'p4', 2, none), stop('kept', 'p1', 2, notes),
+    stop('swapped', 'p5', 2, none), // a replan put another place in the same stop
+  ])
 })

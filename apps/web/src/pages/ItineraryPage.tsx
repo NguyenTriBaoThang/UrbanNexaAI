@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useState, type FormEvent } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { ArrowLeft, ArrowRight, Share2, Printer, AlertCircle, Car, Footprints, Copy, Check, Star, RefreshCw, X } from 'lucide-react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import {
@@ -24,7 +24,7 @@ import {
 import { MapAdapter, type MapPoint, type MapRoute } from '../components/map/MapAdapter'
 import { SimulatedBadge } from '../components/common/StatusBadge'
 import { CollaborationPanel } from '../components/itinerary/CollaborationPanel'
-import { priceText, tripTotal, trustText } from '../components/trip/stopFacts'
+import { keepOwnerNotes, priceText, tripTotal, trustText } from '../components/trip/stopFacts'
 import { useItineraryCollaboration } from '../hooks/useItineraryCollaboration'
 import type { Booking, Itinerary, ItineraryCollaborationEvent, ItineraryEditProposal } from '../types'
 import { useAuth } from '../auth'
@@ -161,6 +161,24 @@ export function ItineraryPage() {
     >
   >({})
 
+  // Reads can answer out of order: only the latest one may change the page.
+  const latestRead = useRef(0)
+  const loadTrip = useCallback(async (publicView?: Itinerary | null) => {
+    const read = ++latestRead.current
+    try {
+      const trip = await getItinerary(id)
+      if (read !== latestRead.current) return
+      setItinerary(trip)
+      setError('')
+    } catch (reason) {
+      if (read !== latestRead.current) return
+      if (!publicView) throw reason
+      setItinerary((current) => ({ ...publicView, stops: keepOwnerNotes(publicView.stops, current?.stops ?? []) }))
+    } finally {
+      if (read === latestRead.current) setLoading(false)
+    }
+  }, [id])
+
   const onCollaborationEvent = useCallback((event: ItineraryCollaborationEvent) => {
     if (event.type === 'presence') {
       setPresenceCount(event.count)
@@ -173,7 +191,7 @@ export function ItineraryPage() {
     } else if (event.type === 'itinerary_updated') {
       setCollaborationVersion(event.current_version)
       // The event carries the view everyone gets. The owner's reasons and notes come only with their own read.
-      void getItinerary(id).then(setItinerary).catch(() => { if (event.itinerary) setItinerary(event.itinerary) })
+      void loadTrip(event.itinerary).catch(() => undefined)
       void getItineraryVersions(id).then((rows) => {
         setVersions(rows)
         setCollaborationVersion(rows[rows.length - 1]?.version ?? event.current_version)
@@ -183,7 +201,7 @@ export function ItineraryPage() {
       const translated = t(key)
       setNotice(translated === key ? event.message : translated)
     }
-  }, [id, t])
+  }, [id, loadTrip, t])
 
   const ownerCollaborationSocket = useItineraryCollaboration({
     url: canManageCollaboration && user?.role === 'traveler' && id ? `/api/itineraries/${encodeURIComponent(id)}/collaboration/ws` : null,
@@ -222,11 +240,9 @@ export function ItineraryPage() {
 
   useEffect(() => {
     if (!id) return
-    getItinerary(id)
-      .then(setItinerary)
-      .catch((reason) => setError(apiErrorMessage(reason)))
-      .finally(() => setLoading(false))
-  }, [id])
+    loadTrip().catch((reason) => setError(apiErrorMessage(reason)))
+    return () => { latestRead.current += 1 }
+  }, [id, loadTrip])
 
   useEffect(() => {
     if (itinerary?.group_size) setBookingQuantity(itinerary.group_size)
@@ -270,9 +286,7 @@ export function ItineraryPage() {
   useEffect(() => {
     if (ownerCollaborationSocket.state !== 'connected' || !canManageCollaboration || !id) return
     let active = true
-    void getItinerary(id).then((snapshot) => {
-      if (active) setItinerary(snapshot)
-    }).catch(() => undefined)
+    void loadTrip().catch(() => undefined)
     void getOwnerCollaborationProposals(id).then((result) => {
       if (!active) return
       setInviteActive(result.invite_active)
@@ -284,7 +298,7 @@ export function ItineraryPage() {
       setVersions(rows)
     }).catch(() => undefined)
     return () => { active = false }
-  }, [ownerCollaborationSocket.state, canManageCollaboration, id])
+  }, [ownerCollaborationSocket.state, canManageCollaboration, id, loadTrip])
 
   useEffect(() => {
     if (!user || user.role !== 'traveler' || !id) {
@@ -397,6 +411,7 @@ export function ItineraryPage() {
         feasibility_status: completed.status,
         completed_at: completed.completed_at,
       } : current)
+      void loadTrip().catch(() => undefined) // a read from before this must not undo it
       setNotice(locale === 'en'
         ? 'Trip saved as completed. You can now review each place you visited.'
         : 'Đã lưu chuyến đi là hoàn tất. Giờ bạn có thể đánh giá từng địa điểm đã ghé.')
@@ -471,8 +486,7 @@ export function ItineraryPage() {
         base_version: selected.base_version,
       })
       setNotice(locale === 'en' ? 'Applied alternative proposal successfully!' : 'Đã áp dụng phương án mới thành công!')
-      const updated = await getItinerary(id)
-      setItinerary(updated)
+      await loadTrip()
       getItineraryVersions(id).then(setVersions).catch(() => undefined)
       setNotifications((old) => old.filter((item) => item.event_id !== eventId))
     } catch {
@@ -559,6 +573,9 @@ export function ItineraryPage() {
   const legBetween = (from: string | undefined, to: string | undefined) => itinerary.routes?.find((route) =>
     (route.from_stop_id ?? undefined) === from && (route.to_stop_id ?? undefined) === to)
 
+  const tripState = itinerary.feasibility_status === 'tentative' ? t('itinerary.feasibilityTentative')
+    : itinerary.stops.every((stop) => stop.hours_known) ? t('itinerary.feasibilityHigh') : ''
+  const simulated = itinerary.stops.some((stop) => stop.data_status === 'simulated')
   // A trip planned by taste holds "gu" codes, an older one the catalogue's tags.
   const interestName = (code: string) => {
     const name = labelName(`gu:${code}`, locale)
@@ -677,9 +694,9 @@ export function ItineraryPage() {
           <div><dt>{tr('Chi phí', 'Cost')}</dt><dd>{tripTotal(itinerary, locale)}</dd></div>
         </dl>
       </header>
-      <p className={`trip-state ${itinerary.feasibility_status === 'tentative' ? 'is-warn' : ''}`}>
-        {itinerary.feasibility_status === 'tentative' ? `${t('itinerary.feasibilityTentative')}.` : itinerary.stops.every((stop) => stop.hours_known) && `${t('itinerary.feasibilityHigh')}.`} {itinerary.stops.some((stop) => stop.data_status === 'simulated') && <SimulatedBadge />}
-      </p>
+      {(tripState || simulated) && <p className={`trip-state ${itinerary.feasibility_status === 'tentative' ? 'is-warn' : ''}`}>
+        {tripState && `${tripState}.`} {simulated && <SimulatedBadge />}
+      </p>}
 
       {/* Cancelled Slot Alerts & Replan Advice */}
       {notifications.length > 0 && (

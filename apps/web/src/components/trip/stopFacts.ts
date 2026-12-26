@@ -13,9 +13,9 @@ export type StopFacts = {
 }
 
 const LEVELS: Record<string, Record<Locale, string>> = {
-  binh_dan: { vi: 'Bình dân, khoảng dưới 60 nghìn/người', en: 'Budget, about 60,000 VND or less per person' },
+  binh_dan: { vi: 'Bình dân, khoảng dưới 60 nghìn/người', en: 'Budget, under about 60,000 VND per person' },
   vua: { vi: 'Vừa phải, khoảng 60 đến 300 nghìn/người', en: 'Mid-range, about 60,000 to 300,000 VND per person' },
-  thoai_mai: { vi: 'Thoải mái, khoảng trên 300 nghìn/người', en: 'Upscale, about 300,000 VND or more per person' },
+  thoai_mai: { vi: 'Thoải mái, khoảng trên 300 nghìn/người', en: 'Upscale, over about 300,000 VND per person' },
 }
 
 export const moneyText = (vnd: number, locale: Locale): string =>
@@ -55,6 +55,14 @@ export function totalText(total: { vnd: number; estimated: boolean; unknown: num
 
 export const tripTotal = (trip: TripCost, locale: Locale): string =>
   totalText({ vnd: trip.estimated_cost_vnd, estimated: trip.cost_estimated, unknown: trip.unknown_price_count }, locale)
+
+type OwnerNotes = Pick<ItineraryStop, 'id' | 'taste_reasons' | 'taste_caution' | 'diet_note'> & { poi: { id: string } }
+
+/** The stops everyone sees, with the owner's notes still on the page for each stop that is at the same place. */
+export const keepOwnerNotes = <T extends OwnerNotes>(next: T[], current: T[]): T[] => next.map((stop) => {
+  const old = current.find((item) => item.id === stop.id && item.poi.id === stop.poi.id)
+  return old ? { ...stop, taste_reasons: old.taste_reasons, taste_caution: old.taste_caution, diet_note: old.diet_note } : stop
+})
 
 /** How a shared edit names a stop: a time slot by its slot, a free visit by the stop itself. */
 export const proposalStop = (stop: Pick<ItineraryStop, 'id' | 'experience_id' | 'slot_id'>): ItineraryProposalStop =>

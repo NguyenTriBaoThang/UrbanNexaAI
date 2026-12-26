@@ -71,7 +71,7 @@ export function ComparePage() {
   const only = new Set([...(result?.added_stop_ids ?? []), ...(result?.removed_stop_ids ?? [])])
   const estimated = result && (result.first.cost_estimated || result.second.cost_estimated)
   // Group amounts, like the total above them: the comparison does not say how many people go.
-  const stopPrice = (stop: ComparedStop) => stop.cost_basis === 'listed' && stop.cost_vnd != null
+  const stopPrice = (stop: ComparedStop) => stop.cost_basis === 'listed' && stop.cost_vnd
     ? totalText({ vnd: stop.cost_vnd, estimated: false, unknown: 0 }, locale)
     : priceText(stop, 1, locale)
 
