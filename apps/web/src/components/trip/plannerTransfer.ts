@@ -46,9 +46,17 @@ const CHAT_INTENTS = ['thủ_công', 'ẩm_thực', 'văn_hóa', 'thư_giãn']
 export function chatWeights(saved: string[]): Record<string, number> | null {
   const weights = Object.fromEntries(CHAT_INTENTS.map((name) => [name, 0]))
   for (const interest of plannerInterests(saved)) {
-    const name = interest === 'nature' ? 'thư_giãn' : CHAT_INTENTS.find((item) => INTEREST_OF[item] === interest)
+    const name = interest === 'nature' ? 'thư_giãn' : interest === 'coffee' ? 'ẩm_thực' : CHAT_INTENTS.find((item) => INTEREST_OF[item] === interest)
     if (name) weights[name] += 1
   }
   const total = Object.values(weights).reduce((sum, weight) => sum + weight, 0)
   return total ? Object.fromEntries(Object.entries(weights).map(([name, weight]) => [name, weight / total])) : null
 }
+
+/** The older chat's API wants four weights even when nothing was chosen. Even weights are its way to say so. */
+export const sentWeights = (weights: Record<string, number>): Record<string, number> =>
+  Object.values(weights).some((weight) => weight > 0) ? weights : Object.fromEntries(CHAT_INTENTS.map((name) => [name, 1 / CHAT_INTENTS.length]))
+
+/** The traveler's own choices: even weights are none, so they are neither shown nor stored. */
+export const chosenWeights = (weights: Record<string, number>): Record<string, number> =>
+  CHAT_INTENTS.every((name) => weights[name] === 1 / CHAT_INTENTS.length) ? {} : weights

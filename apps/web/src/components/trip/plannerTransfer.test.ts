@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { chatWeights, hasUnusableLock, inclusiveDays, matchChatStops, plannerInterests } from './plannerTransfer'
+import { chatWeights, chosenWeights, hasUnusableLock, inclusiveDays, matchChatStops, plannerInterests, sentWeights } from './plannerTransfer'
 
 test('selected Chat stops map to distinct catalog IDs and deselection clears them', () => {
   const stop = { name: 'Bưu điện', placeId: 7, latitude: 10.78, longitude: 106.70 }
@@ -33,5 +33,15 @@ test('a saved taste trip gives the old planner only interests it knows', () => {
 test('a saved taste trip gives the older chat its four interests, adding up to 1', () => {
   assert.deepEqual(chatWeights(['an_uong', 'lich_su', 'nghe_thuat']), { 'thủ_công': 0, 'ẩm_thực': 0.5, 'văn_hóa': 0.5, 'thư_giãn': 0 })
   assert.deepEqual(chatWeights(['thien_nhien']), { 'thủ_công': 0, 'ẩm_thực': 0, 'văn_hóa': 0, 'thư_giãn': 1 })
+  assert.deepEqual(chatWeights(['ca_phe']), { 'thủ_công': 0, 'ẩm_thực': 1, 'văn_hóa': 0, 'thư_giãn': 0 })
   assert.equal(chatWeights(['mua_sam', 'general']), null)
+})
+
+test('even weights are sent to the older chat but never kept as the traveler\'s choices', () => {
+  const even = { 'thủ_công': 0.25, 'ẩm_thực': 0.25, 'văn_hóa': 0.25, 'thư_giãn': 0.25 }
+  const food = { 'thủ_công': 0, 'ẩm_thực': 1, 'văn_hóa': 0, 'thư_giãn': 0 }
+  assert.deepEqual(sentWeights({}), even)
+  assert.deepEqual(sentWeights(food), food)
+  assert.deepEqual(chosenWeights(even), {})
+  assert.deepEqual(chosenWeights(food), food)
 })
