@@ -38,6 +38,12 @@ export function readTaste(value: unknown): TripTaste {
 export const usesTop5 = ({ days, editing, fromChat }: { days: number; editing: boolean; fromChat: boolean }): boolean =>
   days === 1 && !editing && !fromChat
 
+/** The way out of a chat trip: a new one-day trip on the same date, for the same group, budget and taste. The transport stays
+ * because the form has already checked it against what the router supports. */
+export const leaveChat = (trip: TripDraft, fresh: TripDraft): TripDraft => ({
+  ...fresh, date: trip.date || fresh.date, groupSize: trip.groupSize, budget: trip.budget, taste: trip.taste, transport: trip.transport,
+})
+
 /** One day's request. How many stops to make and how to weigh the likes is the server's decision. */
 export function buildTripRequest(draft: TripDraft, origin: Point | null, destination: Point | null): StructuredTripRequest {
   const start = origin ?? CITY_CENTER

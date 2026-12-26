@@ -26,13 +26,14 @@ import type { GeocodeResponse, Itinerary, ItineraryStop, PlanRequest, POI, Routi
 import { categoryHue } from '../categories'
 import { useTranslation } from '../i18n'
 import { useAuth } from '../auth'
-import { useJourney, useTripField } from '../journey'
+import { newTrip, useJourney, useTripField } from '../journey'
 import { ItinerarySuggestions as SuggestionsPanel } from '../components/journey/ItinerarySuggestions'
 import { PlannerChatBrief } from '../components/journey/PlannerChatBrief'
 import { fetchM5Top5, saveM5Plan, type M5PlanCandidate, type M5Top5Response, type StructuredTripRequest } from '../api/m3m5'
 import { M5Top5ComparisonPanel } from '../components/m5/M5Top5ComparisonPanel'
 import { TastePicker, tasteName } from '../components/planner/TastePicker'
-import { buildTripRequest, usesTop5, type Point } from '../components/trip/tripRequest'
+import { handOver, withTabStore } from '../components/trip/draftStore'
+import { buildTripRequest, leaveChat, usesTop5, type Point } from '../components/trip/tripRequest'
 
 // Loaded only when the traveller asks to see a plan on the map.
 const MapAdapter = lazy(() => import('../components/map/MapAdapter').then((module) => ({ default: module.MapAdapter })))
@@ -67,7 +68,7 @@ const addDays = (value: string, days: number) => {
 
 const scrollMotion = (): ScrollBehavior => matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
 
-/** The API takes at most this many wanted places. */
+/** The one-day planner's API takes at most this many wanted places. */
 const MAX_PICKED = 12
 
 const pinnedExperiences = (stops: ItineraryStop[]) =>
@@ -136,10 +137,14 @@ export function PlannerPage() {
   const [suggestions, setSuggestions] = useState<{ key: string; data: ItinerarySuggestions } | null>(null)
   const [top5, setTop5] = useState<{ key: string; request: StructuredTripRequest; data: M5Top5Response } | null>(null)
   const [mapped, setMapped] = useState<{ planId: string; stopId?: string } | null>(null)
-  const [saveError, setSaveError] = useState('')
+  const [saveState, setSaveState] = useState<{ planId: string; error?: string } | null>(null)
+  const saving = Boolean(saveState && !saveState.error)
   const [customizing, setCustomizing] = useState(false)
   const suggestionsRef = useRef<HTMLElement>(null)
   const mapRef = useRef<HTMLElement>(null)
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  const plansHeadingRef = useRef<HTMLHeadingElement>(null)
+  const latestSubmit = useRef(0)
   const appliedChatRouteTrip = useRef<number | null>(null)
   const autoSuggestedChatTrip = useRef<number | null>(null)
   const editSource = (location.state as { editItinerary?: Itinerary } | null)?.editItinerary
@@ -206,6 +211,7 @@ export function PlannerPage() {
   const mappedPlan = currentTop5?.data.plans.find((plan) => plan.plan_id === mapped?.planId)
   const mapTitle = mappedPlan ? t('planner.planMap', { number: currentTop5!.data.plans.indexOf(mappedPlan) + 1 }) : ''
   useEffect(() => {
+    if (currentTop5) plansHeadingRef.current?.focus({ preventScroll: true })
     if (currentSuggestions || currentTop5) suggestionsRef.current?.scrollIntoView({ behavior: scrollMotion(), block: 'start' })
   }, [suggestions, top5])
   useEffect(() => {
@@ -215,24 +221,24 @@ export function PlannerPage() {
   async function savePlan(plan: M5PlanCandidate) {
     if (!currentTop5) return
     if (!user) {
+      withTabStore((store) => handOver(store, JSON.stringify(trip)))
       navigate('/login', { state: { from: '/planner' } })
       return
     }
-    setLoading(true)
-    setSaveError('')
+    setSaveState({ planId: plan.plan_id })
     try {
       const saved = await saveM5Plan(plan, currentTop5.request)
       navigate(`/itinerary/${saved.itinerary_id}`)
     } catch (reason) {
-      setSaveError(planError(reason, 'planner.saveFailed'))
-    } finally { setLoading(false) }
+      setSaveState({ planId: plan.plan_id, error: planError(reason, 'planner.saveFailed') })
+    }
   }
 
   /** The API's own text is in one language and may name codes, except for the sign-in errors that have a translation. */
   function planError(reason: unknown, fallback: 'planner.saveFailed' | 'planner.planFailed') {
     const status = (reason as { response?: { status?: number } }).response?.status
     if (status === 401) return apiErrorMessage(reason, locale)
-    return t(status === 409 ? 'planner.planChanged' : fallback)
+    return t(status === 409 ? 'planner.planChanged' : status === 403 ? 'planner.notAllowed' : status === 422 ? 'planner.checkInput' : fallback)
   }
 
   async function chooseSuggestion(option: ItinerarySuggestion) {
@@ -263,6 +269,7 @@ export function PlannerPage() {
 
   useEffect(() => {
     let active = true
+    setPoisLoaded(false)
     void (oneDay ? getPOIs('citywide') : getPOIs('pilot', !trip.demo)).then((items) => {
       if (!active) return
       // Only the one-day planner can schedule community places.
@@ -344,11 +351,11 @@ export function PlannerPage() {
   useEffect(() => {
     if (!chatContext || !chatContext.routeStops.length || !chatContext.routeStart || !chatContext.routeEnd
       || !originResolved || !destinationResolved || !date || date < today() || !chatContext.travelMode
-      || autoSuggestedChatTrip.current === chatContext.tripId) return
+      || !poisLoaded || autoSuggestedChatTrip.current === chatContext.tripId) return
     autoSuggestedChatTrip.current = chatContext.tripId
     const timer = window.setTimeout(() => (document.getElementById('planner-form') as HTMLFormElement | null)?.requestSubmit(), 0)
     return () => window.clearTimeout(timer)
-  }, [chatContext, originResolved, destinationResolved, date])
+  }, [chatContext, originResolved, destinationResolved, date, poisLoaded])
 
   const tasteText = trip.taste.likes.map((code) => tasteName('gu', code, locale)).join(', ') || t('planner.noTaste')
   const filteredPois = pois.filter((poi) =>
@@ -419,11 +426,31 @@ export function PlannerPage() {
     }
   }
 
+  function startOwnPlan() {
+    latestSubmit.current++
+    setLoading(false)
+    setError('')
+    setCustomizing(false)
+    setOriginAddress('')
+    setDestinationAddress('')
+    setOriginResolved(null)
+    setDestinationResolved(null)
+    setOriginGeocode(null)
+    setDestinationGeocode(null)
+    appliedChatRouteTrip.current = null
+    autoSuggestedChatTrip.current = null
+    setTrip((current) => leaveChat(current, newTrip()))
+    headingRef.current?.focus()
+  }
+
   async function submit(event: FormEvent) {
     event.preventDefault()
+    const current = ++latestSubmit.current
+    // Leaving the chat trip drops the request that was running for it.
+    const fail = (message: string) => { if (current === latestSubmit.current) setError(message) }
     setLoading(true)
     setError('')
-    setSaveError('')
+    setSaveState(null)
     setSuggestions(null)
     setTop5(null)
     setMapped(null)
@@ -439,6 +466,8 @@ export function PlannerPage() {
       if (new Date(endAt) <= new Date(startAt)) {
         throw new Error(locale === 'en' ? 'The return deadline must be after the trip starts.' : 'Giờ về phải sau thời điểm bắt đầu chuyến đi.')
       }
+      if (!poisLoaded && (lockedPois.length > 0 || chatContext?.selectedRouteStopIds.length)) throw new Error(t('planner.placesNotLoaded'))
+      if (oneDay && lockedPois.length > MAX_PICKED) throw new Error(t('planner.tooManyPicked', { count: lockedPois.length, max: MAX_PICKED }))
       const origin = pois.find((poi) => poi.id === originId)
       const destination = pois.find((poi) => poi.id === destinationId)
       if (originAddress.trim() && !originResolved) {
@@ -457,7 +486,7 @@ export function PlannerPage() {
         try {
           setTop5({ key: inputKey, request, data: await fetchM5Top5(request) })
         } catch (reason) {
-          setError(planError(reason, 'planner.planFailed'))
+          fail(planError(reason, 'planner.planFailed'))
         }
         return
       }
@@ -503,16 +532,16 @@ export function PlannerPage() {
       setSuggestions({ key: inputKey, data: result })
       setCustomizing(false)
     } catch (reason) {
-      setError(apiErrorMessage(reason, locale))
+      fail(apiErrorMessage(reason, locale))
     } finally {
-      setLoading(false)
+      if (current === latestSubmit.current) setLoading(false)
     }
   }
 
   return (
     <div className="planner-page-3d page-wrap">
       <header className="page-head">
-        <h1>
+        <h1 ref={headingRef} tabIndex={-1}>
           {chatContext
             ? `${locale === 'en' ? 'Plan your trip in' : 'Lập lịch trình tại'} ${chatContext.destinationName}`
             : `${t('planner.headingMain')} ${t('planner.headingHighlight')}`}
@@ -526,6 +555,7 @@ export function PlannerPage() {
         </p>
       </header>
 
+      {chatContext && <p className="planner-from-chat">{t('planner.fromChat')} <button type="button" className="link-btn" onClick={startOwnPlan}>{t('planner.leaveChat')}</button></p>}
       {chatContext && <PlannerChatBrief context={chatContext} locale={locale} date={date} endDate={tripEndDate}
         durationDays={durationDays} startTime={startTime} endTime={endTime} durationLabel={durationLabel}
         groupSize={groupSize} budget={budget} travelModeLabel={transportModes.find((mode) => mode.id === transport)?.label ?? ''}
@@ -757,7 +787,9 @@ export function PlannerPage() {
             <div className="form-card-header">
               <div>
                 <h2>{locale === 'en' ? 'Set the route start, finish and stops' : 'Chọn điểm đi, điểm đến và điểm ghé'}</h2>
-                <p>{locale === 'en' ? 'Start and finish define the route. Pinned places are included when the planner can fit them.' : 'Điểm đi và điểm đến tạo khung tuyến. Địa điểm được ghim sẽ được ưu tiên đưa vào nếu phù hợp thời gian.'}</p>
+                <p>{oneDay
+                  ? (locale === 'en' ? 'Start and finish define the route. The places you pick are always included.' : 'Điểm đi và điểm đến tạo khung tuyến. Các điểm bạn chọn luôn được đưa vào.')
+                  : (locale === 'en' ? 'Start and finish define the route. Pinned places are included when the planner can fit them.' : 'Điểm đi và điểm đến tạo khung tuyến. Địa điểm được ghim sẽ được ưu tiên đưa vào nếu phù hợp thời gian.')}</p>
               </div>
             </div>
 
@@ -904,7 +936,7 @@ export function PlannerPage() {
                 <div className="poi-lock-header">
                   <div className="poi-lock-title-col">
                     <span className="poi-lock-label">{locale === 'en' ? 'Places to include in the route' : 'Địa điểm muốn ghé trên tuyến'}
-                      <span className="planner-stop-count">{usableLocks.length}/{MAX_PICKED}</span>
+                      <span className="planner-stop-count">{usableLocks.length}{oneDay && `/${MAX_PICKED}`}</span>
                     </span>
                     <small>{oneDay ? t('planner.pickedDay') : locale === 'en' ? 'Choose optional stops. The route list will show which ones fit your time and budget.' : 'Chọn điểm ghé tùy chọn. Danh sách tuyến bên dưới sẽ cho biết điểm nào xếp được theo thời gian và ngân sách.'}</small>
                   </div>
@@ -920,7 +952,7 @@ export function PlannerPage() {
                 <div className="poi-lock-cards-grid">
                   {filteredPois.slice(0, 8).map((poi) => {
                     const locked = lockedPois.includes(poi.id)
-                    return <button key={poi.id} type="button" aria-pressed={locked} disabled={!locked && usableLocks.length >= MAX_PICKED} className={`poi-lock-card ${locked ? 'poi-locked-active' : ''}`} onClick={() => toggleLockPoi(poi.id)}>
+                    return <button key={poi.id} type="button" aria-pressed={locked} disabled={oneDay && !locked && usableLocks.length >= MAX_PICKED} className={`poi-lock-card ${locked ? 'poi-locked-active' : ''}`} onClick={() => toggleLockPoi(poi.id)}>
                       <span className="poi-lock-status">{locked && <Check size={14} strokeWidth={3} aria-hidden="true" />}</span>
                       <div className="poi-lock-info"><strong>{poi.name}</strong><small>{poi.address}</small></div>
                     </button>
@@ -942,7 +974,7 @@ export function PlannerPage() {
               </strong>
               <small>{t('planner.submitEngine')}</small>
             </div>
-            <button className="btn-planner-submit" type="submit" disabled={loading}>
+            <button className="btn-planner-submit" type="submit" disabled={loading || saving}>
               <span>{oneDay ? t(loading ? 'planner.suggesting' : 'planner.suggest') : loading ? (locale === 'en' ? 'Finding routes…' : 'Đang tìm tuyến…') : (locale === 'en' ? 'Find ranked routes' : 'Tìm tuyến đường phù hợp')}</span>
               <ArrowRight size={18} />
             </button>
@@ -968,21 +1000,21 @@ export function PlannerPage() {
 
       <section ref={suggestionsRef} id="planner-routes" className="planner-routes-section scroll-mt-24" aria-labelledby="planner-routes-title">
         {oneDay && <>
-          <h2 id="planner-routes-title">{t('planner.plansTitle')}</h2>
+          <h2 ref={plansHeadingRef} tabIndex={-1} id="planner-routes-title">{t('planner.plansTitle')}</h2>
           <p role="status" className={loading || currentTop5 ? 'sr-only' : 'routes-lead'}>{loading && !currentTop5 ? t('planner.suggesting')
             : currentTop5 ? (locale === 'en' ? `${currentTop5.data.plans.length} plans` : `${currentTop5.data.plans.length} phương án`) : t('planner.plansEmpty')}</p>
-          {saveError && <p role="alert" className="form-alert-3d">{saveError}</p>}
           {currentTop5 && <M5Top5ComparisonPanel
             plans={currentTop5.data.plans}
             groupSize={currentTop5.request.group_size}
             notices={currentTop5.data.notices}
             infeasibilityReasons={currentTop5.data.infeasibility_reasons}
             selectedPlanId={mapped?.planId}
-            busy={loading}
+            busy={loading || saving}
             onSelectPlan={(plan) => setMapped({ planId: plan.plan_id })}
             onSelectStop={(plan, stop) => setMapped({ planId: plan.plan_id, stopId: stop.stop_id })}
             onSavePlan={(plan) => void savePlan(plan)}
             saveLabel={user ? (locale === 'en' ? 'Save plan' : 'Lưu lịch') : (locale === 'en' ? 'Sign in to save' : 'Đăng nhập để lưu lịch')}
+            saveState={saveState}
           />}
           {mappedPlan && <section ref={mapRef} className="planner-map" aria-label={mapTitle}>
             <Suspense fallback={<div className="map-frame is-compact" />}>

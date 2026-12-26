@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { TripDraft } from '../../journey'
-import { buildTripRequest, emptyTaste, noPlanReasons, readTaste, usesTop5 } from './tripRequest'
+import { buildTripRequest, emptyTaste, leaveChat, noPlanReasons, readTaste, usesTop5 } from './tripRequest'
 
 const draft: TripDraft = {
   date: '2026-12-26', durationDays: 1, startTime: '17:00', endTime: '22:00', groupSize: 2, budget: 1000000, transport: 'motorcycle',
@@ -58,4 +58,13 @@ test('no plan: says why in words, each reason once, never a code', () => {
     }
   }
   assert.doesNotMatch(noPlanReasons(['SUGGESTED_HOURS_CONFLICT'], 'vi')[0], /mở cửa/) // our guess, not opening hours
+})
+
+test('leaving the chat starts a new one-day trip that keeps the date, the group, the budget and the taste', () => {
+  const fresh: TripDraft = { ...draft, date: '2027-01-02', startTime: '09:00', endTime: '16:00', groupSize: 2, budget: 1, transport: 'car', lockedPois: [], selected: [], taste: emptyTaste }
+  const fromChat = { ...draft, date: '2027-02-03', durationDays: 3, startTime: '19:00', endTime: '12:00', groupSize: 5, budget: 9, intents: ['food'],
+    originId: 'a', destinationId: 'b', chatContext: {} as TripDraft['chatContext'] }
+  assert.deepEqual(leaveChat(fromChat, fresh), { ...fresh, date: '2027-02-03', groupSize: 5, budget: 9, transport: 'motorcycle', taste: draft.taste })
+  assert.equal(leaveChat({ ...fromChat, date: '' }, fresh).date, '2027-01-02') // the chat may not know the date yet
+  assert.equal(usesTop5({ days: leaveChat(fromChat, fresh).durationDays, editing: false, fromChat: false }), true)
 })

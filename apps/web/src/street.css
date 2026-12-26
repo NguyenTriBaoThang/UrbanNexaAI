@@ -666,6 +666,7 @@ a.auth-hint-text, button.auth-hint-text { min-height: 24px; color: var(--nx-acce
 .planner-pins { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0 0 28px; }
 .planner-pins strong { margin-right: 6px; }
 .planner-pins .link-btn { margin-left: 6px; font-size: 14px; }
+.planner-from-chat { margin: 0 0 16px; }
 .planner-grid-3d { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 56px; align-items: start; margin: 0; }
 .planner-form-3d { display: grid; gap: 40px; padding: 0; background: none; border: 0; box-shadow: none; }
 .form-card-3d { display: grid; gap: 20px; margin: 0; padding: 0 0 40px; background: none; border: 0; border-bottom: 1px solid var(--nx-line); border-radius: 0; box-shadow: none; }
@@ -781,6 +782,7 @@ a.auth-hint-text, button.auth-hint-text { min-height: 24px; color: var(--nx-acce
 .route-option.is-selected { border-color: var(--nx-plate); box-shadow: inset 0 5px var(--nx-mark); }
 .route-option h3 { font-size: 23px; }
 .route-option p { margin: 0; font-size: 15px; color: var(--nx-muted); }
+.route-option .form-alert-3d { color: var(--nx-ink); }
 .route-option .route-sum { color: var(--nx-ink); }
 .route-line { display: grid; margin: 6px 0; padding: 0; list-style: none; flex: 1; align-content: start; }
 .route-line li { position: relative; padding: 0 0 16px 26px; color: var(--nx-muted); font-size: 14px; line-height: 1.45; }
