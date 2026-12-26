@@ -1,42 +1,35 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { compareItineraries, getMyItineraries } from '../api/client'
+import { compareItineraries, getMyItineraries, type MyItinerarySummary } from '../api/client'
+import { priceText, totalText, tripTotal, type StopFacts } from '../components/trip/stopFacts'
 import { useTranslation } from '../i18n'
+import type { TripCost } from '../types'
 
-type Trip = {
+type ComparedStop = Pick<StopFacts, 'cost_basis' | 'price_level' | 'cost_vnd'> & {
   id: string
-  planned_date: string | null
-  estimated_cost_vnd: number
-  status: string
+  name: string
+  start_at: string
 }
 
-type ComparedPlan = {
+type ComparedPlan = TripCost & {
   id: string
-  status: string
-  estimated_cost_vnd: number
   return_deadline: string
-  stops: Array<{
-    experience_id: string
-    name: string
-    start_at: string
-    end_at: string
-    cost_vnd: number | null
-  }>
+  stops: ComparedStop[]
 }
 
 type Comparison = {
   first: ComparedPlan
   second: ComparedPlan
   cost_diff_vnd: number | null
-  added_experience_ids: string[]
-  removed_experience_ids: string[]
+  added_stop_ids: string[]
+  removed_stop_ids: string[]
   order_changed: boolean
   return_deadline_diff_min: number
 }
 
 export function ComparePage() {
   const { t, locale, formatCurrency, formatDate, formatTime } = useTranslation()
-  const [trips, setTrips] = useState<Trip[]>([])
+  const [trips, setTrips] = useState<MyItinerarySummary[]>([])
   const [first, setFirst] = useState('')
   const [second, setSecond] = useState('')
   const [result, setResult] = useState<Comparison | null>(null)
@@ -72,10 +65,15 @@ export function ComparePage() {
   const tr = (vi: string, en: string) => (locale === 'en' ? en : vi)
   const options = trips.map((trip) => (
     <option key={trip.id} value={trip.id}>
-      {trip.planned_date ? formatDate(trip.planned_date) : tr('Bản nháp', 'Draft')}, {formatCurrency(trip.estimated_cost_vnd)} (#{trip.id.slice(0, 8)})
+      {trip.planned_date ? formatDate(trip.planned_date) : tr('Bản nháp', 'Draft')}, {tripTotal(trip, locale)} (#{trip.id.slice(0, 8)})
     </option>
   ))
-  const only = new Set([...(result?.added_experience_ids ?? []), ...(result?.removed_experience_ids ?? [])])
+  const only = new Set([...(result?.added_stop_ids ?? []), ...(result?.removed_stop_ids ?? [])])
+  const estimated = result && (result.first.cost_estimated || result.second.cost_estimated)
+  // Group amounts, like the total above them: the comparison does not say how many people go.
+  const stopPrice = (stop: ComparedStop) => stop.cost_basis === 'listed' && stop.cost_vnd != null
+    ? totalText({ vnd: stop.cost_vnd, estimated: false, unknown: 0 }, locale)
+    : priceText(stop, 1, locale)
 
   return (
     <div className="page-wrap">
@@ -97,7 +95,7 @@ export function ComparePage() {
 
       {result && <>
         <dl className="compare-diff">
-          <div><dt>{result.cost_diff_vnd === null ? tr('Chênh lệch chi phí', 'Cost difference') : result.cost_diff_vnd === 0 ? tr('Chi phí như nhau', 'Same cost') : result.cost_diff_vnd > 0 ? t('compare.costMoreB') : t('compare.costLessB')}</dt><dd>{result.cost_diff_vnd === null ? tr('Chưa rõ giá', 'Price unknown') : formatCurrency(Math.abs(result.cost_diff_vnd))}</dd></div>
+          {result.cost_diff_vnd !== null && <div><dt>{result.cost_diff_vnd === 0 ? tr('Chi phí như nhau', 'Same cost') : result.cost_diff_vnd > 0 ? t('compare.costMoreB') : t('compare.costLessB')}</dt><dd>{estimated ? tr('ước tính ', 'estimated ') : ''}{formatCurrency(Math.abs(result.cost_diff_vnd))}</dd></div>}
           <div><dt>{result.return_deadline_diff_min === 0 ? tr('Giờ về như nhau', 'Same return time') : result.return_deadline_diff_min > 0 ? t('compare.returnLaterB') : t('compare.returnEarlierB')}</dt><dd>{Math.abs(result.return_deadline_diff_min)} {tr('phút', 'min')}</dd></div>
           <div><dt>{tr('Thứ tự các điểm', 'Order of stops')}</dt><dd>{result.order_changed ? t('compare.orderChanged') : t('compare.orderPreserved')}</dd></div>
         </dl>
@@ -106,13 +104,13 @@ export function ComparePage() {
           {[result.first, result.second].map((plan, index) => (
             <section key={plan.id}>
               <h2><span className="plate">{index === 0 ? t('compare.planA') : t('compare.planB')}</span></h2>
-              <p>{t('compare.totalCost', { cost: formatCurrency(plan.estimated_cost_vnd) })}. {t('compare.returnBefore', { time: formatTime(plan.return_deadline) })}.</p>
+              <p>{t('compare.totalCost', { cost: tripTotal(plan, locale) })}. {t('compare.returnBefore', { time: formatTime(plan.return_deadline) })}.</p>
               <ol className="route-line">
                 {plan.stops.map((stop) => (
-                  <li key={stop.experience_id} className="is-stop">
+                  <li key={stop.id} className="is-stop">
                     <time>{formatTime(stop.start_at)}</time>
-                    <strong>{only.has(stop.experience_id) ? <mark>{stop.name}</mark> : stop.name}</strong>
-                    <span>{stop.cost_vnd === null ? tr('Chưa rõ giá', 'Price unknown') : formatCurrency(stop.cost_vnd)}</span>
+                    <strong>{only.has(stop.id) ? <mark>{stop.name}</mark> : stop.name}</strong>
+                    <span>{stopPrice(stop)}</span>
                   </li>
                 ))}
               </ol>

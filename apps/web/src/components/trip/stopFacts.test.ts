@@ -1,0 +1,54 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { priceText, proposalKey, proposalStop, totalText, tripTotal, trustText, type StopFacts } from './stopFacts'
+
+const s: StopFacts = { cost_basis: 'free', cost_vnd: 0, trust: 'verified' }
+
+test('a stop price says where it comes from', () => {
+  assert.equal(priceText({ ...s, cost_basis: 'level', price_level: 'vua', cost_vnd: 300000 }, 2, 'vi'), 'Vừa phải, khoảng 60 đến 300 nghìn/người')
+  assert.equal(priceText({ ...s, cost_basis: 'listed', cost_vnd: 160000 }, 2, 'vi'), '80.000đ/người')
+  assert.equal(priceText({ ...s, cost_basis: 'unknown', cost_vnd: null }, 2, 'vi'), 'Chưa rõ giá')
+  assert.equal(priceText(s, 2, 'vi'), 'Miễn phí')
+  for (const basis of ['listed', 'free', 'level', 'unknown'] as const) assert.ok(priceText({ ...s, cost_basis: basis }, 2, 'en'))
+  assert.equal(priceText({ ...s, cost_basis: 'listed', cost_vnd: 160000 }, 2, 'en'), '80,000 VND per person')
+})
+
+test('every price level reads as an estimate', () => {
+  for (const price_level of ['binh_dan', 'vua', 'thoai_mai']) {
+    const stop: StopFacts = { ...s, cost_basis: 'level', price_level, cost_vnd: 100000 }
+    assert.match(priceText(stop, 2, 'vi'), /khoảng/)
+    assert.match(priceText(stop, 2, 'en'), /about/)
+  }
+})
+
+test('a price nobody knows is never a number', () => {
+  assert.equal(priceText({ ...s, cost_basis: 'listed', cost_vnd: null }, 2, 'vi'), 'Chưa rõ giá')
+  assert.equal(priceText({ ...s, cost_basis: 'level', price_level: null, cost_vnd: 300000 }, 2, 'vi'), 'Chưa rõ giá')
+  assert.equal(priceText({ ...s, cost_basis: 'listed', cost_vnd: 0 }, 2, 'vi'), 'Miễn phí') // an old free time slot
+})
+
+test('trust labels', () => {
+  assert.equal(trustText({ ...s, trust: 'community', people_count: 11 }, 'vi'), 'Có 11 người kể')
+  assert.equal(trustText({ ...s, trust: 'verified' }, 'vi'), 'Đã xác minh')
+  assert.equal(trustText({ ...s, trust: 'recheck', people_count: 3 }, 'vi'), 'Cần kiểm lại')
+  assert.equal(trustText({ ...s, trust: 'simulated' }, 'vi'), 'Dữ liệu mẫu')
+  assert.equal(trustText({ ...s, trust: 'community', people_count: null }, 'vi'), 'Cần kiểm lại') // the stories were withdrawn
+  assert.equal(trustText({ ...s, trust: 'community', people_count: 1 }, 'en'), '1 person told us about it')
+})
+
+test('a total says what it leaves out', () => {
+  assert.equal(totalText({ vnd: 600000, estimated: true, unknown: 1 }, 'vi'), 'ước tính 600.000đ cả nhóm, chưa gồm 1 điểm chưa rõ giá')
+  assert.equal(totalText({ vnd: 600000, estimated: false, unknown: 0 }, 'vi'), '600.000đ cả nhóm')
+  assert.equal(totalText({ vnd: 600000, estimated: true, unknown: 2 }, 'en'), 'estimated 600,000 VND for the group, not including 2 stops with unknown prices')
+  for (const locale of ['vi', 'en'] as const) assert.doesNotMatch(totalText({ vnd: 0, estimated: false, unknown: 3 }, locale), /0|free|miễn phí/i)
+  assert.equal(totalText({ vnd: 0, estimated: false, unknown: 0 }, 'vi'), 'miễn phí')
+  assert.equal(tripTotal({ estimated_cost_vnd: 0, cost_estimated: false, unknown_price_count: 2 }, 'vi'), 'chưa rõ giá')
+})
+
+test('a proposal names a free visit by its stop and a time slot by its slot', () => {
+  const free = proposalStop({ id: 'stop-1', experience_id: null, slot_id: null })
+  const slot = proposalStop({ id: 'stop-2', experience_id: 'exp', slot_id: 'slot' })
+  assert.deepEqual(free, { stop_id: 'stop-1' })
+  assert.deepEqual(slot, { experience_id: 'exp', slot_id: 'slot' })
+  assert.deepEqual([proposalKey(free), proposalKey(slot)], ['stop-1', 'exp:slot'])
+})

@@ -1,6 +1,6 @@
 import axios from 'axios'
 import { t, getLocale, type Locale } from '../i18n'
-import type { AuthUser, MfaChallenge, MfaSetup, MfaStatus, Booking, ChatMessageRequest, ChatReply, ChatServiceStatus, CollaborationInviteSnapshot, CreateCollaborationInviteResponse, Experience, GeocodeResponse, GoogleOAuthStatus, Itinerary, OwnerCollaborationProposals, PlanPreview, PlanRequest, POI, POIDetail, RoutingCapabilities, SessionInfo } from '../types'
+import type { AuthUser, MfaChallenge, MfaSetup, MfaStatus, Booking, ChatMessageRequest, ChatReply, ChatServiceStatus, CollaborationInviteSnapshot, CreateCollaborationInviteResponse, Experience, GeocodeResponse, GoogleOAuthStatus, Itinerary, OwnerCollaborationProposals, PlanPreview, PlanRequest, POI, POIDetail, RoutingCapabilities, SessionInfo, TripCost } from '../types'
 
 export const api = axios.create({ baseURL: '/api', timeout: 30000, withCredentials: true })
 
@@ -224,13 +224,12 @@ export async function changePassword(current_password: string | null, new_passwo
   await api.post('/auth/password', { current_password, new_password })
 }
 
-export type MyItinerarySummary = {
+export type MyItinerarySummary = TripCost & {
   id: string
   planned_date: string | null
   start_time?: string | null
   return_deadline?: string | null
   status: string
-  estimated_cost_vnd: number
   completed_at?: string | null
   current_version?: number
   share_enabled?: boolean
@@ -242,8 +241,8 @@ export type MyItinerarySummary = {
   stop_names?: string[]
 }
 
-export async function getMyItineraries() {
-  const { data } = await api.get<Array<{ id: string; planned_date: string | null; status: string; estimated_cost_vnd: number }>>('/me/itineraries')
+export async function getMyItineraries(): Promise<MyItinerarySummary[]> {
+  const { data } = await api.get<MyItinerarySummary[]>('/me/itineraries')
   return data
 }
 
@@ -449,8 +448,17 @@ export async function acceptReplan(itineraryId: string, payload: Record<string, 
   return data
 }
 
-export async function getItineraryVersions(itineraryId: string) {
-  const { data } = await api.get<Array<{ version: number; stops: Array<{ experience_id: string; name: string; stop_order: number; cost_vnd: number; arrival_at?: string; departure_at?: string }>; total_cost_vnd: number; total_travel_time_s: number; created_at: string }>>(`/itineraries/${itineraryId}/versions`)
+export type ItineraryVersion = {
+  version: number
+  stops: Array<{ experience_id?: string | null; poi_id: string; name: string }>
+  total_cost_vnd: number
+  cost_estimated: boolean
+  unknown_price_count: number
+  total_travel_time_s: number
+}
+
+export async function getItineraryVersions(itineraryId: string): Promise<ItineraryVersion[]> {
+  const { data } = await api.get<ItineraryVersion[]>(`/itineraries/${itineraryId}/versions`)
   return data
 }
 

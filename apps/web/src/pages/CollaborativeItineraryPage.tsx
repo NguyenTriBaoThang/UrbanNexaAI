@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, Trash2, Users } from 'lucide-react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { getCollaborationInvite, getExperiences } from '../api/client'
 import { useAuth } from '../auth'
+import { proposalKey, proposalStop, tripTotal } from '../components/trip/stopFacts'
 import { useItineraryCollaboration } from '../hooks/useItineraryCollaboration'
 import { useTranslation } from '../i18n'
 import type { CollaborationInviteSnapshot, Experience, ItineraryCollaborationEvent, ItineraryProposalStop } from '../types'
@@ -18,7 +19,7 @@ function proposalStatus(status: string, t: (key: string) => string) {
 export function CollaborativeItineraryPage() {
   const { token = '' } = useParams()
   const { user, loading: authLoading } = useAuth()
-  const { t, locale, formatCurrency } = useTranslation()
+  const { t, locale } = useTranslation()
   const navigate = useNavigate()
   const location = useLocation()
   const [invite, setInvite] = useState<CollaborationInviteSnapshot | null>(null)
@@ -57,7 +58,7 @@ export function CollaborativeItineraryPage() {
 
   useEffect(() => {
     if (!invite) return
-    setDraftStops(invite.itinerary.stops.map((stop) => ({ experience_id: stop.experience_id, slot_id: stop.slot_id })))
+    setDraftStops(invite.itinerary.stops.map(proposalStop))
   }, [invite?.itinerary.itinerary_id, invite?.current_version])
 
   useEffect(() => {
@@ -124,8 +125,8 @@ export function CollaborativeItineraryPage() {
   }, [socket.state, refreshInvite, t])
 
   const experienceById = useMemo(() => new Map(catalog.map((item) => [item.id, item])), [catalog])
-  const currentStopByPair = useMemo(() => new Map(
-    (invite?.itinerary.stops ?? []).map((stop) => [`${stop.experience_id}:${stop.slot_id}`, stop]),
+  const currentStopByKey = useMemo(() => new Map(
+    (invite?.itinerary.stops ?? []).map((stop) => [proposalKey(proposalStop(stop)), stop]),
   ), [invite?.itinerary.stops])
   const selectedExperience = experienceById.get(selectedExperienceId)
   const selectableSlots = (selectedExperience?.slots ?? []).filter((slot) => {
@@ -138,9 +139,7 @@ export function CollaborativeItineraryPage() {
   function moveStop(index: number, delta: -1 | 1) {
     const target = index + delta
     if (target < 0 || target >= draftStops.length) return
-    const source = draftStops[index]
-    const pair = `${source.experience_id}:${source.slot_id}`
-    if (currentStopByPair.get(pair)?.locked) return
+    if (currentStopByKey.get(proposalKey(draftStops[index]))?.locked) return
     setDraftStops((old) => {
       const next = [...old]
       ;[next[index], next[target]] = [next[target], next[index]]
@@ -149,14 +148,13 @@ export function CollaborativeItineraryPage() {
   }
 
   function removeStop(index: number) {
-    const stop = draftStops[index]
-    if (currentStopByPair.get(`${stop.experience_id}:${stop.slot_id}`)?.locked) return
+    if (currentStopByKey.get(proposalKey(draftStops[index]))?.locked) return
     setDraftStops((old) => old.filter((_, position) => position !== index))
   }
 
   function addStop() {
     if (!selectedExperience || !selectedSlotId || draftStops.length >= 6) return
-    if (draftStops.some((stop) => stop.experience_id === selectedExperience.id)) {
+    if (draftStops.some((stop) => 'experience_id' in stop && stop.experience_id === selectedExperience.id)) {
       setNotice(t('collaboration.duplicateExperience'))
       return
     }
@@ -199,8 +197,11 @@ export function CollaborativeItineraryPage() {
   }
 
   const itinerary = invite.itinerary
-  const names = new Map(itinerary.stops.map((stop) => [stop.experience_id, stop.name]))
-  const displayName = (experienceId: string) => experienceById.get(experienceId)?.name ?? names.get(experienceId) ?? experienceId.slice(0, 10)
+  // An old proposal may name a free visit that has left the trip since.
+  const displayName = (stop: ItineraryProposalStop) => 'stop_id' in stop
+    ? itinerary.stops.find((item) => item.id === stop.stop_id)?.name ?? t('collaboration.goneStop')
+    : experienceById.get(stop.experience_id)?.name
+      ?? itinerary.stops.find((item) => item.experience_id === stop.experience_id)?.name ?? stop.experience_id.slice(0, 10)
 
   return (
     <div className="page-wrap trip-page">
@@ -213,7 +214,7 @@ export function CollaborativeItineraryPage() {
       {notice && <div className="inline-alert-3d" role="status">{notice}</div>}
 
       <p className="collab-summary">
-        {t('collaboration.currentVersion', { version: invite.current_version })}. {t('collaboration.tripSummary', { stops: itinerary.stops.length, group: itinerary.group_size ?? 1 })}, {formatCurrency(itinerary.estimated_cost_vnd)}, {itinerary.total_travel_min} {t('collaboration.travelMinutes')}.
+        {t('collaboration.currentVersion', { version: invite.current_version })}. {t('collaboration.tripSummary', { stops: itinerary.stops.length, group: itinerary.group_size ?? 1 })}, {tripTotal(itinerary, locale)}, {itinerary.total_travel_min} {t('collaboration.travelMinutes')}.
       </p>
 
       <section className="trip-panel">
@@ -227,13 +228,14 @@ export function CollaborativeItineraryPage() {
 
         <ol className="collaborative-stop-list">
           {draftStops.map((stop, index) => {
-            const existing = currentStopByPair.get(`${stop.experience_id}:${stop.slot_id}`)
+            const existing = currentStopByKey.get(proposalKey(stop))
             return (
-              <li className="collaborative-stop-row" key={`${stop.experience_id}:${stop.slot_id}`}>
+              <li className="collaborative-stop-row" key={proposalKey(stop)}>
                 <span className="map-plate">{index + 1}</span>
                 <div className="collaborative-stop-detail">
-                  <strong>{displayName(stop.experience_id)}</strong>
+                  <strong>{displayName(stop)}</strong>
                   <small>{existing ? `${timeLabel(existing.start_at, locale)} – ${timeLabel(existing.end_at, locale)}` : ''}</small>
+                  {existing && !existing.hours_known && <small className="is-warn">{t('itinerary.hoursUnknown')}</small>}
                 </div>
                 {existing?.locked && <span className="is-warn">{t('collaboration.lockedStop')}</span>}
                 <div className="collaborative-stop-actions">
@@ -255,7 +257,7 @@ export function CollaborativeItineraryPage() {
             <span>{t('collaboration.chooseExperience')}</span>
             <select value={selectedExperienceId} onChange={(event) => { setSelectedExperienceId(event.target.value); setSelectedSlotId('') }} disabled={!canSubmit}>
               <option value="">{t('collaboration.chooseExperiencePlaceholder')}</option>
-              {catalog.filter((item) => !draftStops.some((stop) => stop.experience_id === item.id)).map((experience) => (
+              {catalog.filter((item) => !draftStops.some((stop) => 'experience_id' in stop && stop.experience_id === item.id)).map((experience) => (
                 <option key={experience.id} value={experience.id}>{experience.name}</option>
               ))}
             </select>
@@ -307,7 +309,7 @@ export function CollaborativeItineraryPage() {
                   <span>{proposalStatus(proposal.status, t)}</span>
                   <small>{t('collaboration.baseVersion', { version: proposal.base_version })}</small>
                 </div>
-                <ol>{proposal.proposed_stops.map((stop) => <li key={`${stop.experience_id}:${stop.slot_id}`}>{displayName(stop.experience_id)}</li>)}</ol>
+                <ol>{proposal.proposed_stops.map((stop) => <li key={proposalKey(stop)}>{displayName(stop)}</li>)}</ol>
               </article>
             ))}
           </div>

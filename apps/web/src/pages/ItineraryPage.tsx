@@ -19,15 +19,19 @@ import {
   requestBooking,
   revokeCollaborationInvite,
   submitFeedback,
+  type ItineraryVersion,
 } from '../api/client'
 import { MapAdapter, type MapPoint, type MapRoute } from '../components/map/MapAdapter'
 import { SimulatedBadge } from '../components/common/StatusBadge'
 import { CollaborationPanel } from '../components/itinerary/CollaborationPanel'
+import { priceText, tripTotal, trustText } from '../components/trip/stopFacts'
 import { useItineraryCollaboration } from '../hooks/useItineraryCollaboration'
 import type { Booking, Itinerary, ItineraryCollaborationEvent, ItineraryEditProposal } from '../types'
 import { useAuth } from '../auth'
 import { categoryHue } from '../categories'
 import { useTranslation } from '../i18n'
+import { labelName } from '../insightLabels'
+import { tagLabel } from '../tags'
 
 const getReasonCopy = (code: string, locale: string): string => {
   const vi: Record<string, string> = {
@@ -105,7 +109,7 @@ const bookingStatusLabel = (status: Booking['status'], locale: string) => {
 }
 
 export function ItineraryPage() {
-  const { t, locale, formatCurrency } = useTranslation()
+  const { t, locale } = useTranslation()
   const { id = '' } = useParams()
   const location = useLocation()
   const navigate = useNavigate()
@@ -128,21 +132,7 @@ export function ItineraryPage() {
   const [notifications, setNotifications] = useState<
     Array<{ event_id: string; itinerary_id: string; stop_id: string; message: string; created_at?: string }>
   >([])
-  const [versions, setVersions] = useState<
-    Array<{
-      version: number
-      stops: Array<{
-        experience_id: string
-        name: string
-        stop_order: number
-        cost_vnd: number
-        arrival_at?: string
-        departure_at?: string
-      }>
-      total_cost_vnd: number
-      total_travel_time_s: number
-    }>
-  >([])
+  const [versions, setVersions] = useState<ItineraryVersion[]>([])
   const [reviewText, setReviewText] = useState('')
   const [rating, setRating] = useState(5)
   const [completionBusy, setCompletionBusy] = useState(false)
@@ -182,8 +172,8 @@ export function ItineraryPage() {
       if (event.error) setNotice(event.error)
     } else if (event.type === 'itinerary_updated') {
       setCollaborationVersion(event.current_version)
-      if (event.itinerary) setItinerary(event.itinerary)
-      else void getItinerary(id).then(setItinerary).catch(() => undefined)
+      // The event carries the view everyone gets. The owner's reasons and notes come only with their own read.
+      void getItinerary(id).then(setItinerary).catch(() => { if (event.itinerary) setItinerary(event.itinerary) })
       void getItineraryVersions(id).then((rows) => {
         setVersions(rows)
         setCollaborationVersion(rows[rows.length - 1]?.version ?? event.current_version)
@@ -517,7 +507,7 @@ export function ItineraryPage() {
   }
 
   const points: MapPoint[] = itinerary.stops.map((stop) => ({
-    id: stop.experience_id,
+    id: stop.id,
     latitude: stop.poi.latitude,
     longitude: stop.poi.longitude,
     name: stop.name,
@@ -539,11 +529,11 @@ export function ItineraryPage() {
   const mapRoutes: MapRoute[] = (itinerary.routes ?? [])
     .filter((route) => route.geometry && route.geometry.length > 1)
     .map((route, index) => ({
-      id: `${route.from_experience_id ?? 'origin'}-${route.to_experience_id ?? 'destination'}-${index}`,
+      id: `${route.from_stop_id ?? 'origin'}-${route.to_stop_id ?? 'destination'}-${index}`,
       coordinates: route.geometry!,
     }))
 
-  const activeStop = itinerary.stops.find((stop) => stop.experience_id === selectedId)
+  const activeStop = itinerary.stops.find((stop) => stop.id === selectedId)
   const latestBookingByStop = new Map<string, Booking>()
   for (const booking of bookings) {
     if (booking.itinerary_stop_id && !latestBookingByStop.has(booking.itinerary_stop_id)) {
@@ -567,7 +557,13 @@ export function ItineraryPage() {
   const originLabel = itinerary.origin_label || (itinerary.origin_latitude != null ? tr('Điểm xuất phát', 'Trip origin') : '')
   const destinationLabel = itinerary.destination_label || (itinerary.destination_latitude != null ? tr('Điểm về', 'Return destination') : '')
   const legBetween = (from: string | undefined, to: string | undefined) => itinerary.routes?.find((route) =>
-    (route.from_experience_id ?? undefined) === from && (route.to_experience_id ?? undefined) === to)
+    (route.from_stop_id ?? undefined) === from && (route.to_stop_id ?? undefined) === to)
+
+  // A trip planned by taste holds "gu" codes, an older one the catalogue's tags.
+  const interestName = (code: string) => {
+    const name = labelName(`gu:${code}`, locale)
+    return name === `gu:${code}` ? tagLabel(code, locale) : name
+  }
 
   const renderLeg = (leg: Itinerary['routes'][number] | undefined, hue?: string) => {
     if (!leg) return null
@@ -579,7 +575,7 @@ export function ItineraryPage() {
       : leg.provider === 'valhalla_pedestrian' ? 'Valhalla'
       : leg.provider === 'mock' ? tr('mô phỏng', 'simulated') : leg.provider
     return (
-      <li className="trip-leg" data-hue={hue} key={`leg-${leg.from_experience_id}-${leg.to_experience_id}`}>
+      <li className="trip-leg" data-hue={hue} key={`leg-${leg.from_stop_id}-${leg.to_stop_id}`}>
         {leg.mode === 'walking' ? <Footprints size={17} aria-hidden="true" /> : <Car size={17} aria-hidden="true" />}
         <details>
           <summary>
@@ -678,11 +674,11 @@ export function ItineraryPage() {
           {firstStart && lastStop && <div><dt>{tr('Từ', 'From')} {timeLabel(firstStart, locale)} {tr('đến', 'to')} {timeLabel(estimatedReturnAt || lastStop.end_at, locale)}</dt><dd>{Math.floor(totalMinutes / 60)}h{totalMinutes % 60 ? String(totalMinutes % 60).padStart(2, '0') : ''}</dd></div>}
           <div><dt>{tr('Điểm dừng', 'Stops')}</dt><dd>{itinerary.stops.length}</dd></div>
           <div><dt>{tr('Phút di chuyển', 'Minutes on the road')}</dt><dd>{itinerary.total_travel_min}</dd></div>
-          <div><dt>{tr('Chi phí ước tính', 'Estimated cost')}</dt><dd>{formatCurrency(itinerary.estimated_cost_vnd)}</dd></div>
+          <div><dt>{tr('Chi phí', 'Cost')}</dt><dd>{tripTotal(itinerary, locale)}</dd></div>
         </dl>
       </header>
       <p className={`trip-state ${itinerary.feasibility_status === 'tentative' ? 'is-warn' : ''}`}>
-        {itinerary.feasibility_status === 'tentative' ? t('itinerary.feasibilityTentative') : t('itinerary.feasibilityHigh')}. {itinerary.stops.some((stop) => stop.data_status === 'simulated') && <SimulatedBadge />}
+        {itinerary.feasibility_status === 'tentative' ? `${t('itinerary.feasibilityTentative')}.` : itinerary.stops.every((stop) => stop.hours_known) && `${t('itinerary.feasibilityHigh')}.`} {itinerary.stops.some((stop) => stop.data_status === 'simulated') && <SimulatedBadge />}
       </p>
 
       {/* Cancelled Slot Alerts & Replan Advice */}
@@ -722,13 +718,11 @@ export function ItineraryPage() {
                     </div>
 
                     <div className="proposal-stats-row">
-                      <span className="prop-stat">
+                      {proposal.cost_diff_vnd !== null && <span className="prop-stat">
                         {t('itinerary.diffCost', {
-                          cost: proposal.cost_diff_vnd === null
-                            ? tr('chưa rõ giá', 'price unknown')
-                            : `${proposal.cost_diff_vnd >= 0 ? '+' : ''}${proposal.cost_diff_vnd.toLocaleString('vi-VN')}₫`,
+                          cost: `${proposal.cost_diff_vnd >= 0 ? '+' : ''}${proposal.cost_diff_vnd.toLocaleString('vi-VN')}₫`,
                         })}
-                      </span>
+                      </span>}
                       <span className="prop-stat">
                         {t('itinerary.diffTravel', {
                           travel: `${proposal.travel_time_diff_min > 0 ? '+' : ''}${proposal.travel_time_diff_min} ${locale === 'en' ? 'mins' : 'phút'}`,
@@ -768,11 +762,15 @@ export function ItineraryPage() {
           {(() => {
             const oldVersion = versions[versions.length - 2]
             const newVersion = versions[versions.length - 1]
-            const oldIds = oldVersion.stops.map((stop) => stop.experience_id)
-            const newIds = newVersion.stops.map((stop) => stop.experience_id)
-            const added = newVersion.stops.filter((stop) => !oldIds.includes(stop.experience_id))
-            const removed = oldVersion.stops.filter((stop) => !newIds.includes(stop.experience_id))
-            const costDiff = newVersion.total_cost_vnd - oldVersion.total_cost_vnd
+            // Not the stop id: an accepted replan puts another experience in the same stop.
+            const visit = (stop: ItineraryVersion['stops'][number]) => stop.experience_id ?? stop.poi_id
+            const oldIds = oldVersion.stops.map(visit)
+            const newIds = newVersion.stops.map(visit)
+            const added = newVersion.stops.filter((stop) => !oldIds.includes(visit(stop)))
+            const removed = oldVersion.stops.filter((stop) => !newIds.includes(visit(stop)))
+            const costDiff = oldVersion.unknown_price_count || newVersion.unknown_price_count
+              ? null : newVersion.total_cost_vnd - oldVersion.total_cost_vnd
+            const estimated = oldVersion.cost_estimated || newVersion.cost_estimated
             const timeDiff =
               (newVersion.total_travel_time_s - oldVersion.total_travel_time_s) / 60
 
@@ -782,11 +780,11 @@ export function ItineraryPage() {
                   <span className="version-chip">
                     {t('itinerary.versionShift', { old: oldVersion.version, next: newVersion.version })}
                   </span>
-                  <span className="version-diff-stat">
+                  {costDiff !== null && <span className="version-diff-stat">
                     {t('itinerary.costShift', {
-                      cost: `${costDiff >= 0 ? '+' : ''}${costDiff.toLocaleString('vi-VN')}₫`,
+                      cost: `${estimated ? tr('ước tính ', 'estimated ') : ''}${costDiff >= 0 ? '+' : ''}${costDiff.toLocaleString('vi-VN')}₫`,
                     })}
-                  </span>
+                  </span>}
                   <span className="version-diff-stat">
                     {t('itinerary.travelShift', {
                       travel: `${timeDiff >= 0 ? '+' : ''}${timeDiff} ${locale === 'en' ? 'mins' : 'phút'}`,
@@ -813,34 +811,39 @@ export function ItineraryPage() {
       <div className="trip-split">
         <ol className="trip-line" aria-label={t('itinerary.timelineMain')}>
           {originLabel && <li className="trip-end"><span className="map-plate">{tr('Đi', 'Start')}</span><strong>{originLabel}</strong></li>}
-          {renderLeg(legBetween(undefined, itinerary.stops[0]?.experience_id))}
+          {renderLeg(legBetween(undefined, itinerary.stops[0]?.id))}
           {itinerary.stops.map((stop, index) => (
             <Fragment key={stop.id}>
-              <li data-hue={categoryHue(stop.category)} className={`trip-stop ${selectedId === stop.experience_id ? 'is-active' : ''}`}>
-                <span className={`map-plate ${selectedId === stop.experience_id ? 'is-active' : ''}`}>{stop.position}</span>
+              <li data-hue={categoryHue(stop.category)} className={`trip-stop ${selectedId === stop.id ? 'is-active' : ''}`}>
+                <span className={`map-plate ${selectedId === stop.id ? 'is-active' : ''}`}>{stop.position}</span>
                 <p className="trip-time"><time>{timeLabel(stop.start_at, locale)}</time> {tr('đến', 'to')} <time>{timeLabel(stop.end_at, locale)}</time></p>
-                <h2><button type="button" aria-pressed={selectedId === stop.experience_id} onClick={() => setSelectedId(stop.experience_id)}>{stop.name}</button></h2>
+                <h2><button type="button" aria-pressed={selectedId === stop.id} onClick={() => setSelectedId(stop.id)}>{stop.name}</button></h2>
                 <p>{stop.poi.address}</p>
                 <p className="trip-facts">
-                  <strong>{stop.cost_vnd == null ? tr('Chưa có giá', 'Price unavailable') : stop.cost_vnd === 0 ? tr('Miễn phí', 'Free') : `${formatCurrency(stop.cost_vnd)} ${tr('cả nhóm', 'per group')}`}</strong>
+                  <strong>{priceText(stop, itinerary.group_size, locale)}</strong>
+                  <span>{trustText(stop, locale)}</span>
                   <span>{stop.duration_min} {tr('phút tại chỗ', 'min here')}</span>
-                  <span className={stop.availability_known ? '' : 'is-warn'}>{stop.availability_known ? t('itinerary.reportedCapacity') : t('itinerary.callToConfirm')}</span>
+                  {stop.slot_id && <span className={stop.availability_known ? '' : 'is-warn'}>{stop.availability_known ? t('itinerary.reportedCapacity') : t('itinerary.callToConfirm')}</span>}
                 </p>
+                {!stop.hours_known && <p className="is-warn">{t('itinerary.hoursUnknown')}</p>}
+                {(stop.taste_reasons?.length ?? 0) > 0 && <p>{tr('Hợp vì', 'Why it fits')}: {stop.taste_reasons?.map((reason) => reason[locale]).join('. ')}</p>}
+                {stop.taste_caution && <p className="is-warn">{tr('Lưu ý', 'Note')}: {stop.taste_caution[locale]}</p>}
+                {stop.diet_note && <p>{locale === 'vi' ? stop.diet_note : t('insight.dietNote')}</p>}
                 <p className="trip-facts">
                   {stop.poi.community_rating_average != null && (stop.poi.community_rating_count ?? 0) > 0
                     ? <span><Star size={15} fill="currentColor" aria-hidden="true" /> {stop.poi.community_rating_average.toFixed(1)} ({stop.poi.community_rating_count} {tr('đánh giá', 'reviews')})</span>
                     : <span>{tr('Chưa có đánh giá từ du khách', 'No traveler ratings yet')}</span>}
                   {itinerary.completed_at && <Link to={`/places/${encodeURIComponent(stop.poi.id)}#pr-title`}>{tr('Đánh giá địa điểm này', 'Review this place')}</Link>}
                 </p>
-                <details>
+                {(stop.slot_id || (stop.ranking_reasons?.length ?? 0) > 0 || (stop.poi.source_evidence?.length ?? 0) > 0) && <details>
                   <summary>{tr('Vì sao có điểm này và nguồn dữ liệu', 'Why this stop, and its sources')}</summary>
                   {(stop.ranking_reasons?.length ?? 0) > 0 && <ul>{stop.ranking_reasons?.map((code) => <li key={code}>{getReasonCopy(code, locale)}</li>)}</ul>}
                   <div className="stop-provenance">
-                      <span className={`provenance-state provenance-${stop.data_status}`}>
+                      {stop.slot_id && <span className={`provenance-state provenance-${stop.data_status}`}>
                         {locale === 'en'
                           ? ({ verified: 'Source verified', stale: 'Source expired or outdated', simulated: 'Demo data', unverified: 'Not verified' } as const)[stop.data_status]
                           : ({ verified: 'Nguồn đã xác minh', stale: 'Nguồn hết hạn hoặc dữ liệu cũ', simulated: 'Dữ liệu trình diễn', unverified: 'Chưa xác minh' } as const)[stop.data_status]}
-                      </span>
+                      </span>}
                       {stop.slot_confirmed_at && (
                         <span>
                           {locale === 'en' ? 'Slot confirmed' : 'Ca xác nhận'}: {dateTimeLabel(stop.slot_confirmed_at, locale)}
@@ -867,9 +870,10 @@ export function ItineraryPage() {
                         </div>
                       ))}
                     </div>
-                </details>
+                </details>}
                 {user?.role === 'traveler' && (() => {
                       const booking = latestBookingByStop.get(stop.id)
+                      if (!booking && !stop.slot_id) return null
                       const canCancel = booking && ['pending_provider', 'awaiting_payment', 'confirmed'].includes(booking.status)
                       const canRequestAgain = !booking || ['rejected', 'cancelled', 'expired', 'refunded'].includes(booking.status)
                       return (
@@ -913,19 +917,22 @@ export function ItineraryPage() {
                             </div>
                           )}
                           {canRequestAgain && stop.bookable && (
+                            <small>{tr('Giá trong lịch là giá lúc lưu. Số tiền theo giá hôm nay sẽ hiện ở đây sau khi gửi yêu cầu, trước khi bạn thanh toán.', 'The price in this trip is from when it was saved. The amount at today\'s price appears here after you send the request, before you pay.')}</small>
+                          )}
+                          {canRequestAgain && stop.bookable && (
                             <small>{locale === 'en' ? 'The app holds seats for 15 minutes while the provider responds; this is not confirmed until they accept.' : 'Ứng dụng giữ chỗ tạm 15 phút trong khi chờ cơ sở phản hồi; chưa xác nhận cho tới khi cơ sở chấp nhận.'}</small>
                           )}
                           {canRequestAgain && !stop.bookable && (
                             <small>{locale === 'en' ? 'Booking is disabled for demo or unverified catalog data.' : 'Chưa thể đặt chỗ với dữ liệu trình diễn hoặc chưa được xác minh.'}</small>
                           )}
-                          {(booking || stop.bookable) && (booking?.amount_vnd || stop.cost_vnd) > 0 && (
+                          {(booking || stop.bookable) && (booking?.amount_vnd || stop.cost_vnd || 0) > 0 && (
                             <small>{locale === 'en' ? 'Checkout redirects to the configured payment provider. The reservation is confirmed only after the server verifies its payment notification.' : 'Thanh toán sẽ chuyển đến cổng đã cấu hình. Đặt chỗ chỉ được xác nhận sau khi máy chủ xác minh thông báo thanh toán.'}</small>
                           )}
                         </div>
                       )
                     })()}
               </li>
-              {renderLeg(legBetween(stop.experience_id, itinerary.stops[index + 1]?.experience_id), categoryHue(stop.category))}
+              {renderLeg(legBetween(stop.id, itinerary.stops[index + 1]?.id), categoryHue(stop.category))}
             </Fragment>
           ))}
           {destinationLabel && <li className="trip-end"><span className="map-plate">{tr('Về', 'End')}</span><strong>{destinationLabel}</strong></li>}
@@ -983,7 +990,7 @@ export function ItineraryPage() {
           </div>
         )}
         {itinerary.explanation.lost_intents.length > 0 && (
-          <div className="lost-intents-notice"><AlertCircle size={17} aria-hidden="true" /><span>{t('itinerary.lostIntents', { lost: itinerary.explanation.lost_intents.join(', ') })}</span></div>
+          <div className="lost-intents-notice"><AlertCircle size={17} aria-hidden="true" /><span>{t('itinerary.lostIntents', { lost: itinerary.explanation.lost_intents.map(interestName).join(', ') })}</span></div>
         )}
         {itinerary.explanation.ranking_source && (
           <p className="trip-model">

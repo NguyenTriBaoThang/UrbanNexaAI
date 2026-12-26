@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { Check, Copy, Users } from 'lucide-react'
 import { getExperiences } from '../../api/client'
 import { useTranslation } from '../../i18n'
-import type { Itinerary, ItineraryEditProposal } from '../../types'
+import { proposalKey, proposalStop } from '../trip/stopFacts'
+import type { Itinerary, ItineraryEditProposal, ItineraryProposalStop } from '../../types'
 import type { CollaborationConnectionState } from '../../hooks/useItineraryCollaboration'
 
 interface CollaborationPanelProps {
@@ -63,11 +64,15 @@ export function CollaborationPanel({
     return () => { active = false }
   }, [itinerary.itinerary_id, itinerary.start_at, itinerary.return_deadline, itinerary.group_size])
 
-  const currentIds = itinerary.stops.map((stop) => stop.experience_id)
-  const displayName = (experienceId: string) =>
-    names[experienceId] ?? itinerary.stops.find((stop) => stop.experience_id === experienceId)?.name ?? experienceId.slice(0, 10)
-  const displaySlot = (slotId: string) => {
-    const slot = slotTimes[slotId]
+  const visit = (stop: ItineraryProposalStop) => 'stop_id' in stop ? stop.stop_id : stop.experience_id
+  const currentIds = itinerary.stops.map((stop) => visit(proposalStop(stop)))
+  // An old proposal may name a free visit that has left the trip since.
+  const displayName = (stop: ItineraryProposalStop) => 'stop_id' in stop
+    ? itinerary.stops.find((item) => item.id === stop.stop_id)?.name ?? t('collaboration.goneStop')
+    : names[stop.experience_id]
+      ?? itinerary.stops.find((item) => item.experience_id === stop.experience_id)?.name ?? stop.experience_id.slice(0, 10)
+  const displaySlot = (stop: ItineraryProposalStop) => {
+    const slot = 'slot_id' in stop && slotTimes[stop.slot_id]
     if (!slot) return ''
     const formatter = new Intl.DateTimeFormat(locale === 'en' ? 'en-US' : 'vi-VN', {
       hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh',
@@ -157,9 +162,9 @@ export function CollaborationPanel({
       ) : (
         <div className="collaboration-proposal-list">
           {proposals.map((proposal) => {
-            const proposedIds = proposal.proposed_stops.map((stop) => stop.experience_id)
-            const added = proposal.proposed_stops.filter((stop) => !currentIds.includes(stop.experience_id))
-            const removed = itinerary.stops.filter((stop) => !proposedIds.includes(stop.experience_id))
+            const proposedIds = proposal.proposed_stops.map(visit)
+            const added = proposal.proposed_stops.filter((stop) => !currentIds.includes(visit(stop)))
+            const removed = itinerary.stops.filter((stop) => !proposedIds.includes(visit(proposalStop(stop))))
             const orderChanged = proposedIds.some((id, index) => currentIds[index] !== id)
             const stale = proposal.status === 'pending' && proposal.base_version !== currentVersion
             return (
@@ -176,15 +181,15 @@ export function CollaborationPanel({
                     <strong>{t('collaboration.proposedOrder')}</strong>
                     <ol>
                       {proposal.proposed_stops.map((stop) => (
-                        <li key={`${stop.experience_id}:${stop.slot_id}`}>
-                          <span>{displayName(stop.experience_id)}</span>
-                          <small>{displaySlot(stop.slot_id)}</small>
+                        <li key={proposalKey(stop)}>
+                          <span>{displayName(stop)}</span>
+                          <small>{displaySlot(stop)}</small>
                         </li>
                       ))}
                     </ol>
                   </div>
                   <div className="collaboration-diff-summary">
-                    {added.length > 0 && <p><strong>{t('collaboration.addedStops')}:</strong> {added.map((stop) => displayName(stop.experience_id)).join(', ')}</p>}
+                    {added.length > 0 && <p><strong>{t('collaboration.addedStops')}:</strong> {added.map(displayName).join(', ')}</p>}
                     {removed.length > 0 && <p><strong>{t('collaboration.removedStops')}:</strong> {removed.map((stop) => stop.name).join(', ')}</p>}
                     {orderChanged && added.length === 0 && removed.length === 0 && <p>{t('collaboration.orderChanged')}</p>}
                     {added.length === 0 && removed.length === 0 && !orderChanged && <p>{t('collaboration.noStopChanges')}</p>}

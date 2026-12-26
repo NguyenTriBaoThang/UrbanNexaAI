@@ -4,6 +4,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { apiErrorMessage, getSharedItinerary, claimTicket } from '../api/client'
 import { useAuth } from '../auth'
 import { MapAdapter, type MapPoint, type MapRoute } from '../components/map/MapAdapter'
+import { priceText, tripTotal, trustText } from '../components/trip/stopFacts'
 import { useTranslation } from '../i18n'
 import type { Itinerary } from '../types'
 
@@ -12,7 +13,7 @@ export function SharedItineraryPage() {
   const token = rawToken.split('[')[0].split('(')[0].replace(/[\]\)]+$/, '').trim()
 
   const { user, setUser, refresh } = useAuth()
-  const { t, locale, formatCurrency, formatDate, formatTime, formatDistance, formatDuration } = useTranslation()
+  const { t, locale, formatDate, formatTime, formatDistance, formatDuration } = useTranslation()
   const [searchParams] = useSearchParams()
   const claimToken = searchParams.get('claim') ?? ''
   const [itinerary, setItinerary] = useState<Itinerary | null>(null)
@@ -136,10 +137,10 @@ export function SharedItineraryPage() {
           {startAt && <div><dt>{t('shared.startTime')}</dt><dd>{formatTime(startAt)}</dd></div>}
           <div><dt>{t('shared.stops')}</dt><dd>{itinerary.stops.length}</dd></div>
           <div><dt>{tr('Phút di chuyển', 'Minutes on the road')}</dt><dd>{itinerary.total_travel_min}</dd></div>
-          <div><dt>{t('shared.budgetEstimate')}</dt><dd>{formatCurrency(itinerary.estimated_cost_vnd)}</dd></div>
+          <div><dt>{t('shared.budgetEstimate')}</dt><dd>{tripTotal(itinerary, locale)}</dd></div>
         </dl>
       </header>
-      <p className={`trip-state ${tentative ? 'is-warn' : ''}`}>{tentative ? t('itinerary.feasibilityTentative') : t('itinerary.feasibilityHigh')}.</p>
+      {(tentative || itinerary.stops.every((stop) => stop.hours_known)) && <p className={`trip-state ${tentative ? 'is-warn' : ''}`}>{tentative ? t('itinerary.feasibilityTentative') : t('itinerary.feasibilityHigh')}.</p>}
 
       {claimToken && !claimSuccess ? (
         <form onSubmit={handleClaim} className="trip-claim">
@@ -167,7 +168,7 @@ export function SharedItineraryPage() {
         <ol className="trip-line" aria-label={t('shared.stopDetails')}>
           {itinerary.stops.map((stop, index) => {
             const stopId = stop.id || `stop-${index}`
-            const leg = index > 0 ? itinerary.routes?.find((route) => route.to_experience_id === stop.experience_id && route.from_experience_id === itinerary.stops[index - 1].experience_id) : undefined
+            const leg = index > 0 ? itinerary.routes?.find((route) => route.to_stop_id === stop.id && route.from_stop_id === itinerary.stops[index - 1].id) : undefined
             const active = selectedStopId === stopId
             return (
               <Fragment key={stopId}>
@@ -181,9 +182,11 @@ export function SharedItineraryPage() {
                   <h2><button type="button" aria-pressed={active} onClick={() => setSelectedStopId(stopId)}>{stop.name}</button></h2>
                   {stop.poi?.address && <p>{stop.poi.address}</p>}
                   <p className="trip-facts">
-                    <strong>{stop.cost_vnd == null ? tr('Chưa có giá', 'Price unavailable') : stop.cost_vnd === 0 ? t('common.free') : formatCurrency(stop.cost_vnd)}</strong>
+                    <strong>{priceText(stop, itinerary.group_size, locale)}</strong>
+                    <span>{trustText(stop, locale)}</span>
                     <span>{formatDuration(stop.duration_min)} {tr('tại chỗ', 'here')}</span>
                   </p>
+                  {!stop.hours_known && <p className="is-warn">{t('itinerary.hoursUnknown')}</p>}
                 </li>
               </Fragment>
             )

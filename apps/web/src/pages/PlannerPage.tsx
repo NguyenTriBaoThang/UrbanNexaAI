@@ -22,7 +22,7 @@ import {
 } from 'lucide-react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { apiErrorMessage, createItinerary, geocodeAddress, getPOIs, getRoutingCapabilities, getItinerarySuggestions, type ItinerarySuggestion, type ItinerarySuggestions } from '../api/client'
-import type { GeocodeResponse, Itinerary, PlanRequest, POI, RoutingCapabilities } from '../types'
+import type { GeocodeResponse, Itinerary, ItineraryStop, PlanRequest, POI, RoutingCapabilities } from '../types'
 import { categoryHue } from '../categories'
 import { useTranslation } from '../i18n'
 import { useJourney, useTripField } from '../journey'
@@ -59,6 +59,10 @@ const addDays = (value: string, days: number) => {
   const [year, month, day] = value.split('-').map(Number)
   return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10)
 }
+
+const pinnedExperiences = (stops: ItineraryStop[]) =>
+  stops.flatMap((stop) => stop.experience_id ? [{ id: stop.experience_id, name: stop.name, poiId: stop.poi.id }] : [])
+const freeVisits = (stops: ItineraryStop[]) => stops.flatMap((stop) => stop.experience_id ? [] : [stop.poi.id])
 
 export function PlannerPage() {
   const { t, locale } = useTranslation()
@@ -105,7 +109,6 @@ export function PlannerPage() {
     const ids = searchParams.getAll('poi')
     if (ids.length) setLockedPois((current) => [...new Set([...current, ...ids])])
   }, [searchParams, setLockedPois])
-  const lockUnusable = poisLoaded && hasUnusableLock(searchParams.getAll('poi'), pois)
   const [poiSearch, setPoiSearch] = useState('')
   const [originId, setOriginId] = useTripField('originId')
   const [destinationId, setDestinationId] = useTripField('destinationId')
@@ -130,6 +133,7 @@ export function PlannerPage() {
   const appliedChatRouteTrip = useRef<number | null>(null)
   const autoSuggestedChatTrip = useRef<number | null>(null)
   const editSource = (location.state as { editItinerary?: Itinerary } | null)?.editItinerary
+  const lockUnusable = poisLoaded && hasUnusableLock([...searchParams.getAll('poi'), ...freeVisits(editSource?.stops ?? [])], pois)
   const appliedEditId = useRef('')
   useEffect(() => {
     if (!editSource || appliedEditId.current === editSource.itinerary_id) return
@@ -149,13 +153,14 @@ export function PlannerPage() {
     if (editSource.intent_weights) setSelectedIntents(Object.entries(editSource.intent_weights).filter(([, weight]) => weight > 0).map(([intent]) => intent))
     const days = sourceStartAt && editSource.return_deadline
       ? inclusiveDays(localDate(sourceStartAt), localDate(editSource.return_deadline)) : 1
-    setLockedPois([])
+    // The old planner holds a time slot by its experience and a free visit by its place.
+    setLockedPois(freeVisits(editSource.stops))
     setTrip((current) => ({
       ...current,
       durationDays: days,
       chatContext: null,
       demo: editSource.data_mode !== 'real',
-      selected: editSource.stops.map((stop) => ({ id: stop.experience_id, name: stop.name, poiId: stop.poi.id })),
+      selected: pinnedExperiences(editSource.stops),
     }))
     setOriginId('')
     setDestinationId('')
@@ -196,9 +201,9 @@ export function PlannerPage() {
       const result = await createItinerary({
         ...option.request,
         excluded_experience_ids: [],
-        locked_experience_ids: chosenStops.map((stop) => stop.experience_id),
+        locked_experience_ids: chosenStops.flatMap((stop) => stop.experience_id ?? []),
         locked_poi_ids: [...new Set(chosenStops.map((stop) => stop.poi.id))],
-        preferred_slot_ids: chosenStops.map((stop) => stop.slot_id),
+        preferred_slot_ids: chosenStops.flatMap((stop) => stop.slot_id ?? []),
       })
       navigate(`/itinerary/${result.itinerary_id}`, { state: { itinerary: result } })
     } catch (reason) {
@@ -207,7 +212,7 @@ export function PlannerPage() {
   }
 
   function customizeSuggestion(option: ItinerarySuggestion) {
-    setTrip((current) => ({ ...current, selected: option.preview.stops.map((stop) => ({ id: stop.experience_id, name: stop.name, poiId: stop.poi.id })) }))
+    setTrip((current) => ({ ...current, selected: pinnedExperiences(option.preview.stops) }))
     setCustomizing(true)
     setSuggestions(null)
     document.querySelector('.planner-form-3d')?.scrollIntoView({ behavior: 'smooth', block: 'start' })

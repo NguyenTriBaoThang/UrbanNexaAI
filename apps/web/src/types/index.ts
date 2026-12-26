@@ -1,3 +1,5 @@
+import type { StopFacts } from '../components/trip/stopFacts'
+
 export type DataMode = 'real' | 'simulated' | 'replay' | 'mixed'
 
 export interface ChatConstraints {
@@ -257,6 +259,8 @@ export interface RouteLeg {
   network_version?: string | null
   from_experience_id: string | null
   to_experience_id: string | null
+  from_stop_id?: string | null
+  to_stop_id?: string | null
   from_label?: string | null
   to_label?: string | null
   distance_m: number
@@ -298,10 +302,25 @@ export interface RoutingCapabilities {
   geocoding_configured?: boolean
 }
 
-export interface ItineraryStop {
+/** What a trip costs the whole group. Stops with an unknown price are left out of the sum and counted. */
+export interface TripCost {
+  estimated_cost_vnd: number
+  cost_estimated: boolean
+  unknown_price_count: number
+}
+
+export interface StopReason {
+  code: string
+  vi: string
+  en: string
+  source: 'ke' | 'suy' | 'catalog'
+}
+
+export interface ItineraryStop extends StopFacts {
   id: string
-  experience_id: string
-  slot_id: string
+  /** Null on a free visit, like slot_id. */
+  experience_id: string | null
+  slot_id: string | null
   position: number
   name: string
   category: string
@@ -309,7 +328,11 @@ export interface ItineraryStop {
   start_at: string
   end_at: string
   duration_min: number
-  cost_vnd: number
+  hours_known: boolean
+  /** These three reach the owner only. */
+  taste_reasons?: StopReason[]
+  taste_caution?: StopReason | null
+  diet_note?: string | null
   locked: boolean
   availability_status: string
   availability_known: boolean
@@ -324,15 +347,14 @@ export interface ItineraryStop {
   poi: POI
 }
 
-export interface Itinerary {
+export interface Itinerary extends TripCost {
   request_id: string
   itinerary_id: string
   data_mode: DataMode
   data_as_of: string
   feasibility_status: string
-  estimated_cost_vnd: number
   total_travel_min: number
-  group_size?: number
+  group_size: number
   budget_vnd?: number
   transport_mode?: PlanRequest['transport_mode']
   intent_weights?: Record<string, number>
@@ -402,10 +424,7 @@ export type PlanPreview = Omit<Itinerary, 'request_id' | 'itinerary_id'> & {
   confirmation_token: string
 }
 
-export interface ItineraryProposalStop {
-  experience_id: string
-  slot_id: string
-}
+export type ItineraryProposalStop = { experience_id: string; slot_id: string } | { stop_id: string }
 
 export type ItineraryProposalStatus = 'pending' | 'approved' | 'rejected' | 'stale'
 
