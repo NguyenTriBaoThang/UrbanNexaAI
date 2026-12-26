@@ -1,3 +1,4 @@
+import { transpileTest } from '../../../apps/web/scripts/transpile-test.mjs'
 import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -6,29 +7,23 @@ import { test } from 'node:test'
 import { pathToFileURL } from 'node:url'
 
 const sharedRoot = resolve(import.meta.dirname, '..')
-const repoRoot = resolve(sharedRoot, '../..')
-
-const tsPath = resolve(repoRoot, 'apps/web/node_modules/typescript/lib/typescript.js')
-const ts = (await import(pathToFileURL(tsPath).href)).default
 
 const tmpDir = mkdtempSync(join(tmpdir(), 'urbannexa-shared-store-'))
 try {
-  const compile = (name, fixImports = false) => {
+  const compile = async (name, fixImports = false) => {
     let text = readFileSync(join(sharedRoot, `src/${name}.ts`), 'utf8')
     if (fixImports) {
       text = text.replace(/'\.\/([a-zA-Z0-9_-]+)'/g, "'./$1.js'")
     }
-    const js = ts.transpileModule(text, {
-      compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-    }).outputText
+    const js = await transpileTest(text)
     writeFileSync(join(tmpDir, `${name}.js`), js, 'utf8')
   }
 
   writeFileSync(join(tmpDir, 'package.json'), '{"type":"module"}', 'utf8')
-  compile('contracts', true)
-  compile('client', true)
-  compile('store', true)
-  compile('mocks', true)
+  await compile('contracts', true)
+  await compile('client', true)
+  await compile('store', true)
+  await compile('mocks', true)
 
   const { createSharedSelectionStore } = await import(pathToFileURL(join(tmpDir, 'store.js')).href)
   const { createApiClient } = await import(pathToFileURL(join(tmpDir, 'client.js')).href)

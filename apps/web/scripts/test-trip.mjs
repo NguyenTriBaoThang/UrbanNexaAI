@@ -1,4 +1,4 @@
-import ts from 'typescript'
+import { transpileTest } from './transpile-test.mjs'
 import { mkdtemp, readFile, writeFile, rm, readdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -11,7 +11,7 @@ try {
   const files = (await readdir(source)).filter(f => f.endsWith('.ts') && f !== 'landmarkLayer.ts')
   for (const file of files) {
     const input = await readFile(new URL(file, source), 'utf8')
-    const output = ts.transpileModule(input, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText
+    const output = (await transpileTest(input))
       .replace(/(from\s+['"]\.\/[^'"]+?)(?:\.ts)?(['"])/g, '$1.mjs$2')
     await writeFile(join(dir, file.replace(/\.ts$/, '.mjs')), output)
   }

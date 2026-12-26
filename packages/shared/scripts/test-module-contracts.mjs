@@ -1,3 +1,4 @@
+import { transpileTest } from '../../../apps/web/scripts/transpile-test.mjs'
 import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -6,21 +7,16 @@ import { test } from 'node:test'
 import { pathToFileURL } from 'node:url'
 
 const sharedRoot = resolve(import.meta.dirname, '..')
-const repoRoot = resolve(sharedRoot, '../..')
-const tsPath = resolve(repoRoot, 'apps/web/node_modules/typescript/lib/typescript.js')
-const ts = (await import(pathToFileURL(tsPath).href)).default
 
-function transpile(name) {
-  return ts.transpileModule(readFileSync(join(sharedRoot, 'src', `${name}.ts`), 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-  }).outputText
+async function transpile(name) {
+  return transpileTest(readFileSync(join(sharedRoot, 'src', `${name}.ts`), 'utf8'))
 }
 
 const tmpDir = mkdtempSync(join(tmpdir(), 'urbannexa-m1-m5-contracts-'))
 try {
   writeFileSync(join(tmpDir, 'package.json'), '{"type":"module"}', 'utf8')
   for (const mod of ['contracts', 'client', 'store', 'mocks']) {
-    let code = transpile(mod)
+    let code = await transpile(mod)
     code = code
       .replace("'./contracts'", "'./contracts.js'")
       .replace("'./store'", "'./store.js'")

@@ -1,3 +1,4 @@
+import { transpileTest } from '../../../apps/web/scripts/transpile-test.mjs'
 import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -6,21 +7,12 @@ import { test } from 'node:test'
 import { pathToFileURL } from 'node:url'
 
 const sharedRoot = resolve(import.meta.dirname, '..')
-const repoRoot = resolve(sharedRoot, '../..')
-
-// Transpile client.ts cleanly using workspace TypeScript compiler into a temp folder
-const tsPath = resolve(repoRoot, 'apps/web/node_modules/typescript/lib/typescript.js')
-const ts = (await import(pathToFileURL(tsPath).href)).default
 
 const tmpDir = mkdtempSync(join(tmpdir(), 'urbannexa-shared-client-'))
 try {
   const clientSource = readFileSync(join(sharedRoot, 'src/client.ts'), 'utf8')
-  const jsOut = ts.transpileModule(clientSource, {
-    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-  }).outputText
-  const contractsOut = ts.transpileModule(readFileSync(join(sharedRoot, 'src/contracts.ts'), 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-  }).outputText
+  const jsOut = await transpileTest(clientSource)
+  const contractsOut = await transpileTest(readFileSync(join(sharedRoot, 'src/contracts.ts'), 'utf8'))
 
   writeFileSync(join(tmpDir, 'package.json'), '{"type":"module"}', 'utf8')
   writeFileSync(join(tmpDir, 'contracts.js'), contractsOut, 'utf8')

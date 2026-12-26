@@ -3979,6 +3979,99 @@
         }
       }
     },
+    "/api/boundaries/vietnam-34": {
+      "get": {
+        "tags": [
+          "geo-catalog"
+        ],
+        "summary": "Api Get Vietnam 34 Provinces",
+        "operationId": "api_get_vietnam_34_provinces_api_boundaries_vietnam_34_get",
+        "parameters": [
+          {
+            "name": "include_geometry",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true,
+              "title": "Include Geometry"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/boundaries/vietnam-34/{code}/pois": {
+      "get": {
+        "tags": [
+          "geo-catalog"
+        ],
+        "summary": "Api Get Vietnam 34 Province Pois",
+        "operationId": "api_get_vietnam_34_province_pois_api_boundaries_vietnam_34__code__pois_get",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Code"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 40,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/geo-catalog/pois": {
       "get": {
         "tags": [

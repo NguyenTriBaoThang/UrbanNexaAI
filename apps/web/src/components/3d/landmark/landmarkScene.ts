@@ -47,7 +47,8 @@ export function createLandmarkScene(container: HTMLElement, origin: GeoPoint): L
   const transform = new TransformControls(camera, renderer.domElement)
   transform.setSpace('world')
   transform.setSize(1.1)
-  scene.add(transform)
+  const transformHelper = transform.getHelper()
+  scene.add(transformHelper)
   transform.addEventListener('dragging-changed', (event) => { orbit.enabled = !event.value })
 
   scene.add(new THREE.HemisphereLight('#dbeafe', '#334155', 1.1))
@@ -93,6 +94,7 @@ export function createLandmarkScene(container: HTMLElement, origin: GeoPoint): L
       cancelAnimationFrame(frameId)
       resizeObserver.disconnect()
       transform.detach()
+      scene.remove(transformHelper)
       transform.dispose()
       orbit.dispose()
       ground.dispose()
