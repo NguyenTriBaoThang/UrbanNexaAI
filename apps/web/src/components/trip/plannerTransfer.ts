@@ -28,3 +28,15 @@ export function inclusiveDays(start: string, end: string) {
   const days = (Date.parse(end) - Date.parse(start)) / 86400000
   return Number.isFinite(days) ? Math.max(1, Math.round(days) + 1) : 1
 }
+
+const PLANNER_INTERESTS = ['food', 'coffee', 'handicraft', 'culture', 'nature', 'sightseeing', 'entertainment', 'shopping', 'relaxation']
+/** A taste trip stores its likes and an older chat trip Vietnamese names. The kinds of place are those of INTEREST_GROUP in the API. */
+const INTEREST_OF: Record<string, string> = {
+  an_uong: 'food', ca_phe: 'coffee', nhau: 'entertainment', bar_nhac: 'entertainment', vui_choi: 'entertainment', the_thao: 'entertainment',
+  lich_su: 'culture', nghe_thuat: 'culture', tam_linh: 'culture', thien_nhien: 'nature', chup_anh: 'sightseeing', mua_sam: 'shopping',
+  'thủ_công': 'handicraft', 'ẩm_thực': 'food', 'văn_hóa': 'culture', 'thư_giãn': 'relaxation',
+}
+
+/** A saved trip's interests in the older planner's terms. A code it does not know is dropped, never shown. */
+export const plannerInterests = (saved: string[]): string[] =>
+  [...new Set(saved.map((code) => INTEREST_OF[code] ?? code))].filter((interest) => PLANNER_INTERESTS.includes(interest))

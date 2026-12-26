@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { keepOwnerNotes, priceText, proposalKey, proposalStop, totalText, tripTotal, trustText, type StopFacts } from './stopFacts'
+import { keepOwnerNotes, priceText, proposalKey, proposalStop, totalText, tripTotal, trustCounts, trustText, type StopFacts } from './stopFacts'
 
 const s: StopFacts = { cost_basis: 'free', cost_vnd: 0, trust: 'verified' }
 
@@ -40,6 +40,16 @@ test('trust labels', () => {
   assert.equal(trustText({ ...s, trust: 'simulated' }, 'vi'), 'Dữ liệu mẫu')
   assert.equal(trustText({ ...s, trust: 'community', people_count: null }, 'vi'), 'Cần kiểm lại') // the stories were withdrawn
   assert.equal(trustText({ ...s, trust: 'community', people_count: 1 }, 'en'), '1 person told us about it')
+})
+
+test('a plan counts its stops per trust label', () => {
+  const stops: StopFacts[] = [
+    { ...s, trust: 'community', people_count: 11 }, { ...s, trust: 'verified' }, { ...s, trust: 'community', people_count: 1 },
+    { ...s, trust: 'community', people_count: null }, { ...s, trust: 'community', people_count: 2 }, { ...s, trust: 'simulated' },
+  ]
+  assert.equal(trustCounts(stops.slice(0, 3).concat(stops[4]), 'vi'), '1 đã xác minh, 3 có người kể')
+  assert.equal(trustCounts(stops, 'vi'), '1 đã xác minh, 3 có người kể, 1 cần kiểm lại, 1 dữ liệu mẫu')
+  assert.equal(trustCounts(stops, 'en'), '1 verified, 3 with visitor stories, 1 to recheck, 1 sample data')
 })
 
 test('a total says what it leaves out', () => {

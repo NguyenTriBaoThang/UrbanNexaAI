@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import type { ChatConstraints } from './types'
 import type { ChatTripSpec, Hub, Itinerary as ChatItinerary, Place as ChatPlace } from './api/trips'
+import type { TripTaste } from './api/m3m5'
+import { emptyTaste, readTaste } from './components/trip/tripRequest'
 import { sharedSelectionStore, type SharedSelectionState } from './lib/sharedState'
 
 export type SelectedExperience = { id: string; name: string; poiId: string }
@@ -24,6 +26,8 @@ export type TripDraft = {
   transport: string; intents: string[]; originId: string; destinationId: string
   lockedPois: string[]; selected: SelectedExperience[]; demo: boolean; modelId: string
   chatContext: ChatTripContext | null
+  /** Private: it stays in this browser tab with the draft and goes out only in the planner's own request. */
+  taste: TripTaste
 }
 type AssistantDraft = { conversationId: string; messages: ChatLine[]; constraints: ChatConstraints | null; busy: boolean }
 const newId = () => globalThis.crypto?.randomUUID?.() ?? `trip-${Date.now()}`
@@ -31,7 +35,7 @@ const newTrip = (): TripDraft => {
   const tomorrow = new Date(Date.now() + 86400000)
   return { date: new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(tomorrow), durationDays: 1,
     startTime: '09:00', endTime: '16:00', groupSize: 2, budget: 1200000, transport: 'motorcycle',
-    intents: ['culture'], originId: '', destinationId: '', lockedPois: [], selected: [], demo: false, modelId: 'nhathoducba', chatContext: null }
+    intents: ['culture'], originId: '', destinationId: '', lockedPois: [], selected: [], demo: false, modelId: 'nhathoducba', chatContext: null, taste: emptyTaste }
 }
 const newAssistant = (): AssistantDraft => ({ conversationId: newId(), messages: [], constraints: null, busy: false })
 const intentMap: Record<string, string> = { 'thủ_công': 'handicraft', 'ẩm_thực': 'food', 'văn_hóa': 'culture', 'thư_giãn': 'relaxation' }
@@ -140,7 +144,8 @@ export function JourneyProvider({ children, owner }: { children: ReactNode; owne
   const storageKey = `local-explorer:journey:v1:${owner}`
   const [trip, setTrip] = useState<TripDraft>(() => {
     try {
-      const saved = JSON.parse(sessionStorage.getItem(storageKey) || 'null')
+      // A visitor who signs in to save a plan keeps the trip they were drafting.
+      const saved = JSON.parse(sessionStorage.getItem(storageKey) || sessionStorage.getItem('local-explorer:journey:v1:guest') || 'null')
       // Accept only our versioned form shape. Ignore stale or damaged browser data.
       if (saved && typeof saved.date === 'string' && (saved.date === '' || /^\d{4}-\d{2}-\d{2}$/.test(saved.date))
         && (!saved.date || Number.isFinite(Date.parse(`${saved.date}T00:00:00+07:00`)))
@@ -160,7 +165,7 @@ export function JourneyProvider({ children, owner }: { children: ReactNode; owne
           selectedRouteStopIds: saved.chatContext.selectedRouteStopIds ?? [],
         } : null
         return { ...newTrip(), ...saved, durationDays: saved.durationDays ?? 1,
-          chatContext: savedChatContext, demo: saved.demo === true }
+          chatContext: savedChatContext, demo: saved.demo === true, taste: readTaste(saved.taste) }
       }
     } catch { /* Storage may be disabled. The active trip still works in memory. */ }
     return newTrip()

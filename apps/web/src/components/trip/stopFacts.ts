@@ -41,6 +41,21 @@ export function trustText(stop: StopFacts, locale: Locale): string {
   return stop.people_count === 1 ? '1 person told us about it' : `${stop.people_count} people told us about it`
 }
 
+const TRUST_COUNTS: Record<StopFacts['trust'], Record<Locale, string>> = {
+  verified: { vi: 'đã xác minh', en: 'verified' },
+  community: { vi: 'có người kể', en: 'with visitor stories' },
+  recheck: { vi: 'cần kiểm lại', en: 'to recheck' },
+  simulated: { vi: 'dữ liệu mẫu', en: 'sample data' },
+}
+
+/** How many stops carry each trust label, for example "1 đã xác minh, 3 có người kể". Counts as trustText labels. */
+export function trustCounts(stops: Pick<StopFacts, 'trust' | 'people_count'>[], locale: Locale): string {
+  const labels = stops.map((stop) => stop.trust === 'community' && !stop.people_count ? 'recheck' : stop.trust)
+  return (Object.keys(TRUST_COUNTS) as StopFacts['trust'][])
+    .map((trust) => [labels.filter((label) => label === trust).length, TRUST_COUNTS[trust][locale]] as const)
+    .filter(([count]) => count > 0).map((pair) => pair.join(' ')).join(', ')
+}
+
 /** Starts in lower case: it follows a label or a date. */
 export function totalText(total: { vnd: number; estimated: boolean; unknown: number }, locale: Locale): string {
   const { vnd, unknown } = total

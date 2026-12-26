@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { hasUnusableLock, inclusiveDays, matchChatStops } from './plannerTransfer'
+import { hasUnusableLock, inclusiveDays, matchChatStops, plannerInterests } from './plannerTransfer'
 
 test('selected Chat stops map to distinct catalog IDs and deselection clears them', () => {
   const stop = { name: 'Bưu điện', placeId: 7, latitude: 10.78, longitude: 106.70 }
@@ -22,4 +22,10 @@ test('names a linked place the planner cannot lock', () => {
   assert.equal(hasUnusableLock(['a', 'community'], offered), true)
   assert.equal(hasUnusableLock(['a'], []), true)
   assert.equal(hasUnusableLock([], []), false)
+})
+
+test('a saved taste trip gives the old planner only interests it knows', () => {
+  assert.deepEqual(plannerInterests(['an_uong', 'lich_su', 'nghe_thuat', 'bar_nhac']), ['food', 'culture', 'entertainment'])
+  assert.deepEqual(plannerInterests(['handicraft', 'nature', 'ẩm_thực']), ['handicraft', 'nature', 'food'])
+  assert.deepEqual(plannerInterests(['general', 'toString']), [])
 })

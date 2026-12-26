@@ -301,10 +301,9 @@ export function M3ConciergeDrawer({ locale = 'vi', onOpenItinerary }: { locale?:
                 {turn.response.plan_previews.length > 0 && (
                   <M5Top5ComparisonPanel
                     plans={turn.response.plan_previews}
-                    fewerThanFiveReason={turn.response.fewer_than_five_reason}
+                    groupSize={turn.response.structured_request?.group_size ?? 1}
                     selectedPlanId={selectedPlanId}
                     busy={busy}
-                    locale={locale}
                     onSelectPlan={(p) => {
                       setSelectedPlanId(p.plan_id)
                       setSelectedPlanVersion(p.version)
