@@ -22,11 +22,6 @@ Without `--dry-run`, the sources wait for an administrator to approve them. Noth
 
 ## Review rules
 
-The bundled `dataset_v1/scripts/import_dataset.py` is not the project importer:
-it hard-codes paths from another machine, writes directly to a separate
-SQLite database, creates a synthetic provider, and inserts source claims as
-approved evidence. Do not run it against the application database.
-
 Review the batch in Admin → Imported POIs. A POI needs current evidence for its name, address, latitude, longitude, and category. Price, pricing basis, intent, hands-on status, and duration belong to a separately submitted experience. Start/end times and capacity belong to provider-confirmed slots. A `verified` flag in a spreadsheet is retained as source data but is not accepted as verification evidence.
 
 The original workbook at `data/raw/Sai_Gon_Places.xlsx` has 177 rows. Its earlier dry-run found address text and source-file values but marked the addresses `reverse_geocoded_needs_POI_confirmation`, prices `source_file_value_unverified`, and field-level evidence pending. No row from the workbook is promoted to the live catalog by import.
