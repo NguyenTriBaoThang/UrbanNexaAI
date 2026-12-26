@@ -40,3 +40,15 @@ const INTEREST_OF: Record<string, string> = {
 /** A saved trip's interests in the older planner's terms. A code it does not know is dropped, never shown. */
 export const plannerInterests = (saved: string[]): string[] =>
   [...new Set(saved.map((code) => INTEREST_OF[code] ?? code))].filter((interest) => PLANNER_INTERESTS.includes(interest))
+
+const CHAT_INTENTS = ['thủ_công', 'ẩm_thực', 'văn_hóa', 'thư_giãn']
+/** Interests as the older chat takes them: always these four names, adding up to 1. Null when none of them fits. */
+export function chatWeights(saved: string[]): Record<string, number> | null {
+  const weights = Object.fromEntries(CHAT_INTENTS.map((name) => [name, 0]))
+  for (const interest of plannerInterests(saved)) {
+    const name = interest === 'nature' ? 'thư_giãn' : CHAT_INTENTS.find((item) => INTEREST_OF[item] === interest)
+    if (name) weights[name] += 1
+  }
+  const total = Object.values(weights).reduce((sum, weight) => sum + weight, 0)
+  return total ? Object.fromEntries(Object.entries(weights).map(([name, weight]) => [name, weight / total])) : null
+}

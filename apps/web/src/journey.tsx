@@ -3,7 +3,7 @@ import type { ChatConstraints } from './types'
 import type { ChatTripSpec, Hub, Itinerary as ChatItinerary, Place as ChatPlace } from './api/trips'
 import type { TripTaste } from './api/m3m5'
 import { draftKey, dropGuestDraft, pickDraft, withTabStore } from './components/trip/draftStore'
-import { plannerInterests } from './components/trip/plannerTransfer'
+import { chatWeights, plannerInterests } from './components/trip/plannerTransfer'
 import { emptyTaste, readTaste } from './components/trip/tripRequest'
 import { sharedSelectionStore, type SharedSelectionState } from './lib/sharedState'
 
@@ -111,19 +111,13 @@ function transferChatRoute(itinerary: ChatItinerary | null, places: Record<strin
 
 export function chatContext(trip: TripDraft, previous: ChatConstraints | null): ChatConstraints | null {
   if (!previous) return null
-  const weights: Record<string, number> = { 'thủ_công': 0, 'ẩm_thực': 0, 'văn_hóa': 0, 'thư_giãn': 0 }
-  for (const intent of trip.intents) {
-    const key = Object.keys(intentMap).find((item) => intentMap[item] === intent) || (intent === 'nature' ? 'thư_giãn' : '')
-    if (key) weights[key] += 1
-  }
-  const total = Object.values(weights).reduce((sum, weight) => sum + weight, 0)
   return { ...previous,
     group_size: previous.group_size === null ? null : trip.groupSize,
     budget_vnd: previous.budget_vnd === null ? null : trip.budget,
     start_time: previous.start_time === null ? null : trip.startTime,
     return_deadline: previous.return_deadline === null ? null : trip.endTime,
     travel_mode: ['motorcycle', 'walking', 'car', 'transit'].includes(trip.transport) ? trip.transport as ChatConstraints['travel_mode'] : previous.travel_mode,
-    intent_weights: total ? Object.fromEntries(Object.entries(weights).map(([key, value]) => [key, value / total])) : previous.intent_weights,
+    intent_weights: chatWeights(trip.intents) ?? previous.intent_weights,
   }
 }
 const Context = createContext<{

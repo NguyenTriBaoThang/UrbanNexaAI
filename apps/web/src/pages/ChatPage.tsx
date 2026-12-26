@@ -4,6 +4,7 @@ import { Composer, Working } from '../components/agent/Composer'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { api, apiErrorMessage, confirmItinerary, getRoutingCapabilities, previewItinerary, sendChatMessage } from '../api/client'
 import type { ChatConstraints, Itinerary, PlanPreview, PlanRequest, POI, RoutingCapabilities } from '../types'
+import { chatWeights } from '../components/trip/plannerTransfer'
 import { priceText, tripTotal } from '../components/trip/stopFacts'
 import { useTranslation } from '../i18n'
 import { useJourney, useTripField, useAssistantField, chatContext } from '../journey'
@@ -160,7 +161,8 @@ export function ChatPage() {
       timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
     }).format(new Date(value)) : null
     const sourceDate = startValue ? localDate(localDateTime(startValue)) : date
-    const intentWeights = editSource.intent_weights ?? {}
+    const intentWeights = chatWeights(Object.entries(editSource.intent_weights ?? {}).filter(([, weight]) => weight > 0).map(([interest]) => interest))
+      ?? { 'thủ_công': 0.25, 'ẩm_thực': 0.25, 'văn_hóa': 0.25, 'thư_giãn': 0.25 }
     const transportMode: ChatConstraints['travel_mode'] = editSource.transport_mode === 'driving'
       ? 'car'
       : editSource.transport_mode === 'bicycling' ? 'motorcycle'

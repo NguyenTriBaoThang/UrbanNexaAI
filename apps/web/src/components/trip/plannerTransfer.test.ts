@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { hasUnusableLock, inclusiveDays, matchChatStops, plannerInterests } from './plannerTransfer'
+import { chatWeights, hasUnusableLock, inclusiveDays, matchChatStops, plannerInterests } from './plannerTransfer'
 
 test('selected Chat stops map to distinct catalog IDs and deselection clears them', () => {
   const stop = { name: 'Bưu điện', placeId: 7, latitude: 10.78, longitude: 106.70 }
@@ -28,4 +28,10 @@ test('a saved taste trip gives the old planner only interests it knows', () => {
   assert.deepEqual(plannerInterests(['an_uong', 'lich_su', 'nghe_thuat', 'bar_nhac']), ['food', 'culture', 'entertainment'])
   assert.deepEqual(plannerInterests(['handicraft', 'nature', 'ẩm_thực']), ['handicraft', 'nature', 'food'])
   assert.deepEqual(plannerInterests(['general', 'toString']), [])
+})
+
+test('a saved taste trip gives the older chat its four interests, adding up to 1', () => {
+  assert.deepEqual(chatWeights(['an_uong', 'lich_su', 'nghe_thuat']), { 'thủ_công': 0, 'ẩm_thực': 0.5, 'văn_hóa': 0.5, 'thư_giãn': 0 })
+  assert.deepEqual(chatWeights(['thien_nhien']), { 'thủ_công': 0, 'ẩm_thực': 0, 'văn_hóa': 0, 'thư_giãn': 1 })
+  assert.equal(chatWeights(['mua_sam', 'general']), null)
 })
