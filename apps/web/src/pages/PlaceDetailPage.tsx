@@ -1,9 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { ArrowLeft, ShieldCheck, Users } from 'lucide-react'
+import { ArrowLeft, Box, ShieldCheck, Users } from 'lucide-react'
 import { categoryHue, categoryIcon } from '../categories'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { getPOI } from '../api/client'
 import { useEntityView } from '../analytics'
+import { Walkthrough3D } from '../components/3d/Walkthrough3D'
+import { resolveInteriorSceneForPOI } from '../components/3d/interiorRegistry'
 import { PlaceInsight } from '../components/PlaceInsight'
 import { useTranslation } from '../i18n'
 import { ownText } from '../insightLabels'
@@ -37,6 +39,7 @@ function externalUrl(value?: string | null): string | null {
 
 export function PlaceDetailPage() {
   const { placeId: id = '' } = useParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const { t, locale, formatCurrency, formatDateTime } = useTranslation()
   const isVi = locale === 'vi'
   const slotTime = new Intl.DateTimeFormat(isVi ? 'vi-VN' : 'en-GB', {
@@ -47,6 +50,7 @@ export function PlaceDetailPage() {
   const [error, setError] = useState('')
   const [copied, setCopied] = useState(false)
   const [heroImgFailed, setHeroImgFailed] = useState(false)
+  const [interiorOpen, setInteriorOpen] = useState(() => searchParams.get('interior') === '1')
 
   const unavailable = t('placeDetail.unavailable')
 
@@ -61,6 +65,12 @@ export function PlaceDetailPage() {
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
   }, [id, t])
+
+  useEffect(() => {
+    if (searchParams.get('interior') === '1') {
+      setInteriorOpen(true)
+    }
+  }, [searchParams])
 
   useEntityView(place && place.id === id ? { entity_type: 'poi', entity_id: place.id } : null)
 
@@ -174,6 +184,17 @@ export function PlaceDetailPage() {
   const own = place.insight ? ownText(sourceDescription || place.description, place.insight) : ''
 
   const isCandidate = details.catalog_mode === 'hcmc_catalog_candidate'
+  const interiorScene = resolveInteriorSceneForPOI(place)
+  const closeInterior = () => {
+    setInteriorOpen(false)
+    if (searchParams.get('interior')) {
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev)
+        next.delete('interior')
+        return next
+      }, { replace: true })
+    }
+  }
   const CategoryIcon = categoryIcon(place.category)
   const isCommunity = place.verification_status === 'community'
   const kind = (
@@ -238,13 +259,63 @@ export function PlaceDetailPage() {
             {badge}
           </>}
           <div className="place-do">
-            <Link className="btn-mark" to={`/directions?dest=${encodeURIComponent(place.id)}`}>{isVi ? 'Chỉ đường tới đây' : 'Directions here'}</Link>
+            {interiorScene && (
+              <button
+                type="button"
+                className="btn-mark inline-flex items-center gap-2"
+                onClick={() => setInteriorOpen(true)}
+              >
+                <Box size={17} aria-hidden="true" />
+                {isVi ? 'Xem không gian 3D bên trong' : 'Explore 3D interior'}
+              </button>
+            )}
+            <Link className={interiorScene ? 'btn-line' : 'btn-mark'} to={`/directions?dest=${encodeURIComponent(place.id)}`}>{isVi ? 'Chỉ đường tới đây' : 'Directions here'}</Link>
             {/* The trip solver and the chat leave community places out for now: no dead ends. */}
             {!isCommunity && <>
               <Link className="btn-line" to={`/planner?poi=${encodeURIComponent(id)}`}>{t('placeDetail.planTrip')}</Link>
               <Link className="btn-line" to={`/chat?prompt=${encodeURIComponent(t('placeDetail.askAiPromptDetailed', { name: place.name }))}`}>{t('placeDetail.askAi')}</Link>
             </>}
           </div>
+
+          {interiorScene && (
+            <section className="my-5 overflow-hidden rounded-2xl border border-line bg-sheet shadow-sm">
+              <div className="grid gap-4 p-4 sm:grid-cols-[200px_1fr] sm:items-center">
+                {interiorScene.posterUrl ? (
+                  <img
+                    src={interiorScene.posterUrl}
+                    alt={isVi ? interiorScene.titleVi : interiorScene.titleEn}
+                    className="h-36 w-full rounded-xl border border-line object-cover"
+                  />
+                ) : (
+                  <div className="flex h-36 w-full items-center justify-center rounded-xl border border-line bg-paper text-ink">
+                    <Box size={40} strokeWidth={1.5} aria-hidden="true" />
+                  </div>
+                )}
+                <div className="space-y-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-paper px-2.5 py-0.5 text-xs font-semibold text-ink">
+                    <Box size={13} aria-hidden="true" />
+                    {isVi ? interiorScene.badgeVi : interiorScene.badgeEn}
+                  </span>
+                  <h2 className="m-0 text-lg font-bold leading-snug text-ink">
+                    {isVi ? interiorScene.titleVi : interiorScene.titleEn}
+                  </h2>
+                  <p className="m-0 text-sm text-muted">
+                    {isVi ? interiorScene.subtitleVi : interiorScene.subtitleEn}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      className="btn-mark inline-flex items-center gap-1.5"
+                      onClick={() => setInteriorOpen(true)}
+                    >
+                      <Box size={15} aria-hidden="true" />
+                      {isVi ? `Bước vào bên trong (${interiorScene.viewpoints.length} góc nhìn)` : `Step inside (${interiorScene.viewpoints.length} views)`}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </section>
+          )}
 
           {experiences.length > 0 && (
             <section>
@@ -327,6 +398,16 @@ export function PlaceDetailPage() {
           <a href={`https://www.google.com/maps/dir/?api=1&destination=${place.latitude},${place.longitude}`} target="_blank" rel="noreferrer">{t('placeDetail.googleMaps')}</a>
         </aside>
       </div>
+
+      {interiorOpen && interiorScene && (
+        <Walkthrough3D
+          fullscreen
+          url={interiorScene.modelUrl}
+          title={isVi ? interiorScene.titleVi : interiorScene.titleEn}
+          sceneConfig={interiorScene}
+          onClose={closeInterior}
+        />
+      )}
     </article>
   )
 }

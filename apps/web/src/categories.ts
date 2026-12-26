@@ -39,7 +39,7 @@ export const categoryHue = (slug?: string | null): string => HUES[slug ?? ''] ??
 
 /** Each area of the site runs on its own line. */
 const SECTIONS: Record<string, string> = {
-  explore: 'pink', experiences: 'pink', cuisine: 'orange', places: 'green', 'map-3d': 'teal', directions: 'teal',
+  explore: 'pink', experiences: 'pink', cuisine: 'orange', 'vietnam-map': 'cobalt', places: 'green', 'map-3d': 'teal', directions: 'teal',
   guides: 'plum', modules: 'plum', provider: 'orange', compare: 'orange', history: 'green',
 }
 export const sectionHue = (path: string): string => SECTIONS[path.split('/')[1]] ?? 'cobalt'
@@ -52,4 +52,13 @@ export function areaLabel(raw?: string | null): string {
 }
 
 /** One colour per landmark, the same on the home page and on the 3D map. */
-export const landmarkHue: Record<string, string> = { bitexco: 'teal', landmark81: 'cobalt', dinhdoclap: 'green', nhathoducba: 'orange', chobenthanh: 'gold', nhahatthanhpho: 'plum' }
+export const landmarkHue: Record<string, string> = {
+  bitexco: 'teal',
+  landmark81: 'cobalt',
+  dinhdoclap: 'green',
+  nhathoducba: 'orange',
+  chobenthanh: 'gold',
+  nhahatthanhpho: 'plum',
+  maris_phuquoc: 'cobalt',
+  japandi_catcafe: 'gold',
+}

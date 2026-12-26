@@ -50,6 +50,7 @@ export function AppLayout() {
   const isStaff = user?.role === 'admin' || user?.role === 'provider'
   const primaryLinks = loading ? [] : [
     { to: '/explore', label: t('nav.explore') },
+    { to: '/vietnam-map', label: locale === 'vi' ? 'Bản đồ 34 Tỉnh' : 'Vietnam 34' },
     { to: '/cuisine', label: locale === 'vi' ? 'Ẩm thực Việt' : 'Cuisine' },
     { to: '/places', label: t('nav.places') },
     { to: '/map-3d', label: t('nav.map3d') },

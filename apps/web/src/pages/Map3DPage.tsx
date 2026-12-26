@@ -3,7 +3,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Map3DLandmarkViewer } from '../components/3d/Map3DLandmarkViewer'
 import { Map3DGuidePanel } from '../components/3d/Map3DGuidePanel'
-import { Walkthrough3D, type WalkthroughViewpoint } from '../components/3d/Walkthrough3D'
+import { Walkthrough3D } from '../components/3d/Walkthrough3D'
+import { getInteriorSceneByLandmarkId } from '../components/3d/interiorRegistry'
 import { DigitalTwinWorkspace } from '../components/map/DigitalTwinWorkspace'
 import { DEFAULT_CALIBRATIONS, type ModelCalibration } from '../components/3d/landmark/types'
 import { api } from '../api/client'
@@ -12,43 +13,6 @@ import { useTranslation } from '../i18n'
 import { useTripField } from '../journey'
 import { useSharedSelection } from '../lib/sharedState'
 import type { TwinAsset } from '../lib/digitalTwinEngine'
-
-const NOTRE_DAME_INTERIOR_URL = '/models_3d/NhaThoDucBa_interior.glb'
-
-const NOTRE_DAME_INTERIOR_VIEWPOINTS: WalkthroughViewpoint[] = [
-  {
-    id: 'nave',
-    label: 'Gian giữa (Lối vào)',
-    position: [0, 1.8, -6],
-    lookAt: [0, 3.2, -52],
-  },
-  {
-    id: 'sanctuary',
-    label: 'Cung thánh',
-    position: [0, 1.9, -38],
-    lookAt: [0, 4.5, -52.2],
-  },
-  {
-    id: 'mary',
-    label: 'Tượng Đức Mẹ',
-    position: [0, 2.8, -46.5],
-    lookAt: [0, 3.6, -52.18],
-  },
-  {
-    id: 'crucifix',
-    label: 'Thánh giá & Vòm cung',
-    position: [0, 3.5, -41],
-    lookAt: [0, 9.1, -52.2],
-  },
-]
-
-const NOTRE_DAME_INTERIOR_BOUNDS = {
-  minX: -9.8,
-  maxX: 9.8,
-  minZ: -50.2,
-  maxZ: 1.5,
-  floorY: 0,
-}
 
 export function Map3DPage() {
   const { user, loading: authLoading } = useAuth()
@@ -138,6 +102,9 @@ export function Map3DPage() {
 
   const selectedAsset = linkedLandmarks.find((a) => a.glb_id === selectedLandmark)
   const selectedCalibration = landmarks[selectedLandmark] ?? DEFAULT_CALIBRATIONS.nhathoducba
+  const activeInteriorScene = getInteriorSceneByLandmarkId(selectedLandmark)
+  const canWalkthrough = Boolean(activeInteriorScene || selectedLandmark === 'gyeongbokgung')
+  const selectedPoiId = selectedAsset?.poi_id ?? selectedCalibration.poi_id ?? null
 
   const handleChooseLandmark = (glbId: string) => {
     setWalkOpen(false)
@@ -199,7 +166,7 @@ export function Map3DPage() {
             )
           })}
         </div>
-        {selectedAsset && <Link to={`/places/${selectedAsset.poi_id}`}>{t('map3d.placePage')}</Link>}
+        {selectedPoiId && <Link to={`/places/${selectedPoiId}`}>{t('map3d.placePage')}</Link>}
       </header>
 
       {selectedLandmark.startsWith('meshy-') && (
@@ -210,51 +177,32 @@ export function Map3DPage() {
         onSelectLandmarkModel={handleChooseLandmark}
         render3DCanvas={() => (
           <div className="relative h-full min-h-[640px] w-full">
-            {(selectedLandmark === 'nhathoducba' || selectedLandmark === 'gyeongbokgung') && !walkOpen && (
+            {canWalkthrough && !walkOpen && (
               <button
                 type="button"
                 onClick={() => setWalkOpen(true)}
                 className="btn-mark map-enter absolute right-4 top-4 z-30"
               >
-                {selectedLandmark === 'nhathoducba'
-                  ? t('map3d.walkthroughCathedral')
+                {activeInteriorScene
+                  ? selectedLandmark === 'nhathoducba'
+                    ? t('map3d.walkthroughCathedral')
+                    : `Vào bên trong 3D · ${selectedCalibration.display_name}`
                   : t('map3d.walkthroughPalace')}
               </button>
             )}
             <Map3DLandmarkViewer
               modelId={selectedLandmark}
               defaultCalibration={selectedCalibration}
-              onEnterInside={
-                selectedLandmark === 'nhathoducba' || selectedLandmark === 'gyeongbokgung'
-                  ? () => setWalkOpen(true)
-                  : undefined
-              }
+              onEnterInside={canWalkthrough ? () => setWalkOpen(true) : undefined}
               className="h-full min-h-[640px] w-full"
             />
             <Map3DGuidePanel landmark={selectedCalibration} modelId={selectedLandmark} />
             {walkOpen && (
               <Walkthrough3D
-                url={
-                  selectedLandmark === 'nhathoducba'
-                    ? NOTRE_DAME_INTERIOR_URL
-                    : selectedCalibration.file_url
-                }
-                title={
-                  selectedLandmark === 'nhathoducba'
-                    ? 'Bên trong Nhà thờ Đức Bà Sài Gòn'
-                    : selectedCalibration.display_name
-                }
-                mode={selectedLandmark === 'nhathoducba' ? 'interior' : 'exterior'}
-                viewpoints={
-                  selectedLandmark === 'nhathoducba'
-                    ? NOTRE_DAME_INTERIOR_VIEWPOINTS
-                    : undefined
-                }
-                walkBounds={
-                  selectedLandmark === 'nhathoducba'
-                    ? NOTRE_DAME_INTERIOR_BOUNDS
-                    : undefined
-                }
+                url={activeInteriorScene ? activeInteriorScene.modelUrl : selectedCalibration.file_url}
+                title={activeInteriorScene ? activeInteriorScene.titleVi : selectedCalibration.display_name}
+                mode={activeInteriorScene ? 'interior' : 'exterior'}
+                sceneConfig={activeInteriorScene}
                 onClose={() => setWalkOpen(false)}
               />
             )}

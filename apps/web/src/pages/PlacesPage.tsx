@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Navigation, Search, X } from 'lucide-react'
+import { Box, Navigation, Search, X } from 'lucide-react'
 import { getPOIs } from '../api/client'
 import { areaLabel, categoryHue, categoryIcon, isKnownCategory } from '../categories'
+import { resolveInteriorSceneForPOI } from '../components/3d/interiorRegistry'
 import { useTranslation } from '../i18n'
 import { filterGroups, labelName, matchesLabels, readLabels, writeLabels } from '../insightLabels'
 import type { POI } from '../types'
@@ -94,6 +95,7 @@ export function PlacesPage() {
   const [query, setQuery] = useState(() => searchParams.get('q') ?? '')
   const [selectedCategory, setSelectedCategory] = useState(() => CATEGORY_TABS.find((tab) => tab.id === searchParams.get('category'))?.id ?? 'all')
   const [selectedDistrict, setSelectedDistrict] = useState('all')
+  const [interiorOnly, setInteriorOnly] = useState(false)
   const [sortBy, setSortBy] = useState<'featured' | 'az'>('featured')
   const [visibleCount, setVisibleCount] = useState(PAGE_BATCH_SIZE)
   const [loading, setLoading] = useState(true)
@@ -109,7 +111,7 @@ export function PlacesPage() {
   // Reset pagination batch when filters change
   useEffect(() => {
     setVisibleCount(PAGE_BATCH_SIZE)
-  }, [query, selectedCategory, selectedDistrict, sortBy, labelKey])
+  }, [query, selectedCategory, selectedDistrict, interiorOnly, sortBy, labelKey])
 
   // Offer a label only if a loaded place has it as told; a ticked one stays, so it can be unticked.
   const labelGroups = filterGroups
@@ -142,6 +144,9 @@ export function PlacesPage() {
     if (selectedDistrict !== 'all') {
       list = list.filter((p) => areaLabel(p.district) === selectedDistrict)
     }
+    if (interiorOnly) {
+      list = list.filter((p) => Boolean(resolveInteriorSceneForPOI(p)))
+    }
     if (labelKey) {
       list = list.filter((p) => matchesLabels(p.insight, labelKey.split(',')))
     }
@@ -159,8 +164,8 @@ export function PlacesPage() {
       sorted.sort((a, b) => {
         const pa = resolvePlacePhoto(a)
         const pb = resolvePlacePhoto(b)
-        const scoreA = (a.is_landmark ? 4 : 0) + (pa.isLocal ? 3 : pa.url ? 2 : 0) + (a.verification_status === 'verified' ? 1 : 0)
-        const scoreB = (b.is_landmark ? 4 : 0) + (pb.isLocal ? 3 : pb.url ? 2 : 0) + (b.verification_status === 'verified' ? 1 : 0)
+        const scoreA = (resolveInteriorSceneForPOI(a) ? 8 : 0) + (a.is_landmark ? 4 : 0) + (pa.isLocal ? 3 : pa.url ? 2 : 0) + (a.verification_status === 'verified' ? 1 : 0)
+        const scoreB = (resolveInteriorSceneForPOI(b) ? 8 : 0) + (b.is_landmark ? 4 : 0) + (pb.isLocal ? 3 : pb.url ? 2 : 0) + (b.verification_status === 'verified' ? 1 : 0)
         if (scoreB !== scoreA) return scoreB - scoreA
         return a.name.localeCompare(b.name, 'vi')
       })
@@ -168,19 +173,20 @@ export function PlacesPage() {
       sorted.sort((a, b) => a.name.localeCompare(b.name, 'vi'))
     }
     return sorted
-  }, [places, selectedCategory, selectedDistrict, query, sortBy, labelKey])
+  }, [places, selectedCategory, selectedDistrict, interiorOnly, query, sortBy, labelKey])
 
   const displayedPlaces = useMemo(
     () => filteredPlaces.slice(0, visibleCount),
     [filteredPlaces, visibleCount]
   )
 
-  const hasActiveFilter = query.trim() !== '' || selectedCategory !== 'all' || selectedDistrict !== 'all' || labelKey !== ''
+  const hasActiveFilter = query.trim() !== '' || selectedCategory !== 'all' || selectedDistrict !== 'all' || interiorOnly || labelKey !== ''
 
   const clearFilters = () => {
     setQuery('')
     setSelectedCategory('all')
     setSelectedDistrict('all')
+    setInteriorOnly(false)
     setSearchParams((params) => {
       const next = writeLabels(params, [])
       next.delete('q')
@@ -230,6 +236,14 @@ export function PlacesPage() {
           </label>
 
           <div className="places-editorial-sort">
+            <button
+              type="button"
+              className={`places-sort-pill ${interiorOnly ? 'active' : ''}`}
+              onClick={() => setInteriorOnly((prev) => !prev)}
+            >
+              <Box size={14} className="inline mr-1" aria-hidden="true" />
+              {isVi ? 'Có 3D bên trong' : '3D Interior'}
+            </button>
             <button
               type="button"
               className={`places-sort-pill ${sortBy === 'featured' ? 'active' : ''}`}
@@ -366,12 +380,22 @@ export function PlacesPage() {
                   {place.description && <p className="place-desc">{humanizeDescription(place.description, catLabel, t('places.group'))}</p>}
                   <p className="place-meta">
                     <span><CategoryIcon size={16} aria-hidden="true" /> {label}{place.verification_status === 'verified' && `, ${t('places.verified').toLowerCase()}`}</span>
-                    <Link
-                      to={`/directions?dest=${encodeURIComponent(place.id)}`}
-                      aria-label={isVi ? `Chỉ đường tới ${place.name}` : `Directions to ${place.name}`}
-                    >
-                      <Navigation size={16} aria-hidden="true" /> {isVi ? 'Chỉ đường' : 'Directions'}
-                    </Link>
+                    <span className="inline-flex items-center gap-3">
+                      {resolveInteriorSceneForPOI(place) && (
+                        <Link
+                          to={`${href}?interior=1`}
+                          aria-label={isVi ? `Xem 3D bên trong ${place.name}` : `Explore 3D interior of ${place.name}`}
+                        >
+                          <Box size={15} aria-hidden="true" /> {isVi ? 'Xem 3D bên trong' : '3D inside'}
+                        </Link>
+                      )}
+                      <Link
+                        to={`/directions?dest=${encodeURIComponent(place.id)}`}
+                        aria-label={isVi ? `Chỉ đường tới ${place.name}` : `Directions to ${place.name}`}
+                      >
+                        <Navigation size={16} aria-hidden="true" /> {isVi ? 'Chỉ đường' : 'Directions'}
+                      </Link>
+                    </span>
                   </p>
                 </article>
               )
