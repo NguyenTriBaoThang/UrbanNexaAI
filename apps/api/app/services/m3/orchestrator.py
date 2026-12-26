@@ -58,7 +58,7 @@ from app.services.m3.session_store import (
     update_conversation_state,
 )
 from app.services.m3.telemetry import m3_telemetry
-from app.services.m3.vn_nlu import extract_vietnamese_slots, names_a_start, read_short_answer, _TASTE_WORDS
+from app.services.m3.vn_nlu import extract_vietnamese_slots, names_a_start, read_short_answer, WHY, _TASTE_WORDS
 from app.services.m5.optimizer import optimize_top5_from_db
 from app.services.m5.service import evaluate_departure_grid, select_and_hold_plan
 from app.services.m5.simulator import as_aware
@@ -134,12 +134,12 @@ _REMOVES = re.compile(
 _KEEPS = re.compile(
     r"\b(?:đừng|dung|không|khong|ko|chớ|chưa|chua|do not|never|not|no|don['’]?t)(?:\s+(?:có|co|muốn|muon|cần|can|nên|nen|được|duoc|phải|phai|want to|need to|have to|ever))*\s+$"
 )
-# A refusal to go somewhere, as "đừng ghé", "không thích", "don't include". "Sao không ghé", "không thể không ghé" and "chưa ghé" refuse nothing.
+# A refusal to go somewhere, as "đừng ghé", "không thích", "don't include". "Không thể không ghé" and "chưa ghé" refuse nothing, nor does "sao không ghé".
 _TURNS_DOWN = re.compile(
-    r"(?<!sao )(?<!why )(?<!thể )(?<!the )\b(?:đừng|dung|không|khong|ko|chớ|do not|never|not|don['’]?t)\s+(?:(?:có|co|muốn|muon|cần|can|nên|nen|phải|phai|want to|need to|have to)\s+)*"
+    r"(?<!thể )(?<!the )\b(?:đừng|dung|không|khong|ko|chớ|do not|never|not|don['’]?t)\s+(?:(?:có|co|muốn|muon|cần|can|nên|nen|phải|phai|want to|need to|have to)\s+)*"
     r"(?:ghé|ghe|đến|den|tới|đi|di|vào|vao|thích|thich|muốn|muon|thêm|them|add|include|visit|go to|want|like)\s+"
 )
-_AT_A_TIME = re.compile(r"\s+(?:tre|muon|som|truoc|sau|luc|before|after|later|at)\b")  # "không đến Quán A trễ hơn 20h" is about when
+_AT_A_TIME = re.compile(r"\s+(?:tre|muon|som|truoc|sau|luc|before|after|later|at|bang|dau tien|vao(?!\s*(?:$|[,.;!?]|lich|ke hoach|danh sach))|qua|first|by|too)\b")  # "không đến Quán A trễ hơn 20h" is about when
 _THIS_PLACE = re.compile(r"(?:(?:quan|diem|dia diem|cho|noi)\s+(?:nay|do)|(?:this|that)\s+(?:place|stop|one))\b")
 _ADDS = re.compile(r"\b(?:them|add|include|bring back|put back|ghe them)\s+(?:(?:lai|vao|ca|back|in)\s+)*")
 _PUTS_BACK = re.compile(r"\b(?:cho|de|lay|dua|put|bring)\s+(?:(?:lai|ca)\s+)*")
@@ -266,7 +266,7 @@ def _read_change(message: str, names: dict[str, list[str]], plan: M5PlanCandidat
         position = max(position, end)
     for verb in _TURNS_DOWN.finditer(lower):
         if found := several_or_with.match(plain, verb.end()):
-            if _AT_A_TIME.match(plain, found.end()):
+            if _AT_A_TIME.match(plain, found.end()) or WHY.search(lower, 0, verb.start()):
                 continue
             change.removed += places(found, taken_out=True)
             change.unclear = change.unclear or goes_on(found.end())
@@ -298,6 +298,10 @@ def _read_change(message: str, names: dict[str, list[str]], plan: M5PlanCandidat
     change.message = text
     change.removed = [poi_id for poi_id in dict.fromkeys(change.removed) if poi_id not in change.required]
     return change
+
+
+def _left_out_text(names: list[str], language: str) -> str:
+    return f"I left out: {', '.join(names)}." if language == "en" else f"Mình để ngoài lịch: {', '.join(names)}."
 
 
 def _not_removed_text(plan: M5PlanCandidate, language: str) -> str:
@@ -650,7 +654,8 @@ def handle_concierge_turn(
     likes_lost = bool(set(old_likes) - set(slots.taste.likes if slots.taste else []))
     if change and change.unclear and likes_lost:
         change = None  # "bỏ quán bar" takes back a taste, not a place
-    said_when = bool(said.trip_date or said.start_time or said.end_time or {"DATE_PASSED", "DATE_INVALID", "TIME_WINDOW_UNCLEAR"} & {*said.contradictions})
+    said_when = bool(said.trip_date or said.start_time or said.end_time or {"DATE_PASSED", "DATE_INVALID", "TIME_WINDOW_UNCLEAR"} & {*said.contradictions}
+                     or "TIME_WINDOW_UNCLEAR" in slots.contradictions)
     other_change = bool(
         said_when or said.group_size or said.travel_mode or said.budget_vnd is not None or said.budget_per_person_ambiguous
         or slots.group_size != (draft_slots.group_size if draft_slots else None)
@@ -747,6 +752,11 @@ def handle_concierge_turn(
             question = ask_again(question, chips, language=language)
         return question, chips
 
+    # Without a plan there is no card to show what a message takes out, so the reply says it.
+    left_out = set(change.removed) if change and not has_plan else set()
+    if left_out:
+        reply_parts.append(_left_out_text(sorted({name for poi_id, name in poi_aliases.values() if poi_id in left_out}), language))
+
     # Execute ordered tool actions strictly through allowlist!
     if given_up:
         reply_parts.append("Your plan stays as it is." if en else "Lịch trình hiện tại vẫn giữ nguyên.")
@@ -812,7 +822,7 @@ def handle_concierge_turn(
             ),
             now=now,
         )
-        poi_cards = search_res.items
+        poi_cards = [card for card in search_res.items if card.poi_id not in left_out]
         if about_ids := about_ids if asks_about else []:
             poi_cards = [card for card in poi_cards if card.poi_id in about_ids]
         if about_ids and poi_cards:
@@ -1137,6 +1147,7 @@ def handle_concierge_turn(
         logger.warning("M3 ungrounded claims detected conv=%s claims=%s", conv.id, grounding.unsupported_claims)
     if "FALSE_VERIFIED_CLAIM" in grounding.unsupported_claims:  # say only what the results hold
         parts = [
+            reply_parts[0] if left_out else "",
             _found_text(poi_cards, language) if poi_cards else "",
             _format_plan_comparison(plan_previews, None, language) if plan_previews else "",
             clarif_question or "",
