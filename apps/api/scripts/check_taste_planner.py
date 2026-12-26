@@ -3,7 +3,7 @@
 Run: python -m scripts.check_taste_planner [--real-routes]
 
 Exit code 1 when a rule is broken. Without the flag no routing service is asked. `--real-routes` plans the couple's trip
-alone and asks the configured routing service, which may cost money.
+alone and asks the configured routing service, which may cost money: 30 requests at most, retries included.
 """
 
 import argparse
@@ -12,12 +12,16 @@ import time
 from datetime import date, datetime, time as day_time, timedelta
 from unittest.mock import patch
 
+import httpx
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.db.session import SessionLocal
+from app.models.entities import POI, Experience
+from app.repositories.experience_repository import ExperienceRepository
 from app.schemas.m5_planner import GeoPoint, M5Top5Response, StructuredTripRequest, TripTaste
-from app.services.evidence_service import current_verified_evidence, utc_now
+from app.services.evidence_service import utc_now
 from app.services.m3.orchestrator import DEFAULT_CENTER
 from app.services.m5 import verifier
 from app.services.m5.candidates import LOCAL_TZ
@@ -25,7 +29,7 @@ from app.services.m5.optimizer import optimize_top5_from_db
 
 ENOUGH_SAMPLES = 10  # of the twelve, with two plans or more
 MAX_SECONDS = 5.0
-MAX_ROUTE_CALLS = 30
+MAX_REQUESTS = 30  # that leave for the routing service
 
 
 def _sample(start: str, end: str, people: int, per_person_vnd: int, taste: dict, **more) -> dict:
@@ -82,17 +86,36 @@ def failures(db: Session, results: dict[str, M5Top5Response]) -> list[str]:
         f"{name}: không có phương án mà thiếu lý do" for name, result in results.items()
         if not result.plans and not (result.fewer_than_five_reason or result.infeasibility_reasons)
     ]
-    firsts = [[stop.poi_id for stop in results[name].plans[0].stops] for name in ("cặp đôi", "nhóm bạn") if results[name].plans]
-    if len(firsts) == 2 and firsts[0] == firsts[1]:
-        found.append("cặp đôi và nhóm bạn có phương án đầu giống nhau")
+    pair = ("cặp đôi", "nhóm bạn")
+    missing = [name for name in pair if not results[name].plans]
+    if missing:
+        found.append(f"không so được cặp đôi với nhóm bạn: {', '.join(missing)} không có phương án")
+    else:
+        couple, group = ([stop.poi_id for stop in results[name].plans[0].stops] for name in pair)
+        if couple == group:
+            found.append("cặp đôi và nhóm bạn có phương án đầu giống nhau")
+    repository = ExperienceRepository(db)
     for name, result in results.items():
         for stop in (stop for plan in result.plans for stop in plan.stops):
             if stop.cost_basis == "unknown" and stop.cost_vnd is not None:
                 found.append(f"{name}: {stop.poi_name} chưa rõ giá mà vẫn có số tiền {stop.cost_vnd}")
-            target = ("experience", stop.experience_id) if stop.experience_id else ("poi", stop.poi_id)
-            if stop.trust == "verified" and not current_verified_evidence(db, *target):
+            if stop.trust == "verified" and "verified" != (
+                repository.experience_trust(db.get(Experience, stop.experience_id)) if stop.experience_id
+                else repository.trust(db.get(POI, stop.poi_id))
+            ):
                 found.append(f"{name}: {stop.poi_name} ghi đã xác minh mà không có nguồn còn hạn")
     return list(dict.fromkeys(found))
+
+
+def summary(results: dict[str, M5Top5Response]) -> str:
+    enough = sum(len(result.plans) >= 2 for result in results.values())
+    slowest = max(result.elapsed_ms for result in results.values()) / 1000
+    stops = (stop for result in results.values() for plan in result.plans for stop in plan.stops)
+    verified = len({(stop.poi_id, stop.experience_id) for stop in stops if stop.trust == "verified"})
+    return (
+        f"{enough}/{len(results)} yêu cầu có từ 2 phương án, chậm nhất {slowest:.2f} giây\n"
+        f"Đã đối chiếu nguồn của {verified} điểm ghi đã xác minh. REAL_DATA_ONLY {'bật' if settings.real_data_only else 'tắt'}"
+    )
 
 
 def show(name: str, result: M5Top5Response) -> None:
@@ -112,18 +135,44 @@ def show(name: str, result: M5Top5Response) -> None:
 
 
 def check_real_routes(db: Session, day: date) -> list[str]:
+    sent = refused = cached = 0
+    send, resolve = httpx.HTTPTransport.handle_request, verifier.resolve_detailed_route
+
+    def count_and_send(transport: httpx.HTTPTransport, request: httpx.Request) -> httpx.Response:
+        """Every HTTP request of this process passes here just before it leaves, retries too."""
+        nonlocal sent, refused
+        if sent >= MAX_REQUESTS:
+            refused += 1
+            raise httpx.ConnectError("request limit of the acceptance check", request=request)
+        sent += 1
+        return send(transport, request)
+
+    def resolve_and_note(*args):
+        nonlocal cached
+        result = resolve(*args)
+        cached += result.cache_status == "hit"
+        return result
+
     started = time.perf_counter()
-    with patch.object(verifier, "resolve_detailed_route", wraps=verifier.resolve_detailed_route) as ask:
+    with (
+        patch.object(httpx.HTTPTransport, "handle_request", count_and_send),
+        patch.object(verifier, "resolve_detailed_route", resolve_and_note),
+    ):
         result = optimize_top5_from_db(db, build_request("cặp đôi", day, real_routes=True))
     seconds = time.perf_counter() - started
     show("cặp đôi", result)
     legs = [leg.status for plan in result.plans for leg in plan.legs]
-    print(f"\nChỉ đường thật: {seconds:.2f} giây, {ask.call_count} lượt hỏi, {legs.count('ok')}/{len(legs)} chặng có đường thật")
+    print(
+        f"\nChỉ đường thật: {seconds:.2f} giây, {sent} lượt gửi tới dịch vụ, {cached} lượt lấy từ bộ nhớ đệm, "
+        f"{legs.count('ok')}/{len(legs)} chặng có đường thật"
+    )
     found = []
     if seconds >= MAX_SECONDS:
         found.append(f"mất {seconds:.2f} giây, cần dưới {MAX_SECONDS:.0f}")
-    if ask.call_count > MAX_ROUTE_CALLS:
-        found.append(f"hỏi đường {ask.call_count} lượt, tối đa {MAX_ROUTE_CALLS}")
+    if refused:
+        found.append(f"cần hơn {MAX_REQUESTS} lượt gửi, đã chặn {refused} lượt")
+    if not sent:
+        found.append("không lượt nào tới dịch vụ, chưa đo được")
     if "ok" not in legs:
         found.append("không chặng nào có đường thật")
     return found
@@ -145,9 +194,7 @@ def main() -> int:
             for name, result in results.items():
                 show(name, result)
             found = failures(db, results)
-            enough = sum(len(result.plans) >= 2 for result in results.values())
-            slowest = max(result.elapsed_ms for result in results.values()) / 1000
-            print(f"\n{enough}/{len(results)} yêu cầu có từ 2 phương án, chậm nhất {slowest:.2f} giây")
+            print(f"\n{summary(results)}")
     for line in found:
         print(f"TRƯỢT: {line}")
     print("ĐẠT" if not found else f"{len(found)} mục trượt")
