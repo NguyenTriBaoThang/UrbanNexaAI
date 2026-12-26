@@ -161,14 +161,15 @@ def classify_multi_intent(
     has_active_plan: bool = False,
     is_outing: bool = False,
     updates_trip: bool = False,
-    removes_place: bool = False,
+    changes_places: bool = False,
     asks_about_place: bool = False,
 ) -> IntentDecomposition:
     """Classify one message into primary + secondary intents with ordered actions.
 
-    `is_outing`: the message says when to go and what for or with whom, so it asks for a plan unless it asks for a place.
+    `is_outing`: the message says when to go and what for or with whom, or takes back a wish of the trip under way, so it asks for a
+    plan unless it asks for a place.
     `updates_trip`: it changes something a plan depends on, which is a request to plan when it asks for nothing else.
-    `removes_place`: it takes a place out of the plan under way, which is an edit whatever kind of place it names.
+    `changes_places`: it takes a place out of the plan under way or puts one in, which is an edit whatever kind of place it names.
     `asks_about_place`: it asks what a place is like, which changes nothing.
     """
     folded = fold_vn(message).strip()
@@ -186,7 +187,7 @@ def classify_multi_intent(
                 matched.append(intent_name)
                 actions.append(action_name)
 
-    if removes_place:
+    if changes_places:
         matched = [*(name for name in matched if name not in ("discovery", "plan", "edit")), "edit"]
     if asks_about_place and not matched:
         matched.append("discovery")

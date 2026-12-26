@@ -45,7 +45,7 @@ from app.schemas.m5_planner import (
 )
 from app.services.m5.inventory import SharedInventoryService
 from app.schemas.routing import DetailedRouteRequest, RouteEndpoint
-from app.services.m3.clarifier import budget_chips, build_targeted_clarification
+from app.services.m3.clarifier import ask_again, asked_field, budget_chips, build_targeted_clarification
 from app.services.m3.grounding import verify_response_grounding
 from app.services.m3.intents import classify_multi_intent, fold_vn
 from app.services.m3.llm_adapter import HardenedM3LLMAdapter
@@ -58,7 +58,7 @@ from app.services.m3.session_store import (
     update_conversation_state,
 )
 from app.services.m3.telemetry import m3_telemetry
-from app.services.m3.vn_nlu import extract_vietnamese_slots
+from app.services.m3.vn_nlu import extract_vietnamese_slots, names_a_start, read_short_answer, _TASTE_WORDS
 from app.services.m5.optimizer import optimize_top5_from_db
 from app.services.m5.service import evaluate_departure_grid, select_and_hold_plan
 from app.services.m5.simulator import as_aware
@@ -126,71 +126,151 @@ def _found_text(cards: list[POIEvidenceCard], language: str) -> str:
     return f"Mình tìm thấy {len(cards)} địa điểm trong danh mục: {names}."
 
 
-# What is taken out of a plan. "đi bộ" without accents is not "bỏ".
-_REMOVES = re.compile(r"(?<!đi )(?<!di )\b(?:loại bỏ|loai bo|bỏ|bo|xóa|xoá|xoa|loại|thay|đổi|doi|remove|delete|drop|replace|skip)\s+")
-_PLACE_NOUN = r"(?:(?:quán|quan|điểm|diem|địa điểm|dia diem|cái|the|stop|place)\s+)?"
+# How a message takes places out of a plan, keeps them, swaps them or puts them back. Read without accents, except that "đi bộ" is not "bỏ".
+_REMOVES = re.compile(
+    r"(?<!đi )(?<!di )\b(?:loại bỏ|loai bo|bỏ|bo|xóa|xoá|xoa|loại|remove|delete|drop|skip|take out|(?P<swap>thay|đổi|doi|replace|swap))\b\s*"
+    r"(?:(?:qua|cả|ca|hết|het|giúp|giup|giùm|gium|luôn|luon|từ|tu|cho|mình|minh|both|out)\s+)*"
+)
+_KEEPS = re.compile(
+    r"\b(?:đừng|dung|không|khong|ko|chớ|chưa|chua|do not|never|not|no|don['’]?t)(?:\s+(?:có|co|muốn|muon|cần|can|nên|nen|được|duoc|phải|phai|want to|need to|have to|ever))*\s+$"
+)
+_ADDS = re.compile(r"\b(?:them|add|include|bring back|put back|ghe them)\s+(?:(?:lai|vao|ca|back|in)\s+)*")
+_PUTS_BACK = re.compile(r"\b(?:cho|de|lay|dua|put|bring)\s+(?:(?:lai|ca)\s+)*")
+_BACK = re.compile(r"\s+(?:(?:vao|tro|quay)\b|lai\b|back\b)(?:\s+(?:lai|vao|lich|in)\b)*")
+_PLACE_NOUN = r"(?:(?:quan|diem|dia diem|cai|the|stop|place)\s+)"
+_ALSO = r"\s*(?:[,&+]|\b(?:va|lan|cung|and|or|hay|hoac)\b)(?:\s*(?:va|and|ca|also|bo|xoa|remove)\b)*\s*"
 _UNNAMED = re.compile(r"(?:quan|diem|dia diem|bot|(?:the |this |that )?(?:stop|place))\b(?! (?:xuat phat|den|ve|hen))")
 _THIS_ONE = re.compile(r"\b(?:nay|do|this|that)\b")
-_INSTEAD = re.compile(rf"\s*(?:bằng|bang|sang|with|by)\s+{_PLACE_NOUN}")
+_INSTEAD = re.compile(r"\s*\b(?:bang|sang|thanh|qua|with|by|for)\s+")
+_A_TIME = re.compile(r"(?:\d|ngay|hom|sang|trua|chieu|toi|mai|thu|tomorrow|tonight|today)")
+_AND_NOTHING = re.compile(r"(?:(?:di|no|it|them|luon|nhe|nha|a|thoi|giup|please)\b\s*)*(?:$|[,.;!?])")
 # "quán đó có ồn không?", "is it loud there?"
 _ASKS_ABOUT = re.compile(r"\bco\b(?! the\b).*\b(?:khong|ko|chua)\b\W*$|\b(?:la|co phai)\b.*\b(?:khong|ko)\b\W*$|\b(?:the nao|ra sao)\b|^\W*(?:is(?! it possible\b)|are|does|do|was)\b")
-_KEEP_AS_IS = re.compile(r"\W*(?:thoi|huy(?: di)?|giu (?:nguyen|nhu cu)|khong doi nua|keep (?:it )?as is|never ?mind|cancel)\W*")
+_KEEP_AS_IS = re.compile(
+    r"\W*(?:(?:thoi|khong|a|u|uh|ok|okay|oh|well|no|actually|vay)\W+)*"
+    r"(?:thoi|(?:huy|bo)(?: (?:di|bo|viec|cac|moi))*(?: (?:thay doi|sua doi|chinh sua|yeu cau))|huy(?: (?:di|bo|no))?|(?:giu|de|cu giu|cu de)(?: (?:lich|lich trinh|ke hoach))?(?: (?:nguyen|y nguyen|nhu cu|nhu vay|cu))+(?: lich(?: cu| trinh)?)?"
+    r"|khong (?:can )?(?:doi|sua|thay doi)(?: gi)? nua|keep (?:it|that|everything|the plan|my plan|the current plan)?\s*(?:as (?:it )?(?:is|was)|the same|unchanged)|keep as is"
+    r"|never ?mind|forget (?:it|that|about it|about that)|leave it(?: as (?:it )?is)?|no changes?|cancel(?: (?:it|that|this|(?:the|this|that|my) (?:change|changes|edit)))?)"
+    r"(?:\W+(?:nhe|nha|nhe ban|di|a|vay|luon|please|then|thanks|thank you|cam on))*\W*"
+)
 _POINTS_AT = re.compile(r"\b(?:do|nay|kia|it|there|here|that|this|they|these|those)\b")
 
 
 @dataclass
-class _Removal:
-    message: str  # the message without the words that remove or replace a place
-    poi_ids: list[str] = field(default_factory=list)  # empty: something was to be removed, but it is not certain what
-    instead_ids: list[str] = field(default_factory=list)
+class _Change:
+    """What a message does to the places of the plan."""
+
+    message: str  # without the words that say so
+    removed: list[str] = field(default_factory=list)
+    required: list[str] = field(default_factory=list)  # added, or put in the place of another
+    kept: list[str] = field(default_factory=list)  # "đừng bỏ …"
+    unclear: bool = False  # a part of it could not be read, so none of it is done
 
 
 def _names_in(folded: str, names: dict[str, list[str]]) -> list[str]:
     return [name for name in names if name in folded and re.search(rf"(?<!\w){re.escape(name)}(?!\w)", folded)]
 
 
-def _read_removal(message: str, names: dict[str, list[str]], plan_poi_ids: list[str], selected_poi_id: str | None) -> _Removal | None:
-    """Which places a message takes out of the plan. `names` are folded names with the places that carry them."""
-    text = message = unicodedata.normalize("NFC", message)
-    removal, unnamed = _Removal(message), False
+def _read_change(message: str, names: dict[str, list[str]], plan: M5PlanCandidate | None, selected_poi_id: str | None) -> _Change | None:
+    """`names` are folded names, the longest first, with the places that carry them. `selected_poi_id` is what "quán này" means."""
+    text = unicodedata.normalize("NFC", message)
+    plain = "".join(fold_vn(ch)[:1] or " " for ch in text)  # the same length as the text
+    in_plan = {stop.poi_id for stop in plan.stops} if plan else set()
+    change = _Change(text)
+    name = "|".join(map(re.escape, _names_in(plain, names))) or r"(?!)"
+    item = rf"(?:(?:{name})|{_PLACE_NOUN}(?:{name}))(?!\w)"
+    several = re.compile(rf"{item}(?:{_ALSO}{item})*")
+    several_or_with = re.compile(rf"{item}(?:(?:{_ALSO}|\s+voi\s+){item})*")
+    spans: list[tuple[int, int]] = []
+    lower = "".join(ch.lower()[:1] for ch in text)
 
-    def named_at(position: int) -> tuple[list[str], int] | None:
-        rest = fold_vn(text[position:])
-        if len(rest) != len(text) - position:
-            return None
-        for name, ids in names.items():  # the longest first
-            if rest.startswith(name) and not rest[len(name):len(name) + 1].isalnum():
-                return ids, position + len(name)
-        return None
+    def places(found: re.Match[str], *, taken_out: bool) -> list[str]:
+        ids: list[str] = []
+        for one in re.finditer(rf"(?<!\w)(?:{name})(?!\w)", found[0]):
+            branches = names[one[0]]
+            here = [poi_id for poi_id in branches if poi_id in in_plan]
+            if len(here) > 1 or (len(branches) > 1 and not taken_out):  # which branch?
+                change.unclear = True
+            ids += branches
+        return ids
+
+    def another_name(position: int) -> bool:
+        """Something with a capital that is not in the catalog, as "Phở Không Có", but not a kind of place, as "Bảo tàng nhé"."""
+        if not text[position:position + 1].isupper() or re.match(r"I\b", text[position:]):
+            return False
+        kind = next((found for words in _TASTE_WORDS.values() if (found := words.match(lower, position))), None)
+        return kind is None or re.match(r"\s+[^\W\d_]", text[kind.end():]) is not None and text[kind.end():].lstrip()[0].isupper()
+
+    def goes_on(end: int) -> bool:
+        more = re.compile(_ALSO).match(plain, end)
+        return more is not None and (_UNNAMED.match(plain, more.end()) is not None or ("," not in more[0] and another_name(more.end())))
 
     position = 0
-    while verb := _REMOVES.search(text.lower(), position):
-        noun = re.compile(_PLACE_NOUN).match(text.lower(), verb.end())
-        found = named_at(verb.end()) or named_at(noun.end())
-        if found is None or sum(poi_id in plan_poi_ids for poi_id in found[0]) > 1:  # two branches of one name in the plan
-            unnamed = unnamed or found is not None or bool(_UNNAMED.match(fold_vn(text[verb.end():])))
-            position = verb.end()
+    while verb := _REMOVES.search(lower, position):
+        position, kept = verb.end(), _KEEPS.search(lower, 0, verb.start())
+        listed = several if verb["swap"] else several_or_with
+        begin, found = verb.start(), listed.match(plain, verb.end())
+        end = found.end() if found else verb.end()
+        if found is None and not kept and _AND_NOTHING.match(plain, end) and (  # "Quán A thì bỏ đi"
+            told := re.search(rf"({several_or_with.pattern})(?:\s*,)?\s+(?:(?:thi|nen|xin|cu|minh|hay)\s+)*$", plain[:begin])
+        ):
+            begin, found = told.start(), several_or_with.match(plain, told.start())
+        if found is None:
+            if _UNNAMED.match(plain, verb.end()) or (another_name(verb.end()) and not kept):
+                this = selected_poi_id if _THIS_ONE.search(plain, verb.end()) else None
+                if kept:
+                    change.kept += [this] if this else []
+                    spans.append((kept.start(), verb.end()))
+                elif this:
+                    change.removed.append(this)
+                else:
+                    change.unclear = True
             continue
-        ids, end = found
-        removal.poi_ids += ids
-        if (swap := _INSTEAD.match(text.lower(), end)) and (other := named_at(swap.end())) and len(other[0]) == 1:
-            removal.instead_ids += other[0]
-            end = other[1]
-        text, position = text[:verb.start()] + " " + text[end:], verb.start()
-    removal.message = text
-    if unnamed and not removal.poi_ids and selected_poi_id in plan_poi_ids and _THIS_ONE.search(fold_vn(message)):
-        removal.poi_ids, unnamed = [selected_poi_id], False
-    if unnamed:
-        removal.poi_ids = []
-    return removal if removal.poi_ids or unnamed else None
+        ids = places(found, taken_out=True)
+        if kept:
+            change.kept += ids
+            begin = kept.start()
+        else:
+            change.removed += ids
+        if verb["swap"] and not kept and (instead := _INSTEAD.match(plain, end)):
+            if other := several.match(plain, instead.end()):
+                change.required += places(other, taken_out=False)
+                end = other.end()
+            elif another_name(instead.end()) or _A_TIME.match(plain, instead.end()):
+                change.unclear = True
+        change.unclear = change.unclear or goes_on(end)
+        spans.append((begin, end))
+        position = max(position, end)
+    for verb in (*_ADDS.finditer(plain), *_PUTS_BACK.finditer(plain)):
+        found = several.match(plain, verb.end())
+        if found is None and verb.re is _ADDS and another_name(re.compile(rf"{_PLACE_NOUN}?").match(plain, verb.end()).end()):
+            change.unclear = True
+        if found is None or any(begin < found.end() and verb.start() < end for begin, end in spans):
+            continue
+        back = _BACK.match(plain, found.end())
+        if verb.re is _PUTS_BACK and back is None:
+            continue
+        change.required += places(found, taken_out=False)
+        change.unclear = change.unclear or goes_on(found.end())
+        spans.append((verb.start(), back.end() if back else found.end()))
+    if change.unclear:
+        change.removed, change.required, change.kept = [], [], []
+    elif not spans and not change.removed:
+        return None
+    for begin, end in spans:
+        text = text[:begin] + " " * (end - begin) + text[end:]
+    change.message = text
+    change.removed = [poi_id for poi_id in dict.fromkeys(change.removed) if poi_id not in change.required]
+    return change
 
 
 def _not_removed_text(plan: M5PlanCandidate, language: str) -> str:
     names = ", ".join(stop.poi_name for stop in plan.stops)
     example = plan.stops[0].poi_name if plan.stops else ""
     if language == "en":
-        return f'I am not sure which place you mean, so it was not removed. Type its name, for example "remove {example}". Your plan has: {names}.'
-    return f"Mình chưa chắc bạn nói điểm nào nên chưa bỏ điểm nào. Hãy gõ tên điểm, ví dụ “bỏ {example}”. Lịch đang có: {names}."
+        return (f'I am not sure which place you mean, so no place was added, it was not removed and nothing has changed. Type its name, for example "remove {example}". '
+                f"Your plan has: {names}.")
+    return f"Mình chưa chắc bạn nói điểm nào nên chưa bỏ, chưa thêm điểm nào và chưa đổi gì. Hãy gõ tên điểm, ví dụ “bỏ {example}”. Lịch đang có: {names}."
 
 
 def _about_text(cards: list[POIEvidenceCard], language: str) -> str:
@@ -493,7 +573,7 @@ def handle_concierge_turn(
     # A change that waits for confirmation, or for an answer to a question about it. The next change adds to it.
     pending = conv.pending_edit if isinstance(conv.pending_edit, dict) and has_plan else None
     draft_slots, draft_req = prior_slots, standing_req
-    given_up = pending is not None and _KEEP_AS_IS.fullmatch(fold_vn(clean_msg)) is not None
+    given_up = has_plan and _KEEP_AS_IS.fullmatch(fold_vn(clean_msg)) is not None
     if given_up:
         pending = None
     if pending:
@@ -509,42 +589,74 @@ def handle_concierge_turn(
         if len(name) >= 4:
             names.setdefault(fold_vn(name), []).append(poi_id)
     names = dict(sorted(names.items(), key=lambda item: -len(item[0])))
-    plan_poi_ids = [stop.poi_id for stop in active_previews[0].stops] if active_previews else []
-    removal = _read_removal(clean_msg, names, plan_poi_ids, payload.selected_poi_id)
-    request_msg = removal.message if removal else clean_msg
+
+    # The plan the visitor has open: the one selected, or one with the place selected, or the first.
+    open_plan_id = payload.selected_plan_id or next(
+        (p.plan_id for p in active_previews if payload.selected_poi_id in {stop.poi_id for stop in p.stops}), conv.selected_plan_id)
+    base_plan = next((p for p in active_previews if p.plan_id == open_plan_id), active_previews[0] if active_previews else None)
+    plan_poi_ids = [stop.poi_id for stop in base_plan.stops] if base_plan else []
+    in_any_plan = {stop.poi_id for p in active_previews for stop in p.stops}
+    change = None if given_up else _read_change(clean_msg, names, base_plan, payload.selected_poi_id if payload.selected_poi_id in in_any_plan else None)
+    request_msg = change.message if change else clean_msg
+
+    # A short answer is an answer to the question that is open, also after another question on the way.
+    asked_about = next((turn["asks"] for turn in reversed((conv.turns or [])[-4:]) if turn.get("asks")), None)
+    open_question, open_chips = build_targeted_clarification(draft_slots, language=language) if draft_slots and asked_about else (None, [])
+    if open_question is None or asked_field(open_chips) != asked_about:
+        open_question = asked_about = None
+    if asked_about and not given_up:
+        request_msg = read_short_answer(request_msg, asked_about, known=draft_slots, offered=open_chips[0].value if open_chips else None, now=now)
 
     said = extract_vietnamese_slots(request_msg, now=now)  # this message alone
     slots = extract_vietnamese_slots(request_msg, prior=draft_slots, now=now, poi_aliases=poi_aliases)
     old_likes = draft_slots.taste.likes if draft_slots and draft_slots.taste else []
-    if removal and not removal.poi_ids and set(old_likes) - set(slots.taste.likes if slots.taste else []):
-        removal = None  # "bỏ quán bar" takes back a taste, not a place
-    said_when = bool(said.trip_date or said.start_time or said.end_time or "DATE_PASSED" in said.contradictions)
+    likes_lost = bool(set(old_likes) - set(slots.taste.likes if slots.taste else []))
+    if change and change.unclear and likes_lost:
+        change = None  # "bỏ quán bar" takes back a taste, not a place
+    said_when = bool(said.trip_date or said.start_time or said.end_time or {"DATE_PASSED", "DATE_INVALID", "TIME_WINDOW_UNCLEAR"} & {*said.contradictions})
     other_change = bool(
         said_when or said.group_size or said.travel_mode or said.budget_vnd is not None or said.budget_per_person_ambiguous
         or slots.group_size != (draft_slots.group_size if draft_slots else None)
     )
     taste_changed = slots.taste != (draft_slots.taste if draft_slots else None)  # "không thích cà phê nữa" alone says no wish
-    under_way = has_active_plan or bool(prior_slots and prior_slots.missing_required)
+    under_way = has_active_plan or bool(prior_slots and (prior_slots.missing_required or prior_slots.contradictions))
 
     # "quán đó có ồn không?" asks about places and changes nothing.
     folded = fold_vn(clean_msg)
     asked = _names_in(folded, names)
     asks_about = said.taste is not None and not other_change and bool(_ASKS_ABOUT.search(folded)) and bool(asked or has_active_plan)
-    about_ids = [poi_id for name in asked for poi_id in names[name]] or (plan_poi_ids if _POINTS_AT.search(folded) else [])
+    about_ids = [poi_id for name in asked for poi_id in names[name]] or (
+        plan_poi_ids if _POINTS_AT.search(re.sub(r"\b(?:is|are) there\b", " ", folded)) else [])
+    noted = False
     if asks_about:
         slots = draft_slots or slots.model_copy(update={"taste": None})
+        # "mình ngại ồn, có quán nào yên tĩnh hơn không": the first half is no question.
+        told = ". ".join(part for part in re.split(r"[,.;!?\n]", request_msg) if part.strip() and not _ASKS_ABOUT.search(fold_vn(part)))
+        if told and extract_vietnamese_slots(told, now=now).taste:
+            noted = has_plan and pending is None
+            slots = slots.model_copy(update={"taste": extract_vietnamese_slots(told, prior=slots, now=now).taste})
+    # "đừng bỏ …" and nothing else
+    back = {*(change.kept if change else []), *(change.required if change else []), *(
+        poi_id for name in _names_in(fold_vn(request_msg), names) for poi_id in names[name])}
+    only_kept = bool(
+        change and has_plan and not (change.unclear or change.removed or change.required or other_change or taste_changed)
+        and not back & {*draft_req.excluded_poi_ids}
+    )
     intent = classify_multi_intent(
-        clean_msg,
+        "" if given_up or only_kept else request_msg if asked_about else clean_msg,
         has_active_plan=has_active_plan,
-        is_outing=said_when and said.taste is not None,
-        updates_trip=not asks_about and (said.taste is not None or (under_way and (other_change or taste_changed))),
-        removes_place=removal is not None and has_plan,
+        is_outing=(said_when and said.taste is not None) or (under_way and likes_lost and not asks_about),
+        updates_trip=not (asks_about or given_up or only_kept) and (said.taste is not None or (under_way and (other_change or taste_changed))),
+        changes_places=change is not None and has_plan and not only_kept,
         asks_about_place=asks_about,
     )
-    if removal:
+    if change:
+        gone = {name for poi_id, name in poi_aliases.values() if poi_id in change.removed}
         slots = slots.model_copy(update={
-            "must_visit_poi_ids": list(dict.fromkeys([*(p for p in slots.must_visit_poi_ids if p not in removal.poi_ids), *removal.instead_ids])),
-            "prefer_poi_ids": [p for p in slots.prefer_poi_ids if p not in removal.poi_ids],
+            "must_visit_poi_ids": list(dict.fromkeys([*(p for p in slots.must_visit_poi_ids if p not in change.removed), *change.required])),
+            "prefer_poi_ids": [p for p in slots.prefer_poi_ids if p not in change.removed],
+            "must_visit_names": [name for name in slots.must_visit_names if name not in gone],
+            "prefer_names": [name for name in slots.prefer_names if name not in gone],
         })
 
     # One message gives one result: a change to a plan is a preview to confirm, anything else that plans makes new plans.
@@ -573,22 +685,38 @@ def handle_concierge_turn(
 
     structured_req = _slots_to_structured_request(slots, payload, revision=int(conv.request_revision or 1))
     before = draft_slots or ExtractedSlots()
-    moved = bool(pending and pending.get("moved")) or (
-        (slots.trip_date, slots.start_time, slots.end_time) != (before.trip_date, before.start_time, before.end_time)
-    )
-    # A confirmed delay is in the stored start only. It gives way to hours or a day that were said.
+    moved_now = slots.trip_date != before.trip_date or names_a_start(request_msg) or (slots.start_time or "") < (before.start_time or "")
+    moved = bool(pending and pending.get("moved")) or moved_now
+    # A confirmed delay is in the stored start only. It gives way to another day or start, not to another end.
     known_req = draft_req if editing else standing_req
-    if structured_req is not None and known_req is not None and not moved and as_aware(known_req.end_at) == structured_req.end_at:
+    if structured_req is not None and known_req is not None and not moved:
         structured_req = structured_req.model_copy(update={"start_at": max(structured_req.start_at, as_aware(known_req.start_at))})
     planning = not editing and (wants_plan or (wants_edit and (structured_req is not None or under_way)))
     if structured_req is not None and standing_req is not None:  # a place that was taken out stays out
-        kept_out = [p for p in standing_req.excluded_poi_ids if p not in structured_req.must_visit_poi_ids]
+        kept_out = [p for p in standing_req.excluded_poi_ids if p not in back and p not in structured_req.must_visit_poi_ids]
         structured_req = structured_req.model_copy(update={"excluded_poi_ids": kept_out})
     assumptions = [_budget_assumption(structured_req.group_size)] if structured_req and slots.budget_vnd is None else []
+
+    keep = "Keep as is" if en else "Giữ như cũ"
+    keep_chip = ClarificationChip(field="edit", label=keep, value=keep)
+
+    def clarify() -> tuple[str | None, list[ClarificationChip]]:
+        question, chips = build_targeted_clarification(slots, language=language)
+        if question and asked_about and asked_field(chips) == asked_about and slots == draft_slots:  # nothing was read
+            question = ask_again(question, chips, language=language)
+        return question, chips
 
     # Execute ordered tool actions strictly through allowlist!
     if given_up:
         reply_parts.append("Your plan stays as it is." if en else "Lịch trình hiện tại vẫn giữ nguyên.")
+    elif only_kept:
+        kept_names = ", ".join(sorted({name for poi_id, name in poi_aliases.values() if poi_id in change.kept}))
+        reply_parts.append(
+            f"Your plan stays as it is, {kept_names or 'nothing'} was {'not ' if kept_names else ''}removed." if en
+            else f"Lịch trình hiện tại vẫn giữ nguyên, mình không bỏ {kept_names or 'điểm nào'}."
+        )
+    elif intent.primary_intent == "out_of_scope" and open_question and intent.topic != "out_of_scope":
+        pass  # the answer could not be read, so the question is asked again below
     elif intent.primary_intent == "out_of_scope":
         reply_parts.append(
             "I am the UrbanNexaAI travel assistant for Ho Chi Minh City. I can find places, give directions, "
@@ -597,6 +725,11 @@ def handle_concierge_turn(
             else "Mình là trợ lý du lịch UrbanNexaAI tại TP. Hồ Chí Minh. Mình có thể tìm địa điểm, chỉ đường, "
             "lập và so sánh tối đa 5 lịch trình, hoặc kiểm tra giờ đi/trễ giờ cho bạn."
         )
+
+    if intent.primary_intent == "out_of_scope" and open_question and not (given_up or only_kept):
+        slots = slots if pending else draft_slots
+        clarif_question, clarif_chips = ask_again(open_question, open_chips, language=language), [*open_chips, *([keep_chip] if pending else [])]
+        reply_parts.append(clarif_question)
 
     # Weather forecast branch
     if "weather_forecast" in intent.actions:
@@ -650,6 +783,9 @@ def handle_concierge_turn(
                 "I found no matching place in the current catalog." if en
                 else "Chưa tìm thấy địa điểm phù hợp trong danh mục hiện có."
             )
+
+        if noted:
+            reply_parts.append("I noted what you prefer. Your plan has not changed." if en else "Mình đã ghi nhận điều bạn vừa nói. Lịch trình hiện tại chưa đổi.")
 
     # M3-18 Tool: M2 Routing (NEVER LLM-calculated!)
     if "get_m2_route" in intent.actions:
@@ -716,7 +852,7 @@ def handle_concierge_turn(
     # M3-19 Tool: Plan Top-5 via M5 using shared StructuredTripRequest
     if planning:
         if structured_req is None:
-            clarif_question, clarif_chips = build_targeted_clarification(slots, language=language)
+            clarif_question, clarif_chips = clarify()
             if clarif_question:
                 reply_parts.append(clarif_question)
         else:
@@ -759,9 +895,8 @@ def handle_concierge_turn(
         tool_name = "replan_after_delay" if "replan_after_delay" in intent.actions else "edit_itinerary_preview"
         enforce_tool_allowlist(tool_name, {"budget_vnd": slots.budget_vnd}, actor_user_id=actor_id)
         tools_invoked.append(tool_name)
-        base_plan = active_previews[0]
         shown_req, budget_note, assumptions = standing_req, assumptions, []  # until there is a preview, the plans that stand are shown
-        taken_out = removal.poi_ids if removal else []
+        taken_out = change.removed if change else []
         completed_set = set(payload.completed_stop_ids or conv.completed_stop_ids or [])
         preserved_locks = [lock for lock in draft_req.locked_slots if lock.poi_id not in taken_out]
         existing_lock_ids = {lk.slot_id for lk in preserved_locks}
@@ -771,23 +906,24 @@ def handle_concierge_turn(
                 preserved_locks.append(SlotLock(poi_id=s.poi_id, experience_id=s.experience_id, slot_id=s.slot_id))
                 existing_lock_ids.add(s.slot_id)
         excluded = list(dict.fromkeys([
-            *(p for p in draft_req.excluded_poi_ids if p not in slots.must_visit_poi_ids), *taken_out,
+            *(p for p in draft_req.excluded_poi_ids if p not in back and p not in slots.must_visit_poi_ids), *taken_out,
             *(s.poi_id for s in base_plan.stops if s.stop_id in completed_set),
         ]))
         must = [p for p in dict.fromkeys([*draft_req.must_visit_poi_ids, *slots.must_visit_poi_ids]) if p not in excluded]
         draft_req = draft_req.model_copy(update={"must_visit_poi_ids": must, "excluded_poi_ids": excluded})
         # A card that was shown before this one must no longer be confirmable: it does not say what would be applied.
         target_revision = int(conv.request_revision or 1) + (2 if pending else 1)
-        delay_m = slots.delay_min or 0
-        if removal and not removal.poi_ids:
+        # A delay said together with something that had to be asked about waits for the answer too.
+        delay_m = (slots.delay_min or 0) + (int(pending.get("delay_min") or 0) if pending and not moved_now else 0)
+        if change and change.unclear:
             reply_parts.append(_not_removed_text(base_plan, language))
         elif structured_req is None:
-            clarif_question, clarif_chips = build_targeted_clarification(slots, language=language)
+            clarif_question, clarif_chips = clarify()
             reply_parts.append(clarif_question or "")
-            keep = "Keep as is" if en else "Giữ như cũ"
-            clarif_chips = [*clarif_chips, ClarificationChip(field="edit", label=keep, value=keep)]
+            clarif_chips = [*clarif_chips, keep_chip]
             pending_edit_payload = {
                 "extracted_slots": slots.model_dump(mode="json"), "structured_request": draft_req.model_dump(mode="json"), "moved": moved,
+                "delay_min": delay_m,
             }
         else:
             updated_req = draft_req.model_copy(update={
@@ -1002,6 +1138,7 @@ def handle_concierge_turn(
         active_previews=[p.model_dump(mode="json") for p in plan_previews] if (plan_previews or planning) and not waiting else None,
         pending_edit=pending_edit_payload,
         clear_pending_edit=not waiting,
+        asks=asked_field(clarif_chips) if clarif_question else None,
     )
 
     latency = round((time.perf_counter() - t0) * 1000.0, 2)

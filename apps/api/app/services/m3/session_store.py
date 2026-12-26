@@ -118,8 +118,9 @@ def update_conversation_state(
     active_previews: list[dict] | None = None,
     pending_edit: dict | None = None,
     clear_pending_edit: bool = False,
+    asks: str | None = None,
 ) -> int:
-    """Persist updated slots/selection and increment `request_revision` when constraints change."""
+    """Persist updated slots/selection and increment `request_revision` when constraints change. `asks` is what the reply asks for."""
     new_slots_dict = slots.model_dump(mode="json")
     old_slots_dict = conv.extracted_slots or {}
     constraints_changed = (
@@ -152,7 +153,7 @@ def update_conversation_state(
     now_iso = _now().isoformat()
     turns = list(conv.turns or [])
     turns.append({"role": "user", "text": user_message, "revision": conv.request_revision, "at": now_iso})
-    turns.append({"role": "assistant", "text": assistant_reply[:800], "revision": conv.request_revision, "at": now_iso})
+    turns.append({"role": "assistant", "text": assistant_reply[:800], "revision": conv.request_revision, "at": now_iso, "asks": asks})
     conv.turns = turns[-40:]
     conv.updated_at = _now()
     conv.expires_at = conv.updated_at + timedelta(hours=CONVERSATION_TTL_HOURS)

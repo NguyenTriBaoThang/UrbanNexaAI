@@ -35,6 +35,24 @@ def budget_chips(group_size: int, *, language: str = "vi") -> list[Clarification
     ]
 
 
+# What to type when an answer could not be read.
+_EXAMPLES = {
+    "trip_date": ("“ngày mai” hoặc “27/12”", '"tomorrow" or "27/12"'),
+    "time_window": ("“từ 18h đến 22h”", '"from 18:00 to 22:00"'),
+    "group_size": ("“4 người”", '"4 people"'),
+    "budget_vnd": ("“ngân sách 1 triệu”", '"budget 1000000 vnd"'),
+}
+
+
+def asked_field(chips: list[ClarificationChip]) -> str:
+    return chips[0].field if chips else "budget_vnd"
+
+
+def ask_again(question: str, chips: list[ClarificationChip], *, language: str = "vi") -> str:
+    vi, en = _EXAMPLES[asked_field(chips)]
+    return f"{question} For example: {en}." if language == "en" else f"{question} Ví dụ: {vi}."
+
+
 def build_targeted_clarification(
     slots: ExtractedSlots,
     *,
@@ -42,9 +60,12 @@ def build_targeted_clarification(
 ) -> tuple[str | None, list[ClarificationChip]]:
     """Ask ONE question about the first thing a plan still needs; never re-ask confirmed slots."""
     en = language == "en"
-    if "NEGATIVE_BUDGET" in slots.contradictions:
+    if "NEGATIVE_BUDGET" in slots.contradictions:  # no chips: nobody knows the total but the visitor
         return ("Budget cannot be negative. What is the total for the group?" if en
                 else "Ngân sách không thể âm. Tổng ngân sách cả nhóm là bao nhiêu?"), []
+    if "DATE_INVALID" in slots.contradictions:
+        return ("That day is not in the calendar. Which day would you like to go?" if en
+                else "Ngày đó không có trong lịch. Bạn muốn đi ngày nào?"), _day_chips(en)
     if "DATE_PASSED" in slots.contradictions:
         return ("That day has passed. Which other day suits you?" if en
                 else "Ngày đó đã qua. Bạn muốn đi ngày nào khác?"), _day_chips(en)

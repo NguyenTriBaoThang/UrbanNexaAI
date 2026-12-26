@@ -19,7 +19,8 @@ _GUARANTEE_PATTERNS = (
 _CHECKED = r"(?:xac (?:minh|thuc)|kiem chung|kiem dinh|chung thuc)"
 _VERIFIED_CLAIM = re.compile(
     rf"\b(?:(?:da|duoc)(?: \w+){{0,6}}? {_CHECKED}|(?:co|qua|nguon|catalog|danh muc|du lieu) {_CHECKED}"
-    r"|(?:da|duoc) (?:duoc )?(?:chinh thuc )?xac nhan|verified|confirmed|certified|vetted|authenticated)\b"
+    r"|(?:da|duoc) (?:duoc )?(?:chinh thuc )?xac nhan|verified|confirmed|certified|vetted|authenticated"
+    rf"|{_CHECKED}(?=(?: \S+){{0,5}}? (?:roi|xong)\b(?! (?:hay|moi|thi|di|den|toi)\b))|pass(?:ed|es)? (?:(?:our|the|all|every|its) )*(?:verification|vetting|checks?))\b"
 )
 # What may stand between a "not" or a "should be" and the claim it takes back. Anything else, such as "không ồn, đã xác minh", breaks the tie.
 _BETWEEN = (
@@ -33,9 +34,13 @@ _DENIED = re.compile(
 )
 _ADVISED = re.compile(
     r"\b(?:can|nen|hay|phai|se|nho|dang cho|cho duoc|neu|khi|co the|vui long|tu"
-    rf"|should|must|needs?(?: to)?|ha(?:s|ve) to|to be|will|can|could|may|might|once|when|if|until|unless|before|whether|make sure|please){_BETWEEN}"
+    rf"|should|must|needs?(?: to)?|ha(?:s|ve) to|to (?:be|get|have)|de|will|can|could|may|might|once|when|if|until|unless|before|whether|make sure|please){_BETWEEN}"
 )
-_SO_IS = re.compile(r"\b(?:cung (?:vay|the|nhu (?:vay|the))|tuong tu|too|as well|also|likewise|so (?:is|are|does|do|has))\b")
+# "Quán B too." repeats a claim, "Quán B is too noisy" does not.
+_SO_IS = re.compile(
+    r"\b(?:cung (?:vay|the|nhu (?:vay|the))|tuong tu|so (?:is|are|does|do|has)|as well as)\b|\b(?:too|as well|also|likewise)(?=\s*(?:$|[,;:)]))"
+)
+_ALL_OF_THEM = re.compile(r"\b(?:deu|ca hai|ca \d+|tat ca|both|all)\b")
 _PLACE = "\x00"  # stands for a named place, so a name can neither make a claim nor hide in a longer one
 
 
@@ -65,7 +70,7 @@ def claims_unverified_place(text: str, places: list[tuple[str, bool]]) -> bool:
             continue
         read_to = 0
         for position, claim in enumerate(claims):
-            word_at = claim.start() + re.search(rf"(?:{_CHECKED}|xac nhan|\w+)$", claim[0]).start()
+            word_at = claim.start() + re.search(rf"(?:{_CHECKED}|xac nhan|pass.*|\w+)$", claim[0]).start()
             before = sentence[read_to:word_at]
             after = sentence[claim.end():claims[position + 1].start() if position + 1 < len(claims) else len(sentence)]
             read_to = claim.end()
@@ -73,6 +78,10 @@ def claims_unverified_place(text: str, places: list[tuple[str, bool]]) -> bool:
             if not claimed:
                 continue
             covered = named(before) or named(after) or list(status.values())
+            if _ALL_OF_THEM.search(before) and len(covered) < 2:
+                covered = list(status.values())
+            # "Quán A và B": the second name is cut short.
+            covered += [status[name] for word in re.findall(rf"{_PLACE} (?:va|and|&) (\w+)", before) for name in names if name.endswith(f" {word}")]
             if _SO_IS.search(after):
                 covered += named(after)
             if not covered or not all(covered):
