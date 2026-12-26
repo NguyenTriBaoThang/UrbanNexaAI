@@ -11,11 +11,14 @@ from app.core.enums import VerificationStatus
 from app.models.entities import POI, Experience, Itinerary, POIAlias, POIEntrance, SiteCollection
 from app.models.insight_entities import PlaceInsight
 from app.repositories.experience_repository import ExperienceRepository
+from app.schemas.geo_catalog import CorridorSearchRequest
 from app.schemas.m3_chat import M3RetrievalSearchRequest
 from app.schemas.m5_planner import StructuredTripRequest
 from app.schemas.planner import PlanRequest
 from app.schemas.routing import RouteEndpoint
-from app.services.catalog_hybrid_query import search_catalog_pois
+from app.services.catalog_h3_geometry import lat_lon_to_cell
+from app.services.catalog_hybrid_query import get_h3_cell_detail, search_catalog_pois, summarize_h3_cells
+from app.services.catalog_hybrid_query import search_corridor_pois as search_geo_corridor
 from app.services.chat_response_service import _catalog_context
 from app.services.m3.grounding import verify_response_grounding
 from app.services.m3.orchestrator import _format_plan_comparison, _load_poi_aliases
@@ -266,6 +269,40 @@ def test_lapsed_hours_are_left_out_wherever_travelers_read_them(client, db_sessi
     assert read() == (None, {"venue_facts": {"note": "giữ"}}, None, None, False)
     # An admin saves back what the list shows, so there the old hours stay.
     assert search_catalog_pois(db_session, poi_id=verified_poi.id, include_hidden=True).items[0].opening_hours == hours
+
+
+def test_lapsed_hours_are_unknown_when_filtering_by_time(db_session, verified_poi, evidence_for):
+    verified_poi.opening_hours, verified_poi.h3_r9 = "08:00-20:00", lat_lon_to_cell(10.775, 106.7, 9)
+    source = evidence_for(verified_poi, "opening_hours")
+    noon = datetime(2030, 10, 1, 5, tzinfo=timezone.utc)
+    line = CorridorSearchRequest(coordinates=[(10.774, 106.7), (10.776, 106.7)], buffer_m=300, open_at=noon)
+
+    def read():
+        cell = get_h3_cell_detail(db_session, verified_poi.h3_r9, open_at=noon)
+        cells = summarize_h3_cells(db_session, resolution=9, open_at=noon).cells
+        return (
+            search_catalog_pois(db_session, open_at=noon).total, search_geo_corridor(db_session, line).total,
+            *((c.open_at_count, c.missing_hours_count) for c in (cell.cell, *cells)), cell.pois[0].open_state,
+        )
+
+    assert read() == (1, 1, (1, 0), (1, 0), "open")
+    source.expires_at = EXPIRED["expires_at"]; db_session.commit()
+    assert read() == (0, 0, (0, 1), (0, 1), "unknown")  # exactly like a place whose hours nobody gave
+
+
+def test_entrance_counts_lapsed_hours_as_unknown(db_session, verified_poi, evidence_for):
+    verified_poi.opening_hours = "08:00-20:00"
+    gate = POIEntrance(poi_id=verified_poi.id, label="Cổng", access_type="main", latitude=10.775, longitude=106.7, geom=verified_poi.geom)
+    db_session.add(gate)
+    source = evidence_for(verified_poi, "opening_hours")
+    night = datetime(2030, 10, 1, 16, tzinfo=timezone.utc)
+
+    def pick(**options):
+        return select_entrance_for_poi(db_session, verified_poi.id, "walking", at_time=night, **options)
+
+    assert (pick().warning, pick(explicit_entrance_id=gate.id).warning) == ("POI_CENTER_FALLBACK_ENTRANCES_CLOSED", "ENTRANCE_OUTSIDE_HOURS")
+    source.expires_at = EXPIRED["expires_at"]; db_session.commit()
+    assert pick().entrance_id == pick(explicit_entrance_id=gate.id).entrance_id == gate.id
 
 
 def test_chat_card_never_shows_zero_for_an_unknown_price(db_session, community_poi, sample_experience):

@@ -39,6 +39,15 @@ export function isoToLocalInput(value: Date): string {
   return `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}T${pad(value.getHours())}:${pad(value.getMinutes())}`
 }
 
+export function isSafeHttpsUrl(value: string): boolean {
+  try {
+    const url = new URL(value)
+    return url.protocol === 'https:' && Boolean(url.hostname) && !url.username && !url.password
+  } catch {
+    return false
+  }
+}
+
 export const BUSINESS_TYPES: Record<string, string> = {
   household: 'Hộ kinh doanh',
   company: 'Công ty',

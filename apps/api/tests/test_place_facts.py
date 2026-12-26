@@ -100,6 +100,12 @@ def test_approved_ticket_price_lasts_as_long_as_its_source():
     assert place_price(_poi(ticket_price_vnd=0), None, [ev], NOW) == PlacePrice("free", 0)
 
 
+def test_lapsed_ticket_price_does_not_turn_free_through_an_older_note():
+    poi, ev = _poi(ticket_price_vnd=30_000, ticket_info="Miễn phí"), _evidence("ticket_price_vnd")
+    assert place_price(poi, None, [ev], NOW) == PlacePrice("listed", 30_000)
+    assert place_price(poi, None, [ev], LATER) == PlacePrice("unknown")
+
+
 @pytest.mark.parametrize("values", [{"verification_status": "pending"}, {"target_revision": 2}, {"target_id": "p2"}])
 def test_ticket_price_needs_an_approved_source_of_this_revision(values):
     ev = _evidence("ticket_price_vnd", **values)

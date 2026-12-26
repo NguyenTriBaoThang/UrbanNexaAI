@@ -4,6 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.entities import Evidence, Experience, ExperienceSlot, POI
+from app.services.catalog_h3_geometry import spatial_columns
 
 
 REQUIRED_FIELDS = {
@@ -11,6 +12,7 @@ REQUIRED_FIELDS = {
     "experience": {"title", "description", "primary_intent", "intent_tags", "is_hands_on", "duration_min", "price_vnd", "price_basis"},
     "slot": {"start_at", "end_at", "capacity_total", "available_reported", "status"},
 }
+OPTIONAL_FIELDS = {"poi": {"ticket_price_vnd", "opening_hours"}}  # a source may prove these; approval of the place does not need them
 TARGET_MODELS = {"poi": POI, "experience": Experience, "slot": ExperienceSlot}
 
 
@@ -59,6 +61,29 @@ def current_verified_evidence(
 
 def covered_fields(evidence_items: list[Evidence]) -> set[str]:
     return {field for evidence in evidence_items for field in (evidence.fields_covered or [])}
+
+
+def provable_fields(evidence: Evidence) -> set[str]:
+    """Fields the source may cover. An optional one needs the value it states: covering it alone would revive an old value."""
+    proposed = evidence.proposed_values or {}
+    optional = OPTIONAL_FIELDS.get(evidence.target_type, set())
+    return REQUIRED_FIELDS.get(evidence.target_type, set()) | {field for field in optional if proposed.get(field) is not None}
+
+
+def apply_proposed_values(poi: POI, evidence: Evidence) -> None:
+    """Write what an approved source states into its place.
+
+    `data_revision` stays: the other sources still describe this place. A value of None means the source does not state it.
+    """
+    allowed = (REQUIRED_FIELDS["poi"] | OPTIONAL_FIELDS["poi"]) & set(evidence.fields_covered or [])
+    values = {field: value for field, value in (evidence.proposed_values or {}).items() if field in allowed and value is not None}
+    for field, value in values.items():
+        setattr(poi, field, value)
+    if "opening_hours" in values:
+        poi.structured_hours = {}  # older structured hours would win over the approved ones
+    if values.keys() & {"latitude", "longitude"}:
+        for column, value in spatial_columns(poi.latitude, poi.longitude).items():
+            setattr(poi, column, value)
 
 
 def entity_is_operationally_verified(

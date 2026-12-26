@@ -43,6 +43,9 @@ LEGACY_BOUNDARY_EXCEPTIONS: set[tuple[str, str, str]] = {
     ("app/api/routes/catalog.py", "catalog", "planner"),
     ("app/api/routes/place_reviews.py", "catalog", "planner"),
     ("app/api/routes/admin_bot.py", "catalog", "planner"),
+    # Whether opening hours have lapsed is decided in one place (place_facts), so routing asks the catalog.
+    ("app/services/routing_corridor.py", "routing", "catalog"),
+    ("app/services/routing_entrances.py", "routing", "catalog"),
 }
 
 

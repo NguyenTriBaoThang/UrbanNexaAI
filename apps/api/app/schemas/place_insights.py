@@ -98,11 +98,11 @@ _HOURS = (
 _REF = {"osm": r"(?:node|way|relation)/[0-9]{1,20}", "overture": r"[0-9a-f-]{32,36}"}
 
 
-class _Strict(BaseModel):
+class StrictModel(BaseModel):
     model_config = ConfigDict(extra="forbid", hide_input_in_errors=True, allow_inf_nan=False)
 
 
-class InsightPosition(_Strict):
+class InsightPosition(StrictModel):
     source: Literal["osm", "overture"]
     ref: str
     license: Literal["ODbL-1.0", "CDLA-Permissive-2.0"]
@@ -131,7 +131,7 @@ class PlaceInsightRead(BaseModel):
     position: InsightPosition
 
 
-class InsightPoint(_Strict):
+class InsightPoint(StrictModel):
     # Length limits follow the database columns, so a long value stops here and not halfway through the import.
     # POI.stable_key holds "insight:" + key in 120 characters.
     key: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_.:-]{1,112}$")]
@@ -184,7 +184,7 @@ class InsightPoint(_Strict):
         return value
 
 
-class InsightBundle(_Strict):
+class InsightBundle(StrictModel):
     format: Literal["saigon-insights-v1"]
     generated_at: AwareDatetime
     points: list[InsightPoint]

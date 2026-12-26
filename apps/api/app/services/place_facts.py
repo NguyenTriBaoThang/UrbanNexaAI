@@ -11,10 +11,13 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
 
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
 from app.core.enums import CostBasis, PriceLevel, Trust
 from app.models.entities import Evidence, Experience, Itinerary, ItineraryStop, POI
 from app.models.insight_entities import PlaceInsight
-from app.services.evidence_service import REQUIRED_FIELDS, covered_fields, is_current_and_unexpired
+from app.services.evidence_service import REQUIRED_FIELDS, covered_fields, is_current_and_unexpired, utc_now
 
 # Estimated spend per person behind each price level (under 60k, 60-300k, over 300k). Never a quoted price.
 LEVEL_RESERVE_VND: dict[PriceLevel, int] = {"binh_dan": 50_000, "vua": 150_000, "thoai_mai": 400_000}
@@ -60,7 +63,7 @@ def place_price(poi: POI, insight: PlaceInsight | None, evidence: list[Evidence]
         return PlacePrice("free" if ticket == 0 else "listed", ticket)
     if any((x.price_vnd or 0) > 0 and x.verification_status not in ("hidden", "rejected") for x in poi.experiences):
         return PlacePrice("unknown")
-    if _says_free(poi.ticket_info or ""):
+    if ticket is None and _says_free(poi.ticket_info or ""):  # once a source priced the ticket, only a source may call it free
         return PlacePrice("free", 0)
     if insight and insight.active:
         levels = [level for level in LEVEL_RESERVE_VND if insight.labels.get(f"tien:{level}") == "ke"]
@@ -154,6 +157,12 @@ def hours_expired(poi: POI, evidence: list[Evidence], now: datetime) -> bool:
         return "opening_hours" in covered_fields(rows)
 
     return covers_hours(_approved(poi, evidence)) and not covers_hours(_current(poi, evidence, now))
+
+
+def hours_lapsed(db: Session, poi: POI) -> bool:
+    """`hours_expired` for one place whose sources are not loaded yet."""
+    evidence = db.scalars(select(Evidence).where(Evidence.target_type == "poi", Evidence.target_id == poi.id)).all()
+    return hours_expired(poi, evidence, utc_now())
 
 
 def without_hours(details: dict) -> dict:

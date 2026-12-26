@@ -13,6 +13,7 @@ from app.core.config import settings
 from app.db.spatial import geodesic_distance_meters
 from app.models.entities import POI, POIEntrance
 from app.schemas.routing import EndpointCheck, EntranceSelectionResult
+from app.services.place_facts import hours_lapsed
 from app.services.place_insights import visible_poi_statuses
 
 _VN_TZ = ZoneInfo("Asia/Ho_Chi_Minh")
@@ -85,6 +86,10 @@ def select_entrance_for_poi(
     entrances = list(db.scalars(select(POIEntrance).where(POIEntrance.poi_id == poi.id)).all())
     hours_map = _entrance_hours_map(poi)
 
+    def is_open(entrance: POIEntrance) -> bool:
+        """Hours whose source lapsed are unknown, and unknown hours never close an entrance."""
+        return is_open_at_hours(hours_map.get(entrance.id) or poi.opening_hours, at_time) or hours_lapsed(db, poi)
+
     if explicit_entrance_id is not None:
         match = next((e for e in entrances if e.id == explicit_entrance_id), None)
         if match is None:
@@ -105,7 +110,7 @@ def select_entrance_for_poi(
                 warning="ENTRANCE_CLOSED",
                 within_snap_threshold=False,
             )
-        if not is_open_at_hours(hours_map.get(match.id) or poi.opening_hours, at_time):
+        if not is_open(match):
             return EntranceSelectionResult(
                 poi_id=poi.id,
                 entrance_id=match.id,
@@ -143,7 +148,7 @@ def select_entrance_for_poi(
     active_open = [
         e
         for e in entrances
-        if e.active and is_open_at_hours(hours_map.get(e.id) or poi.opening_hours, at_time)
+        if e.active and is_open(e)
     ]
     if require_wheelchair:
         eligible = [e for e in active_open if e.access_type == "wheelchair"]

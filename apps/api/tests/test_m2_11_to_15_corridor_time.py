@@ -101,6 +101,20 @@ def test_corridor_budget_reads_only_prices_travelers_may_book(db_session, sample
     assert ({e.poi_id: e.reason for e in res.excluded}.get(place.id) == "OVER_BUDGET") == over_budget
 
 
+def test_corridor_counts_lapsed_hours_as_unknown(db_session, evidence_for):
+    place = _poi(db_session, "Quán ven đường", 10.7765, 106.6995, opening_hours="19:00-23:00")
+    source = evidence_for(place, "opening_hours")
+    request = CorridorSearchRequest(
+        origin=RouteEndpoint(latitude=10.7799, longitude=106.6999), destination=RouteEndpoint(latitude=10.7725, longitude=106.6980),
+        mode="motorcycle", departure_at="2026-12-19T09:00:00+07:00", buffer_m=400,
+    )
+    assert [e.reason for e in search_corridor_pois(request, db_session).excluded] == ["CLOSED_AT_TIME"]
+    source.expires_at = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    db_session.commit()
+    result = search_corridor_pois(request, db_session)
+    assert [c.poi_id for c in result.candidates] == [place.id] and result.excluded == []
+
+
 def test_m2_12_insertion_cost_returns_detour_and_wait(db_session):
     req = InsertionCostRequest(
         from_point=RouteEndpoint(latitude=10.7799, longitude=106.6999),
