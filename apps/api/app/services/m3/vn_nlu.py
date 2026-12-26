@@ -28,7 +28,7 @@ def _phrases(*phrases: str) -> re.Pattern[str]:
             return re.escape(phrase)
         return r"\s+".join(f"(?:{re.escape(word)}|{re.escape(fold_vn(word))})" for word in words)
 
-    return re.compile(rf"\b(?:{'|'.join(map(pattern, phrases))})\b")
+    return re.compile(rf"\b(?:{'|'.join(map(pattern, sorted(phrases, key=len, reverse=True)))})\b")
 
 
 # What people write for each taste code. Words to codes only: m5/taste.py decides which places a code means.
@@ -81,18 +81,68 @@ _TASTE_WORDS: dict[str, re.Pattern[str]] = {code: _phrases(*words) for code, wor
     "ngai:ket_xe": ("kẹt xe", "tắc đường", "traffic"),
     "ngai:on": ("ồn", "ồn ào", "ngại ồn", "sợ ồn", "ghét ồn", "tránh ồn", "ít ồn", "đỡ ồn", "noise", "noisy", "loud"),
     "ngai:chat_chem": ("chặt chém", "overpriced", "tourist trap", "tourist traps", "rip off", "rip-off"),
-    "ngai:gui_xe": ("khó gửi xe", "khó đậu xe", "khó đỗ xe", "chỗ gửi xe", "chỗ đậu xe", "hard to park", "parking"),
+    "ngai:gui_xe": ("khó gửi xe", "khó đậu xe", "khó đỗ xe", "hard to park"),
     "an:chay": ("ăn chay", "món chay", "quán chay", "đồ chay", "cơm chay", "vegetarian", "vegan"),
     "nhip:thong_tha": ("thong thả", "thảnh thơi", "chậm rãi", "không vội", "slow pace", "easy pace", "relaxed pace", "leisurely",
                        "slowly"),
     "nhip:day": ("nhiều điểm", "nhiều nơi", "nhiều chỗ", "kín lịch", "lịch dày", "packed", "as much as possible",
                  "as many places as possible"),
 }.items()}
-# "không thích cà phê", "don't like museums": the words that may stand between the refusal and the thing refused.
-_REFUSED = re.compile(
-    r"\b(?:không|khong|đừng|ghét|ghet|tránh|ngại|ngai|khỏi|no|not|never|avoid|hate|without|dont|\w+n['’]t)"
-    r"(?:\s+(?:thích|thich|muốn|muon|cần|can|đi|di|ăn|an|uống|uong|xem|ghé|ghe|like|want|need|to|go|any|the))*\s+$"
+# How far a refusal reaches is read in _attitude. An unclear one leaves the taste out: a missing wish beats the opposite one.
+_NO = r"(?:không|khong|ko|hông|hổng|chẳng|chả|đừng|no|not|never|nor|neither|cannot|(?:do|does|did|is|are|was|were|ca|wo|would|should|could)n['’]?t)"
+# These hold a "no" and refuse nothing. Matched without accents.
+_NOT_A_REFUSAL = re.compile(
+    r"\bkhong (?:gian|khi|chi|nhung|qua|hon|toi|xa|dat|mac|gap|voi|dong|ro|biet|sao|co gi|kho|kip)\b"
+    r"|\b(?:khong|dung|cha|chang) (?:the |nen |duoc |co )?(?:thieu|quen|bo qua|bo lo)\b|\bkhong gi (?:bang|hon)\b|\bkhong (?:muon |thich )?(?:di )?(?:dau )?(?:qua )?xa\b"
+    r"|\b(?:duoc|hay|phai|co) khong\b|\bkhong (?:nhi|a|vay|ta|ban oi|em oi|anh oi)\b"
+    r"|\b(?:so|ngai|tranh) (?:troi )?(?:mua|xa|tre|muon|lanh|met|dong)\b|\bavoid (?:the )?(?:rain|sun|crowds?)\b"
+    r"|\bnot (?:only|just|far|sure where|(?:more|less) than|over)\b|\bno (?:more|less) than\b|\bwhy not\b|\bno (?:rush|hurry)\b"
+    r"|\bnot too (?!fond|keen|into|much|big)\w+|\b(?:don['’]?t|can['’]?t|cannot|never|not) (?:know|forget|miss|skip|wait|live without)\b"
+    r"|\b(?:dang|buon) chan\b|\bchan qua\b|\bbo (?:ra|tui)\b"
 )
+_REFUSAL = re.compile(
+    rf"\b(?:{_NO}|ghét|ghet|tránh|né|ít|đỡ|less|fewer|ngại|ngai|sợ|chán|khỏi|trừ|ngoài trừ|ngoại trừ|ngoai tru|bỏ|hết (?=thích|muốn|mê)|avoid|hates?|dislikes?|without|skip|remove"
+    r"|except|anything but|tired of|sick of|(?P<instead>thay vì|thay vi|hơn|instead of|(?:rather |other )?than))\b"
+)
+# "không ngại", "don't mind": what follows is no worry, and no wish either.
+_NO_WORRY = re.compile(
+    rf"\b{_NO}(?:\s+\w+){{0,2}}?\s+(?:ngại|ngai|sợ|ghét|ghet|tránh|lo|mind|care|worry|worried|bothered|bother|afraid|scared|avoid|hate|vấn đề|van de|problem|issue)\b"
+)
+_WORRY = re.compile(r"(?:ngại|ngai|sợ|so|ghét|ghet|tránh|tranh|ít|it|đỡ|do)\s+")
+_WANTS = re.compile(r"\b(?:thích|thich|muốn|muon|mê|cần|can|tìm|tim|like|likes|love|want|wants|prefer|need|enjoy|find|rather)\b")
+_TURNS = re.compile(r"[.;!?\n]|\b(?:nhưng|mà|nên|thì|vì|chỉ|but|because|since|then|just|only|instead(?! of))\b")
+_OR, _AND = re.compile(r"\b(?:hay(?! là\b| la\b)|hoặc|hoac|or(?! maybe\b| rather\b)|nor)\b"), re.compile(r"\b(?:và|va|and)\b|&")
+# Between the items of one list nothing else stands.
+_LIST_GLUE = re.compile(
+    r"(?:[\s,&/]|\b(?:hay|hoặc|hoac|or|nor|và|va|and|quán|quan|các|cac|những|nhung|mấy|may|món|mon|đồ|do|chỗ|cho|nơi|noi|đi|di|ghé|ghe|xem|uống|uong"
+    r"|ăn|an|bị|bi|a|the|any|to|go|going|visit|places?|see)\b)*"
+)
+_AFTER_ALL = re.compile(r"[^,.;!?\n]*\b(?:please|thôi|nhé|nha|instead|only|cũng được|thì được|is fine|ok|okay)\b")
+_IS_FINE = re.compile(
+    r"\s+(?:thì\s+|thi\s+)?(?:không sao|khong sao|cũng được|cung duoc|cũng ok|cũng không sao|không thành vấn đề|ok|okay|thoải mái"
+    r"|(?:is|are)\s+(?:fine|ok|okay|no problem|not a problem|not an issue)|(?:does|do)n['’]?t (?:matter|bother))\b"
+)
+_REFUSED_AFTER = re.compile(
+    rf"(?:\s+food)?\s+(?:(?:thì|thi)\s+)?(?:(?:mình|minh|tôi|toi|em|anh|i)\s+)?(?:{_NO}\s+(?:thích|thich|muốn|muon|ăn|an|uống|uong|đi|di|hợp|hop|like|want|drink|eat)"
+    r"(?:\s+(?:được|duoc|lắm|lam|đâu|dau|nữa|nua|nhé|it|them))*\s*(?:$|[,.;!?])|(?:thì|thi)\s+(?:không|khong|thôi|thoi)\b"
+    r"|(?:is|are)(?:\s+not|n['’]?t)\s+(?:for|my|our)\b)"
+)
+# Refusing one of these is not refusing to eat. Matched without accents.
+_A_DISH = re.compile(r"chay|pho|bun|banh|com|lau|hu tieu|sang|trua|toi|breakfast|brunch|lunch|dinner")
+
+# Company besides a partner or oneself, so the number of people is not known from the words.
+_SOME = r"(?:\d+|một|mot|hai|ba|bốn|bon|mấy|may|vài|vai|các|cac|những|đám|nhóm|nhom|hội|cặp|cap|a|one|two|three|four|some|few|our|my|her|his|the)"
+_CHILDREN = rf"(?:(?:{_SOME}\s+)?(?:đứa|dua)(?!\s+(?:mình|minh|tụi|tôi|em\b|bạn|ban))(?:\s+(?:con|nhỏ|nho|bé|be))?|con(?!\s+(?:đường|phố|hẻm|kênh))(?:\s+(?:gái|trai|nhỏ|nho))?|bé|cháu|kids?|child|children|son|daughter|baby)"
+_WITH = r"(?:với|voi|và|va|hoặc|hoac|or|cùng|cung|thêm|them|rủ|dẫn|chở|,|&|\+|with|and|plus|bring(?:ing)?)"
+_WITH_CHILDREN = re.compile(rf"(?:{_WITH}\s+(?:{_SOME}\s+)*|\b(?:\d+|hai|ba|mấy|may|two|three)\s+){_CHILDREN}\b")
+_WITH_FRIENDS = re.compile(
+    rf"{_WITH}\s+(?:{_SOME}\s+)*(?:(?:đứa|dua|người|nguoi|cặp|nhóm|nhom)\s+)?(?:bạn|ban|friends?|colleagues?)\b(?!\s+(?:gái|gai|trai|đời|gợi|goi|giúp|giup|tư|cho|chỉ|xem))"
+)
+_WITH_OTHERS = re.compile(
+    rf"{_WITH}\s+(?:{_SOME}\s+)*(?:ba mẹ|bố mẹ|ba me|bo me|ông bà|ong ba|mẹ|bố|anh chị|chị|em gái|em trai|gia đình|gia dinh|parents?|mom|dad|mother|father"
+    r"|brothers?|sisters?|family|người nữa|nguoi nua|others?|more people)\b"
+)
+_WHOLE_GROUP = re.compile(r"\b(?:nhóm|nhom|mọi người|moi nguoi|cả nhà|ca nha|everyone|the group)\b")
 
 # Minutes after midnight of each part of the day.
 _PERIODS: list[tuple[re.Pattern[str], int, int]] = [
@@ -112,6 +162,7 @@ _NOT_A_PERIOD = re.compile(
     r"\bánh sáng\b|\bsáng tạo\b|\btối (?:đa|thiểu|giản|ưu)\b|\b(?:chợ|cho|qua) (?:đêm|dem)\b|\b(?:đổi|doi|chuyển|chuyen) sang\b"
 )
 _SHORTEST_TRIP_MIN = 90
+_NEXT_YEAR_DAYS = 180  # a day and month that have passed mean next year only when that is this near
 
 _DIETARY_KEYWORDS: dict[str, tuple[str, ...]] = {
     "halal": ("halal", "hoi giao"),
@@ -170,10 +221,29 @@ def _parse_money_amount(raw_num: str, unit: str, suffix_digit: str | None = None
 def _extract_vn_date(folded: str, today: date) -> date | None:
     if re.search(r"\b(?:(?:hom|sang|trua|chieu|toi|dem|khuya) nay|today|tonight|this (?:morning|afternoon|evening))\b", folded):
         return today
+    if re.search(r"\b(?:hom qua|yesterday)\b", folded):
+        return today - timedelta(days=1)
     if re.search(r"\b(?:ngay kia|ngay mot|day after tomorrow)\b", folded):
         return today + timedelta(days=2)
     if re.search(r"\b(?:ngay mai|(?:sang|trua|chieu|toi|dem|khuya) mai|tomorrow)\b|^\s*mai\b", folded):
         return today + timedelta(days=1)
+
+    # A date said in numbers. Clock times such as "09:00-15:00" hold a dash too.
+    if iso := re.search(r"\b(20\d{2})-(\d{1,2})-(\d{1,2})\b", folded):
+        year, month, day = iso.groups()
+    elif dmy := re.search(r"(?<![\d:/h-])(\d{1,2})(?:[/-]|\s+thang\s+)(\d{1,2})(?:(?:[/-]|\s+nam\s+)(20\d{2}))?(?![\d:/h])" + _NOT_A_COUNT, folded):
+        day, month, year = dmy.groups()
+    else:
+        day = month = year = None
+    if day and (day, month) != ("24", "7"):  # "mở 24/7"
+        try:
+            said = date(int(year or today.year), int(month), int(day))
+            if year is None and said < today:
+                next_year = said.replace(year=said.year + 1)
+                return next_year if (next_year - today).days <= _NEXT_YEAR_DAYS else said
+            return said
+        except ValueError:
+            pass
 
     # Relative weekday in Vietnam (thứ 2..thứ 7, chủ nhật, cuối tuần này)
     if re.search(r"\bcuoi tuan nay\b|\bcuoi tuan\b|\bweekend\b", folded):
@@ -197,43 +267,28 @@ def _extract_vn_date(folded: str, today: date) -> date | None:
             elif delta == 0:
                 delta = 7
             return today + timedelta(days=delta)
-
-    iso = re.search(r"\b(20\d{2})-(\d{1,2})-(\d{1,2})\b", folded)
-    if iso:
-        try:
-            return date(int(iso.group(1)), int(iso.group(2)), int(iso.group(3)))
-        except ValueError:
-            return None
-    dmy = re.search(r"\b(?:ngay\s+)?(\d{1,2})[/-](\d{1,2})(?:[/-](20\d{2}))?\b", folded)
-    if dmy:
-        try:
-            return date(int(dmy.group(3) or today.year), int(dmy.group(2)), int(dmy.group(1)))
-        except ValueError:
-            return None
-    d_thang = re.search(r"\b(?:ngay\s+)?(\d{1,2})\s+thang\s+(\d{1,2})(?:\s+nam\s+(20\d{2}))?\b", folded)
-    if d_thang:
-        try:
-            return date(int(d_thang.group(3) or today.year), int(d_thang.group(2)), int(d_thang.group(1)))
-        except ValueError:
-            return None
     return None
 
 
-def _extract_group_size(folded: str) -> int | None:
+def _extract_group_size(folded: str) -> tuple[int | None, int | None]:
+    """The number of people in all, or else how many join ("thêm 1 người bạn"): 0 when they only come along ("với 3 người bạn")."""
     num_pat = r"(\d{1,2}|mot|hai|ba(?! m[ea]\b)|bon|tu|nam|sau|bay|tam|chin|muoi)"
-    m = re.search(rf"\b{num_pat}\s*(?:nguoi|khach|ban|thanh vien|pax|people|persons)\b", folded)
-    if m:
-        tok = m.group(1)
-        val = int(tok) if tok.isdigit() else _NUMBER_WORDS.get(tok)
-        if val and 1 <= val <= 50:
-            return val
-    m2 = re.search(rf"\b(?:nhom|gia dinh|team)\s+{num_pat}\b", folded)
-    if m2:
-        tok = m2.group(1)
-        val = int(tok) if tok.isdigit() else _NUMBER_WORDS.get(tok)
-        if val and 1 <= val <= 50:
-            return val
-    return None
+    joining: int | None = None
+    for m in re.finditer(
+        rf"\b(?:(them|voi|cung|va|ru|with|and|plus)\s+)?{num_pat}\s*(?:nguoi|khach|ban|thanh vien|pax|people|persons)\b(\s+(?:ban|nua|khac|more)\b)?", folded,
+    ):
+        val = int(m[2]) if m[2].isdigit() else _NUMBER_WORDS[m[2]]
+        if not 1 <= val <= 50:
+            continue
+        if m[1] and (m[1] in ("them", "plus") or m[3] or m[0].endswith("ban")):
+            joining = val if m[1] in ("them", "plus") else 0
+        else:
+            return val, None
+    if m := re.search(rf"\b(?:nhom|gia dinh|team)\s+{num_pat}\b", folded):
+        val = int(m[1]) if m[1].isdigit() else _NUMBER_WORDS[m[1]]
+        if 1 <= val <= 50:
+            return val, None
+    return None, joining
 
 
 def _extract_budget(folded: str) -> tuple[int | None, bool, int | None, str | None]:
@@ -281,6 +336,44 @@ def _to_24h(match: re.Match[str]) -> str:
     return f"{hour:02d}:{minute}"
 
 
+# A bare number before one of these counts something: "từ 2 đến 3 người".
+_COUNTED = r"\s*(?:nguoi|khach|people|persons|pax|friends|kids|k|tr|trieu|ngan|nghin|diem|noi|quan|mon|places|stops|ngay|tieng|days|hours|km|phut|min)\b"
+_NOT_A_COUNT = rf"(?!{_COUNTED})"
+
+
+def _plain_clocks(spoken: str, *, part_named: bool) -> str:
+    """The hours as "19:00" or "7h", without accents. English gives them no mark: "from 7 to 10", "at 8"."""
+    text = re.sub(r"\b(to|until|till|by|before|from|at|đến|tới)\s+noon\b", r"\1 12:00", spoken)
+    text = re.sub(r"\b(sáng|trưa|trua|chiều|chieu|tối|đêm|khuya)\s+(\d{1,2}\s*(?:h|giờ|gio|:)\s*(?:\d{2}\b)?)", r"\2 \1 ", text)  # "đến tối 9h"
+    text = re.sub(r"\btới\b", "đến", text)  # "tôi", "tối" and "tới" are all "toi" without accents
+    text = re.sub(r"\bbetween\s+(\S+)\s+and\b", r"from \1 to", text)
+    text = re.sub(r"\b(\d{1,2}) o['’]?clock\b", r"\1h", text)
+
+    def both_pm(match: re.Match[str]) -> str:
+        """ "7-10pm" is 19:00 to 22:00, "9-3pm" is 09:00 to 15:00."""
+        start, end = int(match[1]), int(_to_24h(_CLOCK_WITH_PART.match(match[4]))[:2])
+        return f"{start + 12}:{match[2] or '00'}{match[3]}{match[4]}" if start < 12 and start + 12 < end else match[0]
+
+    text = re.sub(
+        rf"\b(\d{{1,2}})(?:\s*(?:h|giờ|gio|:)\s*(\d{{2}})?)?(\s*(?:-|–|to|đến|den|toi)\s*)((?:{_CLOCK_WITH_PART.pattern}))", both_pm, text,
+    )
+    text = fold_vn(_CLOCK_WITH_PART.sub(_to_24h, text))
+    dash = r"|-|–" if part_named else ""
+    lead = r"" if part_named else r"\bfrom\s+"
+
+    def marked(match: re.Match[str]) -> str:
+        """ "from 9 to 5" ends in the afternoon."""
+        start, end = int(match[2]), int(match[4])
+        return f"{match[1]}{start}h{match[3]}{end + 12 if end <= start < 12 and not part_named else end}h"
+
+    text = re.sub(
+        rf"(?<![\d:/-])({lead})(\d{{1,2}})(\s*(?:to|until{dash})\s*)(\d{{1,2}})\b(?![:/-]\d){_NOT_A_COUNT}(?!\s*(?:h|gio)\b)", marked, text,
+    )
+    return re.sub(
+        r"\b(at|from|after|before|by|until|till)\s+(\d{1,2})(?=\s*(?:$|[,.;!?]|(?:to|until|till|tonight|tomorrow|with|for|on|this|and)\b))", r"\1 \2h", text,
+    )
+
+
 def _extract_times(folded: str) -> tuple[str | None, str | None, str | None, list[str]]:
     """Returns (start_time, end_time, query_time, slot_lock_hints)."""
     contradictions_or_slots: list[str] = []
@@ -289,7 +382,7 @@ def _extract_times(folded: str) -> tuple[str | None, str | None, str | None, lis
     # Explicit range: `tu 9h den 15h`, `9h-12h`, `09:00 - 17:00`, `9h30 toi 16h`
     # Strip ISO & dd/mm dates first so date dashes never shadow time ranges!
     time_text = re.sub(r"\b20\d{2}-\d{1,2}-\d{1,2}\b", " ", folded)
-    time_text = re.sub(r"\b\d{1,2}[/-]\d{1,2}(?:[/-]20\d{2})?\b", " ", time_text)
+    time_text = re.sub(r"(?<![\d:/h-])\d{1,2}[/-]\d{1,2}(?:[/-]20\d{2})?(?![\d:/h])", " ", time_text)
     start_t: str | None = None
     end_t: str | None = None
     for clean_range in re.finditer(
@@ -302,6 +395,8 @@ def _extract_times(folded: str) -> tuple[str | None, str | None, str | None, lis
         if not any(tok in raw_span for tok in ("h", ":", "gio", "den", "toi")):
             continue
         s_h, s_m, s_r, e_h, e_m, e_r = clean_range.groups()
+        if re.search(r"[^\dh:]\s*\d{1,2}$", raw_span) and re.match(_COUNTED, time_text[clean_range.end():]):
+            continue
         if int(s_h) <= 23 and int(e_h) <= 23:
             start_t = _parse_clock_str(s_h, s_m, bool(s_r))
             end_t = _parse_clock_str(e_h, e_m, bool(e_r))
@@ -309,14 +404,14 @@ def _extract_times(folded: str) -> tuple[str | None, str | None, str | None, lis
 
     if start_t is None:
         m_start = re.search(
-            rf"(?:bat dau|xuat phat|khoi hanh|di luc|tu)\s+(?:luc\s+)?{time_atom}",
+            rf"\b(?:bat dau|xuat phat|khoi hanh|di luc|tu|sau|from|after)\s+(?:luc\s+)?{time_atom}",
             time_text,
         )
         if m_start:
             start_t = _parse_clock_str(m_start.group("h"), m_start.group("m"), bool(m_start.group("half")))
     if end_t is None:
         m_end = re.search(
-            rf"(?:ve truoc|phai ve|ket thuc|tro ve|den luc|toi luc)\s+{time_atom}",
+            rf"(?:\b(?:phai ve|ket thuc|tro ve|den|den luc|toi luc|until|till|by|before)|(?<!xuat phat )(?<!khoi hanh )(?<!di )\btruoc)\s+{time_atom}",
             time_text,
         )
         if m_end:
@@ -350,12 +445,15 @@ def _clock(minutes: int) -> str:
 
 def _time_window(spoken: str, known_start: str | None) -> tuple[str | None, str | None, str | None, list[str]]:
     """_extract_times, with the hours of a part of the day ("tối nay", "Saturday morning") for the ends left unsaid."""
-    clocks = fold_vn(_CLOCK_WITH_PART.sub(_to_24h, spoken))
+    def parts(text: str) -> list[tuple[int, int]]:
+        text = _NOT_A_PERIOD.sub(" ", text)
+        if text != fold_vn(text):  # typed with accents, so these words are not "tối" and "sáng" missing theirs
+            text = re.sub(r"\b(?:tôi|tới|sang)\b", " ", text)
+        return [(first, last) for words, first, last in _PERIODS if words.search(text)]
+
+    named = parts(spoken)
+    clocks = _plain_clocks(spoken, part_named=bool(named))
     start, end, query, locks = _extract_times(clocks)
-    text = _NOT_A_PERIOD.sub(" ", spoken)
-    if text != fold_vn(text):  # typed with accents, so these words are not "tối" and "sáng" missing theirs
-        text = re.sub(r"\b(?:tôi|tới|sang)\b", " ", text)
-    named = [(first, last) for words, first, last in _PERIODS if words.search(text)]
     if not named or query:
         return start, end, query, locks
     first, last = min(n[0] for n in named), max(n[1] for n in named)
@@ -373,7 +471,8 @@ def _time_window(spoken: str, known_start: str | None) -> tuple[str | None, str 
     end = end and at(end)
     if start and not (end and _minutes(start) < _minutes(end) <= _minutes(at(start))):  # "từ 9h, về trước 9h tối"
         start = at(start)
-    if end and (start or known_start):
+    # "về trước 9h tối" names the evening for the clock only, so a start said earlier stays; "tối nay đến 11h" begins in the evening.
+    if end and (start or (known_start and not parts(_CLOCK_WITH_PART.sub(" ", spoken)))):
         return start, end, query, locks
     window = (_minutes(start) if start else first, _minutes(end) if end else last)
     if window[1] - window[0] < _SHORTEST_TRIP_MIN:  # "tối nay từ 21h": until when?
@@ -396,15 +495,79 @@ def _without_landmarks(spoken: str) -> str:
     return spoken
 
 
+def _attitudes(text: str) -> dict[str, set[str]]:
+    """What the message holds of each taste code: "wish", "refused", "fine" (no worry) or "unclear".
+
+    Read from left to right. A refusal covers what follows it up to the next turn in the sentence, and every item of a list.
+    """
+    plain = "".join(fold_vn(ch)[:1] or "z" for ch in text)  # the same length as the text
+    text = re.sub(r"\band so on\b", " " * 9, text)  # "sợ ồn" without accents
+    calm = text
+    for harmless in _NOT_A_REFUSAL.finditer(plain):
+        calm = calm[:harmless.start()] + "z" * len(harmless[0]) + calm[harmless.end():]
+    found: dict[str, set[str]] = {}
+    last: tuple[str, str] | None = None  # the attitude and group of the mention before this one
+    here, end, before = 0, 0, None
+    for match, code in sorted(
+        ((match, code) for code, words in _TASTE_WORDS.items() for match in words.finditer(text)), key=lambda item: item[0].start(),
+    ):
+        group = code.split(":")[0]
+        if match.start() >= end:  # words that share letters, as "món chay" does for two codes, are one mention
+            here, before = end, last
+        lead = _WORRY.match(match[0]) if group == "ngai" else None  # "ngại ồn": the refusal is part of the phrase
+        attitude = _attitude(calm[here:match.start() + (lead.end() if lead else 0)], group, before, text[match.end():])
+        if attitude in ("refused", "swapped") and code == "gu:an_uong" and _A_DISH.search(fold_vn(match[0])):
+            attitude = "unclear"
+        found.setdefault(code, set()).add("refused" if attitude == "swapped" else attitude)
+        last, end = (attitude, group), max(end, match.end())
+    return found
+
+
+def _attitude(gap: str, group: str, before: tuple[str, str] | None, after: str) -> str:
+    """The attitude to a thing, from the words since the mention before it and the words after it."""
+    if group == "ngai" and _IS_FINE.match(after):
+        return "fine"
+    refusals = list(_REFUSAL.finditer(gap))
+    if refusals:
+        refusal = refusals[-1]
+        rest = gap[refusal.end():]
+        joined = _AND.search(rest)
+        if not (_TURNS.search(rest) or "," in rest or (joined and _WANTS.search(rest[joined.end():]))):
+            if any(worry.end() >= refusal.end() for worry in _NO_WORRY.finditer(gap)):
+                return "fine"
+            return "swapped" if refusal["instead"] else "refused"
+    elif before and before[0] != "wish" and not _TURNS.search(gap):
+        attitude, old_group = before
+        alike, listed = group == old_group, bool(_LIST_GLUE.fullmatch(gap))
+        if _OR.search(gap) and (listed or group != "ai"):
+            return attitude
+        if group != "ai" and not _WANTS.search(gap):
+            if "," in gap:
+                if alike and listed and attitude != "swapped" and not _AFTER_ALL.match(after):
+                    return "unclear"
+            elif _AND.search(gap):
+                return attitude if listed and (alike or group == "ngai") else "unclear"
+            elif old_group != "ngai":
+                return "unclear"
+    if _REFUSED_AFTER.match(after):
+        return "refused"
+    if group == "ngai" and _WANTS.search(re.split(r"[,.;!?\n]", gap)[-1]):  # "thích chỗ ồn ào"
+        return "unclear"
+    return "wish"
+
+
 def _read_taste(text: str, prior: TripTaste | None) -> TripTaste | None:
     """What the message says about taste on top of `prior`. None as long as nothing was said."""
     said: dict[str, list[str]] = {}
     refused: dict[str, list[str]] = {}
-    for code, words in _TASTE_WORDS.items():
+    found = _attitudes(text)
+    for code in _TASTE_WORDS:
+        attitudes = found.get(code, set())
         group, name = code.split(":")
-        found = [group != "ngai" and bool(_REFUSED.search(text[:match.start()])) for match in words.finditer(text)]
-        if found:
-            (refused if all(found) else said).setdefault(group, []).append(name)
+        if "wish" in attitudes or (group == "ngai" and "refused" in attitudes):
+            said.setdefault(group, []).append(name)
+        elif ("fine" if group == "ngai" else "refused") in attitudes:
+            refused.setdefault(group, []).append(name)
     if not said and not refused:
         return prior
     old = prior or TripTaste()
@@ -421,6 +584,30 @@ def _read_taste(text: str, prior: TripTaste | None) -> TripTaste | None:
         vegetarian="an" in said or (old.vegetarian and "an" not in refused), pace=latest("nhip", old.pace) or "vua",
     )
     return taste if prior or taste != TripTaste() else None
+
+
+def _company(text: str, taste: TripTaste | None, prior: ExtractedSlots | None, folded: str) -> tuple[TripTaste | None, int | None]:
+    """Who comes along and how many they are. "Couple" and "alone" give the number only when nobody else is named."""
+    size, joining = _extract_group_size(folded)
+    alone = {"mot_minh": 1, "cap_doi": 2}
+    company, old_company = (t.companions if t else None for t in (taste, prior.taste if prior else None))
+    crowd = joining is not None
+    if company in alone:
+        children, friends = _WITH_CHILDREN.search(text), _WITH_FRIENDS.search(text)
+        crowd = bool(crowd or children or friends or _WITH_OTHERS.search(text) or (company == "mot_minh" and _WHOLE_GROUP.search(text)))
+        if crowd or (size and size != alone[company]):
+            company = "gia_dinh" if children else "ban_be" if friends else None
+            taste = taste.model_copy(update={"companions": company})
+            if not (prior and prior.taste) and taste == TripTaste():
+                taste = None
+    if size is None:
+        if joining and prior and prior.group_size:
+            size = min(50, prior.group_size + joining)
+        elif not crowd and company != old_company and (company in alone or old_company in alone):
+            size = alone.get(company)
+        elif not crowd and prior:
+            size = prior.group_size
+    return taste, size
 
 
 def extract_vietnamese_slots(
@@ -442,19 +629,11 @@ def extract_vietnamese_slots(
     spoken = _spoken(message)
     without_landmarks = _without_landmarks(spoken)
 
-    said_date = _extract_vn_date(folded, local_now.date())
-    trip_date = said_date or (prior.trip_date if prior else None)
-    old_taste = prior.taste if prior else None
-    taste = _read_taste(without_landmarks, old_taste)
-
-    group_size = _extract_group_size(folded)
-    if group_size is None:
-        company, old_company = (t.companions if t else None for t in (taste, old_taste))
-        known = {"mot_minh": 1, "cap_doi": 2}
-        if company != old_company and (company in known or old_company in known):
-            group_size = known.get(company)
-        elif prior:
-            group_size = prior.group_size
+    trip_date = _extract_vn_date(folded, local_now.date()) or (prior.trip_date if prior else None)
+    date_passed = trip_date is not None and trip_date < local_now.date()
+    if date_passed:
+        trip_date = None
+    taste, group_size = _company(spoken, _read_taste(without_landmarks, prior.taste if prior else None), prior, folded)
 
     budget_vnd, per_person_ambig, per_person_val, budget_err = _extract_budget(folded)
     # If user explicitly confirmed total budget or converted per-person when group_size known?
@@ -565,10 +744,14 @@ def extract_vietnamese_slots(
     contradictions: list[str] = []
     if budget_err:
         contradictions.append(budget_err)
+    if date_passed:
+        contradictions.append("DATE_PASSED")
     if window_passed:
         contradictions.append("TIME_WINDOW_PASSED")
     if start_t and end_t and _minutes(end_t) <= _minutes(start_t):
         contradictions.append("END_TIME_NOT_AFTER_START_TIME")
+    elif start_t and end_t and _minutes(end_t) - _minutes(start_t) < max(_SHORTEST_TRIP_MIN, (buffer_min or 0) + 1):
+        contradictions.append("TIME_WINDOW_TOO_SHORT")
     if per_person_ambig:
         contradictions.append("BUDGET_PER_PERSON_NEEDS_GROUP_CONFIRMATION")
 

@@ -15,11 +15,27 @@ _GUARANTEE_PATTERNS = (
     re.compile(r"đã đặt chỗ thành công", re.IGNORECASE),
 )
 
-# Read without accents and in lower case. "cần xác minh lại" asks for a check, so it claims nothing.
+# Read without accents and in lower case. "Bạn nên xác minh lại giờ" asks for a check, so it claims nothing.
+_CHECKED = r"(?:xac (?:minh|thuc)|kiem chung|kiem dinh|chung thuc)"
 _VERIFIED_CLAIM = re.compile(
-    r"\b(?:(?:da|duoc|nguon|catalog|danh muc|du lieu) (?:duoc )?(?:xac (?:minh|thuc)|kiem chung)|verified)\b"
+    rf"\b(?:(?:da|duoc)(?: \w+){{0,6}}? {_CHECKED}|(?:co|qua|nguon|catalog|danh muc|du lieu) {_CHECKED}"
+    r"|(?:da|duoc) (?:duoc )?(?:chinh thuc )?xac nhan|verified|confirmed|certified|vetted|authenticated)\b"
 )
-_DENIED = re.compile(r"\b(?:chua|khong(?! gian\b| chi\b)|not(?! only\b)|never|none|no|\w+n['’]t)[ -]+(?:\w+ ){0,2}$")
+# What may stand between a "not" or a "should be" and the claim it takes back. Anything else, such as "không ồn, đã xác minh", breaks the tie.
+_BETWEEN = (
+    r"(?:[ -]+(?:da|duoc|he|tung|qua|co|phai|la|con|ai|nao|mot|quan|diem|cho|noi|dia|nguon|thong|tin|gio|so|cac|nhung|nay|do|kia|ca|day|du|hoan|toan"
+    r"|chinh|thuc|doi|ngu|cua|chung|toi|minh|ro|chac|lai|them|ky|\x00\d+\x00"
+    r"|yet|been|be|being|fully|officially|independently|properly|all|actually|really|personally|currently|always|first|re|of|by|us|these|those|them|the|this|that"
+    r"|places?|stops?|sources?|hours|prices?|one|is|are|was|were|has|have|here|any|a|as))*[ -]+$"
+)
+_DENIED = re.compile(
+    rf"\b(?:chua|khong(?! gian\b| khi\b| chi\b| nhung\b)|chang|not(?! only\b| just\b)|never|none|no|nor|neither|nobody|cannot|\w+n['’]t){_BETWEEN}"
+)
+_ADVISED = re.compile(
+    r"\b(?:can|nen|hay|phai|se|nho|dang cho|cho duoc|neu|khi|co the|vui long|tu"
+    rf"|should|must|needs?(?: to)?|ha(?:s|ve) to|to be|will|can|could|may|might|once|when|if|until|unless|before|whether|make sure|please){_BETWEEN}"
+)
+_SO_IS = re.compile(r"\b(?:cung (?:vay|the|nhu (?:vay|the))|tuong tu|too|as well|also|likewise|so (?:is|are|does|do|has))\b")
 _PLACE = "\x00"  # stands for a named place, so a name can neither make a claim nor hide in a longer one
 
 
@@ -40,16 +56,25 @@ def claims_unverified_place(text: str, places: list[tuple[str, bool]]) -> bool:
     def named(part: str) -> list[bool]:
         return [status[names[int(index)]] for index in re.findall(rf"{_PLACE}(\d+){_PLACE}", part)]
 
+    claimed = False  # a claim stands, so "Quán B cũng vậy" repeats it
     for sentence in re.split(r"[.;!?](?=\s|$)|\n", plain):
         claims = list(_VERIFIED_CLAIM.finditer(sentence))
+        if not claims:
+            if claimed and _SO_IS.search(sentence) and not all(named(sentence)):
+                return True
+            continue
         read_to = 0
         for position, claim in enumerate(claims):
-            before = sentence[read_to:claim.start()]
-            next_claim = claims[position + 1].start() if position + 1 < len(claims) else len(sentence)
+            word_at = claim.start() + re.search(rf"(?:{_CHECKED}|xac nhan|\w+)$", claim[0]).start()
+            before = sentence[read_to:word_at]
+            after = sentence[claim.end():claims[position + 1].start() if position + 1 < len(claims) else len(sentence)]
             read_to = claim.end()
-            if _DENIED.search(before):
+            claimed = not (_DENIED.search(before) or _ADVISED.search(before))
+            if not claimed:
                 continue
-            covered = named(before) or named(sentence[claim.end():next_claim]) or list(status.values())
+            covered = named(before) or named(after) or list(status.values())
+            if _SO_IS.search(after):
+                covered += named(after)
             if not covered or not all(covered):
                 return True
     return False

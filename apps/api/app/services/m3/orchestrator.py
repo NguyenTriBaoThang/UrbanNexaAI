@@ -5,6 +5,8 @@ from __future__ import annotations
 import logging
 import re
 import time
+import unicodedata
+from dataclasses import dataclass, field
 from datetime import datetime, time as dt_time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
@@ -111,11 +113,105 @@ def _no_plan_text(codes: list[str], language: str) -> str:
     return " ".join(["I could not build a plan that fits." if en else "Chưa xếp được lịch trình phù hợp.", *reasons])
 
 
+def _no_route_text(language: str) -> str:
+    if language == "en":
+        return "I could not build a plan because directions are not available. Try another way to travel, or try again."
+    return "Không thể xếp lịch trình do lỗi chỉ đường. Hãy thử phương tiện khác hoặc thử lại."
+
+
 def _found_text(cards: list[POIEvidenceCard], language: str) -> str:
     names = ", ".join(f"{c.name} ({c.branch_label})" if c.branch_label else c.name for c in cards[:4])
     if language == "en":
         return f"I found {len(cards)} places in the catalog: {names}."
     return f"Mình tìm thấy {len(cards)} địa điểm trong danh mục: {names}."
+
+
+# What is taken out of a plan. "đi bộ" without accents is not "bỏ".
+_REMOVES = re.compile(r"(?<!đi )(?<!di )\b(?:loại bỏ|loai bo|bỏ|bo|xóa|xoá|xoa|loại|thay|đổi|doi|remove|delete|drop|replace|skip)\s+")
+_PLACE_NOUN = r"(?:(?:quán|quan|điểm|diem|địa điểm|dia diem|cái|the|stop|place)\s+)?"
+_UNNAMED = re.compile(r"(?:quan|diem|dia diem|bot|(?:the |this |that )?(?:stop|place))\b(?! (?:xuat phat|den|ve|hen))")
+_THIS_ONE = re.compile(r"\b(?:nay|do|this|that)\b")
+_INSTEAD = re.compile(rf"\s*(?:bằng|bang|sang|with|by)\s+{_PLACE_NOUN}")
+# "quán đó có ồn không?", "is it loud there?"
+_ASKS_ABOUT = re.compile(r"\bco\b(?! the\b).*\b(?:khong|ko|chua)\b\W*$|\b(?:la|co phai)\b.*\b(?:khong|ko)\b\W*$|\b(?:the nao|ra sao)\b|^\W*(?:is(?! it possible\b)|are|does|do|was)\b")
+_KEEP_AS_IS = re.compile(r"\W*(?:thoi|huy(?: di)?|giu (?:nguyen|nhu cu)|khong doi nua|keep (?:it )?as is|never ?mind|cancel)\W*")
+_POINTS_AT = re.compile(r"\b(?:do|nay|kia|it|there|here|that|this|they|these|those)\b")
+
+
+@dataclass
+class _Removal:
+    message: str  # the message without the words that remove or replace a place
+    poi_ids: list[str] = field(default_factory=list)  # empty: something was to be removed, but it is not certain what
+    instead_ids: list[str] = field(default_factory=list)
+
+
+def _names_in(folded: str, names: dict[str, list[str]]) -> list[str]:
+    return [name for name in names if name in folded and re.search(rf"(?<!\w){re.escape(name)}(?!\w)", folded)]
+
+
+def _read_removal(message: str, names: dict[str, list[str]], plan_poi_ids: list[str], selected_poi_id: str | None) -> _Removal | None:
+    """Which places a message takes out of the plan. `names` are folded names with the places that carry them."""
+    text = message = unicodedata.normalize("NFC", message)
+    removal, unnamed = _Removal(message), False
+
+    def named_at(position: int) -> tuple[list[str], int] | None:
+        rest = fold_vn(text[position:])
+        if len(rest) != len(text) - position:
+            return None
+        for name, ids in names.items():  # the longest first
+            if rest.startswith(name) and not rest[len(name):len(name) + 1].isalnum():
+                return ids, position + len(name)
+        return None
+
+    position = 0
+    while verb := _REMOVES.search(text.lower(), position):
+        noun = re.compile(_PLACE_NOUN).match(text.lower(), verb.end())
+        found = named_at(verb.end()) or named_at(noun.end())
+        if found is None or sum(poi_id in plan_poi_ids for poi_id in found[0]) > 1:  # two branches of one name in the plan
+            unnamed = unnamed or found is not None or bool(_UNNAMED.match(fold_vn(text[verb.end():])))
+            position = verb.end()
+            continue
+        ids, end = found
+        removal.poi_ids += ids
+        if (swap := _INSTEAD.match(text.lower(), end)) and (other := named_at(swap.end())) and len(other[0]) == 1:
+            removal.instead_ids += other[0]
+            end = other[1]
+        text, position = text[:verb.start()] + " " + text[end:], verb.start()
+    removal.message = text
+    if unnamed and not removal.poi_ids and selected_poi_id in plan_poi_ids and _THIS_ONE.search(fold_vn(message)):
+        removal.poi_ids, unnamed = [selected_poi_id], False
+    if unnamed:
+        removal.poi_ids = []
+    return removal if removal.poi_ids or unnamed else None
+
+
+def _not_removed_text(plan: M5PlanCandidate, language: str) -> str:
+    names = ", ".join(stop.poi_name for stop in plan.stops)
+    example = plan.stops[0].poi_name if plan.stops else ""
+    if language == "en":
+        return f'I am not sure which place you mean, so it was not removed. Type its name, for example "remove {example}". Your plan has: {names}.'
+    return f"Mình chưa chắc bạn nói điểm nào nên chưa bỏ điểm nào. Hãy gõ tên điểm, ví dụ “bỏ {example}”. Lịch đang có: {names}."
+
+
+def _about_text(cards: list[POIEvidenceCard], language: str) -> str:
+    """What visitors told us about the thing asked, for each place."""
+    en = language == "en"
+    lines = []
+    for card in cards:
+        known = [card.taste_caution, *card.taste_reasons][:2] if card.taste_caution else card.taste_reasons
+        said = "; ".join(note.en if en else note.vi for note in known) or ("nobody has told us about this yet" if en else "chưa có ai kể về điều này")
+        lines.append(f"• {card.name}: {said}.")
+    return "\n".join(lines)
+
+
+def _stored_request(raw: dict | None, conv_id: str) -> StructuredTripRequest | None:
+    if not raw:
+        return None
+    try:
+        return StructuredTripRequest.model_validate(raw)
+    except ValidationError:  # no exc_info: it quotes the values, which hold the visitor's taste
+        logger.warning("Invalid persisted structured_request on conv=%s", conv_id)
+        return None
 
 
 def _load_poi_aliases(db: Session) -> tuple[dict[str, tuple[str, str]], set[str]]:
@@ -136,6 +232,26 @@ def _resolve_poi_by_text(db: Session, text: str) -> POI | None:
     if not res.items:
         return None
     return db.get(POI, res.items[0].poi_id)
+
+
+# What an edit takes from the conversation. The rest of the stored request stays, such as its start point and its confirmed delays.
+_FROM_SLOTS = (
+    "group_size", "budget_vnd", "travel_mode", "intent_weights", "taste", "prefer_poi_ids", "buffer_min", "require_wheelchair",
+    "indoor_only_if_rain", "dietary_tags",
+)
+
+
+def _edit_text(plan: M5PlanCandidate, request: StructuredTripRequest, cost_delta_vnd: int | None, language: str) -> str:
+    start, end = (as_aware(at).astimezone(VN_TZ) for at in (request.start_at, request.end_at))
+    trip = f"{start.strftime('%d/%m/%Y %H:%M')}–{end.strftime('%H:%M')}"
+    stops = " → ".join(stop.poi_name for stop in plan.stops)
+    if language == "en":
+        cost = f"group cost {_cost_text(plan, 'en')}" if cost_delta_vnd is None else f"cost difference {cost_delta_vnd:+,} VND"
+        return (f"This is a preview of the change (revision {request.request_revision}): {trip}, {request.group_size} people, {stops}, {cost}. "
+                "Required places and places already visited are kept. It applies only after you press confirm.")
+    cost = f"chi phí nhóm {_cost_text(plan)}" if cost_delta_vnd is None else f"chênh lệch chi phí {cost_delta_vnd:+,} ₫"
+    return (f"Đã tạo bản xem trước chỉnh sửa (revision {request.request_revision}): {trip}, {request.group_size} người, {stops}, {cost}, "
+            "giữ nguyên các điểm bắt buộc và điểm đã đi. Thay đổi chỉ được áp dụng sau khi bạn bấm xác nhận.")
 
 
 def _slots_to_structured_request(
@@ -315,6 +431,7 @@ def handle_concierge_turn(
             # No exc_info here and below: a validation error quotes the values, which hold the visitor's taste.
             logger.warning("Corrupt persisted extracted_slots on conv=%s; resetting slots", conv.id)
             prior_slots = None
+    committed_slots = prior_slots.model_copy(deep=True) if prior_slots else None
 
     if not sec.safe:
         reply_text = (
@@ -370,18 +487,72 @@ def handle_concierge_turn(
         except ValidationError:
             logger.warning("Skipping legacy/invalid persisted preview on conv=%s", conv.id)
     has_active_plan = bool(active_previews or payload.selected_plan_id or conv.selected_plan_id)
-    said = extract_vietnamese_slots(clean_msg, now=now)  # this message alone
-    slots = extract_vietnamese_slots(clean_msg, prior=prior_slots, now=now, poi_aliases=poi_aliases)
-    said_when = bool(said.trip_date or said.start_time or said.end_time)
+    standing_req = _stored_request(conv.structured_request, conv.id)
+    has_plan = bool(active_previews) and standing_req is not None
+
+    # A change that waits for confirmation, or for an answer to a question about it. The next change adds to it.
+    pending = conv.pending_edit if isinstance(conv.pending_edit, dict) and has_plan else None
+    draft_slots, draft_req = prior_slots, standing_req
+    given_up = pending is not None and _KEEP_AS_IS.fullmatch(fold_vn(clean_msg)) is not None
+    if given_up:
+        pending = None
+    if pending:
+        try:
+            draft_slots = ExtractedSlots.model_validate(pending.get("extracted_slots"))
+            draft_req = StructuredTripRequest.model_validate(pending.get("structured_request"))
+        except ValidationError:
+            logger.warning("Corrupt pending edit on conv=%s; ignoring it", conv.id)
+            pending, draft_slots, draft_req = None, prior_slots, standing_req
+
+    names: dict[str, list[str]] = {}
+    for poi_id, name in sorted((pid, name) for pid, name in set(poi_aliases.values())):
+        if len(name) >= 4:
+            names.setdefault(fold_vn(name), []).append(poi_id)
+    names = dict(sorted(names.items(), key=lambda item: -len(item[0])))
+    plan_poi_ids = [stop.poi_id for stop in active_previews[0].stops] if active_previews else []
+    removal = _read_removal(clean_msg, names, plan_poi_ids, payload.selected_poi_id)
+    request_msg = removal.message if removal else clean_msg
+
+    said = extract_vietnamese_slots(request_msg, now=now)  # this message alone
+    slots = extract_vietnamese_slots(request_msg, prior=draft_slots, now=now, poi_aliases=poi_aliases)
+    old_likes = draft_slots.taste.likes if draft_slots and draft_slots.taste else []
+    if removal and not removal.poi_ids and set(old_likes) - set(slots.taste.likes if slots.taste else []):
+        removal = None  # "bỏ quán bar" takes back a taste, not a place
+    said_when = bool(said.trip_date or said.start_time or said.end_time or "DATE_PASSED" in said.contradictions)
+    other_change = bool(
+        said_when or said.group_size or said.travel_mode or said.budget_vnd is not None or said.budget_per_person_ambiguous
+        or slots.group_size != (draft_slots.group_size if draft_slots else None)
+    )
+    taste_changed = slots.taste != (draft_slots.taste if draft_slots else None)  # "không thích cà phê nữa" alone says no wish
     under_way = has_active_plan or bool(prior_slots and prior_slots.missing_required)
+
+    # "quán đó có ồn không?" asks about places and changes nothing.
+    folded = fold_vn(clean_msg)
+    asked = _names_in(folded, names)
+    asks_about = said.taste is not None and not other_change and bool(_ASKS_ABOUT.search(folded)) and bool(asked or has_active_plan)
+    about_ids = [poi_id for name in asked for poi_id in names[name]] or (plan_poi_ids if _POINTS_AT.search(folded) else [])
+    if asks_about:
+        slots = draft_slots or slots.model_copy(update={"taste": None})
     intent = classify_multi_intent(
         clean_msg,
         has_active_plan=has_active_plan,
         is_outing=said_when and said.taste is not None,
-        updates_trip=said.taste is not None or (under_way and bool(
-            said_when or said.group_size or said.travel_mode or said.budget_vnd is not None or said.budget_per_person_ambiguous
-        )),
+        updates_trip=not asks_about and (said.taste is not None or (under_way and (other_change or taste_changed))),
+        removes_place=removal is not None and has_plan,
+        asks_about_place=asks_about,
     )
+    if removal:
+        slots = slots.model_copy(update={
+            "must_visit_poi_ids": list(dict.fromkeys([*(p for p in slots.must_visit_poi_ids if p not in removal.poi_ids), *removal.instead_ids])),
+            "prefer_poi_ids": [p for p in slots.prefer_poi_ids if p not in removal.poi_ids],
+        })
+
+    # One message gives one result: a change to a plan is a preview to confirm, anything else that plans makes new plans.
+    wants_plan = "optimize_top5_plans" in intent.actions
+    wants_edit = "edit_itinerary_preview" in intent.actions or "replan_after_delay" in intent.actions
+    editing = has_plan and (wants_edit or (pending is not None and wants_plan))
+    if not editing and pending:  # the rest of the answer is about the trip as it stands
+        slots = draft_slots = prior_slots or ExtractedSlots()
 
     tools_invoked: list[str] = []
     tool_error = False
@@ -401,10 +572,24 @@ def handle_concierge_turn(
     pending_edit_payload: dict | None = None
 
     structured_req = _slots_to_structured_request(slots, payload, revision=int(conv.request_revision or 1))
+    before = draft_slots or ExtractedSlots()
+    moved = bool(pending and pending.get("moved")) or (
+        (slots.trip_date, slots.start_time, slots.end_time) != (before.trip_date, before.start_time, before.end_time)
+    )
+    # A confirmed delay is in the stored start only. It gives way to hours or a day that were said.
+    known_req = draft_req if editing else standing_req
+    if structured_req is not None and known_req is not None and not moved and as_aware(known_req.end_at) == structured_req.end_at:
+        structured_req = structured_req.model_copy(update={"start_at": max(structured_req.start_at, as_aware(known_req.start_at))})
+    planning = not editing and (wants_plan or (wants_edit and (structured_req is not None or under_way)))
+    if structured_req is not None and standing_req is not None:  # a place that was taken out stays out
+        kept_out = [p for p in standing_req.excluded_poi_ids if p not in structured_req.must_visit_poi_ids]
+        structured_req = structured_req.model_copy(update={"excluded_poi_ids": kept_out})
     assumptions = [_budget_assumption(structured_req.group_size)] if structured_req and slots.budget_vnd is None else []
 
     # Execute ordered tool actions strictly through allowlist!
-    if intent.primary_intent == "out_of_scope":
+    if given_up:
+        reply_parts.append("Your plan stays as it is." if en else "Lịch trình hiện tại vẫn giữ nguyên.")
+    elif intent.primary_intent == "out_of_scope":
         reply_parts.append(
             "I am the UrbanNexaAI travel assistant for Ho Chi Minh City. I can find places, give directions, "
             "build and compare up to five itineraries, and check your timing."
@@ -438,13 +623,14 @@ def handle_concierge_turn(
         search_res = search_unified_pois(
             db,
             M3RetrievalSearchRequest(
-                query=clean_msg,
+                query=" ".join([*(name for name, ids in names.items() if asks_about and set(ids) & set(about_ids)), clean_msg])[:300],
                 mode="hybrid",
                 # What was liked in an earlier message must not hide the place this one asks for.
-                taste=slots.taste.model_copy(update={"likes": said.taste.likes if said.taste else []}) if slots.taste else None,
+                taste=said.taste if asks_about
+                else slots.taste.model_copy(update={"likes": said.taste.likes if said.taste else []}) if slots.taste else None,
                 latitude=payload.origin_latitude,
                 longitude=payload.origin_longitude,
-                must_visit_poi_ids=slots.must_visit_poi_ids,
+                must_visit_poi_ids=about_ids if asks_about else slots.must_visit_poi_ids,
                 max_budget_vnd=slots.budget_vnd,
                 party_size=slots.group_size,
                 indoor_only=bool(slots.indoor_only_if_rain),
@@ -453,7 +639,11 @@ def handle_concierge_turn(
             now=now,
         )
         poi_cards = search_res.items
-        if poi_cards:
+        if about_ids := about_ids if asks_about else []:
+            poi_cards = [card for card in poi_cards if card.poi_id in about_ids]
+        if about_ids and poi_cards:
+            reply_parts.append(_about_text(poi_cards, language))
+        elif poi_cards:
             reply_parts.append(_found_text(poi_cards, language))
         else:
             reply_parts.append(
@@ -524,7 +714,7 @@ def handle_concierge_turn(
             reply_parts.append("Bạn muốn chỉ đường đến địa điểm nào? Hãy nêu tên điểm đi và điểm đến cụ thể.")
 
     # M3-19 Tool: Plan Top-5 via M5 using shared StructuredTripRequest
-    if "optimize_top5_plans" in intent.actions:
+    if planning:
         if structured_req is None:
             clarif_question, clarif_chips = build_targeted_clarification(slots, language=language)
             if clarif_question:
@@ -550,10 +740,7 @@ def handle_concierge_turn(
             except (UnsupportedTravelMode, RoutingProviderError) as err:
                 tool_error = True
                 logger.warning("M5 planning failed due to routing error conv=%s: %s", conv.id, err)
-                reply_parts.append(
-                    "I could not build a plan because directions are not available. Try another way to travel, or try again." if en
-                    else "Không thể xếp lịch trình do lỗi chỉ đường. Hãy thử phương tiện khác hoặc thử lại."
-                )
+                reply_parts.append(_no_route_text(language))
 
     # M3-20 Tool: Compare existing Top-5 plans
     if "compare_top5_plans" in intent.actions:
@@ -565,86 +752,102 @@ def handle_concierge_turn(
             reply_parts.append("Chưa có danh sách phương án để so sánh. Hãy lập lịch trình trước nhé.")
 
     # M3-21 Tool: Safe chat-driven edit (produces preview diff, preserves locked slots & completed stops, requires confirmation!)
-    if "edit_itinerary_preview" in intent.actions or "replan_after_delay" in intent.actions:
+    if has_plan and not editing and not planning:
+        structured_req = standing_req  # nothing was planned, so the plans that stand keep their request
+    shown_req = structured_req
+    if editing:
         tool_name = "replan_after_delay" if "replan_after_delay" in intent.actions else "edit_itinerary_preview"
         enforce_tool_allowlist(tool_name, {"budget_vnd": slots.budget_vnd}, actor_user_id=actor_id)
         tools_invoked.append(tool_name)
-        base_plan = plan_previews[0] if plan_previews else None
-        base_req: StructuredTripRequest | None = None
-        if conv.structured_request:
-            try:
-                base_req = StructuredTripRequest.model_validate(conv.structured_request)
-            except ValidationError:
-                logger.warning("Invalid persisted structured_request during edit conv=%s", conv.id)
-        if base_req is None:
-            base_req = structured_req
-        if base_req is not None:
-            before = prior_slots or ExtractedSlots()
-            moved = (slots.trip_date, slots.start_time, slots.end_time) != (before.trip_date, before.start_time, before.end_time)
-            if structured_req is not None and moved:  # otherwise keep the stored times, which hold confirmed delays
-                base_req = base_req.model_copy(update={"start_at": structured_req.start_at, "end_at": structured_req.end_at})
-            delay_m = slots.delay_min or 0
-            new_start = as_aware(base_req.start_at) + timedelta(minutes=delay_m)
-            completed_set = set(payload.completed_stop_ids or conv.completed_stop_ids or [])
-            completed_poi_ids = [s.poi_id for s in (base_plan.stops if base_plan else []) if s.stop_id in completed_set]
-            preserved_locks = list(base_req.locked_slots)
-            existing_lock_ids = {lk.slot_id for lk in preserved_locks}
-            for s in (base_plan.stops if base_plan else []):
-                if s.stop_kind == "BOOKED_SLOT" and s.slot_id and s.slot_id not in existing_lock_ids and s.stop_id not in completed_set:
-                    preserved_locks.append(SlotLock(poi_id=s.poi_id, experience_id=s.experience_id, slot_id=s.slot_id))
-                    existing_lock_ids.add(s.slot_id)
-            if (as_aware(base_req.end_at) - new_start).total_seconds() <= base_req.buffer_min * 60:
-                reply_parts.append("Thời gian trễ vượt quá giờ kết thúc (hoặc vượt buffer) của lịch trình hiện tại.")
-            else:
-                updated_req = base_req.model_copy(
-                    update={
-                        "start_at": new_start,
-                        "budget_vnd": slots.budget_vnd if slots.budget_vnd is not None else base_req.budget_vnd,
-                        "taste": slots.taste or base_req.taste,
-                        "must_visit_poi_ids": list(dict.fromkeys([*base_req.must_visit_poi_ids, *slots.must_visit_poi_ids])),
-                        "locked_slots": preserved_locks,
-                        "excluded_poi_ids": list(dict.fromkeys([*base_req.excluded_poi_ids, *completed_poi_ids])),
-                        "request_revision": int(conv.request_revision or 1) + 1,
-                    }
+        base_plan = active_previews[0]
+        shown_req, budget_note, assumptions = standing_req, assumptions, []  # until there is a preview, the plans that stand are shown
+        taken_out = removal.poi_ids if removal else []
+        completed_set = set(payload.completed_stop_ids or conv.completed_stop_ids or [])
+        preserved_locks = [lock for lock in draft_req.locked_slots if lock.poi_id not in taken_out]
+        existing_lock_ids = {lk.slot_id for lk in preserved_locks}
+        for s in base_plan.stops:
+            if (s.stop_kind == "BOOKED_SLOT" and s.slot_id and s.slot_id not in existing_lock_ids and s.stop_id not in completed_set
+                    and s.poi_id not in {*taken_out, *draft_req.excluded_poi_ids}):
+                preserved_locks.append(SlotLock(poi_id=s.poi_id, experience_id=s.experience_id, slot_id=s.slot_id))
+                existing_lock_ids.add(s.slot_id)
+        excluded = list(dict.fromkeys([
+            *(p for p in draft_req.excluded_poi_ids if p not in slots.must_visit_poi_ids), *taken_out,
+            *(s.poi_id for s in base_plan.stops if s.stop_id in completed_set),
+        ]))
+        must = [p for p in dict.fromkeys([*draft_req.must_visit_poi_ids, *slots.must_visit_poi_ids]) if p not in excluded]
+        draft_req = draft_req.model_copy(update={"must_visit_poi_ids": must, "excluded_poi_ids": excluded})
+        # A card that was shown before this one must no longer be confirmable: it does not say what would be applied.
+        target_revision = int(conv.request_revision or 1) + (2 if pending else 1)
+        delay_m = slots.delay_min or 0
+        if removal and not removal.poi_ids:
+            reply_parts.append(_not_removed_text(base_plan, language))
+        elif structured_req is None:
+            clarif_question, clarif_chips = build_targeted_clarification(slots, language=language)
+            reply_parts.append(clarif_question or "")
+            keep = "Keep as is" if en else "Giữ như cũ"
+            clarif_chips = [*clarif_chips, ClarificationChip(field="edit", label=keep, value=keep)]
+            pending_edit_payload = {
+                "extracted_slots": slots.model_dump(mode="json"), "structured_request": draft_req.model_dump(mode="json"), "moved": moved,
+            }
+        else:
+            updated_req = draft_req.model_copy(update={
+                **{name: getattr(structured_req, name) for name in _FROM_SLOTS},
+                "start_at": structured_req.start_at + timedelta(minutes=delay_m),
+                "end_at": structured_req.end_at,
+                "locked_slots": preserved_locks,
+                "request_revision": target_revision,
+            })
+            reopt = None
+            if (as_aware(updated_req.end_at) - updated_req.start_at).total_seconds() <= updated_req.buffer_min * 60:
+                reply_parts.append(
+                    "The delay leaves no time before the end of the trip. Choose a later end time." if en
+                    else "Thời gian trễ vượt quá giờ kết thúc (hoặc vượt buffer) của lịch trình hiện tại."
                 )
+            else:
                 try:
                     reopt = optimize_top5_from_db(db, updated_req)
                 except (UnsupportedTravelMode, RoutingProviderError) as err:
                     tool_error = True
                     logger.warning("Edit preview routing error conv=%s: %s", conv.id, err)
-                    reopt = None
-                if reopt and reopt.plans:
-                    cand = reopt.plans[0]
-                    old_pois = [s.poi_id for s in base_plan.stops] if base_plan else []
-                    new_pois = [s.poi_id for s in cand.stops]
-                    unsure = any(p.cost_estimated or p.unknown_price_count for p in (cand, base_plan) if p)
-                    edit_diff_preview = M5ReplanDiff(
-                        preserved_completed_stop_ids=sorted(completed_set),
-                        preserved_booked_slot_ids=[lk.slot_id for lk in preserved_locks],
-                        added_poi_ids=[p for p in new_pois if p not in old_pois],
-                        removed_poi_ids=[p for p in old_pois if p not in new_pois],
-                        retimed_stop_ids=[s.stop_id for s in cand.stops],
-                        cost_delta_vnd=None if unsure else cand.total_cost_vnd - (base_plan.total_cost_vnd if base_plan else 0),
-                        travel_delta_sec=cand.total_travel_sec - (base_plan.total_travel_sec if base_plan else 0),
-                        reasons=[f"DELAY_{delay_m}M" if delay_m else "USER_EDIT_PREVIEW", "PENDING_USER_CONFIRMATION"],
-                    )
-                    requires_edit_confirmation = True
-                    pending_edit_payload = {
-                        "target_revision": updated_req.request_revision,
-                        "extracted_slots": slots.model_dump(mode="json"),
-                        "structured_request": updated_req.model_dump(mode="json"),
-                        "plans": [p.model_dump(mode="json") for p in reopt.plans],
-                    }
-                    cost_note = f"chi phí nhóm {_cost_text(cand)}" if unsure else f"chênh lệch chi phí {edit_diff_preview.cost_delta_vnd:+,} ₫"
-                    reply_parts.append(
-                        f"Đã tạo bản xem trước chỉnh sửa (revision {updated_req.request_revision}): "
-                        f"{cost_note}, giữ nguyên các điểm bắt buộc và điểm đã đi. "
-                        "Thay đổi chỉ được áp dụng sau khi bạn bấm xác nhận."
-                    )
-                elif reopt is not None:
-                    reply_parts.append("Không tìm thấy phương án chỉnh sửa khả thi mà vẫn giữ nguyên điểm bắt buộc và ca đã đặt.")
-        else:
-            reply_parts.append("Chưa có lịch trình hiện hành để chỉnh sửa. Hãy tạo lịch trình trước nhé.")
+                    reply_parts.append(_no_route_text(language))
+            if reopt is not None and not reopt.plans:
+                reply_parts.append(
+                    f"{_no_plan_text([*reopt.infeasibility_reasons, *(n.code for n in reopt.notices)], language)} "
+                    + ("Your current plan has not changed." if en else "Lịch trình hiện tại vẫn giữ nguyên.")
+                )
+            elif reopt is not None:
+                cand = reopt.plans[0]
+                old_pois = [s.poi_id for s in base_plan.stops]
+                new_pois = [s.poi_id for s in cand.stops]
+                unsure = any(p.cost_estimated or p.unknown_price_count for p in (cand, base_plan))
+                edit_diff_preview = M5ReplanDiff(
+                    preserved_completed_stop_ids=sorted(completed_set),
+                    preserved_booked_slot_ids=[lk.slot_id for lk in preserved_locks],
+                    added_poi_ids=[p for p in new_pois if p not in old_pois],
+                    removed_poi_ids=[p for p in old_pois if p not in new_pois],
+                    retimed_stop_ids=[s.stop_id for s in cand.stops],
+                    cost_delta_vnd=None if unsure else cand.total_cost_vnd - base_plan.total_cost_vnd,
+                    travel_delta_sec=cand.total_travel_sec - base_plan.total_travel_sec,
+                    reasons=[f"DELAY_{delay_m}M" if delay_m else "USER_EDIT_PREVIEW", "PENDING_USER_CONFIRMATION"],
+                )
+                requires_edit_confirmation = True
+                pending_edit_payload = {
+                    "target_revision": target_revision,
+                    "extracted_slots": slots.model_dump(mode="json"),
+                    "structured_request": updated_req.model_dump(mode="json"),
+                    "plans": [p.model_dump(mode="json") for p in reopt.plans],
+                }
+                # What is shown is what will be applied.
+                plan_previews, shown_req, assumptions = reopt.plans, updated_req, budget_note
+                fewer_reason, notices = reopt.fewer_than_five_reason, reopt.notices
+                if slots.budget_vnd is None:
+                    clarif_chips = budget_chips(updated_req.group_size, language=language)
+                reply_parts.append(_edit_text(cand, updated_req, edit_diff_preview.cost_delta_vnd, language))
+    elif wants_edit and not planning:
+        reply_parts.append(
+            "There is no itinerary to change yet. Ask me for one first." if en
+            else "Chưa có lịch trình hiện hành để chỉnh sửa. Hãy tạo lịch trình trước nhé."
+        )
 
     # M3-22 Tool: Time position ("12 giờ tôi ở đâu") & Departure window ("đi lúc mấy giờ")
     if "simulate_time_position" in intent.actions:
@@ -662,11 +865,8 @@ def handle_concierge_turn(
     if "evaluate_departure_grid" in intent.actions:
         enforce_tool_allowlist("evaluate_departure_grid", {}, actor_user_id=actor_id)
         tools_invoked.append("evaluate_departure_grid")
-        if structured_req is None and conv.structured_request:
-            try:
-                structured_req = StructuredTripRequest.model_validate(conv.structured_request)
-            except ValidationError:
-                logger.warning("Invalid persisted structured_request on conv=%s", conv.id)
+        if structured_req is None:
+            structured_req = shown_req = standing_req
         if structured_req is not None:
             earliest_dep = as_aware(structured_req.start_at)
             latest_dep = max(
@@ -783,23 +983,25 @@ def handle_concierge_turn(
         "cursorTime": slots.query_time,
     }
 
-    # Do NOT overwrite committed conversation slots/structured_request or bump revision while an edit awaits confirmation!
-    slots_to_persist = (prior_slots or slots) if requires_edit_confirmation else slots
-    req_to_persist = None if requires_edit_confirmation else (structured_req.model_dump(mode="json") if structured_req else None)
+    # A change that waits leaves the conversation as it was confirmed: its slots, its request, its plans and the plan selected.
+    waiting = editing or (pending is not None and not planning)
+    if pending and pending_edit_payload:
+        conv.request_revision = int(conv.request_revision or 1) + 1
     revision = update_conversation_state(
         db,
         conv,
-        slots=slots_to_persist,
-        structured_request_dict=req_to_persist,
+        slots=(committed_slots or slots) if waiting else slots,
+        structured_request_dict=structured_req.model_dump(mode="json") if structured_req and not waiting else None,
         user_message=clean_msg,
         assistant_reply=reply_text,
-        selected_poi_id=sel_poi,
-        selected_entrance_id=sel_ent,
-        selected_plan_id=sel_plan,
-        selected_plan_version=sel_ver,
+        selected_poi_id=None if waiting else sel_poi,
+        selected_entrance_id=None if waiting else sel_ent,
+        selected_plan_id=None if waiting else sel_plan,
+        selected_plan_version=None if waiting else sel_ver,
         completed_stop_ids=payload.completed_stop_ids or None,
-        active_previews=[p.model_dump(mode="json") for p in plan_previews] if (plan_previews and not requires_edit_confirmation) else None,
+        active_previews=[p.model_dump(mode="json") for p in plan_previews] if (plan_previews or planning) and not waiting else None,
         pending_edit=pending_edit_payload,
+        clear_pending_edit=not waiting,
     )
 
     latency = round((time.perf_counter() - t0) * 1000.0, 2)
@@ -821,7 +1023,7 @@ def handle_concierge_turn(
         intent=intent,
         reply=reply_text,
         extracted_slots=slots,
-        structured_request=structured_req,
+        structured_request=shown_req,
         assumptions=assumptions,
         clarification_question=clarif_question,
         clarification_chips=clarif_chips,
@@ -851,7 +1053,7 @@ def confirm_conversation_edit(
 ) -> dict:
     """M3-21: Apply a pending chat itinerary edit ONLY after explicit user confirmation."""
     conv = get_owned_conversation(db, conversation_id, user)
-    if not conv.pending_edit:
+    if not conv.pending_edit or (isinstance(conv.pending_edit, dict) and "moved" in conv.pending_edit):  # a question about it is still open
         raise HTTPException(status_code=409, detail={"code": "NO_PENDING_EDIT", "message": "Không có bản chỉnh sửa nào đang chờ xác nhận."})
     if int(conv.request_revision) != int(payload.expected_revision):
         raise HTTPException(status_code=409, detail={"code": "REVISION_CONFLICT", "message": "Phiên hội thoại đã thay đổi revision. Hãy tạo lại bản xem trước."})

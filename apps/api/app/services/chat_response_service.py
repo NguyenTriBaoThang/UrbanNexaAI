@@ -291,6 +291,8 @@ def _catalog_fallback_reply(pois: list[POI], language: str, db: Session) -> str:
     repository = ExperienceRepository(db)
     for poi in pois[:3]:
         detail = poi.description or poi.address
+        if claims_unverified_place(detail, [(poi.name, repository.trust(poi) == "verified")]):
+            detail = poi.address
         hours = ""
         if poi.opening_hours and not repository.hours_expired(poi):
             hours = f" {'Catalog hours' if is_english else 'Giờ trong danh mục'}: {poi.opening_hours}."
@@ -354,6 +356,10 @@ def route_chat_message(payload: ChatMessage, provider: StructuredOutputProvider,
                 },
                 StructuredConstraints,
             )
+            if claims_unverified_place(constraints.clarification_question_vi or "", []):  # it asks, so it has no places to vouch for
+                constraints = constraints.model_copy(
+                    update={"clarification_question_vi": "Bạn cho mình biết thêm ngày, giờ, số người và ngân sách nhé?"}
+                )
             return _reply(
                 payload,
                 "planning",

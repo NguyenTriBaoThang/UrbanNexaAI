@@ -45,6 +45,9 @@ def build_targeted_clarification(
     if "NEGATIVE_BUDGET" in slots.contradictions:
         return ("Budget cannot be negative. What is the total for the group?" if en
                 else "Ngân sách không thể âm. Tổng ngân sách cả nhóm là bao nhiêu?"), []
+    if "DATE_PASSED" in slots.contradictions:
+        return ("That day has passed. Which other day suits you?" if en
+                else "Ngày đó đã qua. Bạn muốn đi ngày nào khác?"), _day_chips(en)
     if "TIME_WINDOW_PASSED" in slots.contradictions:
         return ("There is not enough time left today for those hours. Which other day suits you?" if en
                 else "Hôm nay không còn đủ thời gian cho khung giờ đó. Bạn muốn đi ngày nào khác?"), _day_chips(en)
@@ -55,6 +58,11 @@ def build_targeted_clarification(
             f"End time ({slots.end_time}) must be after start time ({slots.start_time}). What time window would you like?"
             if en
             else f"Giờ kết thúc ({slots.end_time}) phải sau giờ bắt đầu ({slots.start_time}). Bạn muốn đi từ mấy giờ đến mấy giờ?"
+        ), _time_chips(en)
+    if "TIME_WINDOW_TOO_SHORT" in slots.contradictions:
+        return (
+            f"{slots.start_time} to {slots.end_time} is too short for a trip. What time will you start and finish?" if en
+            else f"Từ {slots.start_time} đến {slots.end_time} quá ngắn để xếp lịch. Bạn muốn đi từ mấy giờ đến mấy giờ?"
         ), _time_chips(en)
     if "time_window" in slots.missing_required:
         return ("What time will you start and finish?" if en else "Bạn muốn đi từ mấy giờ đến mấy giờ?"), _time_chips(en)
