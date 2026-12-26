@@ -10,6 +10,7 @@ import threading
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
 from app.api.auth_cookies import ACCESS_NAMES, read_cookie
@@ -41,6 +42,8 @@ from app.services.rbac_service import DbRoleMatrix
 
 log = logging.getLogger(__name__)
 router = APIRouter(tags=["Itinerary collaboration"])
+# Everything here that locks the itinerary row runs in a worker thread. A request that failed releases its own lock only once
+# the event loop has closed its session, so waiting for that lock on the loop would stop the whole API for good.
 _MAX_PENDING_INVITE_AUTH_PER_IP = 32
 _MAX_PENDING_INVITE_AUTH_TOTAL = 256
 _MAX_INVITE_AUTH_FRAME_BYTES = 8192
@@ -196,7 +199,7 @@ async def create_collaboration_invite(
     db: Session = Depends(get_db),
 ):
     try:
-        token = create_invite(db, itinerary_id, user)
+        token = await run_in_threadpool(create_invite, db, itinerary_id, user)
     except CollaborationError as error:
         raise _http_error(error) from error
     await collaboration_hub.close_room(itinerary_id, code=4001, event={
@@ -213,7 +216,7 @@ async def delete_collaboration_invite(
     db: Session = Depends(get_db),
 ):
     try:
-        revoke_invite(db, itinerary_id, user)
+        await run_in_threadpool(revoke_invite, db, itinerary_id, user)
     except CollaborationError as error:
         raise _http_error(error) from error
     await collaboration_hub.close_room(itinerary_id, code=4001, event={
@@ -299,7 +302,7 @@ async def _owner_websocket(websocket: WebSocket, itinerary_id: str) -> None:
                     await _send_error(websocket, "INVALID_REVIEW_COMMAND", "Review commands need a proposal_id and approve or reject decision.")
                     continue
                 try:
-                    result = review_proposal(db, itinerary_id, user, proposal_id, decision)
+                    result = await run_in_threadpool(review_proposal, db, itinerary_id, user, proposal_id, decision)
                 except CollaborationError as error:
                     await _send_error(websocket, error.code, error.message)
                     continue
@@ -348,7 +351,7 @@ async def _invite_websocket(websocket: WebSocket) -> None:
 
         with SessionLocal() as db:
             try:
-                itinerary = find_invite_itinerary(db, token, lock=True)
+                itinerary = await run_in_threadpool(find_invite_itinerary, db, token, lock=True)
             except CollaborationError:
                 await _send_error(websocket, "INVITE_REVOKED", "This collaboration invite is invalid or revoked.", close=True)
                 return
@@ -390,7 +393,7 @@ async def _invite_websocket(websocket: WebSocket) -> None:
                         await _send_error(websocket, "INVALID_PROPOSAL_COMMAND", "Proposal commands need a base_version and ordered stops.")
                         continue
                     try:
-                        proposal = submit_proposal(db, itinerary.id, user, base_version, stops, invite_token=token)
+                        proposal = await run_in_threadpool(submit_proposal, db, itinerary.id, user, base_version, stops, invite_token=token)
                     except CollaborationError as error:
                         await _send_error(websocket, error.code, error.message)
                         continue
@@ -409,7 +412,7 @@ async def _invite_websocket(websocket: WebSocket) -> None:
                         await _send_error(websocket, "INVALID_REVIEW_COMMAND", "Review commands need a proposal_id and approve or reject decision.")
                         continue
                     try:
-                        result = review_proposal(db, itinerary.id, user, proposal_id, decision, invite_token=token)
+                        result = await run_in_threadpool(review_proposal, db, itinerary.id, user, proposal_id, decision, invite_token=token)
                     except CollaborationError as error:
                         await _send_error(websocket, error.code, error.message)
                         continue
