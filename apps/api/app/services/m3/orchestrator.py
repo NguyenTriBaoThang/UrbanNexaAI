@@ -58,7 +58,9 @@ from app.services.m3.session_store import (
     update_conversation_state,
 )
 from app.services.m3.telemetry import m3_telemetry
-from app.services.m3.vn_nlu import extract_vietnamese_slots, names_a_start, read_short_answer, WHY, _TASTE_WORDS
+from app.services.m3.vn_nlu import (
+    extract_vietnamese_slots, names_a_start, read_short_answer, shares_the_time, MODE_WORDS, REMOVES_FILLER, REMOVES_VERB, WHY, _TASTE_WORDS,
+)
 from app.services.m5.optimizer import optimize_top5_from_db
 from app.services.m5.service import evaluate_departure_grid, select_and_hold_plan
 from app.services.m5.simulator import as_aware
@@ -128,8 +130,7 @@ def _found_text(cards: list[POIEvidenceCard], language: str) -> str:
 
 # How a message takes places out of a plan, keeps them, swaps them or puts them back. Read without accents, except that "đi bộ" is not "bỏ".
 _REMOVES = re.compile(
-    r"(?<!đi )(?<!di )\b(?:loại bỏ|loai bo|bỏ|bo|xóa|xoá|xoa|loại|remove|delete|drop|skip|take out|(?P<swap>thay|đổi|doi|replace|swap))\b\s*"
-    r"(?:(?:qua|cả|ca|hết|het|giúp|giup|giùm|gium|luôn|luon|từ|tu|cho|mình|minh|both|out)\s+)*"
+    rf"(?<!đi )(?<!di )\b(?:{REMOVES_VERB}|(?P<swap>thay|đổi|doi|replace|swap))\b\s*{REMOVES_FILLER}"
 )
 _KEEPS = re.compile(
     r"\b(?:đừng|dung|không|khong|ko|chớ|chưa|chua|do not|never|not|no|don['’]?t)(?:\s+(?:có|co|muốn|muon|cần|can|nên|nen|được|duoc|phải|phai|want to|need to|have to|ever))*\s+$"
@@ -139,7 +140,12 @@ _TURNS_DOWN = re.compile(
     r"(?<!thể )(?<!the )\b(?:đừng|dung|không|khong|ko|chớ|do not|never|not|don['’]?t)\s+(?:(?:có|co|muốn|muon|cần|can|nên|nen|phải|phai|want to|need to|have to)\s+)*"
     r"(?:ghé|ghe|đến|den|tới|đi|di|vào|vao|thích|thich|muốn|muon|thêm|them|add|include|visit|go to|want|like)\s+"
 )
-_AT_A_TIME = re.compile(r"\s+(?:tre|muon|som|truoc|sau|luc|before|after|later|at|bang|dau tien|vao(?!\s*(?:$|[,.;!?]|lich|ke hoach|danh sach))|qua|first|by|too)\b")  # "không đến Quán A trễ hơn 20h" is about when
+# "Không đến Quán A trễ hơn 20h" is about when, "quá ồn" and "too" at the end are not. In doubt the place is left out: the reply names it.
+_AT_A_TIME = re.compile(
+    r"\s+(?:tre|muon|som|truoc|sau|luc|before|after|later|at|bang|dau tien|(?P<into>vao)(?!\s*(?:$|[,.;!?]|lich|ke hoach|danh sach))|first"
+    r"|(?:qua|too)\s+(?:tre|muon|som|lau|late|early|soon|long|(?:(?:\d+|mot|hai|nua)\s*)?(?:h|gio|tieng|phut|dem|buoi|trua)|\d+\s*(?:h|:)\s*\d+)"
+    rf"|by\s+(?:{'|'.join(word for words in MODE_WORDS.values() for word in words)}|grab|bike|bicycle|scooter|train|boat|foot)(?!\s+(?:stop|station|park)))\b"
+)
 _THIS_PLACE = re.compile(r"(?:(?:quan|diem|dia diem|cho|noi)\s+(?:nay|do)|(?:this|that)\s+(?:place|stop|one))\b")
 _ADDS = re.compile(r"\b(?:them|add|include|bring back|put back|ghe them)\s+(?:(?:lai|vao|ca|back|in)\s+)*")
 _PUTS_BACK = re.compile(r"\b(?:cho|de|lay|dua|put|bring)\s+(?:(?:lai|ca)\s+)*")
@@ -179,7 +185,8 @@ def _names_in(folded: str, names: dict[str, list[str]]) -> list[str]:
     return [name for name in names if name in folded and re.search(rf"(?<!\w){re.escape(name)}(?!\w)", folded)]
 
 
-def _read_change(message: str, names: dict[str, list[str]], plan: M5PlanCandidate | None, selected_poi_id: str | None) -> _Change | None:
+def _read_change(message: str, names: dict[str, list[str]], plan: M5PlanCandidate | None, selected_poi_id: str | None,
+                 prior: ExtractedSlots | None, now: datetime) -> _Change | None:
     """`names` are folded names, the longest first, with the places that carry them. `selected_poi_id` is what "quán này" means."""
     text = unicodedata.normalize("NFC", message)
     plain = "".join(fold_vn(ch)[:1] or " " for ch in text)  # the same length as the text
@@ -266,8 +273,12 @@ def _read_change(message: str, names: dict[str, list[str]], plan: M5PlanCandidat
         position = max(position, end)
     for verb in _TURNS_DOWN.finditer(lower):
         if found := several_or_with.match(plain, verb.end()):
-            if _AT_A_TIME.match(plain, found.end()) or WHY.search(lower, 0, verb.start()):
+            if WHY.search(lower, 0, verb.start()):
                 continue
+            if when := _AT_A_TIME.match(plain, found.end()):
+                clause = re.compile(r"[^,.;!?]*").match(text, when.end())
+                if not (when["into"] and shares_the_time(clause[0], text[:verb.start()] + text[clause.end():], prior, now)):
+                    continue
             change.removed += places(found, taken_out=True)
             change.unclear = change.unclear or goes_on(found.end())
             spans.append((verb.start(), found.end()))
@@ -637,7 +648,7 @@ def handle_concierge_turn(
     plan_poi_ids = [stop.poi_id for stop in base_plan.stops] if base_plan else []
     in_any_plan = {stop.poi_id for p in active_previews for stop in p.stops} | {
         stop["poi_id"] for p in (pending or {}).get("plans", []) for stop in p["stops"]}  # those of a card that waits are shown too
-    change = None if given_up else _read_change(clean_msg, names, base_plan, payload.selected_poi_id if payload.selected_poi_id in in_any_plan else None)
+    change = None if given_up else _read_change(clean_msg, names, base_plan, payload.selected_poi_id if payload.selected_poi_id in in_any_plan else None, draft_slots, now)
     request_msg = change.message if change else clean_msg
 
     # A short answer is an answer to the question that is open, also after other questions on the way.

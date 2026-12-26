@@ -219,19 +219,31 @@ _TO_GO = (
     r"(?:(?:đi|di|về|ve|ra|ngoài|ngoai|chơi|choi|phải|phai|muốn|muon|thích|thich|cần|can|nên|nen|thể|the|có|co|được|duoc|rảnh|ranh|tiện|tien|kịp|kip|vào|vao|trong|ở|lúc|luc|quá|qua|trễ|tre"
     r"|muộn|còn|con|cả|ca|hết|het|các|cac|những|nhung|xếp|xep|chọn|chon|a|an|any|go|going|out|want|like|do|be|free|available|have|plan|start|come|to|in|on|at|for|during|this|too|home|back)\s+)"
 )
+# The verbs that take a place out of the plan, or a part of the day out of the trip, and what may stand after them. "Đi bộ" is not "bỏ".
+REMOVES_VERB = r"loại bỏ|loai bo|bỏ|bo|xóa|xoá|xoa|loại|remove|delete|drop|skip|take out"
+REMOVES_FILLER = r"(?:(?:qua|cả|ca|hết|het|giúp|giup|giùm|gium|luôn|luon|từ|tu|cho|mình|minh|both|out)\s+)*"
 _REFUSES_PART = re.compile(
     rf"\b(?:{_NO}\s+{_TO_GO}+|(?P<word>không|khong|ko|no)\s+|(?:đừng|not|never|bỏ|(?<!di )bo|hủy|huỷ|tránh|né|trừ|khỏi|ngại|ngai|sợ|ghét|ghet|skip|cancel|remove|avoid|except|without|hate|dislike|thay vì|thay vi"
     rf"|instead of|rather than)\s+{_TO_GO}*)$"
 )
 _KEEPS_PART = re.compile(rf"\b{_NO}\s+(?:nên\s+|được\s+|muốn\s+|want to\s+)?(?:bỏ|bo|skip|miss|cancel|remove)\s+(?:(?:qua|lỡ|lo|the)\s+)*$")
+_TAKES_PART_OUT = re.compile(rf"(?:(?P<kept>\b{_NO})\s+(?:\w+\s+){{0,3}}?)?(?<!đi )(?<!di )\b(?:{REMOVES_VERB})\s+{REMOVES_FILLER}(?:the\s+)?$")
 _ALSO_REFUSED = re.compile(rf"\s*(?:\b(?:hay|hoặc|hoac|or|nor|và|va|and)\b|[&/])\s*(?:(?:cả|ca|in|the)\s+)*")
-WHY = re.compile(r"\b(?:sao|why|how come)(?:\s+\w+){0,3}\s+$")  # "sao mình không đi …" turns nothing down
+_A_NEW_WISH = re.compile(r"\s+(?:thì|thi|đi|di)\b")  # "không đi buổi sáng chiều đi" goes in the afternoon
+WHY = re.compile(r"\b(?:sao(?!\s+(?:cũng|cung)\b)|why|how come)(?:\s+\w+){0,3}\s+$")  # "sao mình không đi …" turns nothing down, "sao cũng được" asks nothing
 _A_MEAL = re.compile(r"\b(?:ăn|bữa|an|bua)\s+(?:sáng|sang|trưa|trua|chiều|chieu|tối|toi|khuya)\b(?!\s+(?:nay|mai))|\b(?:breakfast|brunch|lunch|dinner)\b")
 _PART_BEFORE_CLOCK = re.compile(r"\b(sáng|trưa|trua|chiều|chieu|tối|đêm|khuya)\s+(\d{1,2}\s*(?:h|giờ|gio|:)\s*(?:\d{2}\b)?)")  # "đến tối 9h"
 _TO_MIDNIGHT = re.compile(r"\b(?:đến|tới|den|to|until|till|by|before|trước|truoc)\s+(?:nửa đêm|nua dem|midnight)\b")
 _SHORTEST_TRIP_MIN = 90
 _NEXT_TO_MIN = 180  # "tối mai từ 5h" may begin at 17:00; hours further from the part of the day that was named are asked about
 _NEXT_YEAR_DAYS = 180  # a day and month that have passed mean next year only when that is this near
+
+MODE_WORDS: dict[str, tuple[str, ...]] = {
+    "walking": ("di bo", "bo hanh", "walking", "walk"),
+    "motorcycle": ("xe may", "xe gan may", "motorcycle", "motorbike"),
+    "car": ("o to", "xe hoi", "taxi", "grab car", "car"),
+    "transit": ("xe buyt", "bus", "metro", "tau dien", "transit"),
+}
 
 _DIETARY_KEYWORDS: dict[str, tuple[str, ...]] = {
     "halal": ("halal", "hoi giao"),
@@ -582,31 +594,39 @@ def _split_refused_parts(spoken: str, prior: ExtractedSlots | None) -> tuple[str
     known = (_minutes(prior.start_time), _minutes(prior.end_time)) if prior and prior.start_time and prior.end_time else None
     refused: list[tuple[int, int]] = []
     doubtful, text, position, before = False, spoken, 0, None
+    last_one = (0, False, False)  # when the part before this one begins, whether it names a day, whether it is a meal
     for match, first, last in sorted(((m, first, last) for words, first, last in _PERIODS for m in words.finditer(masked)), key=lambda item: item[0].start()):
         gap, before_this, before = calm[position:match.start()], before, None
         kept = _KEEPS_PART.search(spoken, 0, match.start())
-        refusal = _REFUSES_PART.search(gap)
         a_day = re.search(r"\b(?:nay|mai|thứ|tonight|tomorrow|\w+day)\b", match[0]) is not None
         meal = re.match(r"(?:ăn|bữa|bua)\s|an\s|breakfast|lunch|dinner", match[0]) is not None
+        refusal = _REFUSES_PART.search(gap)
+        if not refusal and not meal and (taken := _TAKES_PART_OUT.search(gap)) and not taken["kept"]:
+            refusal = taken
         position = match.end()
+        (begins_before, day_before, meal_before), last_one = last_one, (first, a_day, meal)
+        ends_here = re.match(r"\s*(?:$|[,.;!?])", spoken[position:]) is not None
         if re.match(r"\s*\d{1,2}\s*(?:h|giờ|gio|:)", spoken[position:]) or (meal and re.match(r"\s+(?:nay|mai)\b", spoken[position:])):
             continue  # "tối 9h" is an hour, "ăn tối nay" is about tonight
         if kept:
             if not known or min(known[1], last) <= max(known[0], first):
                 continue
         elif refusal and not WHY.search(gap, 0, refusal.start()):
-            word = refusal["word"]
+            word = refusal.groupdict().get("word")
             if word and (a_day if word == "no" else not (meal or re.match(r"buổi|buoi", match[0]))):
                 continue  # "no, tomorrow evening", "đi không tối nay"
             before = "corrected" if a_day or re.match(r"not\b|\w+\s+(?:phải|phai)\b", refusal[0]) else "refused"
         elif before_this and _ALSO_REFUSED.fullmatch(gap):
             before = before_this
-        elif before_this == "refused" and not a_day and re.fullmatch(r"\s*,\s*(?:the\s+)?", gap) and re.match(r"\s*(?:$|[,.;!?])", spoken[position:]):
+        elif (before_this and gap.isspace() and first >= begins_before and not (meal or meal_before or (a_day and day_before))
+              and (ends_here or not (match[0].startswith(("buổi", "buoi")) or _A_NEW_WISH.match(spoken, position)))):
+            before = before_this  # "chiều tối", "đêm khuya"
+        elif before_this == "refused" and not a_day and re.fullmatch(r"\s*,\s*(?:the\s+)?", gap) and ends_here:
             before, doubtful = before_this, True
         else:
             continue
         text = text[:match.start()] + " " * len(match[0]) + text[position:]
-        if before and not meal:
+        if before and not meal and (first, last) not in refused:
             refused.append((first, last))
     return text, refused, doubtful
 
@@ -843,6 +863,9 @@ def _more_company(text: str, company: str) -> bool:
             return True
         starts = who.start() + (len(lead[0]) if (lead := re.match(r"(?:và|va|cùng|cung)\s+", who[0])) else 0)
         joined = None if occasion else _JOINED_BEFORE.search(text, max(0, starts - 40), starts)
+        if joined and re.search(r"\bc[ùu]ng\s", text[joined.end(2):starts]) and _NOT_COMPANY.fullmatch(joined[2]) and not re.search(
+                rf"(?:{_SOMEBODY}|{_WHOLE_GROUP.pattern})[^,.;!?]*$", text[:joined.start(2)]):
+            continue  # "đi cùng vợ" is "đi với vợ", but "mẹ mình đi cùng vợ" is one more
         if joined and joined.end(2) not in ends:
             oneself = joined[2] in ("em", "anh") or _ONESELF.fullmatch(joined[2])
             if not oneself or (joined[1] and not (_NOT_COMPANY.fullmatch(joined[1]) or _BEFORE_ONESELF.fullmatch(joined[1]))):
@@ -978,16 +1001,10 @@ def extract_vietnamese_slots(
                 start_t = _clock(soonest)
 
     # Travel mode
-    mode_map = {
-        "walking": ("di bo", "bo hanh", "walking", "walk"),
-        "motorcycle": ("xe may", "xe gan may", "motorcycle", "motorbike"),
-        "car": ("o to", "xe hoi", "taxi", "grab car", "car"),
-        "transit": ("xe buyt", "bus", "metro", "tau dien", "transit"),
-    }
     travel_mode = prior.travel_mode if prior else None
     travel_mode_confirmed = prior.travel_mode_confirmed if prior else False
     mode_text = fold_vn(without_landmarks)
-    for mode_key, phrases in mode_map.items():
+    for mode_key, phrases in MODE_WORDS.items():
         if re.search(rf"\b(?:{'|'.join(phrases)})\b", mode_text):
             travel_mode = mode_key  # type: ignore[assignment]
             travel_mode_confirmed = True
@@ -1114,3 +1131,18 @@ def extract_vietnamese_slots(
         contradictions=contradictions,
         missing_required=missing,
     )
+
+
+def shares_the_time(when: str, rest: str, prior: ExtractedSlots | None, now: datetime) -> bool:
+    """Whether `when` ("tối nay", "buổi trưa") is the day or the part of the day of the trip that `rest` and `prior` tell of. What is not
+    known of the trip does not tell them apart. An hour ("8h tối") or another moment ("giờ cao điểm") is not the trip."""
+    named, day = _parts(_spoken(when)), extract_vietnamese_slots(when, now=now).trip_date
+    if re.search(r"\d\s*(?:h|:|gi)", _spoken(when)) or not (named or day):
+        return False
+    trip = extract_vietnamese_slots(rest, prior=prior, now=now)
+    if day and trip.trip_date and day != trip.trip_date:
+        return False
+    if not named or not trip.start_time:
+        return True
+    begins, ends = _minutes(trip.start_time), _minutes(trip.end_time) if trip.end_time else 24 * 60
+    return any(2 * (min(ends, last) - max(begins, first)) >= min(ends - begins, last - first) for first, last in named)

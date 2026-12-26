@@ -1476,6 +1476,79 @@ def test_not_adding_a_place_to_the_plan_leaves_it_out(ask, cafes, trip, text):
     assert ask(text, after=trip).structured_request.excluded_poi_ids == [cafes[0].id]
 
 
+# --- review 5: parts of the day in one word pair, places turned down with more words, company -----
+
+@pytest.mark.parametrize("known, text, expected", [
+    ("18h đến 22h", "không đi tối khuya", None), ("14h đến 20h", "không đi chiều tối", None), ("18h đến 22h", "không đi đêm khuya", ("18:00", "22:00")), ("21h đến 23h", "không đi đêm khuya", None),
+    ("8h đến 14h", "không đi sáng trưa", None), ("11h đến 17h", "không đi trưa chiều", None), ("18h đến 22h", "không đi sáng trưa", ("18:00", "22:00")),
+    ("8h đến 12h", "không đi buổi chiều tối", ("08:00", "12:00")), ("8h đến 12h", "không đi chiều tối mai", ("08:00", "12:00")), ("8h đến 12h", "không đi tối khuya nhé", ("08:00", "12:00")),
+    ("18h đến 22h", "không đi chiều tối, đi buổi sáng", ("08:00", "11:30")), ("18h đến 22h", "không đi sáng chiều, đi tối", ("18:00", "22:00")),
+])
+def test_a_part_right_after_a_refused_one_is_refused_too(known, text, expected):
+    s = read(text, prior=read(f"mai 2 người từ {known}"))
+    if expected is None:
+        assert "TIME_WINDOW_UNCLEAR" in s.contradictions and "time_window" in s.missing_required
+    else:
+        assert (s.start_time, s.end_time, s.trip_date) == (*expected, date(2026, 12, 27)) and not s.contradictions
+
+
+@pytest.mark.parametrize("text, day, expected", [
+    ("2 người, không đi tối nay sáng mai đi", 27, ("08:00", "11:30")), ("2 người, không đi buổi tối sáng mai đi", 27, ("08:00", "11:30")), ("mai 2 người, không đi buổi sáng chiều đi", 27, ("13:30", "17:30")),
+    ("mai 2 người, không đi buổi sáng buổi chiều thì được", 27, ("13:30", "17:30")), ("mai 2 người, không ăn trưa chiều đi dạo", 27, ("13:30", "17:30")),
+])
+def test_a_new_wish_right_after_a_refused_part_still_counts(text, day, expected):
+    s = read(text)
+    assert (s.trip_date.day, s.start_time, s.end_time) == (day, *expected) and not s.contradictions
+
+
+@pytest.mark.parametrize("text", ["bỏ luôn buổi sáng", "xoá buổi sáng", "xóa buổi sáng", "loại buổi sáng", "drop the morning", "remove the morning"])
+def test_every_word_that_removes_a_place_refuses_a_part_of_the_day(text):
+    s = read(text, prior=read("mai 2 người từ 10h đến 20h"))
+    assert (s.start_time, s.end_time) == ("10:00", "20:00") and not s.contradictions
+    assert "TIME_WINDOW_UNCLEAR" in read(text, prior=read("mai 2 người từ 8h đến 11h")).contradictions
+
+
+@pytest.mark.parametrize("text", ["đừng xoá buổi sáng", "không muốn bỏ luôn buổi sáng", "don't drop the morning", "I don't want to drop the morning"])
+def test_a_part_that_is_not_to_be_removed_stays(text):
+    s = read(text, prior=read("mai 2 người từ 8h đến 11h"))
+    assert (s.start_time, s.end_time) == ("08:00", "11:00") and not s.contradictions
+
+
+@pytest.mark.parametrize("wish", [
+    "đừng ghé Quán góc phố vào tối nay", "đừng ghé Quán góc phố vào hôm nay", "đừng ghé Quán góc phố vào buổi tối", "không thích Quán góc phố quá ồn", "không thích Quán góc phố quá đông",
+    "don't include Quán góc phố too", "don't want Quán góc phố too", "don't go to Quán góc phố by the river", "sao cũng được miễn không ghé Quán góc phố", "sao cung duoc mien khong ghe Quan goc pho",
+])
+def test_a_place_turned_down_with_more_words_is_left_out(ask, cafes, trip, wish):
+    r = ask(f"Tối nay đi cà phê với người yêu, {wish}")
+    assert r.plan_previews and "để ngoài" in r.reply and r.structured_request.excluded_poi_ids == [cafes[0].id]
+    assert cafes[0].id not in {stop.poi_id for plan in r.plan_previews for stop in plan.stops}
+    r = ask(wish, after=trip)
+    assert r.structured_request.excluded_poi_ids == [cafes[0].id]
+    assert cafes[0].id not in {stop.poi_id for plan in r.plan_previews for stop in plan.stops}
+
+
+@pytest.mark.parametrize("wish", [
+    "không ghé Quán góc phố quá trễ", "không ghé Quán góc phố quá 2 tiếng", "không ghé Quán góc phố quá 20h30", "không ghé Quán góc phố vào tối mai", "đừng ghé Quán góc phố vào giờ cao điểm", "đừng ghé Quán góc phố vào lúc 19h",
+    "don't go to Quán góc phố too late", "don't go to Quán góc phố too early", "don't go to Quán góc phố by motorbike", "tại sao không ghé Quán góc phố",
+])
+def test_another_time_or_a_way_to_travel_still_leaves_nothing_out(ask, cafes, wish):
+    r = ask(f"Tối nay từ 18h đến 22h đi cà phê với người yêu, {wish}")
+    assert "để ngoài" not in r.reply and not (r.structured_request and r.structured_request.excluded_poi_ids)
+
+
+@pytest.mark.parametrize("text", ["đi cùng vợ", "mình đi chơi cùng vợ", "đi dạo cùng chồng", "tụi mình đi cùng vợ", "di choi cung vo"])
+@pytest.mark.parametrize("known", ["tối mai 2 người đi cà phê", "tối mai 4 người đi cà phê"])
+def test_going_together_with_the_partner_is_a_couple(known, text):
+    s = read(text, prior=read(known))
+    assert (s.group_size, s.taste.companions) == (2, "cap_doi") and not s.missing_required
+
+
+@pytest.mark.parametrize("text", ["mẹ mình đi cùng vợ", "chị Lan đi chơi cùng vợ mình", "đi cùng vợ và mẹ", "mẹ cùng vợ"])
+def test_somebody_who_goes_with_the_partner_is_one_more(text):
+    s = read(text, prior=read("tối mai 2 người đi cà phê"))
+    assert s.group_size is None and "group_size" in s.missing_required
+
+
 def test_a_broken_conversation_row_does_not_put_taste_in_the_log(db_session, ask, cafes, caplog):
     first = ask(SENTENCE)
     conv = orchestrator.get_owned_conversation(db_session, first.conversation_id, None)
