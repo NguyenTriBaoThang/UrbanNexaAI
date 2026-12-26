@@ -1,8 +1,8 @@
 """Stage place rows from an XLSX sheet without publishing them as operational POIs.
 
 Example:
-    python -m scripts.import_place_candidates --dry-run
-    python -m scripts.import_place_candidates
+    python -m scripts.import_place_candidates --source ../../data/raw/Sai_Gon_Places.xlsx --dry-run
+    python -m scripts.import_place_candidates --source ../../data/raw/Sai_Gon_Places.xlsx
 """
 
 from __future__ import annotations
@@ -30,7 +30,6 @@ from app.services.xlsx import read_xlsx_rows
 from app.models.entities import AuditLog, PlaceImportBatch, PlaceImportCandidate, User
 
 
-ROOT = Path(__file__).resolve().parents[3]
 EXPECTED_HEADERS = {
     "ext_id", "name", "kind", "lat", "lon", "price_vnd", "open_hours",
     "outdoor", "tags", "description", "photo_url", "verified", "source", "note",
@@ -388,7 +387,7 @@ def stage(path: Path, sheet_name: str, dry_run: bool = False) -> dict:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Import XLSX or crawled JSON places into the admin-only enrichment queue.")
-    parser.add_argument("--source", type=Path, default=ROOT / "data" / "raw" / "Sai_Gon_Places.xlsx")
+    parser.add_argument("--source", type=Path, required=True)
     parser.add_argument("--worksheet", default="Sai_Gon", help="Worksheet name for XLSX only; JSON ignores this option.")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()

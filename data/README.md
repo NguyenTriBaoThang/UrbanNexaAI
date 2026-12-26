@@ -83,6 +83,7 @@ See [data/experimental/ranking/README.md](./experimental/ranking/README.md).
 |---|---|
 | data/sai_gon_places.json | JSON catalog of cultural, historical, food, and workshop places in Ho Chi Minh City, focused on District 1, District 3, and Cho Lon |
 | data/raw/Sai_Gon_Places.xlsx | Original field-survey workbook |
+| data/official/places.json | Facts read on official pages, each with its URL and the day it was read. See [data/official/README.md](./official/README.md) |
 
 **Fields intended for each place:** Name, kind, normalized address, GPS coordinates, opening hours, ticket price, indoor/outdoor, tags, historical/architectural description, field photos, and visitor ratings.
 
@@ -112,7 +113,7 @@ A file listed here is not necessarily present in the live catalog. The workbook'
 - **Migration:** 0010_place_import_staging — place_import_candidates table
 - **API:** /api/admin/staging-places/*
 - **Workflow:**
-  1. Import XLSX/JSON/CSV into staging: python -m scripts.import_place_candidates --dry-run, then python -m scripts.import_place_candidates.
+  1. Import XLSX/JSON/CSV into staging: python -m scripts.import_place_candidates --source <file> --dry-run, then the same command without --dry-run.
   2. Review in /admin (Staging Places tab): validate coordinates and detect fuzzy duplicates.
   3. After review and approval, promote the record into the main pois table.
 

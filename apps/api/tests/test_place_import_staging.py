@@ -1,6 +1,8 @@
 from app.models.entities import PlaceImportBatch, PlaceImportCandidate, User
 from tests.helpers import sign_in
-from scripts.import_place_candidates import candidate_flags, make_quality_summary
+import pytest
+
+from scripts.import_place_candidates import candidate_flags, main, make_quality_summary
 
 
 def test_admin_can_review_staged_place_source_without_publishing(client, db_session):
@@ -107,3 +109,11 @@ def test_import_quality_distinguishes_geocoded_address_and_unverified_price():
     assert summary["price_amount_unverified"] == 1
     assert summary["verified_flag_unsubstantiated"] == 1
     assert summary["field_level_evidence_pending"] == 1
+
+
+def test_import_needs_an_explicit_source(monkeypatch, capsys):
+    monkeypatch.setattr("sys.argv", ["import_place_candidates", "--dry-run"])
+    with pytest.raises(SystemExit) as stopped:
+        main()
+    assert stopped.value.code == 2
+    assert "--source" in capsys.readouterr().err

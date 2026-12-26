@@ -1,0 +1,112 @@
+{
+  "format": "official-places/1",
+  "places": [
+    {"key": "dinh-doc-lap", "poi_id": null, "facts": {
+      "name": {"value": "Dinh Độc Lập", "source_url": "https://dinhdoclap.gov.vn/gio-tham-quan/", "viewed_on": "2026-12-26"},
+      "address": {"value": "135 Nam Kỳ Khởi Nghĩa, Phường Bến Thành, TP Hồ Chí Minh", "source_url": "https://dinhdoclap.gov.vn/gio-tham-quan/", "viewed_on": "2026-12-26"},
+      "category": {"value": "tham-quan", "source_url": "https://dinhdoclap.gov.vn/gio-tham-quan/", "viewed_on": "2026-12-26"},
+      "latitude": {"value": 10.777017, "source_url": "https://www.openstreetmap.org/way/39598493", "viewed_on": "2026-12-26"},
+      "longitude": {"value": 106.6954031, "source_url": "https://www.openstreetmap.org/way/39598493", "viewed_on": "2026-12-26"},
+      "opening_hours": {"value": "T2-CN 07:00-18:00", "source_url": "https://dinhdoclap.gov.vn/gio-tham-quan/", "viewed_on": "2026-12-26"}
+    }},
+    {"key": "bao-tang-lich-su-tphcm", "poi_id": null, "facts": {
+      "name": {"value": "Bảo tàng Lịch sử Thành phố Hồ Chí Minh", "source_url": "https://www.baotanglichsutphcm.com.vn/ban-tin/thong-bao-thay-doi-muc-phi-tham-quan-bao-tang", "viewed_on": "2026-12-26"},
+      "address": {"value": "Số 2 Nguyễn Bỉnh Khiêm, Phường Bến Nghé, Quận 1, Thành phố Hồ Chí Minh", "source_url": "https://www.baotanglichsutphcm.com.vn/ban-tin/thong-bao-thay-doi-muc-phi-tham-quan-bao-tang", "viewed_on": "2026-12-26"},
+      "category": {"value": "tham-quan", "source_url": "https://www.baotanglichsutphcm.com.vn/ban-tin/thong-bao-thay-doi-muc-phi-tham-quan-bao-tang", "viewed_on": "2026-12-26"},
+      "latitude": {"value": 10.7879621, "source_url": "https://www.openstreetmap.org/relation/17758150", "viewed_on": "2026-12-26"},
+      "longitude": {"value": 106.7049183, "source_url": "https://www.openstreetmap.org/relation/17758150", "viewed_on": "2026-12-26"},
+      "ticket_price_vnd": {"value": 60000, "source_url": "https://www.baotanglichsutphcm.com.vn/ban-tin/thong-bao-thay-doi-muc-phi-tham-quan-bao-tang", "viewed_on": "2026-12-26"},
+      "opening_hours": {"value": "T3-CN 08:00-11:30, 13:00-17:00", "source_url": "https://www.baotanglichsutphcm.com.vn/tham-quan/chinh-sach", "viewed_on": "2026-12-26"}
+    }},
+    {"key": "bao-tang-tphcm", "poi_id": null, "facts": {
+      "name": {"value": "Bảo tàng Thành phố Hồ Chí Minh", "source_url": "https://hcmc-museum.edu.vn/", "viewed_on": "2026-12-26"},
+      "address": {"value": "Số 65 Lý Tự Trọng, phường Sài Gòn, Thành phố Hồ Chí Minh", "source_url": "https://hcmc-museum.edu.vn/", "viewed_on": "2026-12-26"},
+      "category": {"value": "tham-quan", "source_url": "https://hcmc-museum.edu.vn/", "viewed_on": "2026-12-26"},
+      "latitude": {"value": 10.775916, "source_url": "https://www.openstreetmap.org/way/802105071", "viewed_on": "2026-12-26"},
+      "longitude": {"value": 106.6996734, "source_url": "https://www.openstreetmap.org/way/802105071", "viewed_on": "2026-12-26"},
+      "ticket_price_vnd": {"value": 60000, "source_url": "https://hcmc-museum.edu.vn/luu-tru/5482", "viewed_on": "2026-12-26"},
+      "opening_hours": {"value": "T2-CN 08:00-17:00", "source_url": "https://hcmc-museum.edu.vn/", "viewed_on": "2026-12-26"}
+    }},
+    {"key": "bao-tang-my-thuat-tphcm", "poi_id": null, "facts": {
+      "name": {"value": "Bảo tàng Mỹ thuật Thành phố Hồ Chí Minh", "source_url": "https://visithcmc.vn/vi/bao-tang-my-thuat-thanh-pho-ho-chi-minh-ve-dep-huyen-bi-say-dam-long-nguoi/", "viewed_on": "2026-12-26"},
+      "address": {"value": "97A Phó Đức Chính, Quận 1, TP.HCM", "source_url": "https://visithcmc.vn/vi/bao-tang-my-thuat-thanh-pho-ho-chi-minh-ve-dep-huyen-bi-say-dam-long-nguoi/", "viewed_on": "2026-12-26"},
+      "category": {"value": "tham-quan", "source_url": "https://visithcmc.vn/vi/bao-tang-my-thuat-thanh-pho-ho-chi-minh-ve-dep-huyen-bi-say-dam-long-nguoi/", "viewed_on": "2026-12-26"},
+      "latitude": {"value": 10.769646, "source_url": "https://www.openstreetmap.org/way/802157425", "viewed_on": "2026-12-26"},
+      "longitude": {"value": 106.6992468, "source_url": "https://www.openstreetmap.org/way/802157425", "viewed_on": "2026-12-26"},
+      "opening_hours": {"value": "T2-CN 08:00-17:00", "source_url": "https://visithcmc.vn/vi/bao-tang-my-thuat-thanh-pho-ho-chi-minh-ve-dep-huyen-bi-say-dam-long-nguoi/", "viewed_on": "2026-12-26"}
+    }},
+    {"key": "buu-dien-trung-tam-tphcm", "poi_id": null, "facts": {
+      "name": {"value": "Bưu điện Trung tâm thành phố Hồ Chí Minh", "source_url": "https://vietnampost.vn/vi/hoat-dong-nganh/buu-dien-trung-tam-thanh-pho-ho-chi-minh-mot-diem-den-hap-dan", "viewed_on": "2026-12-26"},
+      "address": {"value": "Số 2 Công trường Công xã Paris, Quận 1", "source_url": "https://vietnampost.vn/vi/hoat-dong-nganh/buu-dien-trung-tam-thanh-pho-ho-chi-minh-mot-diem-den-hap-dan", "viewed_on": "2026-12-26"},
+      "category": {"value": "tham-quan", "source_url": "https://vietnampost.vn/vi/hoat-dong-nganh/buu-dien-trung-tam-thanh-pho-ho-chi-minh-mot-diem-den-hap-dan", "viewed_on": "2026-12-26"},
+      "latitude": {"value": 10.7799812, "source_url": "https://www.openstreetmap.org/way/39514793", "viewed_on": "2026-12-26"},
+      "longitude": {"value": 106.7000211, "source_url": "https://www.openstreetmap.org/way/39514793", "viewed_on": "2026-12-26"}
+    }},
+    {"key": "cho-ben-thanh", "poi_id": null, "facts": {
+      "name": {"value": "Chợ Bến Thành", "source_url": "https://visithcmc.vn/vi/kham-pha-cho-ben-thanh-tphcm-tu-a-z-5-phut-doc/", "viewed_on": "2026-12-26"},
+      "address": {"value": "Đường Lê Lợi, phường Bến Thành, Quận 1", "source_url": "https://visithcmc.vn/vi/kham-pha-cho-ben-thanh-tphcm-tu-a-z-5-phut-doc/", "viewed_on": "2026-12-26"},
+      "category": {"value": "tham-quan", "source_url": "https://visithcmc.vn/vi/kham-pha-cho-ben-thanh-tphcm-tu-a-z-5-phut-doc/", "viewed_on": "2026-12-26"},
+      "latitude": {"value": 10.7725707, "source_url": "https://www.openstreetmap.org/way/39514795", "viewed_on": "2026-12-26"},
+      "longitude": {"value": 106.6980174, "source_url": "https://www.openstreetmap.org/way/39514795", "viewed_on": "2026-12-26"}
+    }},
+    {"key": "cong-vien-tao-dan", "poi_id": null, "facts": {
+      "name": {"value": "Công viên Tao Đàn", "source_url": "https://visithcmc.vn/vi/kham-pha-cong-vien-tao-dan-oc-dao-xanh-giua-long-thanh-pho/", "viewed_on": "2026-12-26"},
+      "address": {"value": "Phường Bến Thành, Quận 1, Thành phố Hồ Chí Minh", "source_url": "https://visithcmc.vn/vi/kham-pha-cong-vien-tao-dan-oc-dao-xanh-giua-long-thanh-pho/", "viewed_on": "2026-12-26"},
+      "category": {"value": "nature", "source_url": "https://visithcmc.vn/vi/kham-pha-cong-vien-tao-dan-oc-dao-xanh-giua-long-thanh-pho/", "viewed_on": "2026-12-26"},
+      "latitude": {"value": 10.7745069, "source_url": "https://www.openstreetmap.org/way/500888743", "viewed_on": "2026-12-26"},
+      "longitude": {"value": 106.6926679, "source_url": "https://www.openstreetmap.org/way/500888743", "viewed_on": "2026-12-26"},
+      "opening_hours": {"value": "T2-CN 07:00-22:00", "source_url": "https://visithcmc.vn/vi/kham-pha-cong-vien-tao-dan-oc-dao-xanh-giua-long-thanh-pho/", "viewed_on": "2026-12-26"}
+    }},
+    {"key": "nha-tho-duc-ba", "poi_id": null, "facts": {
+      "name": {"value": "Nhà thờ Đức Bà", "source_url": "https://visithcmc.vn/vi/10-diem-tham-quan-khong-the-bo-qua-khi-den-thanh-pho-ho-chi-minh/", "viewed_on": "2026-12-26"},
+      "address": {"value": "1 Công trường Công xã Paris, Phường Sài Gòn, TP.HCM", "source_url": "https://visithcmc.vn/vi/10-diem-tham-quan-khong-the-bo-qua-khi-den-thanh-pho-ho-chi-minh/", "viewed_on": "2026-12-26"},
+      "category": {"value": "tham-quan", "source_url": "https://visithcmc.vn/vi/10-diem-tham-quan-khong-the-bo-qua-khi-den-thanh-pho-ho-chi-minh/", "viewed_on": "2026-12-26"},
+      "latitude": {"value": 10.7797354, "source_url": "https://www.openstreetmap.org/way/801950766", "viewed_on": "2026-12-26"},
+      "longitude": {"value": 106.6990539, "source_url": "https://www.openstreetmap.org/way/801950766", "viewed_on": "2026-12-26"}
+    }},
+    {"key": "duong-sach-tphcm", "poi_id": null, "facts": {
+      "name": {"value": "Đường sách TP. Hồ Chí Minh", "source_url": "https://hochiminhcity.gov.vn/vi/web/hcm/w/ky-niem-10-nam-uong-sach-tp-ho-chi-minh-khang-inh-mo-hinh-van-hoa-oc-kieu-mau-lan-toa-tri-thuc-va-gia-tri-nhan-van", "viewed_on": "2026-12-26"},
+      "address": {"value": "Đường Nguyễn Văn Bình, phường Sài Gòn", "source_url": "https://hochiminhcity.gov.vn/vi/web/hcm/w/ky-niem-10-nam-uong-sach-tp-ho-chi-minh-khang-inh-mo-hinh-van-hoa-oc-kieu-mau-lan-toa-tri-thuc-va-gia-tri-nhan-van", "viewed_on": "2026-12-26"},
+      "category": {"value": "tham-quan", "source_url": "https://hochiminhcity.gov.vn/vi/web/hcm/w/ky-niem-10-nam-uong-sach-tp-ho-chi-minh-khang-inh-mo-hinh-van-hoa-oc-kieu-mau-lan-toa-tri-thuc-va-gia-tri-nhan-van", "viewed_on": "2026-12-26"},
+      "latitude": {"value": 10.7805735, "source_url": "https://www.openstreetmap.org/node/11708010270", "viewed_on": "2026-12-26"},
+      "longitude": {"value": 106.6996948, "source_url": "https://www.openstreetmap.org/node/11708010270", "viewed_on": "2026-12-26"}
+    }},
+    {"key": "nha-hat-thanh-pho", "poi_id": null, "facts": {
+      "name": {"value": "Nhà hát Thành phố", "source_url": "https://www.hochiminhcity.gov.vn/en/web/hcm/w/thong-tin-chi-ao-ieu-hanh-cua-thuong-truc-ubnd-tpho-chi-minh-ngay-13-10-2025", "viewed_on": "2026-12-26"},
+      "address": {"value": "Số 7 Công trường Lam Sơn, phường Sài Gòn", "source_url": "https://www.hochiminhcity.gov.vn/en/web/hcm/w/thong-tin-chi-ao-ieu-hanh-cua-thuong-truc-ubnd-tpho-chi-minh-ngay-13-10-2025", "viewed_on": "2026-12-26"},
+      "category": {"value": "tham-quan", "source_url": "https://www.hochiminhcity.gov.vn/en/web/hcm/w/thong-tin-chi-ao-ieu-hanh-cua-thuong-truc-ubnd-tpho-chi-minh-ngay-13-10-2025", "viewed_on": "2026-12-26"},
+      "latitude": {"value": 10.7767109, "source_url": "https://www.openstreetmap.org/way/801710792", "viewed_on": "2026-12-26"},
+      "longitude": {"value": 106.7032186, "source_url": "https://www.openstreetmap.org/way/801710792", "viewed_on": "2026-12-26"}
+    }},
+    {"key": "bao-tang-chung-tich-chien-tranh", "poi_id": null, "facts": {
+      "name": {"value": "Bảo tàng Chứng tích Chiến tranh", "source_url": "https://baotangchungtichchientranh.vn/vi/tham-quan", "viewed_on": "2026-12-26"},
+      "address": {"value": "28 Võ Văn Tần, Phường Xuân Hòa, TP. Hồ Chí Minh", "source_url": "https://baotangchungtichchientranh.vn/vi/tham-quan", "viewed_on": "2026-12-26"},
+      "category": {"value": "tham-quan", "source_url": "https://baotangchungtichchientranh.vn/vi/tham-quan", "viewed_on": "2026-12-26"},
+      "latitude": {"value": 10.7793793, "source_url": "https://www.openstreetmap.org/way/186249226", "viewed_on": "2026-12-26"},
+      "longitude": {"value": 106.6921923, "source_url": "https://www.openstreetmap.org/way/186249226", "viewed_on": "2026-12-26"},
+      "ticket_price_vnd": {"value": 60000, "source_url": "https://baotangchungtichchientranh.vn/vi/tham-quan", "viewed_on": "2026-12-26"}
+    }},
+    {"key": "cong-vien-ben-bach-dang", "poi_id": null, "facts": {
+      "name": {"value": "Công viên Bến Bạch Đằng", "source_url": "https://hochiminhcity.gov.vn/vi/w/khanh-thanh-cong-vien-me-linh-va-cong-vien-ben-bach-ang", "viewed_on": "2026-12-26"},
+      "address": {"value": "Đường Tôn Đức Thắng, Quận 1", "source_url": "https://hochiminhcity.gov.vn/vi/w/khanh-thanh-cong-vien-me-linh-va-cong-vien-ben-bach-ang", "viewed_on": "2026-12-26"},
+      "category": {"value": "nature", "source_url": "https://hochiminhcity.gov.vn/vi/w/khanh-thanh-cong-vien-me-linh-va-cong-vien-ben-bach-ang", "viewed_on": "2026-12-26"},
+      "latitude": {"value": 10.7782279, "source_url": "https://www.openstreetmap.org/way/1056572948", "viewed_on": "2026-12-26"},
+      "longitude": {"value": 106.7076346, "source_url": "https://www.openstreetmap.org/way/1056572948", "viewed_on": "2026-12-26"}
+    }},
+    {"key": "thao-cam-vien-sai-gon", "poi_id": null, "facts": {
+      "name": {"value": "Thảo Cầm Viên Sài Gòn", "source_url": "https://saigonzoo.vn/ve-tham-quan", "viewed_on": "2026-12-26"},
+      "address": {"value": "02 Nguyễn Bỉnh Khiêm, phường Sài Gòn, TPHCM", "source_url": "https://saigonzoo.vn/ve-tham-quan", "viewed_on": "2026-12-26"},
+      "category": {"value": "nature", "source_url": "https://saigonzoo.vn/ve-tham-quan", "viewed_on": "2026-12-26"},
+      "latitude": {"value": 10.7877867, "source_url": "https://www.openstreetmap.org/way/32735038", "viewed_on": "2026-12-26"},
+      "longitude": {"value": 106.7064568, "source_url": "https://www.openstreetmap.org/way/32735038", "viewed_on": "2026-12-26"},
+      "ticket_price_vnd": {"value": 60000, "source_url": "https://saigonzoo.vn/ve-tham-quan", "viewed_on": "2026-12-26"}
+    }},
+    {"key": "tru-so-ubnd-tphcm", "poi_id": null, "facts": {
+      "name": {"value": "Trụ sở Ủy ban nhân dân Thành phố", "source_url": "https://visithcmc.vn/vi/di-san-phong-cach-kien-truc-dong-duong-giua-long-thanh-pho/", "viewed_on": "2026-12-26"},
+      "address": {"value": "Số 86 đường Lê Thánh Tôn, phường Sài Gòn", "source_url": "https://visithcmc.vn/vi/di-san-phong-cach-kien-truc-dong-duong-giua-long-thanh-pho/", "viewed_on": "2026-12-26"},
+      "category": {"value": "tham-quan", "source_url": "https://visithcmc.vn/vi/di-san-phong-cach-kien-truc-dong-duong-giua-long-thanh-pho/", "viewed_on": "2026-12-26"},
+      "latitude": {"value": 10.7765959, "source_url": "https://www.openstreetmap.org/way/341504305", "viewed_on": "2026-12-26"},
+      "longitude": {"value": 106.7009554, "source_url": "https://www.openstreetmap.org/way/341504305", "viewed_on": "2026-12-26"}
+    }}
+  ]
+}

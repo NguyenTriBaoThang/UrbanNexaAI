@@ -36,7 +36,7 @@
 | `notebooks/` | 8 | ~0.09 MB | `M2`, `M3` | `Lưu trữ` / `Sửa` | 8 Colab `.ipynb` mang tiền tố `LocalExplorerAI_*` (3 file tracked trong `.gitignore` exception) |
 | `Places/` | 2 | ~0.08 MB | `M1` | `Di chuyển` / `Sửa` | `Sai_Gon_Places.xlsx` (trùng với `data/raw/Sai_Gon_Places.xlsx`) + `Places/README.md` |
 | `assets/` | 13 | ~6.04 MB | `M0` | `Sửa` | Logo, banner, screenshots cũ & 3 file diagram placeholder (~3.6 KB); cần thay bằng bộ ảnh UrbanNexaAI mới |
-| `outputs/` | 2 | ~0.21 MB | `M1` | `Lưu trữ` | Chứa `outputs/sai-gon-places-20261004/*.xlsx` (bản export tạm ngày 2026-10-04) |
+| `outputs/` | 2 | ~0.21 MB | `M1` | `Lưu trữ` | Bản export tạm ngày 2026-10-04, đã xoá ngày 26/12/2026 |
 | `references/` | 161 | ~2.20 MB | `M0` | `Lưu trữ` | `references/TravilityV2/` (code tham khảo cũ, 161 files); tách/archive ngoài luồng chính |
 | `.github/` | 11 | ~0.01 MB | `M0` | `Sửa` | CI/CD workflows (`ci.yml`, `commitlint.yml`, `deploy-pages.yml`, `labeler.yml`), templates |
 | Root files | 21 | — | `M0` | `Sửa` | `README.md`, `ARCHITECTURE.md`, `package.json`, `Makefile`, `docker-compose*.yml`, `.env.example`, `BRANCHING.md`, ... |
@@ -90,7 +90,7 @@
 | Đường dẫn chi tiết | Nội dung | Chủ sở hữu | Quyết định | Lý do & Hành động chuẩn hóa |
 |---|---|---|---|---|
 | `Places/Sai_Gon_Places.xlsx` + `Places/README.md` | File Excel khảo sát thực địa 177 dòng + hướng dẫn | `M1` | `Di chuyển` / `Sửa` | Trùng byte với `data/raw/Sai_Gon_Places.xlsx`; giữ 1 bản nguồn duy nhất cho M1 staging (`M0-08`, `M1`) |
-| `data/raw/` (9 files, ~7.9 MB) | `Sai_Gon_Places.xlsx`, `Sai_Gon_Places_v2.xlsx`, `district1_osm_places*.json`, `hcmc_flood_reports_2002_2026.csv`, `flood_training.csv`, manifests | `M1`, `M2` | `Sửa` / `Di chuyển` | Khử trùng lặp `flood_training.csv` (= `hcmc_flood_reports_2002_2026.csv`) và bản copy trong `data/datasets/` |
+| `data/raw/` (8 files, ~7.9 MB) | `Sai_Gon_Places.xlsx`, `district1_osm_places*.json`, `hcmc_flood_reports_2002_2026.csv`, `flood_training.csv`, manifests | `M1`, `M2` | `Sửa` / `Di chuyển` | Khử trùng lặp `flood_training.csv` (= `hcmc_flood_reports_2002_2026.csv`) và bản copy trong `data/datasets/` |
 | `data/datasets/` (6 files, ~9.4 MB) & `data/portable/` (4 files, ~1.65 MB) | `catalog.json` (1.71 MB), `district1_osm_places*.json`, `sai_gon_places.json`, manifests | `M1` | `Di chuyển` | `catalog.json` và `district1_osm_*` bị nhân bản giữa `datasets/`, `portable/`, `raw/`; quy về `data/catalog/` chuẩn + manifest nguồn (`M0-08`) |
 | `data/sai_gon_places.json`, `data/sai_gon_places.json.bak` | JSON cũ ở root `data/` | `M1` | `Di chuyển` / `Lưu trữ` | `sai_gon_places.json` trùng với `data/datasets/sai_gon_places.json`; xóa/archive `.bak` |
 | `data/dataset/` (8 files) & `data/experimental/` (14 files) | Bộ dữ liệu thử nghiệm ranking & flood weak-label | `M2`, `M3` | `Giữ` / `Lưu trữ` | Ghi nhãn rõ trạng thái `experimental` trong `data/README.md` và `DATA_DICTIONARY.md` |
@@ -100,7 +100,7 @@
 | `models_3d/calibration.json` (4.4 KB) | 8 bản ghi tọa độ/góc xoay 3D landmark | `M4` | `Sửa` | Hợp nhất với `apps/models_3d/calibration.json`, đồng bộ `poi_id` chuẩn của `M0-20` / `M1` |
 | `notebooks/` (8 `.ipynb`) | 8 notebook Colab mang tên `LocalExplorerAI_*` | `M2`, `M3` | `Lưu trữ` / `Sửa` | Đổi tiền tố hoặc cập nhật header sang `UrbanNexaAI`, cập nhật `.gitignore` |
 | `scripts/` (31 files) | `backup-postgres.*`, `restore-postgres.*`, `production-smoke.ps1`, `run-dev.ps1` (`M0`); crawler/photo/excel (`M1`); flood (`M2`); ranker training (`M3`) | `M0`, `M1`, `M2`, `M3` | `Sửa` | Chuẩn hóa scripts vận hành ở `M0-18`, rà hardcode tên DB/URL `localexplorer` |
-| `outputs/sai-gon-places-20261004/` (2 `.xlsx`) | File Excel kết quả chạy script ngày 04/10/2026 | `M1` | `Lưu trữ` | Không giữ file output sinh ra trong Git repo chính; archive hoặc ignore |
+| `outputs/sai-gon-places-20261004/` (2 `.xlsx`) | File Excel kết quả chạy script ngày 04/10/2026 | `M1` | `Lưu trữ` | Đã xoá ngày 26/12/2026; thông tin có nguồn nằm ở `data/official/` |
 
 ---
 
