@@ -259,7 +259,8 @@ def _catalog_context(message: str, db: Session) -> tuple[list[POI], str]:
             "address": poi.address,
             "description": poi.description,
             "opening_hours_catalog": None if repository.hours_expired(poi) else poi.opening_hours,
-            "ticket_info_catalog": poi.ticket_info,
+            "ticket_info_catalog": poi.ticket_info if poi.ticket_price_vnd is None else None,
+            "ticket_price_vnd_per_person": repository.ticket_price(poi),
             "source_attribution": poi.source_attribution,
             "trust": _trust_label(repository, poi, en=True),
             "experiences": [

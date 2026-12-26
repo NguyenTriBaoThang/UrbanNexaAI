@@ -212,7 +212,7 @@ def generate_m5_candidates(
     # Load evidence freshness once
     poi_ids_all = [p.id for p in pois]
     ev_rows = db.scalars(
-        select(Evidence).where(Evidence.verification_status == "verified", or_(
+        select(Evidence).where(or_(Evidence.verification_status == "verified", Evidence.verified_at.is_not(None)), or_(
             and_(Evidence.target_type == "poi", Evidence.target_id.in_(poi_ids_all)),
             and_(Evidence.target_type == "experience", Evidence.target_id.in_([e.id for p in pois for e in p.experiences])),
         ))

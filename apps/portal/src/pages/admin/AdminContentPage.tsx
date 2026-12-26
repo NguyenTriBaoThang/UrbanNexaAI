@@ -81,7 +81,7 @@ function ReviewQueue() {
               main: isSafeHttpsUrl(item.source_uri)
                 ? <a href={item.source_uri} target="_blank" rel="noreferrer" title={item.source_uri} className="text-brand-600 hover:underline">{item.source_label || item.source_uri}</a>
                 : item.source_label || item.source_uri,
-              sub: `${item.target_name ?? item.target_type ?? '—'}, ${item.fields_covered.length} trường, hết hạn ${formatDate(item.expires_at)}`,
+              sub: `${item.target_name ?? item.target_type ?? '—'}, ${item.fields_covered.length} trường, xem ngày ${formatDate(item.observed_at)}, hết hạn ${formatDate(item.expires_at)}`,
               detail: Object.keys(item.proposed_values).length > 0 && <ProposedValues proposed={item.proposed_values} current={item.current_values} />,
             }))} />
         </>
@@ -128,7 +128,7 @@ function ModerationTable({ title, count, empty, rows }: { title: string; count: 
         <ul className="divide-y divide-slate-100">
           {rows.map((row) => (
             <li key={row.id} className="flex flex-wrap items-center gap-4 px-5 py-3">
-              <div className={`min-w-0 flex-1 ${row.detail ? 'basis-72' : ''}`}><p className="truncate text-sm font-medium text-slate-900">{row.main}</p><p className="truncate text-xs text-slate-500">{row.sub}</p>{row.detail}</div>
+              <div className={`min-w-0 flex-1 ${row.detail ? 'basis-72' : ''}`}><p className="truncate text-sm font-medium text-slate-900">{row.main}</p><p className="break-words text-xs text-slate-500">{row.sub}</p>{row.detail}</div>
               <StatusBadge status={row.status} />
               {row.actions}
             </li>

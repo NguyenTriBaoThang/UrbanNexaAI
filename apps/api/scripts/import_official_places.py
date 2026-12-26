@@ -5,6 +5,8 @@ Run: python -m scripts.import_official_places <file> [--dry-run]
 One fact is {"value", "source_url", "viewed_on"}; facts from one page on one day become one source, valid for 90 days.
 Leave a fact out (or its value null) when the page does not state it. A ticket that is free only for some visitors is not
 stated; 0 means the page says entry is free for everyone. A place without poi_id needs all five required facts.
+A later edit of a required fact, by an administrator or by a story import that renames the place, makes its price unknown
+until the sources are queued and approved again.
 """
 
 import argparse
@@ -27,12 +29,17 @@ from app.db.session import SessionLocal
 from app.db.types import APP_TIMEZONE, local_today
 from app.models.entities import POI, Evidence
 from app.models.insight_entities import PlaceInsight
-from app.schemas.place_insights import StrictModel, Text
+from app.schemas.place_insights import ROLE_CATEGORY, StrictModel, Text
 from app.services.catalog_h3_geometry import spatial_columns
 from app.services.evidence_service import REQUIRED_FIELDS
 from scripts.import_insights import IMPORT_LOCK, Skip, describe_errors, match_place, merged_into
 
 VALID_FOR = timedelta(days=90)
+# The categories an administrator can choose in the portal, and those a story import gives.
+CATEGORIES = {
+    "landmark", "history", "museum", "market", "religious", "park", "food", "craft", "other", "an-uong", "cafe", "tham-quan",
+    "giai-tri", "cho-o", "culture", "handicraft", "nature", "relaxation", *ROLE_CATEGORY.values(),
+}
 
 
 def _https(url: str) -> str:
@@ -40,6 +47,12 @@ def _https(url: str) -> str:
     if parts.scheme != "https" or not parts.hostname or parts.username or parts.password or any(c.isspace() or not c.isprintable() for c in url):
         raise ValueError("nguồn phải là link https, không kèm tài khoản hoặc khoảng trắng")
     return url
+
+
+def _known_category(value: str) -> str:
+    if value not in CATEGORIES:
+        raise ValueError("danh mục lạ")
+    return value
 
 
 def _recent(day: date) -> date:
@@ -64,7 +77,7 @@ class Facts(StrictModel):
     address: Fact[Annotated[Text, Field(max_length=300)]] | None = None
     latitude: Fact[Annotated[float, Field(ge=10.3, le=11.2, strict=True)]] | None = None
     longitude: Fact[Annotated[float, Field(ge=106.3, le=107.1, strict=True)]] | None = None
-    category: Fact[Annotated[Text, Field(max_length=40)]] | None = None
+    category: Fact[Annotated[Text, AfterValidator(_known_category)]] | None = None
     ticket_price_vnd: Fact[Annotated[int, Field(ge=0, le=1_000_000_000, strict=True)]] | None = None
     opening_hours: Fact[Annotated[Text, Field(max_length=200)]] | None = None
 

@@ -6,6 +6,7 @@ import { getExperiences } from '../api/client'
 import { getPOI } from '../api/content'
 import '../components/content/content.css'
 import { useTranslation } from '../i18n'
+import { ticketText } from '../components/trip/stopFacts'
 import { PlaceReviews } from '../components/content/PlaceReviews'
 import type { Experience, POI } from '../types'
 
@@ -25,6 +26,7 @@ export function PlacePage() {
   }, [placeId])
   useEntityView(place ? { entity_type: 'poi', entity_id: place.id } : null)
 
+  const ticket = place && (ticketText(place.ticket_price_vnd, locale) || place.ticket_info)
   const mapsUrl = place ? `https://www.google.com/maps/search/?api=1&query=${place.latitude},${place.longitude}` : '#'
 
   return (
@@ -46,7 +48,7 @@ export function PlacePage() {
           {place.image_urls?.[0] && <img className="content-cover" src={place.image_urls[0]} alt={place.name} />}
           <div className="info-chips">
             {place.opening_hours && <span className="info-chip"><Clock size={15} className="text-emerald" />{place.opening_hours}</span>}
-            {place.ticket_info && <span className="info-chip"><Ticket size={15} className="text-amber" />{place.ticket_info}</span>}
+            {ticket && <span className="info-chip"><Ticket size={15} className="text-amber" />{ticket}</span>}
             <a className="info-chip" href={mapsUrl} target="_blank" rel="noreferrer"><ExternalLink size={15} />{vi ? 'Chỉ đường' : 'Directions'}</a>
           </div>
           {place.description && <p className="prose-content">{place.description}</p>}

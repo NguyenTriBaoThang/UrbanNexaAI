@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cautionText, deltaKnown, keepOwnerNotes, multiDayTotal, priceText, proposalKey, proposalStop, reasonsText, referencePrice, totalText, tripTotal, trustCounts, trustText, type StopFacts } from './stopFacts'
+import { cautionText, deltaKnown, keepOwnerNotes, multiDayTotal, priceText, proposalKey, proposalStop, reasonsText, referencePrice, ticketText, totalText, tripTotal, trustCounts, trustText, type StopFacts } from './stopFacts'
 
 const s: StopFacts = { cost_basis: 'free', cost_vnd: 0, trust: 'verified' }
 
@@ -100,6 +100,8 @@ test('the view everyone gets does not wipe the notes of the owner', () => {
 })
 
 test('a multi-day price is a reference price and 0 is never free', () => {
+  assert.deepEqual([30_000, 0, null].map((vnd) => ticketText(vnd, 'vi')), ['30.000đ/người', 'Miễn phí', null])
+  assert.equal(ticketText(30_000, 'en'), '30,000 VND per person')
   assert.equal(referencePrice(0, 'tham-quan', 'vi'), 'Chưa rõ giá vé')
   assert.equal(referencePrice(45000, 'an-uong', 'vi'), '45.000đ (giá tham khảo, chưa kiểm)')
   assert.equal(referencePrice(0, 'an-uong', 'vi'), 'Chưa rõ giá')

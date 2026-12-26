@@ -1,5 +1,7 @@
 import json
+import re
 from datetime import date, datetime, time, timedelta
+from pathlib import Path
 
 import pytest
 from geoalchemy2.elements import WKTElement
@@ -11,9 +13,12 @@ from app.db.types import APP_TIMEZONE, local_today
 from app.models.entities import POI, AuditLog, Evidence
 from app.models.insight_entities import PlaceInsight
 from app.repositories.experience_repository import ExperienceRepository
+from app.schemas.m5_planner import StructuredTripRequest
+from app.schemas.place_insights import ROLE_CATEGORY
 from app.services import evidence_service
 from app.services.catalog_h3_geometry import lat_lon_to_cell
 from app.services.evidence_service import REQUIRED_FIELDS, apply_proposed_values, utc_now
+from app.services.m5.candidates import generate_m5_candidates
 from scripts import import_official_places
 from tests.helpers import bearer_for, make_user
 from tests.test_import_insights import LAT, LNG, add_poi, north, point, poi_of
@@ -320,6 +325,108 @@ def test_zero_is_free_only_when_the_source_says_so(db_session, queue, review, co
     assert ExperienceRepository(db_session).price(community_poi).basis == "free"
 
 
+OLDER = local_today() - timedelta(days=40)
+
+
+def price_sources(db, queue, poi: POI, *dated: tuple[int, str, date]) -> list[Evidence]:
+    """Queue one price page per (price, hours, viewing date), oldest first."""
+    for price, hours, viewed_on in dated:
+        queue(raw(official(poi_id=poi.id, ticket_price_vnd=fact(price, PRICE_URL, viewed_on), opening_hours=fact(hours, PRICE_URL, viewed_on))))
+    return list(db.scalars(select(Evidence).where(Evidence.source_uri == PRICE_URL).order_by(Evidence.observed_at)))
+
+
+def test_an_older_source_never_replaces_a_newer_one(db_session, queue, review, community_poi):
+    older, newer = price_sources(db_session, queue, community_poi, (50_000, "08:00-12:00", OLDER), (30_000, "09:00-17:00", VIEWED))
+    review("evidence", newer)
+    assert review("evidence", older, status=409)["error"]["code"] == "NEWER_SOURCE_APPROVED"
+    assert (community_poi.ticket_price_vnd, community_poi.opening_hours, older.verification_status) == (30_000, "09:00-17:00", "pending")
+    review("evidence", newer, "reject")
+    review("evidence", older)  # nothing newer stands against it now
+    assert ExperienceRepository(db_session).price(community_poi).per_person_vnd == 50_000
+
+
+def test_an_older_source_that_agrees_is_accepted(db_session, queue, review, community_poi):
+    older, newer = price_sources(db_session, queue, community_poi, (30_000, "09:00-17:00", OLDER), (30_000, "09:00-17:00", VIEWED))
+    review("evidence", newer)
+    review("evidence", older)
+    assert ExperienceRepository(db_session).price(community_poi).per_person_vnd == 30_000
+
+
+def test_rejecting_the_latest_source_makes_its_values_unknown(client, db_session, queue, review, community_poi):
+    older, newer = price_sources(db_session, queue, community_poi, (50_000, "08:00-12:00", OLDER), (30_000, "09:00-17:00", VIEWED))
+
+    def public() -> tuple:
+        place = client.get(f"/api/pois/{community_poi.id}?scope=citywide").json()
+        return ExperienceRepository(db_session).price(community_poi).per_person_vnd, place["ticket_price_vnd"], place["opening_hours"]
+
+    review("evidence", older)
+    assert public() == (50_000, 50_000, "08:00-12:00")
+    review("evidence", newer)
+    assert public() == (30_000, 30_000, "09:00-17:00")
+    review("evidence", newer, "reject")  # the older source is still approved, but it states other values
+    assert public() == (None, None, None)
+
+
+@pytest.mark.parametrize("action", ["reject", "hide"])
+def test_hours_leave_with_their_only_source(client, db_session, queue, review, community_poi, action):
+    [source] = price_sources(db_session, queue, community_poi, (30_000, "09:00-17:00", VIEWED))
+    review("evidence", source)
+    review("evidence", source, action)
+    assert client.get(f"/api/pois/{community_poi.id}?scope=citywide").json()["opening_hours"] is None
+    assert client.get("/api/catalog/pois").json()["items"][0]["opening_hours"] is None
+    point_ = {"latitude": community_poi.latitude, "longitude": community_poi.longitude, "label": "Gốc"}
+    request = StructuredTripRequest(origin=point_, destination=point_, start_at="2030-10-01T08:00:00+07:00",
+                                    end_at="2030-10-01T15:00:00+07:00", group_size=2, budget_vnd=600_000)
+    assert [node.hours_known for node in generate_m5_candidates(db_session, request)[0]] == [False]
+
+
+def test_a_place_with_a_story_cannot_be_rejected_while_it_waits(db_session, queue, review):
+    queue(raw())
+    import_story(db_session, point())
+    poi = db_session.scalar(select(POI))
+    assert poi.verification_status == "pending" and db_session.get(PlaceInsight, poi.id).active
+    assert review("poi", poi, "reject", status=409)["error"]["code"] == "COMMUNITY_PLACE_KEPT"
+    assert poi.verification_status == "pending"
+    db_session.get(PlaceInsight, poi.id).active = False
+    db_session.commit()
+    review("poi", poi, "reject")
+
+
+def test_a_price_source_does_not_lower_the_evidence_state(client, db_session, queue, review):
+    poi = add_poi(db_session, verification_status="verified", source_url="https://example.org/x")
+
+    def state() -> str:
+        return client.get("/api/catalog/pois").json()["items"][0]["evidence_state"]
+
+    assert state() == "verified"
+    queue(raw(official(poi_id=poi.id)))
+    review("evidence", sources(db_session)[PRICE_URL])
+    assert state() == "verified"
+
+
+def test_public_place_shows_the_approved_price_instead_of_the_old_text(client, db_session, queue, review, community_poi):
+    community_poi.ticket_info = "Vé 60.000 đồng/người"
+    queue(raw())
+
+    def public() -> tuple:
+        place = client.get(f"/api/pois/{community_poi.id}?scope=citywide").json()
+        return place["ticket_price_vnd"], place["ticket_info"]
+
+    assert public() == (None, "Vé 60.000 đồng/người")
+    source = sources(db_session)[PRICE_URL]
+    review("evidence", source)
+    assert public() == (30_000, None)
+    source.expires_at = utc_now() - timedelta(minutes=1)
+    db_session.commit()
+    assert public() == (None, None)
+
+
+def test_known_categories_are_those_of_the_portal():
+    text = (Path(__file__).resolve().parents[2] / "portal/src/lib/catalog.ts").read_text(encoding="utf-8")
+    keys = re.findall(r"^\s+'?([a-z-]+)'?: '|, '?([a-z-]+)'?: '", text.split("PLACE_CATEGORIES")[1].split("}")[0], re.M)
+    assert {a or b for a, b in keys} | set(ROLE_CATEGORY.values()) == import_official_places.CATEGORIES
+
+
 FUTURE, OLD = local_today() + timedelta(days=1), local_today() - timedelta(days=90)
 BAD = {
     "http://…": official(ticket_price_vnd=fact(30_000, "http://example.org/gia-ve")),
@@ -331,6 +438,7 @@ BAD = {
     "ngày xem ở tương lai": official(ticket_price_vnd=fact(30_000, viewed_on=FUTURE)),
     "ngày xem đã quá hạn": official(ticket_price_vnd=fact(30_000, viewed_on=OLD)),
     "trường lạ": official(rating=fact(5)),
+    "danh mục lạ": official(category=fact("cafee")),
     "ngoài thành phố": official(latitude=fact(21.0)),
     "vĩ độ và kinh độ khác nguồn": official(latitude=fact(LAT, PRICE_URL)),
     "thiếu trường khi không có poi_id": official(address=None),

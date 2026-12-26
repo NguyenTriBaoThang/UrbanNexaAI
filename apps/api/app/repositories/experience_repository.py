@@ -28,7 +28,7 @@ from app.services.pilot_area import (
 class ExperienceRepository:
     def __init__(self, db: Session):
         self.db = db
-        self._approved_cache: dict[tuple[str, str], list[Evidence]] = {}  # approved sources, lapsed ones included
+        self._approved_cache: dict[tuple[str, str], list[Evidence]] = {}  # sources approved now or before, lapsed ones included
         self._insight_cache: dict[str, PlaceInsight | None] = {}
 
     def list_experiences(
@@ -162,6 +162,13 @@ class ExperienceRepository:
     def price(self, poi: POI) -> PlacePrice:
         return place_price(poi, self.insight(poi.id), self._approved("poi", poi.id), utc_now())
 
+    def ticket_price(self, poi: POI) -> int | None:
+        """The approved ticket price per person while its source stands, else None."""
+        if poi.ticket_price_vnd is None:
+            return None
+        price = self.price(poi)
+        return price.per_person_vnd if price.basis in ("listed", "free") else None
+
     def hours_expired(self, poi: POI) -> bool:
         return hours_expired(poi, self._approved("poi", poi.id), utc_now())
 
@@ -212,7 +219,7 @@ class ExperienceRepository:
         return self._approved_cache[key]
 
     def _current(self, target_type: str, target_id: str, revision: int) -> list[Evidence]:
-        return [row for row in self._approved(target_type, target_id) if row.target_revision == revision and is_current_and_unexpired(row)]
+        return [row for row in self._approved(target_type, target_id) if row.verification_status == "verified" and row.target_revision == revision and is_current_and_unexpired(row)]
 
     def _is_verified(self, target_type: str, target) -> bool:
         current = self._current(target_type, target.id, target_revision(target_type, target))
@@ -223,7 +230,7 @@ class ExperienceRepository:
         for row in self.db.scalars(select(Evidence).where(
             Evidence.target_type == target_type,
             Evidence.target_id.in_(target_ids),
-            Evidence.verification_status == "verified",
+            or_(Evidence.verification_status == "verified", Evidence.verified_at.is_not(None)),
         ).order_by(Evidence.observed_at.desc())):
             self._approved_cache[(target_type, row.target_id)].append(row)
 

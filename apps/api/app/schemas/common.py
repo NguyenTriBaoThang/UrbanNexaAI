@@ -104,7 +104,8 @@ class POIRead(ORMModel):
     district: str | None = None
     image_urls: list[str] = Field(default_factory=list)
     opening_hours: str | None = None
-    ticket_info: str | None = None
+    ticket_info: str | None = None  # free text nobody approved; empty once a source has priced the ticket
+    ticket_price_vnd: int | None = None  # per person, only while an approved source states it; 0 is free
     source_url: str | None = None
     tags: list[str] = Field(default_factory=list)
     is_landmark: bool = False

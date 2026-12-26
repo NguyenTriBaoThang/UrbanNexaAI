@@ -27,6 +27,9 @@ def place_read(repository: ExperienceRepository, poi: POI, **computed: object) -
         computed["data_status"] = "unverified"
     if repository.hours_expired(poi):
         computed |= {"opening_hours": None, "details": without_hours(poi.details or {})}
+    computed["ticket_price_vnd"] = repository.ticket_price(poi)
+    if poi.ticket_price_vnd is not None:
+        computed["ticket_info"] = None  # the older text may name another price
     return _catalogue_read(POIRead, poi, trust=repository.trust(poi), **computed)
 
 

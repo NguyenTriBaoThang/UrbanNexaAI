@@ -45,7 +45,7 @@ from app.services.catalog_h3_geometry import (
     point_to_polyline_distance_meters,
 )
 from app.services.catalog_hours import evaluate_poi_hours, has_known_hours
-from app.services.evidence_service import REQUIRED_FIELDS, covered_fields, is_current_and_unexpired
+from app.services.evidence_service import OPTIONAL_FIELDS, REQUIRED_FIELDS, is_current_and_unexpired, proven_fields
 from app.services.place_facts import hours_expired
 from app.services.place_insights import in_public_geo_catalog
 
@@ -64,11 +64,15 @@ def _listed(include_hidden: bool) -> ColumnElement[bool]:
 
 def _poi_evidence_state(poi: POI, evidence_by_poi: dict[str, list[Evidence]], now: datetime) -> str:
     # What a source proposes stays out of the public catalog until a person approves it.
-    items = [e for e in evidence_by_poi.get(poi.id) or [] if not e.proposed_values or e.verification_status == "verified"]
+    # A source for the price or the hours alone says nothing about the place itself.
+    items = [
+        e for e in evidence_by_poi.get(poi.id) or []
+        if not e.proposed_values or e.verification_status == "verified" and set(e.fields_covered or []) - OPTIONAL_FIELDS["poi"]
+    ]
     if not items:
         return "verified" if poi.verification_status == "verified" and poi.source_url else "missing_evidence"
     current = [e for e in items if e.verification_status == "verified" and is_current_and_unexpired(e, now)]
-    if REQUIRED_FIELDS["poi"] <= covered_fields(current):
+    if REQUIRED_FIELDS["poi"] <= proven_fields(poi, current):
         return "verified"
     has_expired = any(
         e.expires_at is not None

@@ -6,7 +6,7 @@ import { getPOI } from '../api/client'
 import { useEntityView } from '../analytics'
 import { PlaceInsight } from '../components/PlaceInsight'
 import { useTranslation } from '../i18n'
-import { trustText } from '../components/trip/stopFacts'
+import { ticketText, trustText } from '../components/trip/stopFacts'
 import { ownText } from '../insightLabels'
 import type { POIDetail, SourcePhoto } from '../types'
 
@@ -129,7 +129,7 @@ export function PlaceDetailPage() {
     ? details.source_urls as Record<string, unknown> : {}
   const openingHours = place.opening_hours || hoursText(details.opening_hours) || hoursText(venueFacts.public_hours) || sourceHours || hoursText(details.open_hours)
   const referencePrice = sourcePrice ?? (typeof venueFacts.public_admission_fee_vnd === 'number' ? venueFacts.public_admission_fee_vnd : null)
-  const fee = place.ticket_info || textValue(details.fee) || textValue(venueFacts.fee_note)
+  const fee = ticketText(place.ticket_price_vnd, locale) || place.ticket_info || textValue(details.fee) || textValue(venueFacts.fee_note)
     || (referencePrice !== null ? t('placeDetail.referencePriceFromSource', { price: formatCurrency(referencePrice) }) : unavailable)
   const website = externalUrl(details.website || place.source_url || textValue(details.source_url)
     || textValue(sourceUrls.venue_official) || textValue(venueFacts.facts_source) || candidateSourceUrl)

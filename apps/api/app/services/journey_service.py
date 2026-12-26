@@ -9,7 +9,7 @@ from app.core.config import settings
 from app.core.pilot_area import PILOT_DISTRICT
 from app.models.entities import POI, Evidence
 from app.repositories.experience_repository import ExperienceRepository
-from app.services.evidence_service import covered_fields, entity_is_operationally_verified, current_verified_evidence
+from app.services.evidence_service import entity_is_operationally_verified, current_verified_evidence, proven_fields
 from app.services.experience_service import ExperienceService
 from app.services.pilot_area import is_pilot_location, normalize_district
 
@@ -63,7 +63,7 @@ def landmark_context(db: Session, model_id: str, demo: bool = False) -> dict:
         "notice": "Chưa có liên kết danh mục và nguồn đã kiểm chứng cho mô hình này.",
     }
     if verified:
-        result["description"] = poi.description if "description" in covered_fields(evidence) else None
+        result["description"] = poi.description if "description" in proven_fields(poi, evidence) else None
         result["notice"] = "Địa danh đã liên kết với danh mục có nguồn. Chọn trải nghiệm và ngày đi để kiểm tra lịch trình."
     elif poi:
         result["notice"] = "Mô hình đã đối chiếu tên và tọa độ với danh mục, nhưng thông tin chưa được kiểm chứng."

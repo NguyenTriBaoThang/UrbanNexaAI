@@ -139,6 +139,8 @@ export interface POI {
   image_urls?: string[]
   opening_hours?: string | null
   ticket_info?: string | null
+  /** Approved price per person; null when unknown, 0 when free. */
+  ticket_price_vnd?: number | null
   source_url?: string | null
   tags?: string[]
   is_landmark?: boolean

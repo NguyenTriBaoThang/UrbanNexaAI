@@ -28,7 +28,7 @@ from app.schemas.place_insights import AREAS, ROLE_CATEGORY, InsightBundle, Insi
 from app.services.catalog_boundaries import assign_point_to_admin_unit, normalize_vn_name
 from app.services.catalog_dedup import _extract_street_number, score_poi_pair
 from app.services.catalog_h3_geometry import spatial_columns
-from app.services.evidence_service import REQUIRED_FIELDS, covered_fields, current_verified_evidence
+from app.services.evidence_service import REQUIRED_FIELDS, current_verified_evidence, proven_fields
 
 COMMUNITY = VerificationStatus.COMMUNITY.value
 HIDDEN = "hidden"  # set by admins; not part of the enum
@@ -90,7 +90,7 @@ def _update_poi(db: Session, poi: POI, last: dict, new: dict) -> dict:
 
     Returns the values to remember: only written columns advance, so an admin's edit still differs next time.
     """
-    sourced = covered_fields(current_verified_evidence(db, "poi", poi.id, poi.data_revision))
+    sourced = proven_fields(poi, current_verified_evidence(db, "poi", poi.id, poi.data_revision))
 
     def untouched(name: str) -> bool:
         group = ("latitude", "longitude") if name in ("latitude", "longitude") else (name,)

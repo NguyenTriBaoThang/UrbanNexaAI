@@ -1,6 +1,7 @@
 """What is known about one place: its price per person, how far to trust it, and whether its hours have lapsed.
 
-Evidence rows may be of any status, revision or target; only approved rows about this place count.
+Evidence rows may be of any status, revision or target; only approved rows about this place count. Sources that lost their
+approval must be among them, or hours they stated would look like hours nobody ever sourced.
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ from sqlalchemy.orm import Session
 from app.core.enums import CostBasis, PriceLevel, Trust
 from app.models.entities import Evidence, Experience, Itinerary, ItineraryStop, POI
 from app.models.insight_entities import PlaceInsight
-from app.services.evidence_service import REQUIRED_FIELDS, covered_fields, is_current_and_unexpired, utc_now
+from app.services.evidence_service import REQUIRED_FIELDS, covered_fields, is_current_and_unexpired, proven_fields, utc_now
 
 # Estimated spend per person behind each price level (under 60k, 60-300k, over 300k). Never a quoted price.
 LEVEL_RESERVE_VND: dict[PriceLevel, int] = {"binh_dan": 50_000, "vua": 150_000, "thoai_mai": 400_000}
@@ -57,9 +58,14 @@ def _current(target: POI | Experience, evidence: list[Evidence], now: datetime) 
     return [e for e in _approved(target, evidence) if e.target_revision == target.data_revision and is_current_and_unexpired(e, now)]
 
 
+def _sourced(target: POI | Experience, evidence: list[Evidence], now: datetime) -> set[str]:
+    """Fields whose present value a current approved source states. The one rule for price, hours and trust."""
+    return proven_fields(target, _current(target, evidence, now))
+
+
 def place_price(poi: POI, insight: PlaceInsight | None, evidence: list[Evidence], now: datetime) -> PlacePrice:
     ticket = poi.ticket_price_vnd
-    if ticket is not None and "ticket_price_vnd" in covered_fields(_current(poi, evidence, now)):
+    if ticket is not None and "ticket_price_vnd" in _sourced(poi, evidence, now):
         return PlacePrice("free" if ticket == 0 else "listed", ticket)
     if any((x.price_vnd or 0) > 0 and x.verification_status not in ("hidden", "rejected") for x in poi.experiences):
         return PlacePrice("unknown")
@@ -120,7 +126,7 @@ def place_trust(poi: POI, insight: PlaceInsight | None, evidence: list[Evidence]
         return status
     if status != "verified":
         return "recheck"
-    if REQUIRED_FIELDS["poi"] <= covered_fields(_current(poi, evidence, now)):
+    if REQUIRED_FIELDS["poi"] <= _sourced(poi, evidence, now):
         return "verified"
     return "community" if insight and insight.active else "recheck"
 
@@ -142,7 +148,7 @@ def experience_trust(experience: Experience, evidence: list[Evidence], now: date
     """An experience is judged by its own sources, never by those of its place."""
     if experience.verification_status == "simulated":
         return "simulated"
-    sourced = REQUIRED_FIELDS["experience"] <= covered_fields(_current(experience, evidence, now))
+    sourced = REQUIRED_FIELDS["experience"] <= _sourced(experience, evidence, now)
     return "verified" if experience.verification_status == "verified" and sourced else "recheck"
 
 
@@ -151,12 +157,15 @@ def once_sourced(poi: POI, evidence: list[Evidence]) -> bool:
     return REQUIRED_FIELDS["poi"] <= covered_fields(_approved(poi, evidence))
 
 
-def hours_expired(poi: POI, evidence: list[Evidence], now: datetime) -> bool:
-    """True once an approved source covered the hours and none of them is still current."""
-    def covers_hours(rows: list[Evidence]) -> bool:
-        return "opening_hours" in covered_fields(rows)
+def was_approved(evidence: Evidence) -> bool:
+    """Approved now, or approved before it was rejected or hidden."""
+    return evidence.verification_status == "verified" or evidence.verified_at is not None
 
-    return covers_hours(_approved(poi, evidence)) and not covers_hours(_current(poi, evidence, now))
+
+def hours_expired(poi: POI, evidence: list[Evidence], now: datetime) -> bool:
+    """True once a source for the hours was approved and no current one states the hours the place holds."""
+    once = [e for e in evidence if e.target_type == "poi" and e.target_id == poi.id and was_approved(e)]
+    return "opening_hours" in covered_fields(once) and "opening_hours" not in _sourced(poi, evidence, now)
 
 
 def hours_lapsed(db: Session, poi: POI) -> bool:

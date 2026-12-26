@@ -218,7 +218,7 @@ export type AuditLog = {
 export type ModerationQueue = {
   pois: Array<{ id: string; name: string; address: string; status: string }>
   experiences: Array<{ id: string; title: string; provider_id: string; status: string }>
-  evidence: Array<{ id: string; source_uri: string; source_type: string; source_label: string | null; target_type: string | null; target_id: string | null; fields_covered: string[]; expires_at: string | null; status: string; target_name: string | null; proposed_values: Record<string, FactValue>; current_values: Record<string, FactValue> }>
+  evidence: Array<{ id: string; source_uri: string; source_type: string; source_label: string | null; target_type: string | null; target_id: string | null; fields_covered: string[]; observed_at: string | null; expires_at: string | null; status: string; target_name: string | null; proposed_values: Record<string, FactValue>; current_values: Record<string, FactValue> }>
 }
 /** One value of a place, as a source proposes it or as the catalog holds it. */
 export type FactValue = string | number | null

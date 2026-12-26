@@ -31,6 +31,10 @@ export function priceText(stop: Omit<StopFacts, 'trust' | 'people_count'>, group
   return `${moneyText(Math.round(cost / groupSize), locale)}${locale === 'en' ? ' per person' : '/người'}`
 }
 
+/** The admission price an approved source states for a place; null when there is none. */
+export const ticketText = (vnd: number | null | undefined, locale: Locale): string | null =>
+  vnd == null ? null : priceText({ cost_basis: 'listed', cost_vnd: vnd }, 1, locale)
+
 /** Multi-day trips. Their prices are unchecked, and their API sends 0 for a price nobody knows, never for free. */
 export const referenceNote = (locale: Locale): string => locale === 'en' ? 'reference price, not checked' : 'giá tham khảo, chưa kiểm'
 

@@ -86,6 +86,8 @@ Lệnh in số điểm thêm, đổi, giữ nguyên, rút và bỏ qua, kèm lý
 - Gói tạo trước gói đã nhập gần nhất bị từ chối, để không mở lại điểm đã rút. Nếu cố ý thì thêm `--allow-older`. Ngày này lấy từ lần nhập gần nhất có thay đổi.
 - Lùi migration `0035_place_insights` sẽ lưu trữ mọi địa điểm do gói tạo ra, trừ địa điểm đã xác minh. Nâng cấp lại rồi nhập gói thì chúng mở lại, trừ địa điểm quản trị viên đã ẩn. Sau khi nâng cấp lại, nhập gói dùng gần nhất trước rồi mới nhập gói mới hơn. Nhập thẳng gói mới thì mô tả cũ bị coi là quản trị viên đã sửa và được giữ lại.
 
+Gói đổi tên, địa chỉ, tọa độ hoặc loại của một địa điểm chưa xác minh thì giá vé và giờ đã duyệt của nó trở lại "chưa rõ", tới khi nguồn chính thức được nhập và duyệt lại.
+
 Nhập lại cùng một gói thì không có gì thay đổi. Code ở `apps/api/scripts/import_insights.py`, luật kiểm nội dung ở `apps/api/app/schemas/place_insights.py`.
 
 ## Quản trị viên xử lý thế nào

@@ -26138,6 +26138,17 @@
             ],
             "title": "Ticket Info"
           },
+          "ticket_price_vnd": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ticket Price Vnd"
+          },
           "source_url": {
             "anyOf": [
               {
@@ -26940,6 +26951,17 @@
               }
             ],
             "title": "Ticket Info"
+          },
+          "ticket_price_vnd": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ticket Price Vnd"
           },
           "source_url": {
             "anyOf": [

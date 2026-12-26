@@ -20,6 +20,7 @@ from app.api.dependencies import get_db, get_llm_provider
 from app.models.entities import AuditLog, Booking, Feedback, RecommendationConsent, RecommendationInteraction, Evidence, Experience, ExperienceSlot, Itinerary, ItineraryStop, PlaceImportBatch, PlaceImportCandidate, OperatorOrg, POI, Provider, User
 from app.api.routes.provider import provider_profile_payload
 from app.models.auth_entities import AuthSession
+from app.models.insight_entities import PlaceInsight
 from app.schemas.management import AdminUserUpdateRequest, ModerationRequest, POIMergeRequest, ProviderCreateRequest
 from app.schemas.partner import ProviderDecisionRequest
 from app.services import external_ratings
@@ -28,7 +29,7 @@ from app.auth import hash_password
 from app.services.auth_runtime import invalidate_user_state
 from app.services.session_service import bump_token_version
 from app.services.catalog_boundaries import assign_point_to_admin_unit
-from app.services.evidence_service import REQUIRED_FIELDS, apply_proposed_values, covered_fields, current_verified_evidence, get_target, is_current_and_unexpired, provable_fields, target_revision, utc_now
+from app.services.evidence_service import REQUIRED_FIELDS, apply_proposed_values, current_verified_evidence, get_target, is_current_and_unexpired, outdated_fields, provable_fields, proven_fields, target_revision, utc_now
 from app.services.integration_config import (
     INTEGRATION_FIELDS,
     IntegrationSecretConfigurationError,
@@ -627,7 +628,7 @@ def _places_ready_to_verify(db: Session) -> list[POI]:
     for poi, evidence in rows:
         if is_current_and_unexpired(evidence):
             sources.setdefault(poi, []).append(evidence)
-    return [poi for poi, evidence in sources.items() if REQUIRED_FIELDS["poi"] <= covered_fields(evidence)]
+    return [poi for poi, evidence in sources.items() if REQUIRED_FIELDS["poi"] <= proven_fields(poi, evidence)]
 
 
 def _proposal(evidence: Evidence, places: dict[str, POI]) -> dict:
@@ -671,7 +672,9 @@ def review_entity(entity_type: str, entity_id: str, payload: ModerationRequest, 
         raise HTTPException(status_code=404, detail={"code": "ENTITY_NOT_FOUND", "message": "Entity not found."})
     now = utc_now()
     audit = {"note": payload.note}
-    if payload.action == "reject" and isinstance(entity, POI) and entity.verification_status == "community":
+    if payload.action == "reject" and isinstance(entity, POI) and (
+        entity.verification_status == "community" or (story := db.get(PlaceInsight, entity.id)) and story.active
+    ):
         raise HTTPException(status_code=409, detail={"code": "COMMUNITY_PLACE_KEPT", "message": "Visitors told us about this place. Reject its sources instead."})
     if payload.action == "approve" and isinstance(entity, Evidence):
         target = get_target(db, entity.target_type or "", entity.target_id or "")
@@ -684,6 +687,11 @@ def review_entity(entity_type: str, entity_id: str, payload: ModerationRequest, 
         if entity.target_type not in REQUIRED_FIELDS or not set(entity.fields_covered or {}).issubset(provable_fields(entity)):
             raise HTTPException(status_code=422, detail={"code": "INVALID_EVIDENCE_COVERAGE", "message": "Evidence field coverage is missing or invalid."})
         if isinstance(target, POI) and entity.proposed_values and entity.verification_status != "verified":  # approving twice must not undo a later edit
+            if outdated := outdated_fields(db, target, entity):
+                raise HTTPException(status_code=409, detail={
+                    "code": "NEWER_SOURCE_APPROVED", "message": "A source viewed later is already approved for the same facts. Reject this one.",
+                    "fields": sorted(outdated),
+                })
             audit["replaced"] = _proposal(entity, {target.id: target})["current_values"]
             apply_proposed_values(target, entity)
             if "latitude" in entity.proposed_values:
@@ -693,7 +701,7 @@ def review_entity(entity_type: str, entity_id: str, payload: ModerationRequest, 
     if payload.action == "approve" and isinstance(entity, (POI, Experience)):
         kind = "poi" if isinstance(entity, POI) else "experience"
         current_evidence = current_verified_evidence(db, kind, entity.id, entity.data_revision)
-        missing_fields = sorted(REQUIRED_FIELDS[kind] - covered_fields(current_evidence))
+        missing_fields = sorted(REQUIRED_FIELDS[kind] - proven_fields(entity, current_evidence))
         if missing_fields:
             raise HTTPException(status_code=409, detail={
                 "code": "CATALOG_EVIDENCE_INCOMPLETE",
@@ -719,7 +727,7 @@ def entity_is_verified_poi(db: Session, poi_id: str) -> bool:
     if poi is None or poi.verification_status != "verified":
         return False
     evidence = current_verified_evidence(db, "poi", poi.id, poi.data_revision)
-    return REQUIRED_FIELDS["poi"].issubset(covered_fields(evidence))
+    return REQUIRED_FIELDS["poi"].issubset(proven_fields(poi, evidence))
 
 
 @router.get("/duplicates/pois")

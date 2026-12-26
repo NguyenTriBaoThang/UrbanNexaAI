@@ -106,6 +106,25 @@ def test_lapsed_ticket_price_does_not_turn_free_through_an_older_note():
     assert place_price(poi, None, [ev], LATER) == PlacePrice("unknown")
 
 
+def test_a_source_covers_a_value_only_while_the_place_holds_it():
+    older = _evidence("ticket_price_vnd", "opening_hours", proposed_values={"ticket_price_vnd": 50_000, "opening_hours": "08:00-12:00"})
+    newer = _evidence("ticket_price_vnd", "opening_hours", proposed_values={"ticket_price_vnd": 30_000, "opening_hours": "09:00-17:00"})
+    old_values = _poi(ticket_price_vnd=50_000, opening_hours="08:00-12:00")
+    # The older source lapsed; the newer one is current but states something else.
+    older.expires_at = NOW
+    assert place_price(old_values, None, [older, newer], NOW) == PlacePrice("unknown")
+    assert hours_expired(old_values, [older, newer], NOW)
+    new_values = _poi(ticket_price_vnd=30_000, opening_hours="09:00-17:00")
+    assert place_price(new_values, None, [older, newer], NOW) == PlacePrice("listed", 30_000)
+    assert not hours_expired(new_values, [older, newer], NOW)
+
+
+def test_trust_needs_the_values_its_sources_state():
+    ev = _evidence(*REQUIRED_FIELDS["poi"], proposed_values={"name": "Quán A"})
+    assert place_trust(_poi(verification_status="verified", name="Quán A"), None, [ev], NOW) == "verified"
+    assert place_trust(_poi(verification_status="verified", name="Quán B"), None, [ev], NOW) == "recheck"
+
+
 @pytest.mark.parametrize("values", [{"verification_status": "pending"}, {"target_revision": 2}, {"target_id": "p2"}])
 def test_ticket_price_needs_an_approved_source_of_this_revision(values):
     ev = _evidence("ticket_price_vnd", **values)
