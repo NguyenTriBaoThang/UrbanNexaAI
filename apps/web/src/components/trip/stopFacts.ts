@@ -53,7 +53,8 @@ export function multiDayTotal(
   places: Record<string, { price: number }>,
 ) {
   const unknown = trip.days.flatMap((day) => day.stops).filter((stop) => !stop.est_cost).length
-    + (trip.stay_place_id != null && places[trip.stay_place_id]?.price === 0 ? 1 : 0)
+    // One day holds no night: the total has no stay in it to leave out.
+    + (trip.days.length > 1 && trip.stay_place_id != null && places[trip.stay_place_id]?.price === 0 ? 1 : 0)
   // A total of 0 holds no known price at all, so it must not read as free.
   return { vnd: trip.total_cost, estimated: true, unknown: trip.total_cost ? unknown : unknown || 1 }
 }
@@ -130,6 +131,9 @@ export const keepOwnerNotes = <T extends OwnerNotes>(next: T[], current: T[]): T
   const old = current.find((item) => item.id === stop.id && item.poi.id === stop.poi.id)
   return old ? { ...stop, taste_reasons: old.taste_reasons, taste_caution: old.taste_caution, diet_note: old.diet_note } : stop
 })
+
+/** The planner and the chat cannot change a trip that has no bookable session: they answer that nothing fits. */
+export const onlyFreeVisits = (stops: Pick<ItineraryStop, 'slot_id'>[]): boolean => stops.length > 0 && stops.every((stop) => !stop.slot_id)
 
 /** How a shared edit names a stop: a time slot by its slot, a free visit by the stop itself. */
 export const proposalStop = (stop: Pick<ItineraryStop, 'id' | 'experience_id' | 'slot_id'>): ItineraryProposalStop =>

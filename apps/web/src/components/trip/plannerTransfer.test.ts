@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { chatWeights, chosenWeights, hasUnusableLock, inclusiveDays, matchChatStops, plannerInterests, sentWeights } from './plannerTransfer'
+import { chatWeights, chosenWeights, hasUnusableLock, inclusiveDays, matchChatStops, plannerInterests, sentWeights, savedTripIntro } from './plannerTransfer'
 
 test('selected Chat stops map to distinct catalog IDs and deselection clears them', () => {
   const stop = { name: 'Bưu điện', placeId: 7, latitude: 10.78, longitude: 106.70 }
@@ -44,4 +44,13 @@ test('even weights are sent to the older chat but never kept as the traveler\'s 
   assert.deepEqual(sentWeights(food), food)
   assert.deepEqual(chosenWeights(even), {})
   assert.deepEqual(chosenWeights(food), food)
+})
+
+test('the chat says the interests of a saved trip are ready only when it has some', () => {
+  const trip = { origin_label: 'Ga thử', destination_label: null }
+  assert.match(savedTripIntro(trip, true, 'vi'), /ngân sách và sở thích đã sẵn sàng/)
+  assert.match(savedTripIntro(trip, true, 'en'), /budget, and interests are ready/)
+  assert.doesNotMatch(savedTripIntro(trip, false, 'vi'), /sở thích/)
+  assert.doesNotMatch(savedTripIntro(trip, false, 'en'), /interests/)
+  assert.match(savedTripIntro(trip, false, 'vi'), /số người và ngân sách đã sẵn sàng/)
 })

@@ -4,7 +4,7 @@ import { Composer, Working } from '../components/agent/Composer'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { api, apiErrorMessage, confirmItinerary, getRoutingCapabilities, previewItinerary, sendChatMessage } from '../api/client'
 import type { ChatConstraints, Itinerary, PlanPreview, PlanRequest, POI, RoutingCapabilities } from '../types'
-import { chatWeights, chosenWeights, sentWeights } from '../components/trip/plannerTransfer'
+import { chatWeights, chosenWeights, sentWeights, savedTripIntro } from '../components/trip/plannerTransfer'
 import { priceText, tripTotal } from '../components/trip/stopFacts'
 import { useTranslation } from '../i18n'
 import { useJourney, useTripField, useAssistantField, chatContext } from '../journey'
@@ -201,9 +201,7 @@ export function ChatPage() {
       { id: 'edit-request', role: 'user', text: locale === 'en' ? 'I want to adjust this saved itinerary.' : 'Tôi muốn điều chỉnh lịch trình đã lưu này.', time: t('chat.justNow') },
       {
         id: 'edit-context', role: 'assistant', time: t('chat.justNow'),
-        text: locale === 'en'
-          ? `I opened your saved itinerary, starting from ${editSource.origin_label || 'the starting point'}${editSource.destination_label ? ` to ${editSource.destination_label}` : ''}. The current stops, time, group size, budget, and interests are ready. What would you like to add, remove or change? I will recheck times, budget and route.`
-          : `Mình đã mở lịch trình đã lưu, xuất phát từ ${editSource.origin_label || 'điểm xuất phát'}${editSource.destination_label ? ` đến ${editSource.destination_label}` : ''}. Các điểm dừng, thời gian, số người, ngân sách và sở thích đã sẵn sàng. Bạn muốn thêm, bỏ hay đổi điểm nào? Mình sẽ tính lại giờ, ngân sách và đường đi.`,
+        text: savedTripIntro(editSource, Object.keys(intentWeights).length > 0, locale),
       },
     ])
     setDraft('')

@@ -24,7 +24,7 @@ import {
 import { MapAdapter, type MapPoint, type MapRoute } from '../components/map/MapAdapter'
 import { SimulatedBadge } from '../components/common/StatusBadge'
 import { CollaborationPanel } from '../components/itinerary/CollaborationPanel'
-import { cautionText, keepOwnerNotes, priceText, reasonsText, tripTotal, trustText } from '../components/trip/stopFacts'
+import { cautionText, keepOwnerNotes, onlyFreeVisits, priceText, reasonsText, tripTotal, trustText } from '../components/trip/stopFacts'
 import { useItineraryCollaboration } from '../hooks/useItineraryCollaboration'
 import type { Booking, Itinerary, ItineraryCollaborationEvent, ItineraryEditProposal } from '../types'
 import { useAuth } from '../auth'
@@ -614,10 +614,18 @@ export function ItineraryPage() {
   return (
     <div className="page-wrap trip-page">
       <div className="trip-actions">
-        <Link to="/planner" state={{ editItinerary: itinerary }} className="place-back">
-          <ArrowLeft size={17} aria-hidden="true" /> {t('itinerary.backToEdit')}
-        </Link>
-        <Link to="/chat" state={{ editItinerary: itinerary }} className="btn-line btn-sm">{tr('Sửa bằng chat', 'Adjust in chat')}</Link>
+        {onlyFreeVisits(itinerary.stops) ? (
+          <p>
+            {tr('Lịch này chưa có suất đặt chỗ nào nên không sửa ở đây được.', 'This trip has no bookable session, so it cannot be edited here.')}{' '}
+            <Link to="/planner" className="link-btn">{tr('Lập lịch mới', 'Plan a new trip')}</Link>
+            {canManageCollaboration && <> {tr('hoặc', 'or')} <a href="#collaboration-heading" className="link-btn">{tr('sửa cùng nhóm', 'edit with your group')}</a></>}.
+          </p>
+        ) : <>
+          <Link to="/planner" state={{ editItinerary: itinerary }} className="place-back">
+            <ArrowLeft size={17} aria-hidden="true" /> {t('itinerary.backToEdit')}
+          </Link>
+          <Link to="/chat" state={{ editItinerary: itinerary }} className="btn-line btn-sm">{tr('Sửa bằng chat', 'Adjust in chat')}</Link>
+        </>}
         <button type="button" className="btn-line btn-sm" onClick={handlePrint}><Printer size={16} aria-hidden="true" /> {t('itinerary.printSave')}</button>
         <button type="button" className="btn-plate btn-sm" onClick={handleShare}>
           {copied ? <Check size={16} aria-hidden="true" /> : <Share2 size={16} aria-hidden="true" />} {copied ? t('itinerary.copied') : t('itinerary.share')}

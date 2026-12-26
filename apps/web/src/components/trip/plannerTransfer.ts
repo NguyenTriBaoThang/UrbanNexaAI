@@ -60,3 +60,14 @@ export const sentWeights = (weights: Record<string, number>): Record<string, num
 /** The traveler's own choices: even weights are none, so they are neither shown nor stored. */
 export const chosenWeights = (weights: Record<string, number>): Record<string, number> =>
   CHAT_INTENTS.every((name) => weights[name] === 1 / CHAT_INTENTS.length) ? {} : weights
+
+/** The chat's first words about a saved trip. A trip planned without interests has none to speak of. */
+export function savedTripIntro(
+  { origin_label: from, destination_label: to }: { origin_label?: string | null; destination_label?: string | null },
+  hasInterests: boolean,
+  locale: 'vi' | 'en',
+): string {
+  return locale === 'en'
+    ? `I opened your saved itinerary, starting from ${from || 'the starting point'}${to ? ` to ${to}` : ''}. The current stops, time, group size, ${hasInterests ? 'budget, and interests' : 'and budget'} are ready. What would you like to add, remove or change? I will recheck times, budget and route.`
+    : `Mình đã mở lịch trình đã lưu, xuất phát từ ${from || 'điểm xuất phát'}${to ? ` đến ${to}` : ''}. Các điểm dừng, thời gian, số người${hasInterests ? ', ngân sách và sở thích' : ' và ngân sách'} đã sẵn sàng. Bạn muốn thêm, bỏ hay đổi điểm nào? Mình sẽ tính lại giờ, ngân sách và đường đi.`
+}

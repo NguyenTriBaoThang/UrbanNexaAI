@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cautionText, deltaKnown, keepOwnerNotes, multiDayTotal, priceText, proposalKey, proposalStop, reasonsText, referencePrice, ticketText, totalText, tripTotal, trustCounts, trustText, type StopFacts } from './stopFacts'
+import { cautionText, deltaKnown, keepOwnerNotes, multiDayTotal, onlyFreeVisits, priceText, proposalKey, proposalStop, reasonsText, referencePrice, ticketText, totalText, tripTotal, trustCounts, trustText, type StopFacts } from './stopFacts'
 
 const s: StopFacts = { cost_basis: 'free', cost_vnd: 0, trust: 'verified' }
 
@@ -117,6 +117,8 @@ test('a multi-day total counts the stops and the stay it leaves out', () => {
   assert.equal(totalText(multiDayTotal(plan(600000, [90000, 0], 7), places), 'vi'),
     'ước tính 600.000đ cả nhóm, chưa gồm 2 điểm chưa rõ giá')
   assert.equal(totalText(multiDayTotal(plan(600000, [90000], 8), places), 'vi'), 'ước tính 600.000đ cả nhóm')
+  const oneDay = { ...plan(600000, [90000], 7), days: [{ stops: [{ est_cost: 90000 }] }] }
+  assert.equal(totalText(multiDayTotal(oneDay, places), 'vi'), 'ước tính 600.000đ cả nhóm') // no night, so no stay is missing
   assert.equal(totalText(multiDayTotal(plan(0, [0, 0]), places), 'vi'), 'chưa rõ giá')
   assert.equal(totalText(multiDayTotal(plan(0, []), places), 'vi'), 'chưa rõ giá')
 })
@@ -127,4 +129,10 @@ test('a cost change is not known when a swapped stop has no price', () => {
   assert.equal(deltaKnown(plan([1, 90000]), plan([3, 0])), false)
   assert.equal(deltaKnown(plan([1, 0]), plan([3, 80000])), false)
   assert.equal(deltaKnown(plan([1, 90000], [2, 0]), plan([2, 0], [2, 0])), false) // swapped for a place already in the trip
+})
+
+test('a trip can be edited when one of its stops has a session', () => {
+  assert.equal(onlyFreeVisits([{ slot_id: null }, { slot_id: null }]), true)
+  assert.equal(onlyFreeVisits([{ slot_id: null }, { slot_id: 'slot' }]), false)
+  assert.equal(onlyFreeVisits([]), false)
 })
