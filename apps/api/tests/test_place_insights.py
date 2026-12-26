@@ -136,9 +136,8 @@ def _found(db_session, poi: POI) -> tuple[bool, bool, bool, bool]:
     )
 
 
-def test_community_place_reaches_top5_and_chat_search(db_session, community_poi):
-    # The chat's own catalog context waits until its wording stops calling every place verified.
-    assert _found(db_session, community_poi) == (True, True, True, False)
+def test_community_place_reaches_top5_and_chat(db_session, community_poi):
+    assert _found(db_session, community_poi) == (True, True, True, True)
     community_poi.verification_status = "simulated"; db_session.commit()  # control: same data, other status
     assert _found(db_session, community_poi) == (True, True, True, True)
 
@@ -232,7 +231,7 @@ def test_place_with_an_expired_source_stays_listed_but_not_as_verified(client, d
     assert client.get(f"/api/pois/{verified_poi.id}?scope=citywide").json()["trust"] == "recheck"
     assert [p["trust"] for p in client.get("/api/pois?scope=citywide").json()] == ["recheck"]
     assert client.get("/api/pois?scope=citywide&verified_only=true").json() == []
-    assert _found(db_session, verified_poi)[3] is False  # the chat still calls its catalog context verified
+    assert _found(db_session, verified_poi)[3] is False  # its catalog context waits for a new check
 
 
 def test_verified_place_with_stories_but_no_source_is_listed_as_community(client, db_session, community_poi, monkeypatch):

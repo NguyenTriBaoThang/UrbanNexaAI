@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
 from geoalchemy2.elements import WKTElement
@@ -10,7 +10,7 @@ from geoalchemy2.elements import WKTElement
 from app.core.config import settings
 from app.models.entities import POI, POIEntrance, User
 from app.services.m3.security import chat_rate_limiter
-from tests.conftest import add_slot
+from tests.conftest import add_evidence, add_slot
 from tests.helpers import sign_in
 
 
@@ -40,6 +40,10 @@ def test_m3_m5_full_cross_module_e2e_with_request_id_and_stale_conflict(client, 
         )
     )
     slot = add_slot(db_session, sample_experience, start="2030-12-21T03:00:00+00:00", available=4, status="open")
+    slot.confirmed_at = datetime.now(timezone.utc) - timedelta(hours=1)
+    slot.expires_at = datetime.now(timezone.utc) + timedelta(hours=1)
+    for target in (poi, sample_experience, slot):  # the plan the visitor books holds this slot, so it must be bookable
+        add_evidence(db_session, target)
     cafe = POI(
         id="poi-e2e-cafe",
         name="Bưu điện Trung tâm Sài Gòn",
@@ -142,6 +146,7 @@ def test_m3_m5_full_cross_module_e2e_with_request_id_and_stale_conflict(client, 
     # Simulate Admin changing slot version before user clicks confirm -> MUST return 409 SLOT_VERSION_CONFLICT!
     slot.version = 5
     db_session.commit()
+    add_evidence(db_session, slot)  # the changed slot is checked again
     r_stale = client.post(
         f"/api/chat/conversations/{conv_id}/confirm-booking",
         json={

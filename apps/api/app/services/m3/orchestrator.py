@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 import time
 from datetime import datetime, time as dt_time, timedelta, timezone
 from zoneinfo import ZoneInfo
@@ -35,12 +36,14 @@ from app.schemas.m5_planner import (
     M5ReplanDiff,
     M5SelectHoldRequest,
     M5SelectHoldResponse,
+    LocalText,
     SlotLock,
     StructuredTripRequest,
+    TripTaste,
 )
 from app.services.m5.inventory import SharedInventoryService
 from app.schemas.routing import DetailedRouteRequest, RouteEndpoint
-from app.services.m3.clarifier import build_targeted_clarification
+from app.services.m3.clarifier import budget_chips, build_targeted_clarification
 from app.services.m3.grounding import verify_response_grounding
 from app.services.m3.intents import classify_multi_intent, fold_vn
 from app.services.m3.llm_adapter import HardenedM3LLMAdapter
@@ -65,6 +68,54 @@ logger = logging.getLogger("urbannexa.m3.orchestrator")
 VN_TZ = ZoneInfo("Asia/Ho_Chi_Minh")
 DEFAULT_CENTER = (10.7769, 106.7009)
 M3_FALLBACK_VERSION = "m3-offline-1.0.0"
+ASSUMED_BUDGET_PER_PERSON_VND = 300_000
+BUFFER_MIN = 5  # the same as the planner page
+
+# Why no plan fits, and what to loosen, in the planner page's words. The first pattern that matches a code speaks for it.
+_NO_PLAN: list[tuple[re.Pattern[str], str, str]] = [(re.compile(pattern), vi, en) for pattern, vi, en in [
+    ("BUDGET", "Chi phí vượt ngân sách. Hãy tăng ngân sách hoặc bớt điểm muốn ghé.",
+     "The cost is over your budget. Raise the budget or remove a place you picked."),
+    ("DEADLINE", "Không đủ thời gian để đi rồi về đúng giờ. Hãy chọn giờ kết thúc muộn hơn.",
+     "There is not enough time to go and be back on time. Choose a later end time."),
+    ("MEAL", "Các bữa ăn bị xếp quá sát nhau. Hãy chọn khung giờ dài hơn hoặc bớt quán ăn muốn ghé.",
+     "The meals would be too close together. Choose a longer time window or remove a restaurant you picked."),
+    ("OPENING_HOURS", "Có điểm không mở cửa trong khung giờ này. Hãy đổi giờ hoặc đổi ngày.",
+     "Some places are closed in this time window. Change the time or the date."),
+    ("SUGGESTED_HOURS", "Khung giờ này không hợp với các điểm tìm được. Hãy đổi giờ hoặc nới khung giờ.",
+     "This time window does not suit the places found. Change it or make it longer."),
+    ("VEGETARIAN", "Chưa biết đủ quán có món chay quanh đây. Hãy đổi điểm xuất phát hoặc bỏ điều kiện món chay.",
+     "We know too few places with vegetarian options nearby. Change your start point or drop the vegetarian condition."),
+    ("MUST_VISIT", "Có điểm bạn chọn chưa xếp được vào ngày này. Hãy bỏ bớt điểm muốn ghé.",
+     "A place you picked cannot be scheduled on this day. Remove some of your places."),
+    ("SLOT", "Ca đặt chỗ không đủ chỗ hoặc không kịp giờ. Hãy đổi ngày, đổi giờ hoặc giảm số người.",
+     "A session has too few seats or starts too early to reach. Change the date, the time or the group size."),
+    ("ROUTE|ENTRANCE", "Không tìm được đường đi giữa các điểm. Hãy thử phương tiện khác.",
+     "No route was found between the places. Try another way to travel."),
+    ("NO_CANDIDATE", "Chưa có điểm nào phù hợp quanh điểm xuất phát. Hãy đổi điểm xuất phát hoặc bớt điều kiện.",
+     "No suitable place was found near your start point. Change it or remove a condition."),
+]]
+
+
+def _now() -> datetime:
+    return datetime.now(VN_TZ)
+
+
+def _no_plan_text(codes: list[str], language: str) -> str:
+    """The two main reasons in words. The planner lists its codes by how often they stopped a plan."""
+    en = language == "en"
+    found = [next(((e if en else v) for pattern, v, e in _NO_PLAN if pattern.search(code)), None) for code in codes]
+    reasons = list(dict.fromkeys(reason for reason in found if reason))[:2] or [
+        "Try a wider time window, a larger budget or fewer conditions." if en
+        else "Hãy thử khung giờ rộng hơn, tăng ngân sách hoặc bớt điều kiện."
+    ]
+    return " ".join(["I could not build a plan that fits." if en else "Chưa xếp được lịch trình phù hợp.", *reasons])
+
+
+def _found_text(cards: list[POIEvidenceCard], language: str) -> str:
+    names = ", ".join(f"{c.name} ({c.branch_label})" if c.branch_label else c.name for c in cards[:4])
+    if language == "en":
+        return f"I found {len(cards)} places in the catalog: {names}."
+    return f"Mình tìm thấy {len(cards)} địa điểm trong danh mục: {names}."
 
 
 def _load_poi_aliases(db: Session) -> tuple[dict[str, tuple[str, str]], set[str]]:
@@ -95,7 +146,7 @@ def _slots_to_structured_request(
 ) -> StructuredTripRequest | None:
     if slots.missing_required or slots.contradictions:
         return None
-    assert slots.trip_date and slots.start_time and slots.end_time and slots.group_size is not None and slots.budget_vnd is not None
+    assert slots.trip_date and slots.start_time and slots.end_time and slots.group_size is not None
     sh, sm = map(int, slots.start_time.split(":"))
     eh, em = map(int, slots.end_time.split(":"))
     start_dt = datetime.combine(slots.trip_date, dt_time(sh, sm), tzinfo=VN_TZ)
@@ -109,29 +160,52 @@ def _slots_to_structured_request(
         start_at=start_dt,
         end_at=end_dt,
         group_size=slots.group_size,
-        budget_vnd=slots.budget_vnd,
+        budget_vnd=slots.budget_vnd if slots.budget_vnd is not None else ASSUMED_BUDGET_PER_PERSON_VND * slots.group_size,
         travel_mode=slots.travel_mode or "motorcycle",
-        intent_weights=slots.intent_weights or {"culture": 0.5, "food": 0.5},
+        intent_weights=slots.intent_weights,
+        taste=slots.taste or TripTaste(),
         must_visit_poi_ids=slots.must_visit_poi_ids,
         prefer_poi_ids=slots.prefer_poi_ids,
-        buffer_min=slots.buffer_min or 0,
+        buffer_min=slots.buffer_min if slots.buffer_min is not None else BUFFER_MIN,
         require_wheelchair=bool(slots.require_wheelchair),
         indoor_only_if_rain=bool(slots.indoor_only_if_rain),
         dietary_tags=slots.dietary_tags,
-        max_stops=4,
-        verify_final_routes=False,
         request_revision=revision,
     )
 
 
-def _cost_text(plan: M5PlanCandidate) -> str:
+def _budget_assumption(group_size: int) -> LocalText:
+    per_person = f"{ASSUMED_BUDGET_PER_PERSON_VND:,}"
+    total = f"{ASSUMED_BUDGET_PER_PERSON_VND * group_size:,}"
+    return LocalText(
+        code="BUDGET_ASSUMED",
+        vi=f"Bạn chưa nói ngân sách nên mình tạm tính {per_person}đ/người, cả nhóm {total}đ.".replace(",", "."),
+        en=f"You gave no budget, so I assumed {per_person} VND per person, {total} VND for the group.",
+    )
+
+
+def _cost_text(plan: M5PlanCandidate, language: str = "vi") -> str:
+    if language == "en":
+        if plan.unknown_price_count and plan.unknown_price_count == len(plan.stops):
+            return "price unknown"
+        text = f"{'estimated ' if plan.cost_estimated else ''}{plan.total_cost_vnd:,} VND"
+        return f"{text}, without {plan.unknown_price_count} stop(s) of unknown price" if plan.unknown_price_count else text
     if plan.unknown_price_count and plan.unknown_price_count == len(plan.stops):
         return "chưa rõ giá"
     text = f"{'ước tính ' if plan.cost_estimated else ''}{plan.total_cost_vnd:,} ₫"
     return f"{text}, chưa gồm {plan.unknown_price_count} điểm chưa rõ giá" if plan.unknown_price_count else text
 
 
-def _format_plan_comparison(plans: list[M5PlanCandidate], fewer_reason: str | None) -> str:
+def _format_plan_comparison(plans: list[M5PlanCandidate], fewer_reason: str | None, language: str = "vi") -> str:
+    if language == "en":  # the planner words its strengths, trade-offs and reasons in Vietnamese only
+        if not plans:
+            return "No plan meets all of your conditions."
+        return "\n".join([f"I built {len(plans)} plans to compare. These are previews, no seats are held:", *(
+            f"• Plan #{p.rank}: {' → '.join(s.poi_name for s in p.stops)} | Group: {_cost_text(p, language)} | "
+            f"{round(p.total_travel_sec / 60)} min travel, {round(p.total_wait_sec / 60)} min waiting | "
+            f"Back at {as_aware(p.estimated_return_at).astimezone(VN_TZ).strftime('%H:%M')}."
+            for p in plans
+        )])
     if not plans:
         return "Không tìm thấy phương án khả thi nào thỏa toàn bộ điều kiện hiện tại."
     lines = [f"Mình đã tối ưu được {len(plans)} phương án khả thi (đây là bản dự kiến preview, chưa giữ chỗ):"]
@@ -226,6 +300,9 @@ def handle_concierge_turn(
     chat_rate_limiter.check(rate_limit_key or actor_id or "anon")
 
     adapter = HardenedM3LLMAdapter(provider)
+    language = payload.language
+    en = language == "en"
+    now = _now()
 
     # Stage 0: Prompt Injection & XSS defense
     sec = detect_prompt_injection(payload.message)
@@ -235,13 +312,17 @@ def handle_concierge_turn(
         try:
             prior_slots = ExtractedSlots.model_validate(conv.extracted_slots)
         except ValidationError:
-            logger.warning("Corrupt persisted extracted_slots on conv=%s; resetting slots", conv.id, exc_info=True)
+            # No exc_info here and below: a validation error quotes the values, which hold the visitor's taste.
+            logger.warning("Corrupt persisted extracted_slots on conv=%s; resetting slots", conv.id)
             prior_slots = None
 
     if not sec.safe:
         reply_text = (
+            "This request contains instructions that are not allowed, so it was blocked for safety. "
+            "I can only help you find places, get directions, and build and compare itineraries."
+        ) if en else (
             "Yêu cầu chứa chỉ thị không hợp lệ nên hệ thống đã chặn theo chính sách bảo mật. "
-            "Mình chỉ hỗ trợ tìm địa điểm, chỉ đường, lập và so sánh lịch trình trong dữ liệu đã xác minh."
+            "Mình chỉ hỗ trợ tìm địa điểm, chỉ đường, lập và so sánh lịch trình."
         )
         latency = round((time.perf_counter() - t0) * 1000.0, 2)
         m3_telemetry.record(
@@ -287,16 +368,20 @@ def handle_concierge_turn(
         try:
             active_previews.append(M5PlanCandidate.model_validate(raw_p))
         except ValidationError:
-            logger.warning("Skipping legacy/invalid persisted preview on conv=%s", conv.id, exc_info=True)
+            logger.warning("Skipping legacy/invalid persisted preview on conv=%s", conv.id)
     has_active_plan = bool(active_previews or payload.selected_plan_id or conv.selected_plan_id)
-    has_pending_clarif = bool(prior_slots and prior_slots.missing_required)
-
+    said = extract_vietnamese_slots(clean_msg, now=now)  # this message alone
+    slots = extract_vietnamese_slots(clean_msg, prior=prior_slots, now=now, poi_aliases=poi_aliases)
+    said_when = bool(said.trip_date or said.start_time or said.end_time)
+    under_way = has_active_plan or bool(prior_slots and prior_slots.missing_required)
     intent = classify_multi_intent(
         clean_msg,
         has_active_plan=has_active_plan,
-        has_pending_clarification=has_pending_clarif,
+        is_outing=said_when and said.taste is not None,
+        updates_trip=said.taste is not None or (under_way and bool(
+            said_when or said.group_size or said.travel_mode or said.budget_vnd is not None or said.budget_per_person_ambiguous
+        )),
     )
-    slots = extract_vietnamese_slots(clean_msg, prior=prior_slots, poi_aliases=poi_aliases)
 
     tools_invoked: list[str] = []
     tool_error = False
@@ -304,6 +389,7 @@ def handle_concierge_turn(
     route_card: M3RouteCard | None = None
     plan_previews: list[M5PlanCandidate] = list(active_previews)
     fewer_reason: str | None = None
+    notices: list[LocalText] = []
     edit_diff_preview: M5ReplanDiff | None = None
     requires_edit_confirmation = False
     time_pos_card: M3TimePositionCard | None = None
@@ -315,12 +401,16 @@ def handle_concierge_turn(
     pending_edit_payload: dict | None = None
 
     structured_req = _slots_to_structured_request(slots, payload, revision=int(conv.request_revision or 1))
+    assumptions = [_budget_assumption(structured_req.group_size)] if structured_req and slots.budget_vnd is None else []
 
     # Execute ordered tool actions strictly through allowlist!
     if intent.primary_intent == "out_of_scope":
         reply_parts.append(
-            "Mình là trợ lý du lịch UrbanNexaAI tại TP. Hồ Chí Minh — mình có thể tìm địa điểm có nguồn xác minh, "
-            "chỉ đường M2, lập & so sánh Top 5 lịch trình M5, hoặc kiểm tra giờ đi/trễ giờ cho bạn."
+            "I am the UrbanNexaAI travel assistant for Ho Chi Minh City. I can find places, give directions, "
+            "build and compare up to five itineraries, and check your timing."
+            if en
+            else "Mình là trợ lý du lịch UrbanNexaAI tại TP. Hồ Chí Minh. Mình có thể tìm địa điểm, chỉ đường, "
+            "lập và so sánh tối đa 5 lịch trình, hoặc kiểm tra giờ đi/trễ giờ cho bạn."
         )
 
     # Weather forecast branch
@@ -329,7 +419,7 @@ def handle_concierge_turn(
         tools_invoked.append("weather_forecast")
         lat = payload.origin_latitude if payload.origin_latitude is not None else DEFAULT_CENTER[0]
         lon = payload.origin_longitude if payload.origin_longitude is not None else DEFAULT_CENTER[1]
-        target_date = slots.trip_date or datetime.now(VN_TZ).date()
+        target_date = slots.trip_date or now.date()
         try:
             fc = daily_forecast(lat, lon, target_date, payload.origin_label or "TP. Hồ Chí Minh")
             reply_parts.append(
@@ -350,7 +440,8 @@ def handle_concierge_turn(
             M3RetrievalSearchRequest(
                 query=clean_msg,
                 mode="hybrid",
-                category=slots.category_filter,
+                # What was liked in an earlier message must not hide the place this one asks for.
+                taste=slots.taste.model_copy(update={"likes": said.taste.likes if said.taste else []}) if slots.taste else None,
                 latitude=payload.origin_latitude,
                 longitude=payload.origin_longitude,
                 must_visit_poi_ids=slots.must_visit_poi_ids,
@@ -359,16 +450,16 @@ def handle_concierge_turn(
                 indoor_only=bool(slots.indoor_only_if_rain),
                 limit=5,
             ),
+            now=now,
         )
         poi_cards = search_res.items
         if poi_cards:
-            names = ", ".join(
-                f"{c.name} ({c.branch_label})" if c.branch_label else c.name
-                for c in poi_cards[:4]
-            )
-            reply_parts.append(f"Mình tìm thấy {len(poi_cards)} địa điểm trong danh mục: {names}.")
+            reply_parts.append(_found_text(poi_cards, language))
         else:
-            reply_parts.append("Chưa tìm thấy địa điểm phù hợp trong catalog hiện có cho truy vấn này.")
+            reply_parts.append(
+                "I found no matching place in the current catalog." if en
+                else "Chưa tìm thấy địa điểm phù hợp trong danh mục hiện có."
+            )
 
     # M3-18 Tool: M2 Routing (NEVER LLM-calculated!)
     if "get_m2_route" in intent.actions:
@@ -381,7 +472,7 @@ def handle_concierge_turn(
         if dest_poi is not None:
             orig_lat = orig_poi.latitude if orig_poi else (payload.origin_latitude if payload.origin_latitude is not None else DEFAULT_CENTER[0])
             orig_lon = orig_poi.longitude if orig_poi else (payload.origin_longitude if payload.origin_longitude is not None else DEFAULT_CENTER[1])
-            dep_at = datetime.now(VN_TZ)
+            dep_at = now
             mode = slots.travel_mode or "motorcycle"
             try:
                 rt_det = resolve_detailed_route(
@@ -435,7 +526,7 @@ def handle_concierge_turn(
     # M3-19 Tool: Plan Top-5 via M5 using shared StructuredTripRequest
     if "optimize_top5_plans" in intent.actions:
         if structured_req is None:
-            clarif_question, clarif_chips = build_targeted_clarification(slots, language=payload.language)
+            clarif_question, clarif_chips = build_targeted_clarification(slots, language=language)
             if clarif_question:
                 reply_parts.append(clarif_question)
         else:
@@ -449,25 +540,27 @@ def handle_concierge_turn(
                 opt = optimize_top5_from_db(db, structured_req)
                 plan_previews = opt.plans
                 fewer_reason = opt.fewer_than_five_reason
+                notices = opt.notices
+                if slots.budget_vnd is None:
+                    clarif_chips = budget_chips(structured_req.group_size, language=language)
                 if plan_previews:
-                    reply_parts.append(_format_plan_comparison(plan_previews, fewer_reason))
+                    reply_parts.append(_format_plan_comparison(plan_previews, fewer_reason, language))
                 else:
-                    codes = ", ".join(opt.infeasibility_reasons) or "NO_FEASIBLE_PLAN"
-                    reply_parts.append(
-                        f"Không tìm được lịch trình khả thi thỏa toàn bộ điều kiện cứng (lý do: {codes}). "
-                        "Hệ thống không tự bỏ điểm bắt buộc; bạn có thể nới khung giờ hoặc ngân sách."
-                    )
+                    reply_parts.append(_no_plan_text([*opt.infeasibility_reasons, *(n.code for n in notices)], language))
             except (UnsupportedTravelMode, RoutingProviderError) as err:
                 tool_error = True
                 logger.warning("M5 planning failed due to routing error conv=%s: %s", conv.id, err)
-                reply_parts.append(f"Không thể tối ưu lịch trình do lỗi chỉ đường ({err}). Hãy thử phương tiện khác hoặc thử lại.")
+                reply_parts.append(
+                    "I could not build a plan because directions are not available. Try another way to travel, or try again." if en
+                    else "Không thể xếp lịch trình do lỗi chỉ đường. Hãy thử phương tiện khác hoặc thử lại."
+                )
 
     # M3-20 Tool: Compare existing Top-5 plans
     if "compare_top5_plans" in intent.actions:
         enforce_tool_allowlist("compare_top5_plans", {}, actor_user_id=actor_id)
         tools_invoked.append("compare_top5_plans")
         if plan_previews:
-            reply_parts.append(_format_plan_comparison(plan_previews, fewer_reason))
+            reply_parts.append(_format_plan_comparison(plan_previews, fewer_reason, language))
         else:
             reply_parts.append("Chưa có danh sách phương án để so sánh. Hãy lập lịch trình trước nhé.")
 
@@ -482,10 +575,14 @@ def handle_concierge_turn(
             try:
                 base_req = StructuredTripRequest.model_validate(conv.structured_request)
             except ValidationError:
-                logger.warning("Invalid persisted structured_request during edit conv=%s", conv.id, exc_info=True)
+                logger.warning("Invalid persisted structured_request during edit conv=%s", conv.id)
         if base_req is None:
             base_req = structured_req
         if base_req is not None:
+            before = prior_slots or ExtractedSlots()
+            moved = (slots.trip_date, slots.start_time, slots.end_time) != (before.trip_date, before.start_time, before.end_time)
+            if structured_req is not None and moved:  # otherwise keep the stored times, which hold confirmed delays
+                base_req = base_req.model_copy(update={"start_at": structured_req.start_at, "end_at": structured_req.end_at})
             delay_m = slots.delay_min or 0
             new_start = as_aware(base_req.start_at) + timedelta(minutes=delay_m)
             completed_set = set(payload.completed_stop_ids or conv.completed_stop_ids or [])
@@ -503,6 +600,7 @@ def handle_concierge_turn(
                     update={
                         "start_at": new_start,
                         "budget_vnd": slots.budget_vnd if slots.budget_vnd is not None else base_req.budget_vnd,
+                        "taste": slots.taste or base_req.taste,
                         "must_visit_poi_ids": list(dict.fromkeys([*base_req.must_visit_poi_ids, *slots.must_visit_poi_ids])),
                         "locked_slots": preserved_locks,
                         "excluded_poi_ids": list(dict.fromkeys([*base_req.excluded_poi_ids, *completed_poi_ids])),
@@ -568,7 +666,7 @@ def handle_concierge_turn(
             try:
                 structured_req = StructuredTripRequest.model_validate(conv.structured_request)
             except ValidationError:
-                logger.warning("Invalid persisted structured_request on conv=%s", conv.id, exc_info=True)
+                logger.warning("Invalid persisted structured_request on conv=%s", conv.id)
         if structured_req is not None:
             earliest_dep = as_aware(structured_req.start_at)
             latest_dep = max(
@@ -599,7 +697,7 @@ def handle_concierge_turn(
                 logger.warning("Departure grid routing error conv=%s: %s", conv.id, err)
                 reply_parts.append("Không thể đánh giá lưới giờ khởi hành do lỗi kết nối chỉ đường M2.")
         else:
-            reply_parts.append("Cần có ngày, khung giờ và ngân sách để đánh giá lưới giờ khởi hành.")
+            reply_parts.append("Cần có ngày, khung giờ và số người để đánh giá lưới giờ khởi hành.")
 
     # M3-24 Tool: Booking inquiry (READ-ONLY preview; NEVER auto-books!)
     if "preview_booking_hold" in intent.actions:
@@ -646,16 +744,30 @@ def handle_concierge_turn(
     reply_text = "\n\n".join(part for part in reply_parts if part) or "Mình đã ghi nhận thông tin của bạn."
 
     # Stage 4: Deterministic grounding check (M3-28)
-    grounding = verify_response_grounding(
-        reply_text=reply_text,
-        poi_cards=poi_cards,
-        route_card=route_card,
-        plan_previews=plan_previews,
-        valid_poi_ids=valid_poi_ids,
-        is_booking_confirmed=False,
-    )
-    if not grounding.is_grounded:
+    def check(text: str):
+        return verify_response_grounding(
+            reply_text=text,
+            poi_cards=poi_cards,
+            route_card=route_card,
+            plan_previews=plan_previews,
+            valid_poi_ids=valid_poi_ids,
+            is_booking_confirmed=False,
+        )
+
+    grounding = check(reply_text)
+    grounding_failed = not grounding.is_grounded
+    if grounding_failed:
         logger.warning("M3 ungrounded claims detected conv=%s claims=%s", conv.id, grounding.unsupported_claims)
+    if "FALSE_VERIFIED_CLAIM" in grounding.unsupported_claims:  # say only what the results hold
+        parts = [
+            _found_text(poi_cards, language) if poi_cards else "",
+            _format_plan_comparison(plan_previews, None, language) if plan_previews else "",
+            clarif_question or "",
+        ]
+        reply_text = "\n\n".join(filter(None, parts)) or (
+            "I could not check that answer. Please ask again." if en else "Mình chưa kiểm được câu trả lời này. Bạn hỏi lại giúp mình nhé."
+        )
+        grounding = check(reply_text)
 
     # Selection sync event for M4 2D/3D Map
     sel_poi = payload.selected_poi_id or (poi_cards[0].poi_id if poi_cards else (plan_previews[0].stops[0].poi_id if plan_previews and plan_previews[0].stops else conv.selected_poi_id))
@@ -697,7 +809,7 @@ def handle_concierge_turn(
         primary_intent=intent.primary_intent,
         tools_invoked=len(tools_invoked),
         tool_error=tool_error,
-        grounding_failed=not grounding.is_grounded,
+        grounding_failed=grounding_failed,
     )
 
     return M3ConciergeResponse(
@@ -710,12 +822,14 @@ def handle_concierge_turn(
         reply=reply_text,
         extracted_slots=slots,
         structured_request=structured_req,
+        assumptions=assumptions,
         clarification_question=clarif_question,
         clarification_chips=clarif_chips,
         poi_cards=poi_cards,
         route_card=route_card,
         plan_previews=plan_previews,
         fewer_than_five_reason=fewer_reason,
+        notices=notices,
         edit_diff_preview=edit_diff_preview,
         requires_edit_confirmation=requires_edit_confirmation,
         time_position_card=time_pos_card,

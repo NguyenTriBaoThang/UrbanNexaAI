@@ -122,6 +122,19 @@ def place_trust(poi: POI, insight: PlaceInsight | None, evidence: list[Evidence]
     return "community" if insight and insight.active else "recheck"
 
 
+def trust_label(trust: Trust, people_count: int | None, *, en: bool = False) -> str:
+    """The words for a trust value, the same ones as on the web."""
+    if trust == "verified":
+        return "Verified" if en else "Đã xác minh"
+    if trust == "simulated":
+        return "Sample data" if en else "Dữ liệu mẫu"
+    if trust == "recheck" or not people_count:  # a community place whose stories were withdrawn has nobody left to count
+        return "Needs rechecking" if en else "Cần kiểm lại"
+    if en:
+        return "1 person told us about it" if people_count == 1 else f"{people_count} people told us about it"
+    return f"Có {people_count} người kể"
+
+
 def experience_trust(experience: Experience, evidence: list[Evidence], now: datetime) -> Trust:
     """An experience is judged by its own sources, never by those of its place."""
     if experience.verification_status == "simulated":

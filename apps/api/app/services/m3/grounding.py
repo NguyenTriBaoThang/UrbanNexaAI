@@ -6,6 +6,7 @@ import re
 
 from app.schemas.m3_chat import GroundingReport, M3RouteCard, POIEvidenceCard
 from app.schemas.m5_planner import M5PlanCandidate
+from app.services.m3.intents import fold_vn
 
 _GUARANTEE_PATTERNS = (
     re.compile(r"chắc chắn đặt được", re.IGNORECASE),
@@ -13,6 +14,45 @@ _GUARANTEE_PATTERNS = (
     re.compile(r"guaranteed\s+booking", re.IGNORECASE),
     re.compile(r"đã đặt chỗ thành công", re.IGNORECASE),
 )
+
+# Read without accents and in lower case. "cần xác minh lại" asks for a check, so it claims nothing.
+_VERIFIED_CLAIM = re.compile(
+    r"\b(?:(?:da|duoc|nguon|catalog|danh muc|du lieu) (?:duoc )?(?:xac (?:minh|thuc)|kiem chung)|verified)\b"
+)
+_DENIED = re.compile(r"\b(?:chua|khong(?! gian\b| chi\b)|not(?! only\b)|never|none|no|\w+n['’]t)[ -]+(?:\w+ ){0,2}$")
+_PLACE = "\x00"  # stands for a named place, so a name can neither make a claim nor hide in a longer one
+
+
+def claims_unverified_place(text: str, places: list[tuple[str, bool]]) -> bool:
+    """Whether the text calls a place verified that is not. `places` are (name, is verified).
+
+    A claim covers the places named before it in the sentence, or else after it. With none named it speaks of all of them.
+    """
+    status: dict[str, bool] = {}
+    for name, verified in places:
+        key = fold_vn(name).strip()
+        status[key] = verified and status.get(key, True)  # two branches may share a name
+    names = sorted((name for name in status if name), key=lambda name: (-len(name), name))
+    plain = fold_vn(text)
+    for index, name in enumerate(names):
+        plain = re.sub(rf"(?<!\w){re.escape(name)}(?!\w)", f"{_PLACE}{index}{_PLACE}", plain)
+
+    def named(part: str) -> list[bool]:
+        return [status[names[int(index)]] for index in re.findall(rf"{_PLACE}(\d+){_PLACE}", part)]
+
+    for sentence in re.split(r"[.;!?](?=\s|$)|\n", plain):
+        claims = list(_VERIFIED_CLAIM.finditer(sentence))
+        read_to = 0
+        for position, claim in enumerate(claims):
+            before = sentence[read_to:claim.start()]
+            next_claim = claims[position + 1].start() if position + 1 < len(claims) else len(sentence)
+            read_to = claim.end()
+            if _DENIED.search(before):
+                continue
+            covered = named(before) or named(sentence[claim.end():next_claim]) or list(status.values())
+            if not covered or not all(covered):
+                return True
+    return False
 
 
 def verify_response_grounding(
@@ -77,6 +117,16 @@ def verify_response_grounding(
                 # Allow budget echo if user budget is large rounded number; flag mismatches against known costs
                 if val % 100_000 != 0:
                     unsupported.append(f"UNMATCHED_PRICE_MENTION:{val}")
+
+    # 6. Only a verified place may be called verified
+    checked += 1
+    known = [(card.name, card.trust == "verified") for card in poi_cards]
+    stops = [stop for plan in plan_previews for stop in plan.stops]
+    known += [(stop.experience_name or stop.poi_name, stop.trust == "verified") for stop in stops]
+    # A time slot is judged by the sources of its experience, which say nothing about the place.
+    known += [(name, False) for name in {stop.poi_name for stop in stops} - {name for name, _ in known}]
+    if claims_unverified_place(reply_text, known):
+        unsupported.append("FALSE_VERIFIED_CLAIM")
 
     checked = max(1, checked)
     ratio = round(max(0.0, (checked - len(unsupported)) / checked), 4)

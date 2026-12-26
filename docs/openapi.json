@@ -19468,6 +19468,16 @@
             "type": "object",
             "title": "Intent Weights"
           },
+          "taste": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TripTaste"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "must_visit_names": {
             "items": {
               "type": "string"
@@ -19590,17 +19600,6 @@
               }
             ],
             "title": "Destination Text"
-          },
-          "category_filter": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Category Filter"
           },
           "contradictions": {
             "items": {
@@ -22538,6 +22537,13 @@
               }
             ]
           },
+          "assumptions": {
+            "items": {
+              "$ref": "#/components/schemas/LocalText"
+            },
+            "type": "array",
+            "title": "Assumptions"
+          },
           "clarification_question": {
             "anyOf": [
               {
@@ -22590,6 +22596,13 @@
               }
             ],
             "title": "Fewer Than Five Reason"
+          },
+          "notices": {
+            "items": {
+              "$ref": "#/components/schemas/LocalText"
+            },
+            "type": "array",
+            "title": "Notices"
           },
           "edit_diff_preview": {
             "anyOf": [
@@ -22855,6 +22868,16 @@
               }
             ],
             "title": "Category"
+          },
+          "taste": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TripTaste"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "latitude": {
             "anyOf": [
@@ -26570,6 +26593,33 @@
             "title": "Price Unknown",
             "default": false
           },
+          "cost_basis": {
+            "type": "string",
+            "enum": [
+              "listed",
+              "free",
+              "level",
+              "unknown"
+            ],
+            "title": "Cost Basis",
+            "default": "unknown"
+          },
+          "price_level": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "binh_dan",
+                  "vua",
+                  "thoai_mai"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Level"
+          },
           "opening_hours": {
             "anyOf": [
               {
@@ -26623,6 +26673,57 @@
             "type": "string",
             "title": "Verification Status",
             "default": "verified"
+          },
+          "trust": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "recheck",
+              "community",
+              "simulated"
+            ],
+            "title": "Trust",
+            "default": "recheck"
+          },
+          "people_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "People Count"
+          },
+          "taste_reasons": {
+            "items": {
+              "$ref": "#/components/schemas/StopReason"
+            },
+            "type": "array",
+            "maxItems": 2,
+            "title": "Taste Reasons"
+          },
+          "taste_caution": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StopReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "diet_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diet Note"
           },
           "unknown_flags": {
             "items": {

@@ -104,9 +104,10 @@ def test_m3_02_and_m3_04_multi_intent_and_vietnamese_nlu():
     assert "discovery" in dec.intents and "plan" in dec.intents
     assert dec.primary_intent == "plan"
 
+    wednesday = datetime(2030, 12, 18, 1, tzinfo=timezone.utc)
     slots = extract_vietnamese_slots(
         "Cuoi tuan nay nhom 3 nguoi di xe may tu 9h30 den 16h, ngan sach 1tr5, bat buoc ghe dinh doc lap, du phong 15 phut, can xe lan",
-        today=date(2030, 12, 18),  # Wednesday
+        now=wednesday,
     )
     assert slots.trip_date == date(2030, 12, 21)  # Saturday
     assert slots.group_size == 3
@@ -119,12 +120,12 @@ def test_m3_02_and_m3_04_multi_intent_and_vietnamese_nlu():
     assert not slots.contradictions
 
     # Per-person money must NOT be guessed as total group budget
-    ambig = extract_vietnamese_slots("2 người ngân sách 300k/người ngày mai 9h-15h", today=date(2030, 12, 18))
+    ambig = extract_vietnamese_slots("2 người ngân sách 300k/người ngày mai 9h-15h", now=wednesday)
     assert ambig.budget_per_person_ambiguous is True
     assert "BUDGET_PER_PERSON_NEEDS_GROUP_CONFIRMATION" in ambig.contradictions
 
     # End time before start time triggers contradiction
-    bad_t = extract_vietnamese_slots("2 người ngày mai 16h đến 9h ngân sách 500k", today=date(2030, 12, 18))
+    bad_t = extract_vietnamese_slots("2 người ngày mai 16h đến 9h ngân sách 500k", now=wednesday)
     assert "END_TIME_NOT_AFTER_START_TIME" in bad_t.contradictions
 
 

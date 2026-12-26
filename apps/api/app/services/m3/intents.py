@@ -20,7 +20,7 @@ _INTENT_PATTERNS: list[tuple[M3IntentType, tuple[str, ...], str]] = [
             r"\btre\s+\d+",
             r"\bmuon\s+\d+\s*(?:phut|p|gio|h)",
             r"\bdelay(?:ed)?\s+\d+",
-            r"\bket xe\b",
+            r"(?<!ngai )(?<!so )(?<!tranh )(?<!ghet )\bket xe\b",
             r"\bden tre\b",
             r"\bdi tre\b",
         ),
@@ -149,6 +149,7 @@ _INTENT_PATTERNS: list[tuple[M3IntentType, tuple[str, ...], str]] = [
 ]
 
 _WEATHER_RE = re.compile(r"\b(?:thoi tiet|troi mua|co mua|du bao mua|weather|rain|nhiet do)\b")
+_ASKS_PLACE_RE = re.compile(r"\b(?:tim|find|nao|dau|which|where|mo cua|open)\b")
 _OUT_OF_SCOPE_RE = re.compile(
     r"\b(?:chung khoan|bitcoin|crypto|code python|viet code|giai toan|phuong trinh|dich thuat|chinh tri|bong da|xo so)\b"
 )
@@ -158,9 +159,14 @@ def classify_multi_intent(
     message: str,
     *,
     has_active_plan: bool = False,
-    has_pending_clarification: bool = False,
+    is_outing: bool = False,
+    updates_trip: bool = False,
 ) -> IntentDecomposition:
-    """Classify one message into primary + secondary intents with ordered actions."""
+    """Classify one message into primary + secondary intents with ordered actions.
+
+    `is_outing`: the message says when to go and what for or with whom, so it asks for a plan unless it asks for a place.
+    `updates_trip`: it changes something a plan depends on, which is a request to plan when it asks for nothing else.
+    """
     folded = fold_vn(message).strip()
     matched: list[M3IntentType] = []
     actions: list[str] = []
@@ -176,11 +182,11 @@ def classify_multi_intent(
                 matched.append(intent_name)
                 actions.append(action_name)
 
-    # Short clarification follow-up answers (e.g. "2 người", "500k", "9h-15h", "ngày mai")
-    if not matched and has_pending_clarification:
-        if re.search(r"(?:\d+\s*(?:nguoi|k|tr|trieu|h|:)|hom nay|ngay mai|mai|xe may|di bo|o to)", folded):
-            matched.append("plan")
-            actions.append("optimize_top5_plans")
+    if topic != "weather" and not _OUT_OF_SCOPE_RE.search(folded) and (
+        (not matched and updates_trip) or (matched == ["discovery"] and is_outing and not _ASKS_PLACE_RE.search(folded))
+    ):
+        matched.append("plan")
+        actions.append("optimize_top5_plans")
 
     if not matched and topic == "weather":
         matched.append("discovery")
