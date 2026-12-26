@@ -49,6 +49,8 @@ PUBLIC_ROUTES = {
     ("catalog_geo", "GET", "/api/catalog/pois"), ("catalog_geo", "POST", "/api/catalog/corridor"),
     ("catalog_geo", "GET", "/api/h3/cells"), ("catalog_geo", "GET", "/api/h3/cells/{cell_id}"),
     ("catalog_geo", "GET", "/api/boundaries/units"), ("catalog_geo", "GET", "/api/boundaries/geojson"),
+    ("catalog_geo", "GET", "/api/boundaries/vietnam-34"),
+    ("catalog_geo", "GET", "/api/boundaries/vietnam-34/{code}/pois"),
     # Public 2D/3D Digital Twin viewport scene and approved landmark asset manifest.
     ("models_3d_scene", "GET", "/api/digital-twin/scene"), ("models_3d_scene", "GET", "/api/digital-twin/assets"),
 }
@@ -67,6 +69,22 @@ def test_the_set_of_public_routes_is_exactly_the_reviewed_list():
     actual = {(m, meth, p) for m, meth, p, pols in inventory() if pols[0].kind == "public"}
     assert actual - PUBLIC_ROUTES == set(), "new public routes must be added to PUBLIC_ROUTES after review"
     assert PUBLIC_ROUTES - actual == set(), "routes listed as public are no longer public; update PUBLIC_ROUTES"
+
+
+def test_public_province_map_only_shows_published_pois(client, db_session, sample_experience):
+    poi = sample_experience.poi
+    poi.details = {"province_code": "79"}
+    for status, expected in (("published", [poi.id]), ("draft", [])):
+        poi.catalog_status = status
+        db_session.flush()
+        overview = client.get("/api/boundaries/vietnam-34?include_geometry=false")
+        listing = client.get("/api/boundaries/vietnam-34/79/pois")
+        assert overview.status_code == listing.status_code == 200
+        provinces = [feature["properties"] for feature in overview.json()["features"]]
+        city = next(province for province in provinces if province["code"] == "79")
+        assert city["poi_count"] == listing.json()["total"] == len(expected)
+        assert [card["id"] for card in city["featured_pois"]] == expected
+        assert [card["id"] for card in listing.json()["items"]] == expected
 
 
 def test_public_routes_state_why():
