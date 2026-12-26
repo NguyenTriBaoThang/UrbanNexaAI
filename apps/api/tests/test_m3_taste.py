@@ -1147,6 +1147,220 @@ def test_claims_in_other_words(text, blocked):
     assert ("FALSE_VERIFIED_CLAIM" in _report(text, _card("Quán A", "verified"), _card("Quán B", "community")).unsupported_claims) is blocked
 
 
+# --- review 3: the part of the day that was named ---------------------------
+
+@pytest.mark.parametrize("text, begins, language", [
+    ("Tối mai đi bar cà phê với người yêu từ 9h đến 1h sáng", "21:00", "vi"), ("tối mai 2 người đi cà phê 9h đến 2h sáng", "21:00", "vi"),
+    ("đêm mai 2 người đi cà phê 10h đến 2h sáng", "22:00", "vi"), ("tối mai 2 người đi cà phê từ 22h đến 2h sáng", "22:00", "vi"),
+    ("toi mai 2 nguoi di ca phe 9h den 1h sang", "21:00", "vi"), ("coffee tomorrow night 10 to 2am with my wife", "22:00", "en"),
+    ("coffee tomorrow evening from 9 to 12:30am with my wife", "21:00", "en"),
+])
+def test_an_evening_past_midnight_is_asked_about_and_stays_an_evening(ask, cafes, text, begins, language):
+    asked = ask(text, language=language)
+    assert asked.structured_request is None and not asked.plan_previews and "23:59" in asked.clarification_question
+    assert (asked.extracted_slots.start_time, asked.extracted_slots.end_time) == (begins, None)
+    for answer, hours in (("10 to 12", ("22:00", "23:59")), ("9 đến 12", ("21:00", "23:59")), ("7-10 tối", ("19:00", "22:00")), ("đến 23h", (begins, "23:00")),
+                          ("18:00 - 22:00", ("18:00", "22:00"))):
+        r = ask(answer, after=ask(text, language=language), language=language)
+        if begins == "22:00" and answer == "đến 23h":
+            assert r.structured_request is None  # an hour is too short
+        else:
+            assert (r.extracted_slots.start_time, r.extracted_slots.end_time) == hours and r.structured_request.start_at.day == 27
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("tomorrow night 9 to 12am", ("21:00", "23:59")), ("tối mai từ 9h đến 12h đêm", ("21:00", "23:59")), ("sáng mai 9h đến 5h chiều", ("09:00", "17:00")),
+    ("chiều mai 4h đến tối 9h", ("16:00", "21:00")), ("mai từ sáng 8h đến chiều 4h", ("08:00", "16:00")), ("mai từ 8h đến 10h tối", ("20:00", "22:00")),
+    ("mai từ 9h sáng đến 9h tối", ("09:00", "21:00")), ("chiều mai 2h đến 8h tối", ("14:00", "20:00")), ("tối mai 7h đến 11h", ("19:00", "23:00")),
+    ("trưa mai 9h đến nửa đêm", ("09:00", "23:59")), ("tomorrow afternoon from 2 to midnight", ("14:00", "23:59")), ("tối mai 7h đến nửa đêm", ("19:00", "23:59")),
+    ("tối mai trước nửa đêm", ("18:00", "23:59")), ("home by midnight tomorrow evening", ("18:00", "23:59")),
+])
+def test_a_part_said_with_one_clock_is_about_that_clock(text, expected):
+    assert times(text) == expected and not read(text).contradictions
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("chiều mai cà phê rồi ăn tối", ("13:30", "22:00")), ("sáng mai đi cà phê rồi ăn trưa", ("08:00", "14:00")), ("tomorrow afternoon museum and dinner", ("13:30", "22:00")),
+    ("chiều mai từ 3h rồi ăn tối", ("15:00", "22:00")), ("tối nay ăn khuya", ("18:00", "23:59")),
+])
+def test_a_meal_later_than_the_part_that_is_named_still_fits(text, expected):
+    assert times(text) == expected
+
+
+@pytest.mark.parametrize("text, day", [("28-12 tối đi cà phê", date(2026, 12, 28)), ("2-1 chiều đi dạo", date(2027, 1, 2)), ("ngày 1-2 tối đi cà phê", date(2027, 2, 1)), ("7-10 tối", None), ("mai 7-10pm", date(2026, 12, 27))])
+def test_a_day_before_a_part_of_the_day_is_no_hour(text, day):
+    s = read(text)
+    assert s.trip_date == day and "DATE_PASSED" not in s.contradictions
+
+
+@pytest.mark.parametrize("text, begins", [
+    ("tomorrow evening from 9am to noon", "18:00"), ("tối mai đến 12h trưa", "18:00"), ("tối mai 9h sáng đến 12h trưa", "18:00"), ("sáng mai lúc 9h tối", "08:00"),
+    ("chiều mai lúc 9h tối", "13:30"), ("tối mai lúc 1h sáng", "18:00"), ("sáng mai 7pm to 10pm", "08:00"), ("tomorrow morning from 9pm to midnight", "08:00"),
+])
+def test_hours_in_another_part_than_the_one_named_are_asked_about(text, begins):
+    s = read(text)
+    assert (s.start_time, s.end_time) == (begins, None) and "TIME_WINDOW_UNCLEAR" in s.contradictions
+
+
+def test_an_edit_past_midnight_is_no_card(ask, cafes, engine_runs):
+    first = ask(SENTENCE)
+    engine_runs.clear()
+    r = ask("đổi giờ sang tối mai 9h đến 1h sáng", after=first)
+    assert not engine_runs and not r.requires_edit_confirmation and "23:59" in r.clarification_question
+    r = ask("9 đến 12", after=r)
+    assert r.requires_edit_confirmation and (_clock(r.structured_request.start_at), _clock(r.structured_request.end_at)) == ("21:00", "23:59")
+
+
+@pytest.mark.parametrize("known, text, expected", [
+    ("11h đến 20h", "đổi giờ sang buổi sáng", ("08:00", "11:30")), ("9h đến 15h", "đổi sang buổi sáng thôi", ("08:00", "11:30")),
+    ("10h đến 18h", "just the morning", ("08:00", "11:30")), ("14h đến 20h", "đổi giờ sang buổi chiều thôi", ("13:30", "17:30")),
+    ("9h đến 21h", "chỉ đi buổi tối", ("18:00", "22:00")), ("11h đến 20h", "đổi sang buổi sáng đến 11h", ("08:00", "11:00")),
+    # these hours are already in the part that was named
+    ("14h đến 17h", "đổi sang chiều mai", ("14:00", "17:00")), ("19h đến 23h", "tối mai nhé", ("19:00", "23:00")), ("20h đến 23h59", "tối mai, ngại ồn", ("20:00", "23:59")),
+    ("19h đến 22h", "tối mai đến 11h", ("19:00", "23:00")), ("9h đến 15h", "thêm ăn trưa", ("09:00", "15:00")), ("14h đến 20h", "good morning, ngân sách 500k", ("14:00", "20:00")),
+])
+def test_another_part_of_the_day_is_another_window(known, text, expected):
+    assert times(text, prior=read(f"mai từ {known}")) == expected
+
+
+def test_an_open_start_does_not_outlive_another_part_of_the_day():
+    evening = read("mai từ 18h")
+    assert times("buổi chiều thôi", prior=evening) == ("13:30", "17:30") and times("buổi tối", prior=read("mai từ 19h")) == ("19:00", None)
+
+
+def test_a_card_for_the_morning_shows_the_morning(ask, cafes):
+    r = ask("đổi giờ sang buổi sáng", after=ask("Mai từ 11h đến 20h đi cà phê với người yêu"))
+    assert r.requires_edit_confirmation and (_clock(r.structured_request.start_at), _clock(r.structured_request.end_at)) == ("08:00", "11:30")
+
+
+@pytest.mark.parametrize("known, text, expected", [
+    ("9h đến 21h", "đổi giờ kết thúc thành 23h30", ("09:00", "23:30")), ("9h đến 21h", "end at 6pm", ("09:00", "18:00")), ("9h đến 21h", "kết thúc lúc 18h", ("09:00", "18:00")),
+    ("9h đến 21h", "đổi giờ bắt đầu thành 10h", ("10:00", "21:00")), ("9h đến 21h", "start at 10am", ("10:00", "21:00")),
+])
+def test_one_end_is_changed_in_other_words(known, text, expected):
+    assert times(text, prior=read(f"mai từ {known}")) == expected
+
+
+# --- review 3: who comes along ----------------------------------------------
+
+@pytest.mark.parametrize("text", [
+    "coffee tonight, 2 adults and a baby", "2 adults and a toddler", "two adults and one infant", "2 adults and our son", "2 adults plus grandma", "2 of us and a baby",
+    "tối nay với vợ, 2 đứa", "2 đứa mình và con", "three adults and a baby", "2 người và ba mẹ", "2 người lớn và bà ngoại", "2 nguoi lon va ba ngoai", "family of 4 and grandma",
+    "vợ chồng mình đi cùng anh trai", "gia đình 2 vợ chồng 2 con", "gia đình 2 vợ chồng và em bé", "gia đình 2 vợ chồng đi cùng anh trai", "nhóm 2 cặp vợ chồng", "sếp mình và vợ mình", "mẹ mình và vợ", "hẹn hò với bạn gái và mẹ",
+    "hẹn hò với vợ chồng bạn", "vợ chồng mình và bạn gái của em trai", "4 người với sếp",
+    "nhóm 5 người và ba mẹ", "gia đình 4 người và em bé", "gia đình 4 người đi cùng anh trai", "2 người 2 con", "2 đứa mình 2 con", "hai đứa, 2 con nhỏ", "my wife and I plus grandma", "my wife and I and our son", "my wife and me and grandma", "2 người bạn và mình", "2 người và Ly", "2 người và Phong", "2 nguoi va gia dinh em",
+])
+def test_nobody_named_after_a_count_is_forgotten(text):
+    for prior in (None, read(SENTENCE)):
+        s = read(text, prior=prior)
+        assert s.group_size is None and "group_size" in s.missing_required
+
+
+@pytest.mark.parametrize("text", [
+    "Tối nay hẹn hò với bạn gái, đi cà phê, ngại ồn", "Date night with my wife tonight, coffee", "hẹn hò với người yêu", "on a date with my boyfriend", "honeymoon with my husband",
+    "đi đôi với người yêu", "bạn gái và mình hẹn hò", "mình và vợ đi cà phê", "tối nay mình và vợ đi cà phê", "minh va vo di ca phe", "me and my wife", "just me and my husband tonight",
+    "tối nay tôi và vợ tôi đi cà phê",
+])
+def test_a_partner_is_not_extra_company(text):
+    s = read(text)
+    assert (s.group_size, s.taste.companions) == (2, "cap_doi")
+
+
+@pytest.mark.parametrize("text, size", [
+    ("2 người và tối mai về sớm", 2), ("4 người với ngân sách 2 triệu", 4), ("2 adults and a museum", 2), ("2 người, tối nay đi cà phê", 2), ("3 people and coffee", 3),
+    ("gia đình 4 người, 2 con nhỏ", 4), ("gia đình 4 người và cà phê", 4), ("my wife and I and coffee", 2), ("3 người và gần quận 1", 3), ("2 người với phong cách hoài cổ", 2), ("2 người và một ly cà phê", 2), ("2 người và mình muốn yên tĩnh", 2),
+    ("nhóm 5 người muốn yên tĩnh", 5), ("hai đứa mình đi hẹn hò", 2), ("2 người lớn và 2 trẻ em", 4), ("4 bạn và tối mai về sớm", 4), ("4 ban va toi mai ve som", 4),
+    ("gia đình 2 vợ chồng đi cà phê", 2), ("4 người và 1 xe hơi", 4), ("5 người với phòng riêng", 5), ("3 người với lịch nhẹ nhàng", 3),
+    ("2 người với giá bình dân", 2), ("2 người với thời gian 3 tiếng", 2), ("4 người và trời mưa", 4), ("2 người cùng tuổi", 2), ("2 người và khách sạn ở quận 1", 2), ("2 people with good music", 2),
+    ("2 people with wheelchair", 2), ("2 adults and one night", 2), ("gia đình 2 vợ chồng với ngân sách 2 triệu", 2),
+])
+def test_a_count_with_nobody_after_it_stands(text, size):
+    assert read(text).group_size == size
+
+
+@pytest.mark.parametrize("answer, size, budget", [("4, ngân sách 1 triệu", 4, 1_000_000), ("4 kể cả mình", 4, 1_200_000), ("4 including me", 4, 1_200_000), ("4, 5 người", 5, 1_500_000)])
+def test_an_answer_with_more_after_it(ask, cafes, answer, size, budget):
+    r = ask(answer, after=ask("tối nay đi cà phê với vợ và 2 con"))
+    assert (r.structured_request.group_size, r.structured_request.budget_vnd) == (size, budget)
+
+
+def test_an_answer_does_not_outweigh_a_day_said_in_words(ask, cafes):
+    r = ask("2, ngày mai", after=ask("đi cà phê với người yêu từ 18h đến 22h"))
+    assert r.extracted_slots.trip_date == date(2026, 12, 27)
+
+
+def test_a_question_stays_open_through_several_others(ask, cafes):
+    r = ask("tối nay đi cà phê với vợ và 2 con")
+    for other in ("tìm quán cà phê yên tĩnh", "tìm bảo tàng", "tìm quán cà phê"):
+        r = ask(other, after=r)
+    assert ask("4", after=r).extracted_slots.group_size == 4
+
+
+# --- review 3: places -------------------------------------------------------
+
+def test_a_second_name_that_is_not_known_is_not_passed_over(ask, cafes, trip, engine_runs):
+    engine_runs.clear()
+    r = ask("bỏ Quán góc phố, Phở Hòa", after=trip)
+    assert not engine_runs and "chưa bỏ" in r.reply and "an_uong" not in r.structured_request.taste.likes
+    r = ask("bỏ Quán góc phố, Thêm Quán yên tĩnh", after=trip)
+    assert r.structured_request.excluded_poi_ids == [cafes[0].id] and r.structured_request.must_visit_poi_ids == [cafes[1].id]
+
+
+@pytest.mark.parametrize("text", [
+    "đừng ghé Quán góc phố", "dung ghe quan goc pho", "không muốn đến Quán góc phố", "không thích Quán góc phố", "mình không muốn đi Quán góc phố nữa", "đừng thêm Quán góc phố",
+    "don't include Quán góc phố", "I don't want to visit Quán góc phố", "do not add Quán góc phố", "đừng ghé Quán góc phố, đổi sang tối mai", "không thích quán này", "đừng bỏ Quán yên tĩnh, bỏ Quán góc phố",
+    "không bỏ Quán yên tĩnh và bỏ Quán góc phố", "don't remove Quán yên tĩnh, remove Quán góc phố",
+])
+def test_a_place_that_is_turned_down_is_not_in_the_plan(ask, cafes, trip, text):
+    r = ask(text, after=trip, selected_poi_id=cafes[0].id)
+    assert r.requires_edit_confirmation and r.structured_request.excluded_poi_ids == [cafes[0].id] and r.structured_request.must_visit_poi_ids == []
+    assert r.plan_previews and cafes[0].id not in _shown(r)
+
+
+@pytest.mark.parametrize("messages", [
+    ("Tối nay đi cà phê với người yêu, không thích Quán góc phố",), ("Tối nay đi cà phê với người yêu, bỏ Quán góc phố",), ("Tối nay đi cà phê với người yêu, đừng ghé Quán góc phố và Phở Hòa",),
+    ("Tối nay đi cà phê với vợ và 2 con, đừng ghé Quán góc phố", "4"), ("Tối nay đi cà phê, bỏ Quán góc phố", "mai thì sao", "2 người", "18h đến 22h"),
+])
+def test_a_place_turned_down_in_the_first_message_is_left_out(ask, cafes, messages):
+    r = None
+    for message in messages:
+        r = ask(message, after=r)
+    assert r.structured_request.excluded_poi_ids == [cafes[0].id] and r.plan_previews and cafes[0].id not in _shown(r)
+
+
+@pytest.mark.parametrize("text", [
+    "đừng quên ghé Quán góc phố", "don't forget to visit Quán góc phố", "không thể không ghé Quán góc phố", "sao không ghé Quán góc phố?", "mình chưa ghé Quán góc phố bao giờ", "không đến Quán góc phố trễ hơn 20h",
+    "đừng bỏ Quán góc phố hay bỏ Quán yên tĩnh", "không thích quán ồn",
+])
+def test_a_place_that_is_not_turned_down_stays(ask, cafes, trip, text):
+    r = ask(text, after=trip)
+    assert not r.structured_request or r.structured_request.excluded_poi_ids == []
+
+
+@pytest.mark.parametrize("text, selected", [("bỏ Bảo tàng thử, thay bằng Quán góc phố", False), ("bỏ Bảo tàng thử thay bằng quán Quán góc phố", False), ("thay quán này bằng Quán góc phố", True)])
+def test_a_swap_in_two_steps_requires_the_other(ask, cafes, trip, text, selected):
+    r = ask(text, after=trip, selected_poi_id=cafes[2].id if selected else None)
+    assert r.structured_request.excluded_poi_ids == [cafes[2].id] and r.structured_request.must_visit_poi_ids == [cafes[0].id]
+    assert all(cafes[0].id in {stop.poi_id for stop in plan.stops} for plan in r.plan_previews)
+
+
+def test_a_required_place_that_is_kept_after_all_is_required_again(db_session, ask, cafes, trip):
+    _confirm(db_session, r := ask("thêm Quán yên tĩnh", after=trip))
+    gone = ask("bỏ Quán yên tĩnh", after=r)
+    assert gone.structured_request.must_visit_poi_ids == []
+    back = ask("đừng bỏ Quán yên tĩnh", after=gone)
+    assert back.structured_request.must_visit_poi_ids == [cafes[1].id] and back.structured_request.excluded_poi_ids == []
+
+
+def test_a_place_of_the_waiting_card_can_be_removed(db_session, ask, cafes):
+    first = ask(SENTENCE)
+    new = _place(db_session, "Tiệm mới mở")  # so it can only be in the preview that waits
+    card = ask(f"thêm {new.name}", after=first)
+    assert new.id in _shown(card)
+    r = ask("bỏ quán này", after=card, selected_poi_id=new.id)
+    assert r.requires_edit_confirmation and r.structured_request.excluded_poi_ids == [new.id] and new.id not in _shown(r)
+
+
 # --- privacy ----------------------------------------------------------------
 
 def test_a_broken_conversation_row_does_not_put_taste_in_the_log(db_session, ask, cafes, caplog):

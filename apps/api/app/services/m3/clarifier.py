@@ -80,6 +80,9 @@ def build_targeted_clarification(
             if en
             else f"Giờ kết thúc ({slots.end_time}) phải sau giờ bắt đầu ({slots.start_time}). Bạn muốn đi từ mấy giờ đến mấy giờ?"
         ), _time_chips(en)
+    if "TIME_WINDOW_UNCLEAR" in slots.contradictions:
+        return ("I could not fit those hours, and a trip ends by 23:59. What time will you start and finish?" if en
+                else "Mình chưa xếp được khung giờ đó, lịch trình kết thúc muộn nhất lúc 23:59. Bạn muốn đi từ mấy giờ đến mấy giờ?"), _time_chips(en)
     if "TIME_WINDOW_TOO_SHORT" in slots.contradictions:
         return (
             f"{slots.start_time} to {slots.end_time} is too short for a trip. What time will you start and finish?" if en

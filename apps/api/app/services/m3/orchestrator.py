@@ -134,11 +134,19 @@ _REMOVES = re.compile(
 _KEEPS = re.compile(
     r"\b(?:đừng|dung|không|khong|ko|chớ|chưa|chua|do not|never|not|no|don['’]?t)(?:\s+(?:có|co|muốn|muon|cần|can|nên|nen|được|duoc|phải|phai|want to|need to|have to|ever))*\s+$"
 )
+# A refusal to go somewhere, as "đừng ghé", "không thích", "don't include". "Sao không ghé", "không thể không ghé" and "chưa ghé" refuse nothing.
+_TURNS_DOWN = re.compile(
+    r"(?<!sao )(?<!why )(?<!thể )(?<!the )\b(?:đừng|dung|không|khong|ko|chớ|do not|never|not|don['’]?t)\s+(?:(?:có|co|muốn|muon|cần|can|nên|nen|phải|phai|want to|need to|have to)\s+)*"
+    r"(?:ghé|ghe|đến|den|tới|đi|di|vào|vao|thích|thich|muốn|muon|thêm|them|add|include|visit|go to|want|like)\s+"
+)
+_AT_A_TIME = re.compile(r"\s+(?:tre|muon|som|truoc|sau|luc|before|after|later|at)\b")  # "không đến Quán A trễ hơn 20h" is about when
+_THIS_PLACE = re.compile(r"(?:(?:quan|diem|dia diem|cho|noi)\s+(?:nay|do)|(?:this|that)\s+(?:place|stop|one))\b")
 _ADDS = re.compile(r"\b(?:them|add|include|bring back|put back|ghe them)\s+(?:(?:lai|vao|ca|back|in)\s+)*")
 _PUTS_BACK = re.compile(r"\b(?:cho|de|lay|dua|put|bring)\s+(?:(?:lai|ca)\s+)*")
 _BACK = re.compile(r"\s+(?:(?:vao|tro|quay)\b|lai\b|back\b)(?:\s+(?:lai|vao|lich|in)\b)*")
 _PLACE_NOUN = r"(?:(?:quan|diem|dia diem|cai|the|stop|place)\s+)"
 _ALSO = r"\s*(?:[,&+]|\b(?:va|lan|cung|and|or|hay|hoac)\b)(?:\s*(?:va|and|ca|also|bo|xoa|remove)\b)*\s*"
+_ALSO_KEPT = rf"(?!\s*(?:[,&+]|\b(?:va|and)\b)(?:\s*(?:va|and)\b)?\s*(?:bo|xoa|remove)\b){_ALSO}"  # "đừng bỏ A, bỏ B" drops B
 _UNNAMED = re.compile(r"(?:quan|diem|dia diem|bot|(?:the |this |that )?(?:stop|place))\b(?! (?:xuat phat|den|ve|hen))")
 _THIS_ONE = re.compile(r"\b(?:nay|do|this|that)\b")
 _INSTEAD = re.compile(r"\s*\b(?:bang|sang|thanh|qua|with|by|for)\s+")
@@ -180,7 +188,9 @@ def _read_change(message: str, names: dict[str, list[str]], plan: M5PlanCandidat
     name = "|".join(map(re.escape, _names_in(plain, names))) or r"(?!)"
     item = rf"(?:(?:{name})|{_PLACE_NOUN}(?:{name}))(?!\w)"
     several = re.compile(rf"{item}(?:{_ALSO}{item})*")
+    several_kept = re.compile(rf"{item}(?:{_ALSO_KEPT}{item})*")
     several_or_with = re.compile(rf"{item}(?:(?:{_ALSO}|\s+voi\s+){item})*")
+    swap_to = re.compile(rf"(?:[^,.;!?]{{0,30}}?\s)??{_INSTEAD.pattern}")
     spans: list[tuple[int, int]] = []
     lower = "".join(ch.lower()[:1] for ch in text)
 
@@ -201,14 +211,19 @@ def _read_change(message: str, names: dict[str, list[str]], plan: M5PlanCandidat
         kind = next((found for words in _TASTE_WORDS.values() if (found := words.match(lower, position))), None)
         return kind is None or re.match(r"\s+[^\W\d_]", text[kind.end():]) is not None and text[kind.end():].lstrip()[0].isupper()
 
-    def goes_on(end: int) -> bool:
-        more = re.compile(_ALSO).match(plain, end)
-        return more is not None and (_UNNAMED.match(plain, more.end()) is not None or ("," not in more[0] and another_name(more.end())))
+    def goes_on(end: int, also: str = _ALSO) -> bool:
+        more = re.compile(also).match(plain, end)
+        if more is None or _REMOVES.match(lower, more.end()) or _ADDS.match(plain, more.end()):
+            return False
+        # After a comma a new sentence may begin, so two capitals make a name there: "bỏ Quán A, Phở Hòa".
+        return _UNNAMED.match(plain, more.end()) is not None or (
+            another_name(more.end()) and ("," not in more[0] or re.match(r"\w+\s+[^\W\d_]", text[more.end():]) is not None
+                                          and text[more.end():].split()[1][0].isupper()))
 
     position = 0
     while verb := _REMOVES.search(lower, position):
         position, kept = verb.end(), _KEEPS.search(lower, 0, verb.start())
-        listed = several if verb["swap"] else several_or_with
+        listed = several_kept if kept else several if verb["swap"] else several_or_with
         begin, found = verb.start(), listed.match(plain, verb.end())
         end = found.end() if found else verb.end()
         if found is None and not kept and _AND_NOTHING.match(plain, end) and (  # "Quán A thì bỏ đi"
@@ -223,8 +238,16 @@ def _read_change(message: str, names: dict[str, list[str]], plan: M5PlanCandidat
                     spans.append((kept.start(), verb.end()))
                 elif this:
                     change.removed.append(this)
-                else:
+                elif not (verb["swap"] and change.removed):
                     change.unclear = True
+            if verb["swap"] and change.removed and (instead := swap_to.match(plain, verb.end())):  # "bỏ A, thay bằng B", "thay quán này bằng B"
+                other = several.match(plain, instead.end())
+                if other:
+                    change.required += places(other, taken_out=False)
+                    spans.append((verb.start(), other.end()))
+                    position = other.end()
+                else:
+                    change.unclear = change.unclear or another_name(instead.end())
             continue
         ids = places(found, taken_out=True)
         if kept:
@@ -238,9 +261,22 @@ def _read_change(message: str, names: dict[str, list[str]], plan: M5PlanCandidat
                 end = other.end()
             elif another_name(instead.end()) or _A_TIME.match(plain, instead.end()):
                 change.unclear = True
-        change.unclear = change.unclear or goes_on(end)
+        change.unclear = change.unclear or goes_on(end, _ALSO_KEPT if kept else _ALSO)
         spans.append((begin, end))
         position = max(position, end)
+    for verb in _TURNS_DOWN.finditer(lower):
+        if found := several_or_with.match(plain, verb.end()):
+            if _AT_A_TIME.match(plain, found.end()):
+                continue
+            change.removed += places(found, taken_out=True)
+            change.unclear = change.unclear or goes_on(found.end())
+            spans.append((verb.start(), found.end()))
+        elif this := _THIS_PLACE.match(plain, verb.end()):
+            if selected_poi_id:
+                change.removed.append(selected_poi_id)
+                spans.append((verb.start(), this.end()))
+            else:
+                change.unclear = change.unclear or plan is not None
     for verb in (*_ADDS.finditer(plain), *_PUTS_BACK.finditer(plain)):
         found = several.match(plain, verb.end())
         if found is None and verb.re is _ADDS and another_name(re.compile(rf"{_PLACE_NOUN}?").match(plain, verb.end()).end()):
@@ -254,7 +290,7 @@ def _read_change(message: str, names: dict[str, list[str]], plan: M5PlanCandidat
         change.unclear = change.unclear or goes_on(found.end())
         spans.append((verb.start(), back.end() if back else found.end()))
     if change.unclear:
-        change.removed, change.required, change.kept = [], [], []
+        change.removed, change.required, change.kept = [] if plan else change.removed, [], []  # without a plan nothing waits for the answer
     elif not spans and not change.removed:
         return None
     for begin, end in spans:
@@ -595,12 +631,13 @@ def handle_concierge_turn(
         (p.plan_id for p in active_previews if payload.selected_poi_id in {stop.poi_id for stop in p.stops}), conv.selected_plan_id)
     base_plan = next((p for p in active_previews if p.plan_id == open_plan_id), active_previews[0] if active_previews else None)
     plan_poi_ids = [stop.poi_id for stop in base_plan.stops] if base_plan else []
-    in_any_plan = {stop.poi_id for p in active_previews for stop in p.stops}
+    in_any_plan = {stop.poi_id for p in active_previews for stop in p.stops} | {
+        stop["poi_id"] for p in (pending or {}).get("plans", []) for stop in p["stops"]}  # those of a card that waits are shown too
     change = None if given_up else _read_change(clean_msg, names, base_plan, payload.selected_poi_id if payload.selected_poi_id in in_any_plan else None)
     request_msg = change.message if change else clean_msg
 
-    # A short answer is an answer to the question that is open, also after another question on the way.
-    asked_about = next((turn["asks"] for turn in reversed((conv.turns or [])[-4:]) if turn.get("asks")), None)
+    # A short answer is an answer to the question that is open, also after other questions on the way.
+    asked_about = next((turn["asks"] for turn in reversed(conv.turns or []) if turn.get("asks")), None)
     open_question, open_chips = build_targeted_clarification(draft_slots, language=language) if draft_slots and asked_about else (None, [])
     if open_question is None or asked_field(open_chips) != asked_about:
         open_question = asked_about = None
@@ -651,6 +688,8 @@ def handle_concierge_turn(
         asks_about_place=asks_about,
     )
     if change:
+        if standing_req and has_plan:  # a required place that is kept after all is required again
+            change.required += [p for p in change.kept if p in standing_req.must_visit_poi_ids and p not in change.required]
         gone = {name for poi_id, name in poi_aliases.values() if poi_id in change.removed}
         slots = slots.model_copy(update={
             "must_visit_poi_ids": list(dict.fromkeys([*(p for p in slots.must_visit_poi_ids if p not in change.removed), *change.required])),
@@ -692,8 +731,10 @@ def handle_concierge_turn(
     if structured_req is not None and known_req is not None and not moved:
         structured_req = structured_req.model_copy(update={"start_at": max(structured_req.start_at, as_aware(known_req.start_at))})
     planning = not editing and (wants_plan or (wants_edit and (structured_req is not None or under_way)))
-    if structured_req is not None and standing_req is not None:  # a place that was taken out stays out
-        kept_out = [p for p in standing_req.excluded_poi_ids if p not in back and p not in structured_req.must_visit_poi_ids]
+    if structured_req is not None:  # a place that was taken out stays out
+        before_now = standing_req.excluded_poi_ids if standing_req else [p for turn in conv.turns or [] for p in turn.get("turned_down", [])]
+        kept_out = [p for p in dict.fromkeys([*before_now, *(change.removed if change and not editing else [])])
+                    if p not in back and p not in structured_req.must_visit_poi_ids]
         structured_req = structured_req.model_copy(update={"excluded_poi_ids": kept_out})
     assumptions = [_budget_assumption(structured_req.group_size)] if structured_req and slots.budget_vnd is None else []
 
@@ -1139,6 +1180,7 @@ def handle_concierge_turn(
         pending_edit=pending_edit_payload,
         clear_pending_edit=not waiting,
         asks=asked_field(clarif_chips) if clarif_question else None,
+        turned_down=change.removed if change and not has_plan else None,
     )
 
     latency = round((time.perf_counter() - t0) * 1000.0, 2)

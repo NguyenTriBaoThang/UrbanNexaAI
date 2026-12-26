@@ -40,7 +40,7 @@ _TASTE_WORDS: dict[str, re.Pattern[str]] = {code: _phrases(*words) for code, wor
     "ai:gia_dinh": ("có bé", "cho bé", "em bé", "các bé", "trẻ em", "trẻ con", "trẻ nhỏ", "con nhỏ", "con nít", "với con",
                     "vợ con", "gia đình", "family", "kid", "kids", "child", "children", "baby", "toddler", "my son", "my daughter"),
     "ai:cap_doi": ("người yêu", "bạn gái", "bạn trai", "cặp đôi", "đi đôi", "hẹn hò", "vợ chồng", "với vợ", "với chồng",
-                   "vợ mình", "chồng mình", "vợ tôi", "chồng tôi", "couple", "girlfriend", "boyfriend", "wife", "husband",
+                   "và vợ", "và chồng", "vợ mình", "chồng mình", "vợ tôi", "chồng tôi", "couple", "girlfriend", "boyfriend", "wife", "husband",
                    "partner", "date night", "on a date", "honeymoon"),
     "ai:nhom_dong": ("nhóm đông", "đoàn đông", "cả công ty", "nhóm công ty", "đồng nghiệp", "team building", "large group", "big group", "colleagues"),
     "ai:ban_be": ("bạn bè", "nhóm bạn", "hội bạn", "đám bạn", "với bạn", "cùng bạn", "friend", "friends"),
@@ -102,15 +102,6 @@ _NOT_A_REFUSAL = re.compile(
     r"|\b(?:dang|buon) chan (?=muon\b|tim\b)|\bchan qua (?=di\b|muon\b)|\bbo (?:ra (?=\d)|tui\b)"
 )
 _REFUSAL = re.compile(
-    r"\bkhong (?:gian|khi|chi|nhung|qua|hon|toi|xa|dat|mac|gap|voi|dong|ro|biet|sao|co gi|kho|kip)\b"
-    r"|\b(?:khong|dung|cha|chang) (?:the |nen |duoc |co )?(?:thieu|quen|bo qua|bo lo)\b|\bkhong gi (?:bang|hon)\b|\bkhong (?:muon |thich )?(?:di )?(?:dau )?(?:qua )?xa\b"
-    r"|\b(?:duoc|hay|phai|co) khong\b|\bkhong (?:nhi|a|vay|ta|ban oi|em oi|anh oi)\b"
-    r"|\b(?:so|ngai|tranh) (?:troi )?(?:mua|xa|tre|muon|lanh|met|dong)\b|\bavoid (?:the )?(?:rain|sun|crowds?)\b"
-    r"|\bnot (?:only|just|far|sure where|(?:more|less) than|over)\b|\bno (?:more|less) than\b|\bwhy not\b|\bno (?:rush|hurry)\b"
-    r"|\bnot too (?!fond|keen|into|much|big)\w+|\b(?:don['’]?t|can['’]?t|cannot|never|not) (?:know|forget|miss|skip|wait|live without)\b"
-    r"|\b(?:dang|buon) chan\b|\bchan qua\b|\bbo (?:ra|tui)\b"
-)
-_REFUSAL = re.compile(
     rf"\b(?:{_NO}|ghét|ghet|tránh|né|ít|đỡ|less|fewer|ngại|ngai|sợ|chán|khỏi|trừ|ngoài trừ|ngoại trừ|ngoai tru|bỏ|hết (?=thích|muốn|mê)|dị ứng|di ung|hạn chế|han che|allergic to|(?:stay|keep|get) away from|avoid|hates?|dislikes?|without|skip|remove"
     r"|except|anything but|tired of|sick of|(?P<instead>thay vì|thay vi|hơn|instead of|(?:rather |other )?than))\b|\bnon[- ]$"
 )
@@ -166,11 +157,11 @@ _WITH_OTHERS = re.compile(
 # more company unless it starts like something to do, a taste, a time or a price.
 _OWN = r"(?:\s+(?:mình|minh|tôi|toi|tui|em|anh|của|cua))*"
 _JOINED = re.compile(
-    rf"{_OWN}\s*,?\s*(?:(?:và|va|với|voi|cùng|cung|cả|ca(?! phe\b| nhac\b)|lẫn|lan|kèm|kem|hoặc|hoac|or|plus|and|with|along|together)\b|[&+])"
+    rf"(?:\s+and\s+(?:i|me)\b)?{_OWN}\s*,?\s*(?:(?:đi|di)\s+)?(?:(?:và|va|với|voi|cùng|cung|cả|ca(?! phe\b| nhac\b)|lẫn|lan|kèm|kem|hoặc|hoac|or|plus|and|with|along|together)\b|[&+])"
     r"(?:\s+(?:cả|ca(?! phe\b| nhac\b)|với|voi|cùng|cung|with|also|even|một|mot|một chút|các|cac|những|nhung|a|an|the|some|any|good|nice|local|our|my))*\s+(?=\S)"
 )
 _NOT_COMPANY = re.compile(
-    r"(?:\d+\s*(?:h|giờ|gio|:|k|tr|triệu|trieu|điểm|diem|quán|quan|places|stops|pm|am)|(?:hai|2) (?:đều|deu|cùng|cung|thích|thich|muốn|muon|ngại|ngai)|không|khong|ko|chỉ|chi|đi|di|ăn|an|uống|uong|xem|nghe|chụp|chup|ghé|ghe|thăm"
+    r"(?:phòng|giá|trời|lịch|thời gian|thoi gian|tuổi|khách sạn|khach san|music|wheelchair|one night|gần|gan|phong cách|phong cach|ly (?:cà phê|ca phe|trà|tra|nước|nuoc)|\d+\s*(?:h|giờ|gio|:|k|tr|triệu|trieu|điểm|diem|quán|quan|places|stops|pm|am|xe)|(?:hai|2) (?:đều|deu|cùng|cung|thích|thich|muốn|muon|ngại|ngai)|không|khong|ko|chỉ|chi|đi|di|ăn|an|uống|uong|xem|nghe|chụp|chup|ghé|ghe|thăm"
     r"|dạo|dao|chơi|choi|ngắm|ngam|mua|tìm|tim|kiếm|thích|thich|muốn|muon|cần|can|ngại|ngai|sợ|so|ghét|ghet|tránh|tranh|nên|về|ve|ở|o|từ|tu|lúc|luc|đến|den|tới|cả|buổi|buoi|hôm|hom"
     r"|ngày|ngay|mai|sáng|trưa|chiều|chieu|tối|đêm|ngân|ngan|tổng|tong|khoảng|khoang|budget|được|duoc|nhau|hẹn|hen|xe|quán|quan|chỗ|cho|nơi|noi|món|view|không gian|time"
     r"|(?!sibling)\w{2,}ing|go|see|visit|eat|drink|have|has|do|try|walk|explore|enjoy|want|would|love|like|need|prefer|avoid|hate|dislike|don['’]?t|no|not|we|i|it|is"
@@ -180,7 +171,9 @@ _ANOTHER_COUPLE = re.compile(
     r"\b(?:(?!1\b)\d+|hai|ba|bốn|bon|mấy|may|vài|vai|nhiều|nhieu|các|cac|two|three|four|another|other|(?:thêm|them|với|voi|và|va|cùng|cung|with|and|plus)\s+(?:1|một|mot|a|one))"
     r"\s+(?:cặp|cap|couples?)\b"
 )
-_JOINED_BEFORE = re.compile(r"(\w+)\s*(?:\b(?:và|va|cùng|cung|hoặc|hoac|or|and|plus)|[&+])\s+(?:(?:cả|my|the|her|his)\s+)?$")
+_JOINED_BEFORE = re.compile(r"(?:(\w+)\s+)?(\w+)\s*(?:\b(?:và|va|cùng|cung|hoặc|hoac|or|and|plus)|[&+])\s+(?:(?:cả|my|the|her|his)\s+)?$")
+_BEFORE_ONESELF = re.compile(r"\d+|nay|tuần|tuan|nhật|nhat|just|only|tonight|tomorrow|morning|afternoon|evening|night")  # not "mẹ mình và vợ"
+_AN_OCCASION = re.compile(r"hẹn hò|hen ho|đi đôi|di doi|date night|on a date|honeymoon")
 _ONESELF = re.compile(r"(?:mình|minh|tôi|toi|tui|me|i|myself|us|we)\b")
 _WHOLE_GROUP = re.compile(r"\b(?:nhóm|nhom|mọi người|moi nguoi|cả nhà|ca nha|everyone|the group)\b")
 
@@ -201,8 +194,11 @@ _PERIODS: list[tuple[re.Pattern[str], int, int]] = [
 # The same words where they do not name a time.
 _NOT_A_PERIOD = re.compile(
     r"\bánh sáng\b|\bsáng tạo\b|\btối (?:đa|thiểu|giản|ưu)\b|\b(?:chợ|cho|qua) (?:đêm|dem)\b|\b(?:đổi|doi|chuyển|chuyen) sang\b"
+    r"|\bgood (?:morning|afternoon|evening)\b|\bchào buổi \w+"
 )
 _A_MEAL = re.compile(r"\b(?:ăn|bữa|an|bua)\s+(?:sáng|sang|trưa|trua|chiều|chieu|tối|toi|khuya)\b(?!\s+(?:nay|mai))|\b(?:breakfast|brunch|lunch|dinner)\b")
+_PART_BEFORE_CLOCK = re.compile(r"\b(sáng|trưa|trua|chiều|chieu|tối|đêm|khuya)\s+(\d{1,2}\s*(?:h|giờ|gio|:)\s*(?:\d{2}\b)?)")  # "đến tối 9h"
+_TO_MIDNIGHT = re.compile(r"\b(?:đến|tới|den|to|until|till|by|before|trước|truoc)\s+(?:nửa đêm|nua dem|midnight)\b")
 _SHORTEST_TRIP_MIN = 90
 _NEXT_TO_MIN = 180  # "tối mai từ 5h" may begin at 17:00; hours further from the part of the day that was named are asked about
 _NEXT_YEAR_DAYS = 180  # a day and month that have passed mean next year only when that is this near
@@ -280,6 +276,9 @@ def _extract_vn_date(folded: str, today: date) -> date | None:
         year, month, day = iso.groups()
     elif dmy := re.search(r"(?<![\d:/h-])(\d{1,2})(?:[/-]|\s+thang\s+)(\d{1,2})(?:(?:[/-]|\s+nam\s+)(20\d{2}|\d{2}))?(?![\d:/h])" + _NOT_A_COUNT, folded):
         day, month, year = dmy.groups()
+        part = re.match(r"\s*(?:(am|pm)|sang|trua|chieu|toi|dem|khuya)\b", folded[dmy.end():])
+        if part and "-" in dmy[0] and (part[1] or int(day) < int(month)) and not re.search(r"\bngay\s+$", folded[:dmy.start()]):
+            day = None  # "7-10 tối": hours
     else:
         day = month = year = None
     named = bool(day) and re.search(rf"\b(?:ngay|on)\s+(?:the\s+)?{day}\b|\b{day}\s+thang\b", folded) is not None
@@ -325,10 +324,11 @@ def _extract_vn_date(folded: str, today: date) -> date | None:
     return None
 
 
-def _extract_group_size(folded: str) -> tuple[int | None, int | None]:
+def _extract_group_size(folded: str, spoken: str) -> tuple[int | None, int | None]:
     """The number of people in all, or else how many join ("thêm 1 người bạn"): 0 when they only come along ("với 3 người bạn")."""
+    text = spoken if len(spoken) == len(folded) else folded
     vi, en = r"(\d{1,2}|mot|hai|ba(?! m[ea]\b)|bon|tu|nam|sau|bay|tam|chin|muoi)", rf"(\d{{1,2}}|{'|'.join(_ENGLISH_NUMBERS)})"
-    people = r"(?:nguoi|khach|ban|thanh vien|pax|people|persons)"
+    people = r"(?:nguoi(?: lon| gia)?|khach|ban|thanh vien|pax|people|persons)"
     children = r"(?:tre|be|em be|dua|con|nhoc|chau|kids?|children|child)"
 
     def number(word: str) -> int:
@@ -338,9 +338,15 @@ def _extract_group_size(folded: str) -> tuple[int | None, int | None]:
     if m := re.search(rf"\b(?:{vi} nguoi lon|{en} adults?)\s*(?:,|va|voi|cung|and|with|plus|\+)?\s*(?:{vi}|{en})\s*{children}\b", folded):
         grown, small = number(m[1] or m[2]), number(m[3] or m[4])
         if grown and small:
-            if _is_joined_by_others(folded, m.end()):
+            if _is_joined_by_others(text, m.end()):
                 return None, 0
             return grown + small, None
+
+    def and_children(end: int, val: int) -> bool:
+        """ "2 người 2 con": the children cannot all be among the two."""
+        kids = re.match(rf"(?:\s+minh)?\s*,?\s*(?:{vi}|{en})\s*{children}\b", folded[end:])
+        return kids is not None and number(kids[1] or kids[2]) >= val
+
     joining: int | None = None
     for m in re.finditer(
         rf"\b(?:(them|voi|cung|va|ru|dan|with|and|plus|add)\s+)?(?:{vi}\s*{people}|{en}\s+(?:more\s+)?(?:people|persons|pax|adults|of us)|{vi}\s+dua(?!\s+(?:con|nho|nhoc|be|em|ban|tre|chau)\b))\b"
@@ -353,11 +359,17 @@ def _extract_group_size(folded: str) -> tuple[int | None, int | None]:
             joining = 0
         elif " more " in m[0] or m[1] and (m[1] in ("them", "plus", "add") or m[4] or m[5] or m[0].endswith("ban")):
             joining = val if " more " in m[0] or m[1] in ("them", "plus", "add") else 0
+        elif and_children(m.end(), val):
+            joining = 0
+        elif m[0].endswith("ban") and re.match(r"\s*(?:va|voi|cung)\s+(?:minh|toi(?! (?:mai|nay)\b)|tui|em)\b", folded[m.end():]):  # "2 người bạn và mình"
+            joining = 0
+        elif _is_joined_by_others(text, m.end()) or (m[4] and _TASTE_WORDS["ai:cap_doi"].search(text, 0, m.start())):  # "với vợ, 2 đứa"
+            joining = 0
         else:
             return val, None
-    if m := re.search(rf"\b(?:nhom|gia dinh|team)\s+{vi}\b|\b(?:family|group|party|team|table) of {en}\b", folded):
+    if m := re.search(rf"\b(?:nhom|gia dinh|team)\s+{vi}\b(?:\s+(?:{people}|vo chong)\b)?(?!\s+(?:cap|the he)\b)|\b(?:family|group|party|team|table) of {en}\b", folded):
         if val := number(m[1] or m[2]):
-            return val, None
+            return (None, 0) if and_children(m.end(), val) or _is_joined_by_others(text, m.end()) else (val, None)
     return None, joining
 
 
@@ -411,11 +423,15 @@ _COUNTED = r"\s*(?:nguoi|khach|people|persons|pax|friends|kids|k|tr|trieu|ngan|n
 _NOT_A_COUNT = rf"(?!{_COUNTED})"
 
 
+def _clocks_first(spoken: str) -> str:
+    """ "đến tối 9h" and "to noon" with the part of the day behind the hour, as in "9h tối" and "12pm"."""
+    return _PART_BEFORE_CLOCK.sub(r"\2 \1 ", re.sub(r"\b(to|until|till|by|before|from|at|đến|tới)\s+noon\b", r"\1 12pm", spoken))
+
+
 def _plain_clocks(spoken: str, *, part_named: bool) -> str:
     """The hours as "19:00" or "7h", without accents. English gives them no mark: "from 7 to 10", "at 8"."""
-    text = re.sub(r"\b(to|until|till|by|before|from|at|đến|tới)\s+noon\b", r"\1 12:00", spoken)
-    text = re.sub(r"\b(sáng|trưa|trua|chiều|chieu|tối|đêm|khuya)\s+(\d{1,2}\s*(?:h|giờ|gio|:)\s*(?:\d{2}\b)?)", r"\2 \1 ", text)  # "đến tối 9h"
-    text = re.sub(r"\b(đến|tới|den|to|until|till)\s+(?:nửa đêm|nua dem|midnight|(?:24|00?)\s*(?:h|giờ|gio|:00)(?!\s*\d))", r"\1 23:59", text)
+    text = _clocks_first(spoken)
+    text = re.sub(r"\b(đến|tới|den|to|until|till|by|before|trước|truoc)\s+(?:nửa đêm|nua dem|midnight|(?:24|00?)\s*(?:h|giờ|gio|:00)(?!\s*\d))", r"\1 23:59", text)
     text = re.sub(r"\btối\s+(?=lúc\b|vào\b)", "", text)  # "ăn tối lúc 7h"
     text = re.sub(r"\btới\b", "đến", text)  # "tôi", "tối" and "tới" are all "toi" without accents
     text = re.sub(r"\bbetween\s+(\S+)\s+and\b", r"from \1 to", text)
@@ -476,14 +492,14 @@ def _extract_times(folded: str) -> tuple[str | None, str | None, str | None, lis
 
     if start_t is None:
         m_start = re.search(
-            rf"\b(?:bat dau|xuat phat|khoi hanh|di luc|tu|sau|from|after)\s+(?:luc\s+)?{time_atom}",
+            rf"\b(?:bat dau|xuat phat|khoi hanh|di luc|tu|sau|from|after|start)\s+(?:(?:luc|vao|thanh|sang|la|at)\s+)?{time_atom}",
             time_text,
         )
         if m_start:
             start_t = _parse_clock_str(m_start.group("h"), m_start.group("m"), bool(m_start.group("half")))
     if end_t is None:
         m_end = re.search(
-            rf"(?:\b(?:phai ve|ket thuc|tro ve|den|den luc|toi luc|until|till|by|before)|(?<!xuat phat )(?<!khoi hanh )(?<!di )\btruoc)\s+{time_atom}",
+            rf"(?:\b(?:(?:phai ve|ket thuc|tro ve|end|finish)(?: (?:luc|vao|thanh|sang|la|at))?|den|den luc|toi luc|until|till|by|before)|(?<!xuat phat )(?<!khoi hanh )(?<!di )\btruoc)\s+{time_atom}",
             time_text,
         )
         if m_end:
@@ -524,23 +540,28 @@ def _parts(spoken: str) -> list[tuple[int, int]]:
 
 def _time_window(spoken: str, prior: ExtractedSlots | None) -> tuple[str | None, str | None, str | None, list[str], bool]:
     """_extract_times, moved as a whole into the part of the day that is named ("tối nay", "Saturday morning"), which also gives the
-    ends left unsaid. The last value tells that the hours and the part of the day do not go together."""
+    ends left unsaid. The last value tells that the hours do not fit that part or go past midnight; the start is then a first idea of
+    when, so that the answer "10 to 12" is still about the evening."""
     known_start, known_end = (prior.start_time, prior.end_time) if prior else (None, None)
     named = _parts(spoken)
     clocks = _plain_clocks(spoken, part_named=bool(named))
     start, end, query, locks = _extract_times(clocks)
     if not named or query:
         return start, end, query, locks, False
-    first, last = min(n[0] for n in named), max(n[1] for n in named)
-    # "về trước 9h tối" and "ăn tối" say nothing about the rest of the trip, as "tối nay" does.
-    whole = bool(_parts(_A_MEAL.sub(" ", _CLOCK_WITH_PART.sub(" ", spoken))))
+    # A part of the day that belongs to one clock ("1h sáng", "đến tối 9h") or to a meal says nothing about the rest of the trip.
+    in_order = _clocks_first(spoken)
+    alone = _TO_MIDNIGHT.sub(" ", _CLOCK_WITH_PART.sub(" ", in_order))
+    whole = _parts(_A_MEAL.sub(" ", alone))
+    exact = {_to_24h(clock) for clock in _CLOCK_WITH_PART.finditer(in_order)}
+    spread = whole and _parts(alone) or named  # "chiều mai … ăn tối" lasts until after dinner
+    first, last = min(n[0] for n in spread), max(n[1] for n in spread)
 
     def readings(clock: str, *, is_end: bool = False) -> list[int]:
-        """ "7h" is 07:00 or 19:00. "đến 12h" of an evening is midnight, where a trip ends."""
+        """ "7h" is 07:00 or 19:00, "7h sáng" is not. "đến 12h" of an evening is midnight, where a trip ends."""
         minutes = _minutes(clock)
-        if is_end and minutes == 12 * 60 and last > 20 * 60:
+        if is_end and (minutes == 0 or (minutes == 12 * 60 and last > 20 * 60 and clock not in exact)):
             return [23 * 60 + 59]
-        return [minutes, minutes + 12 * 60] if minutes < 12 * 60 and (is_end or first >= 11 * 60) else [minutes]
+        return [minutes, minutes + 12 * 60] if minutes < 12 * 60 and clock not in exact and (is_end or first >= 11 * 60) else [minutes]
 
     def away(minutes: int) -> int:
         return max(first - minutes, minutes - last, 0)
@@ -549,25 +570,35 @@ def _time_window(spoken: str, prior: ExtractedSlots | None) -> tuple[str | None,
         return next((at for at in readings(end, is_end=True) if at > begins), None)
 
     if start is None and end is None and (said := re.search(r"\b(\d{1,2})\s*(?::|h|gio)\s*(\d{2})?\b", clocks)):
-        alone = _parse_clock_str(said[1], said[2])
-        if alone and any(away(at) <= 60 for at in readings(alone)):
-            start = alone
+        only = _parse_clock_str(said[1], said[2])
+        if only and any(away(at) <= 60 for at in readings(only)):
+            start = only
+        elif only in exact:  # "sáng mai lúc 9h tối"
+            return _clock(first), None, query, locks, True
     if start:
         begins = min(readings(start), key=away)
         ends = end_after(begins) if end else None
         if end and not whole and (ends is None or ends - begins < _SHORTEST_TRIP_MIN):  # "từ 9h, về trước 9h tối"
             begins = _minutes(start)
             ends = end_after(begins)
-        if (end and ends is None) or (whole and away(begins) > _NEXT_TO_MIN):
-            return None, None, query, locks, True
+        if whole and away(begins) > _NEXT_TO_MIN:
+            return _clock(first), None, query, locks, True
+        if end and ends is None:
+            return _clock(begins), None, query, locks, True
         if ends is None and (whole or not known_end) and last - begins >= _SHORTEST_TRIP_MIN:  # else "tối nay từ 21h": until when?
             ends = last
         return _clock(begins), None if ends is None else _clock(ends), query, locks, False
-    if known_start and (not whole or first <= _minutes(known_start) < last):  # a start said earlier stays
+    if known_start and not whole:
         ends = end_after(_minutes(known_start)) if end else None
         return None, None if ends is None else _clock(ends), query, locks, bool(end) and ends is None
+    if known_start and away(_minutes(known_start)) <= 60:  # a window said earlier stays when it is one of this part of the day
+        if end and first <= _minutes(known_start) and end_after(_minutes(known_start)) == end_after(first) is not None:
+            return None, _clock(end_after(first)), query, locks, False
+        latest = 23 * 60 + 59 if last > 20 * 60 else last + 60
+        if not end and (_minutes(known_end) <= latest if known_end else first < _minutes(known_start) <= last):
+            return None, None, query, locks, False
     ends = end_after(first) if end else last
-    return (None, None, query, locks, True) if ends is None else (_clock(first), _clock(ends), query, locks, False)
+    return _clock(first), None if ends is None else _clock(ends), query, locks, ends is None
 
 
 def _spoken(message: str) -> str:
@@ -682,9 +713,11 @@ def _read_taste(text: str, prior: TripTaste | None) -> TripTaste | None:
     return taste if prior or taste != TripTaste() else None
 
 
-def _is_joined_by_others(text: str, position: int) -> bool:
-    """Whether what follows the people named up to `position` is more people."""
+def _is_joined_by_others(text: str, position: int, *, partner_unnamed: bool = False) -> bool:
+    """Whether what follows the people named up to `position` is more people. `partner_unnamed`: a date is with one's partner."""
     joined = _JOINED.match(text, position)
+    if joined and partner_unnamed and (partner := _TASTE_WORDS["ai:cap_doi"].match(text, joined.end())):
+        return re.match(r"vợ chồng|vo chong|cặp|cap|couple", partner[0]) is not None
     return joined is not None and not any(
         words.match(text, joined.end()) for words in (_NOT_COMPANY, _ONESELF, *(words for code, words in _TASTE_WORDS.items() if not code.startswith("ai:"))))
 
@@ -693,17 +726,21 @@ def _more_company(text: str, company: str) -> bool:
     """Whether somebody else is joined to the couple or the one who goes alone: "với vợ và bà ngoại", "mẹ và vợ mình"."""
     ends = {match.end() for code, words in _TASTE_WORDS.items() if not code.startswith("ai:") for match in words.finditer(text)}
     for who in _TASTE_WORDS[f"ai:{company}"].finditer(text):
-        if _is_joined_by_others(text, who.end()):
+        occasion = _AN_OCCASION.fullmatch(who[0]) is not None
+        if _is_joined_by_others(text, who.end(), partner_unnamed=occasion):
             return True
-        joined = _JOINED_BEFORE.search(text, max(0, who.start() - 40), who.start())
-        if joined and joined.end(1) not in ends and joined[1] not in ("em", "anh") and not _ONESELF.fullmatch(joined[1]):
-            return True
+        starts = who.start() + (len("và ") if re.match(r"(?:và|va) ", who[0]) else 0)
+        joined = None if occasion else _JOINED_BEFORE.search(text, max(0, starts - 40), starts)
+        if joined and joined.end(2) not in ends:
+            oneself = joined[2] in ("em", "anh") or _ONESELF.fullmatch(joined[2])
+            if not oneself or (joined[1] and not (_NOT_COMPANY.fullmatch(joined[1]) or _BEFORE_ONESELF.fullmatch(joined[1]))):
+                return True
     return False
 
 
 def _company(text: str, taste: TripTaste | None, prior: ExtractedSlots | None, folded: str) -> tuple[TripTaste | None, int | None]:
     """Who comes along and how many they are. "Couple" and "alone" give the number only when nobody else is named."""
-    size, joining = _extract_group_size(folded)
+    size, joining = _extract_group_size(folded, text)
     alone = {"mot_minh": 1, "cap_doi": 2}
     company, old_company = (t.companions if t else None for t in (taste, prior.taste if prior else None))
     crowd = joining is not None
@@ -729,13 +766,17 @@ _BEFORE_AN_ANSWER = (
     r"(?:(?:da|vang|uh|um|tam|khoang|chac|tong cong|tat ca|chi|co|la|di|nhom|minh|tui minh|bon minh|ngay|luc|about|around|maybe|just|only|on|at|the|we are|we're"
     r"|there are|it's)[ ,]+)*"
 )
-_AFTER_AN_ANSWER = r"(?:[ ,]+(?:thoi|nhe|nha|a|minh|tui minh|bon minh|tat ca|please|total|in total|in all))*[ .!]*"
+_AFTER_AN_ANSWER = r"(?:[ ,]+(?:thoi|nhe|nha|a|minh|tui minh|bon minh|tat ca|please|total|in total|in all|(?:ke|tinh) ca (?:minh|toi|tui)|including me))*[ .!]*"
 _AGREES = set("ok okay oke dung phai uh um u co vang da duoc xac nhan chinh yes yep yeah sure right correct confirm nhe nha a roi do vay".split())
 
 
 def read_short_answer(message: str, field: str, *, known: ExtractedSlots, offered: str | None, now: datetime) -> str:
     """The message as it would be said in full, when it is a short answer to the question about `field`: "4" to "Nhóm bạn có mấy người?"."""
     answer = fold_vn(message).strip()
+    more = re.fullmatch(r"([^,;]+)[,;]\s*(?!\s|\d{1,2}\s*(?:người|nguoi|đứa|dua|people|$))(.+)", message)  # "4, ngân sách 1 triệu"
+    if more and not (field == "trip_date" and _extract_vn_date(fold_vn(more[2]), now.astimezone(VN_TZ).date())):
+        head = read_short_answer(more[1], field, known=known, offered=offered, now=now)
+        return message if head == more[1] else f"{head}, {more[2]}"
 
     def only(pattern: str) -> re.Match[str] | None:
         return re.fullmatch(_BEFORE_AN_ANSWER + pattern + _AFTER_AN_ANSWER, answer)
