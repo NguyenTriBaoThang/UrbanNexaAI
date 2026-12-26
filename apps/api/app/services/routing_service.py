@@ -438,9 +438,22 @@ def resolve_detailed_route(request: DetailedRouteRequest, db: Session) -> Detail
     )
 
 
+class _NoProvider:
+    """In place of a provider that cannot be set up. It fails when asked, like one that is down, so a saved trip can still open."""
+
+    def __init__(self, reason: str):
+        self.reason = reason
+
+    def get_route(self, origin: tuple[float, float], destination: tuple[float, float], mode: str) -> RouteEstimate:
+        raise RoutingConfigurationError(self.reason)
+
+
 class RoutingService:
     def __init__(self, provider: RoutingProvider | None = None, db: Session | None = None):
-        self.provider = provider or make_routing_provider(db)
+        try:
+            self.provider = provider or make_routing_provider(db)
+        except RoutingConfigurationError as error:
+            self.provider = _NoProvider(str(error))
         # Explicitly injected providers (including planner demos) keep their own behavior.
         self.walking = (
             walking_provider() if provider is None and isinstance(self.provider, GoongDirectionsProvider) else None

@@ -216,6 +216,32 @@ def test_saved_trip_opens_when_routing_does_not_answer(client, free_plan, header
     assert "10.775" not in warning
 
 
+def test_saved_trip_opens_and_takes_edits_when_routing_is_not_configured(client, db_session, free_plan, headers, monkeypatch):
+    saved_id = _save(client, free_plan, headers)
+    monkeypatch.setattr(settings, "routing_provider", "unknown")
+    trip = client.get(f"/api/itineraries/{saved_id}", headers=headers)
+    assert trip.status_code == 200, trip.text
+    assert {leg["provider"] for leg in trip.json()["routes"]} == {"mock"}  # labelled as an estimate
+    assert _share(client, saved_id, headers).status_code == 200
+
+    itinerary = db_session.get(Itinerary, saved_id)
+    owner = db_session.get(User, itinerary.user_id)
+    token = create_invite(db_session, saved_id, owner)
+    stops = [{"stop_id": stop["id"]} for stop in trip.json()["stops"]]
+    proposal = submit_proposal(db_session, saved_id, owner, itinerary.current_version, stops, token)
+    result = review_proposal(db_session, saved_id, owner, proposal.id, "approve")
+    assert result["proposal"]["status"] == "approved", result
+
+
+def test_a_trip_without_a_top5_request_still_says_routing_is_not_configured(client, db_session, saved_free_trip, headers, monkeypatch):
+    itinerary = db_session.get(Itinerary, saved_free_trip)
+    itinerary.constraints = {key: value for key, value in itinerary.constraints.items() if key != "trip_request"}
+    db_session.commit()
+    monkeypatch.setattr(settings, "routing_provider", "unknown")
+    trip = client.get(f"/api/itineraries/{saved_free_trip}", headers=headers)
+    assert (trip.status_code, trip.json()["error"]["code"]) == (503, "ROUTING_NOT_CONFIGURED")
+
+
 def test_old_rows_without_a_basis():
     slot_stop = ItineraryStop(slot_id="slot", experience_id="exp", cost_vnd=200_000)
     old_free_stop = ItineraryStop(poi_id="poi", cost_vnd=0)
