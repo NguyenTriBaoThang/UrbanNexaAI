@@ -287,3 +287,18 @@ def test_candidates_ranked_by_real_road_time(monkeypatch):
     opts = propose(TRIP, itin, places, Disruption(version=1, kind="closed", day_index=0, stop_index=1),
                    lambda lost, used: [near_but_slow, ok])
     assert [o.added[0].id for o in opts] == [5]
+
+
+@pytest.mark.parametrize("before, after", [(0, 50_000), (50_000, 0), (0, 0)])
+def test_a_swap_with_an_unknown_price_is_not_compared(before, after):
+    places, itin = setup([(P(1, price=before), "09:00")])
+    option = propose(TRIP, itin, places, closed(), cands(P(10, price=after)))[0]
+    assert "chưa rõ giá nên chưa so được chi phí" in option.explanation
+    assert not any(words in option.explanation for words in ("rẻ hơn", "đắt hơn", "chi phí như cũ")), option.explanation
+    assert not {"CHEAPER", "PRICIER"} & set(option.reason_codes)
+
+
+def test_a_swap_with_known_prices_is_compared_next_to_an_unknown_one():
+    places, itin = setup([(P(1, price=50_000), "09:00"), (P(2, price=0), "11:00")])
+    option = propose(TRIP, itin, places, closed(), cands(P(10, price=50_000)))[0]
+    assert "chi phí như cũ" in option.explanation

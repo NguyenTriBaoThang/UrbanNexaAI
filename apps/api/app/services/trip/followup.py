@@ -136,6 +136,29 @@ def _km_min_cost(legs) -> tuple[float, int, int]:
     return sum(x.distance_km for x in legs), sum(x.duration_min for x in legs), sum(x.cost for x in legs)
 
 
+def _price(n: int) -> str:
+    return vnd(n) if n else "chưa rõ giá"  # these places hold 0 for a price nobody knows
+
+
+def _cost_line(trip: Trip, itin: Itinerary, places: dict[int, Place]) -> str:
+    """The total and its parts. A part with nothing in it, such as a trip on foot, is left out."""
+    stops = [s for day in itin.days for s in day.stops]
+    stay = places[itin.stay_place_id] if itin.stay_place_id is not None and trip.days > 1 else None  # no night, nothing to pay
+    unknown = sum(not s.est_cost for s in stops) + (stay is not None and not stay.price)
+    if not itin.total_cost:
+        return f"Tổng chi phí chưa rõ giá; Budget {vnd(trip.budget)}"
+    b = cost_breakdown(trip, itin, places)
+    eats = [places[s.place_id].kind in ("an-uong", "cafe") for s in stops]
+    parts = [f"{label} {_price(b[key])}" for key, label, present in (
+        ("an_uong", "ăn uống", any(eats)), ("tham_quan", "vé/tham quan", not all(eats)), ("cho_o", "chỗ ở", stay is not None),
+        ("di_chuyen", "di chuyển", b["di_chuyen"]),
+    ) if present]
+    left = trip.budget - itin.total_cost
+    return (f"Tổng chi phí {vnd(itin.total_cost)} = {' + '.join(parts)}"
+            + (f", chưa gồm {unknown} điểm chưa rõ giá" if unknown else "")
+            + f"; Budget {vnd(trip.budget)}, " + (f"còn {vnd(left)}" if left > 0 else f"vượt {vnd(-left)}" if left else "vừa hết"))
+
+
 def itinerary_facts(trip: Trip, itin: Itinerary, places: dict[int, Place]) -> str:
     """Số liệu do code tính để LLM trả lời câu hỏi — LLM không tự tính hay đoán."""
     lines = []
@@ -146,11 +169,12 @@ def itinerary_facts(trip: Trip, itin: Itinerary, places: dict[int, Place]) -> st
         rain = "không có dự báo" if day.rain_chance is None else f"khả năng mưa {day.rain_chance}%"
         km, mins, cost = _km_min_cost(day.legs)
         date = f" ({day.date.isoformat()})" if day.date else ""
-        lines.append(f"Ngày {di + 1}{date}: {rain}; di chuyển {km:.1f} km, {mins} phút, {vnd(cost)}")
+        lines.append(f"Ngày {di + 1}{date}: {rain}; di chuyển {km:.1f} km, {mins} phút"
+                     + (f", {vnd(cost)}" if cost else ""))
         for si, s in enumerate(day.stops):
             p = places[s.place_id]
             hours = p.open_hours.get(wd) if wd and p.open_hours else None
-            extra = [p.kind, vnd(s.est_cost), "ngoài trời" if p.outdoor else "trong nhà"]
+            extra = [p.kind, _price(s.est_cost), "ngoài trời" if p.outdoor else "trong nhà"]
             if hours:
                 extra.append(f"mở {hours[0]}–{hours[1]}")
             if s.pinned:
@@ -158,13 +182,7 @@ def itinerary_facts(trip: Trip, itin: Itinerary, places: dict[int, Place]) -> st
             lines.append(f"  [{di + 1}.{si + 1}] {s.start_time}, {s.duration_min} phút: {p.name} "
                          f"(place_id {p.id}; {', '.join(extra)})")
     km, mins, _ = _km_min_cost([x for d in itin.days for x in d.legs])
-    b = cost_breakdown(trip, itin, places)
-    lines += [
-        f"Tổng di chuyển: {km:.1f} km, {mins} phút",
-        f"Tổng chi phí {vnd(itin.total_cost)} = ăn uống {vnd(b['an_uong'])} + vé/tham quan {vnd(b['tham_quan'])}"
-        f" + chỗ ở {vnd(b['cho_o'])} + di chuyển {vnd(b['di_chuyen'])}; Budget {vnd(trip.budget)}, "
-        + (f"còn {vnd(left)}" if (left := trip.budget - itin.total_cost) >= 0 else f"vượt {vnd(-left)}"),
-    ]
+    lines += [f"Tổng di chuyển: {km:.1f} km, {mins} phút", _cost_line(trip, itin, places)]
     if itin.conflicts:
         lines.append("Xung đột: " + "; ".join(c.message for c in itin.conflicts))
     if itin.intents:

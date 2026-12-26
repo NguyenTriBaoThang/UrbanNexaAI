@@ -1,3 +1,5 @@
+import re
+
 import pytest
 
 from app.services.trip.agent import merge_trip, trip_brief
@@ -116,3 +118,31 @@ def test_last_day_end_is_separate_from_flight_time():
     assert "last_day_end" in CHANGE_TOOL["function"]["parameters"]["properties"]["changes"]["properties"]
     assert "xong mọi hoạt động trước 13:00" in trip_brief(t, None)
     assert merge_trip(t, TRIP).last_day_end == "13:00"  # tin sau không nhắc lại thì giữ
+
+
+def test_facts_say_an_unknown_price_is_unknown():
+    places = PLACES | {2: P(2, "tham-quan", 0, lat=11.94), 3: P(3, "cafe", 0)}  # next door to P1: that leg is a walk
+    draft = Draft.model_validate({"stay_place_id": 9, "summary": "", "days": [
+        {"stops": [{"place_id": 1, "start_time": "08:00", "duration_min": 60},
+                   {"place_id": 2, "start_time": "10:00", "duration_min": 90}]},
+        {"stops": [{"place_id": 3, "start_time": "09:00", "duration_min": 60}]}]})
+    known = build_itinerary(TRIP, draft, places)
+    facts = itinerary_facts(TRIP, known, places)
+    assert not re.search(r"(?<![\d.])0đ", facts), facts
+    assert "[1.2] 10:00, 90 phút: P2 (place_id 2; tham-quan, chưa rõ giá, trong nhà" in facts
+    assert "vé/tham quan chưa rõ giá" in facts and "chưa gồm 2 điểm chưa rõ giá" in facts
+
+    # The place to stay counts too, as on the page.
+    assert "chưa gồm 3 điểm chưa rõ giá" in itinerary_facts(TRIP, known, places | {9: P(9, "cho-o", 0, lat=11.95)})
+    assert "chưa rõ giá" not in itinerary_facts(TRIP, itin(), PLACES)
+    walked = known.model_copy(update={"days": [d.model_copy(update={"legs": []}) for d in known.days]})
+    assert "di chuyển 0.0 km, 0 phút\n" in itinerary_facts(TRIP, walked, places)
+
+
+def test_facts_of_a_trip_without_any_known_price():
+    places = {i: P(i, kind, 0) for i, kind in {1: "an-uong", 2: "tham-quan", 3: "cafe"}.items()}
+    trip = TRIP.model_copy(update={"days": 1, "travel_mode": "xe-may-rieng"})
+    draft = Draft.model_validate({"summary": "", "days": [{"stops": [
+        {"place_id": i, "start_time": f"{8 + 2 * i:02d}:00", "duration_min": 60} for i in places]}]})
+    facts = itinerary_facts(trip, build_itinerary(trip, draft, places), places)
+    assert "Tổng chi phí chưa rõ giá" in facts and not re.search(r"(?<![\d.])0đ", facts), facts
