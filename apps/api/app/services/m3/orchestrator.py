@@ -142,10 +142,15 @@ _TURNS_DOWN = re.compile(
 )
 # "Không đến Quán A trễ hơn 20h" is about when, "quá ồn" and "too" at the end are not. In doubt the place is left out: the reply names it.
 _AT_A_TIME = re.compile(
-    r"\s+(?:tre|muon|som|truoc|sau|luc|before|after|later|at|bang|dau tien|(?P<into>vao)(?!\s*(?:$|[,.;!?]|lich|ke hoach|danh sach))|first"
+    r"\s+(?:tre|muon|som|truoc|sau|luc|before|after|later|at(?!\s+all\b)|bang|dau tien|(?P<into>vao)(?!\s*(?:$|[,.;!?]|lich|ke hoach|danh sach))|first"
     r"|(?:qua|too)\s+(?:tre|muon|som|lau|late|early|soon|long|(?:(?:\d+|mot|hai|nua)\s*)?(?:h|gio|tieng|phut|dem|buoi|trua)|\d+\s*(?:h|:)\s*\d+)"
     rf"|by\s+(?:{'|'.join(word for words in MODE_WORDS.values() for word in words)}|grab|bike|bicycle|scooter|train|boat|foot)(?!\s+(?:stop|station|park)))\b"
 )
+# "Tránh A" leaves A out; "không cần tránh A", "có nên tránh A không" and "bỏ hết trừ A" do not, and "tránh A giờ cao điểm" is about when.
+_AVOIDS = re.compile(r"\b(?:tránh|(?P<all_but>trừ)|avoid)\s+")
+_NOT_AVOIDED = re.compile(r"\b(?:(?:không|khong|ko) (?:thể|the)|can['’]?t|cannot|(?:có|co)(?: (?:nên|nen|cần|can|phải|phai))?|should (?:i|we))\s+$")
+_NONE = re.compile(r"\b(?:không|khong|ko|chẳng|đừng|no|not|never|don['’]?t)\b[^.;!?]*\b(?:nào|đâu|gì|any\w*)\b")
+_AVOIDED_WHEN = re.compile(r"\s+(?:gio|buoi|cuoi tuan|ngay|during|in the|on)\b")
 _THIS_PLACE = re.compile(r"(?:(?:quan|diem|dia diem|cho|noi)\s+(?:nay|do)|(?:this|that)\s+(?:place|stop|one))\b")
 _ADDS = re.compile(r"\b(?:them|add|include|bring back|put back|ghe them)\s+(?:(?:lai|vao|ca|back|in)\s+)*")
 _PUTS_BACK = re.compile(r"\b(?:cho|de|lay|dua|put|bring)\s+(?:(?:lai|ca)\s+)*")
@@ -160,6 +165,9 @@ _A_TIME = re.compile(r"(?:\d|ngay|hom|sang|trua|chieu|toi|mai|thu|tomorrow|tonig
 _AND_NOTHING = re.compile(r"(?:(?:di|no|it|them|luon|nhe|nha|a|thoi|giup|please)\b\s*)*(?:$|[,.;!?])")
 # "quán đó có ồn không?", "is it loud there?"
 _ASKS_ABOUT = re.compile(r"\bco\b(?! the\b).*\b(?:khong|ko|chua)\b\W*$|\b(?:la|co phai)\b.*\b(?:khong|ko)\b\W*$|\b(?:the nao|ra sao)\b|^\W*(?:is(?! it possible\b)|are|does|do|was)\b")
+# "Đổi sang ngày 28/12 Chợ Bến Thành" moves the trip; "Bảo tàng ngày 28/12 có mở cửa không?" asks. "Chuyến đi" is no change.
+_CHANGES_WHEN = re.compile(r"\b(?:đổi|dời|chuyển|(?:doi|chuyen)(?!\s+di\b)|change|move|switch|reschedule|postpone)\b")
+_ASKS_OR_REFUSES = re.compile(r"\?|\b(?:khong|ko|chua|bao nhieu|may gio|gia ve|goi y|thong tin|recommend|suggest|what|how|when|is|are|does|not|never|can|don['’]?t)\b")
 _KEEP_AS_IS = re.compile(
     r"\W*(?:(?:thoi|khong|a|u|uh|ok|okay|oh|well|no|actually|vay)\W+)*"
     r"(?:thoi|(?:huy|bo)(?: (?:di|bo|viec|cac|moi))*(?: (?:thay doi|sua doi|chinh sua|yeu cau))|huy(?: (?:di|bo|no))?|(?:giu|de|cu giu|cu de)(?: (?:lich|lich trinh|ke hoach))?(?: (?:nguyen|y nguyen|nhu cu|nhu vay|cu))+(?: lich(?: cu| trinh)?)?"
@@ -300,6 +308,17 @@ def _read_change(message: str, names: dict[str, list[str]], plan: M5PlanCandidat
         change.unclear = change.unclear or goes_on(end, _ALSO_KEPT if kept else _ALSO)
         spans.append((begin, end))
         position = max(position, end)
+    for verb in _AVOIDS.finditer(lower):
+        found, sentence = several_or_with.match(plain, verb.end()), max(lower.rfind(mark, 0, verb.start()) for mark in ".;!?\n") + 1
+        if (
+            found is None or _AT_A_TIME.match(plain, found.end()) or _AVOIDED_WHEN.match(plain, found.end())
+            or any(pattern.search(lower, 0, verb.start()) for pattern in (_KEEPS, _NOT_AVOIDED, WHY))
+            or (verb["all_but"] and (_REMOVES.search(lower, sentence, verb.start()) or _NONE.search(lower, sentence, verb.start())))
+        ):
+            continue
+        change.removed += places(found, taken_out=True)
+        change.unclear = change.unclear or goes_on(found.end())
+        spans.append((verb.start(), found.end()))
     for verb in _TURNS_DOWN.finditer(lower):
         if found := several_or_with.match(plain, verb.end()):
             if WHY.search(lower, 0, verb.start()):
@@ -753,10 +772,17 @@ def handle_concierge_turn(
         change and has_plan and not (change.unclear or change.removed or change.required or other_change or taste_changed)
         and not back & {*draft_req.excluded_poi_ids}
     )
+    moves_day = False
+    if has_plan and said_when:
+        lower = unicodedata.normalize("NFC", clean_msg).lower()
+        if moved := _CHANGES_WHEN.search(lower):
+            moves_day = not _KEEPS.search(lower, 0, moved.start()) and not _ASKS_ABOUT.search(re.sub(r"\bco duoc khong\b", "", folded))
+        else:
+            moves_day = not _ASKS_OR_REFUSES.search(folded)
     intent = classify_multi_intent(
         "" if given_up or only_kept else trip_msg if asks_about else request_msg if asked_about else clean_msg,
         has_active_plan=has_active_plan,
-        is_outing=(said_when and said.taste is not None) or (under_way and likes_lost and not asks_about),
+        is_outing=(said_when and said.taste is not None) or moves_day or (under_way and likes_lost and not asks_about),
         updates_trip=not (asks_about or given_up or only_kept) and (said.taste is not None or (under_way and (other_change or taste_changed))),
         changes_places=change is not None and has_plan and not only_kept,
         asks_about_place=asks_about,

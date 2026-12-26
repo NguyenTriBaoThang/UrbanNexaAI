@@ -166,8 +166,8 @@ def classify_multi_intent(
 ) -> IntentDecomposition:
     """Classify one message into primary + secondary intents with ordered actions.
 
-    `is_outing`: the message says when to go and what for or with whom, or takes back a wish of the trip under way, so it asks for a
-    plan unless it asks for a place.
+    `is_outing`: the message says when to go and what for or with whom, takes back a wish of the trip under way or moves it to another
+    time, so it asks for a plan unless it asks for a place.
     `updates_trip`: it changes something a plan depends on, which is a request to plan when it asks for nothing else.
     `changes_places`: it takes a place out of the plan under way or puts one in, which is an edit whatever kind of place it names.
     `asks_about_place`: it asks what a place is like, which changes nothing.

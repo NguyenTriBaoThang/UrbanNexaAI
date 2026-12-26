@@ -271,6 +271,23 @@ def test_chat_and_planner_give_the_same_plans(client, cafes):
     assert chat["plan_previews"] and top5["notices"] == chat["notices"]
 
 
+def test_the_planner_form_and_a_sentence_ask_for_the_same_trip(client, cafes):
+    """The form's request is written out as buildTripRequest in apps/web/src/components/trip/tripRequest.ts makes it, so a change to
+    what the chat sends cannot pass by being compared with itself."""
+    center = {"latitude": 10.7769, "longitude": 106.7009, "label": "Trung tâm Quận 1"}
+    form = {
+        "origin": center, "destination": center, "start_at": "2026-12-26T18:00:00+07:00", "end_at": "2026-12-26T22:00:00+07:00",
+        "group_size": 2, "budget_vnd": 1000000, "travel_mode": "motorcycle",
+        "taste": {"companions": "cap_doi", "likes": ["ca_phe"], "identity": None, "vibe": [], "avoid": ["on"], "vegetarian": False, "pace": "vua"},
+        "must_visit_poi_ids": [], "must_visit_experience_ids": [], "buffer_min": 5,
+    }
+    sentence = "Tối nay đi cà phê với người yêu từ 18h đến 22h bằng xe máy, ngân sách 1 triệu, ngại ồn"
+    chat = client.post("/api/chat/concierge", json={"message": sentence}).json()
+    assert StructuredTripRequest.model_validate(chat["structured_request"]) == StructuredTripRequest.model_validate(form)
+    top5 = client.post("/api/itineraries/top5", json=form).json()
+    assert top5["plans"] and signatures(top5["plans"]) == signatures(chat["plan_previews"]) and top5["notices"] == chat["notices"]
+
+
 @pytest.mark.parametrize("text", [SENTENCE, "Lập lịch 2 người ngày mai từ 9h đến 15h"])
 def test_chat_sends_what_the_planner_sends(ask, cafes, text):
     request = ask(text).structured_request
@@ -1733,3 +1750,88 @@ def test_a_broken_conversation_row_does_not_put_taste_in_the_log(db_session, ask
         ask("Đổi ngân sách thành 400k", after=first)
     assert "Corrupt persisted" in caplog.text and "Invalid persisted" in caplog.text
     assert "cap_doi" not in caplog.text and "khong_co" not in caplog.text
+
+
+# --- final review -----------------------------------------------------------
+
+LANDMARKS = [("Bảo Tàng Mỹ Thuật", "culture"), ("Chợ Bến Thành", "shopping"), ("Nhà Thờ Đức Bà", "heritage"), ("Dinh Độc Lập", "heritage")]
+
+
+@pytest.mark.parametrize("name, category", LANDMARKS)
+@pytest.mark.parametrize("text", [
+    "đổi sang ngày 28/12 {} nhé", "chuyển sang 28/12 {}", "doi sang ngay 28/12 {} nhe", "move to 28/12 {}", "đổi sang ngày 28/12 {} được không?", "ngày 28/12 {} nhé",
+])
+def test_a_new_day_beside_a_landmark_moves_the_plan(db_session, ask, cafes, name, category, text):
+    _place(db_session, name, category)
+    first = ask("Tối mai đi cà phê với người yêu")
+    r = ask(text.format(name), after=first)
+    assert r.plan_previews and r.structured_request.start_at.astimezone(VN).date() == date(2026, 12, 28)
+    assert _conv(db_session, r).structured_request["start_at"][:10] == "2026-12-28"  # what a save would store
+
+
+@pytest.mark.parametrize("name, category", LANDMARKS)
+@pytest.mark.parametrize("text", [
+    "{} ngày 28/12 có mở cửa không?", "{} ngày 28/12 có đông không?", "{} 28/12 đông không", "{} ngày 28/12 giá vé bao nhiêu", "gợi ý chỗ gần {} ngày 28/12", "chuyến đi 28/12 {} có đông không?",
+    "chuyen di 28/12 {} co dong khong", "28/12 mình chưa chắc đi được {}", "đừng đổi sang 28/12 {}", "đổi sang 28/12 {} có đông không?",
+])
+def test_a_question_with_a_day_does_not_move_the_plan(db_session, ask, cafes, engine_runs, name, category, text):
+    _place(db_session, name, category)
+    first = ask("Tối mai đi cà phê với người yêu")
+    before = _conv(db_session, first).structured_request
+    engine_runs.clear()
+    r = ask(text.format(name), after=first)
+    assert not engine_runs and r.structured_request.start_at.astimezone(VN).date() == date(2026, 12, 27)
+    assert _conv(db_session, r).structured_request == before
+
+
+@pytest.mark.parametrize("plain, accented", [
+    ("mai 2 nguoi di ca phe, khong di toi khuya", "mai 2 người đi cà phê, không đi tối khuya"),
+    ("mai 2 nguoi di ca phe, dung di chieu toi", "mai 2 người đi cà phê, đừng đi chiều tối"),
+    ("sang mai 2 nguoi di ca phe, dung di chieu toi nhe", "sáng mai 2 người đi cà phê, đừng đi chiều tối nhé"),
+    ("mai 2 nguoi tu 9h den 15h, khong di toi khuya", "mai 2 người từ 9h đến 15h, không đi tối khuya"),
+])
+def test_a_refused_part_of_the_day_without_accents(plain, accented):
+    typed, meant = read(plain), read(accented)
+    assert [getattr(typed, key) for key in orchestrator._TRIP_FACTS] == [getattr(meant, key) for key in orchestrator._TRIP_FACTS]
+
+
+@pytest.mark.parametrize("known, text", [("20h đến 23h", "khong di toi khuya"), ("18h đến 22h", "khong di toi khuya"), ("14h đến 20h", "dung di chieu toi")])
+def test_the_hours_refused_without_accents_are_not_planned(known, text):
+    assert "TIME_WINDOW_UNCLEAR" in read(text, prior=read(f"mai 2 người từ {known}")).contradictions
+
+
+@pytest.mark.parametrize("text", ["dung chieu mai di ca phe 2 nguoi", "dung vao chieu mai di ca phe 2 nguoi"])
+def test_exactly_tomorrow_afternoon_is_no_refusal(text):
+    assert times(text) == ("13:30", "17:30")
+
+
+@pytest.mark.parametrize("text", ["mình không rảnh nên bỏ luôn buổi sáng", "minh khong ranh nen bo luon buoi sang"])
+def test_a_reason_before_a_refused_part_does_not_keep_it(text):
+    assert read(f"mai 2 người đi cà phê, {text}").start_time is None
+    assert times(text, prior=read("mai 2 người từ 10h đến 20h")) == ("10:00", "20:00")
+    assert "TIME_WINDOW_UNCLEAR" in read(text, prior=read("mai 2 người từ 8h đến 11h")).contradictions
+
+
+@pytest.mark.parametrize("text", ["không nên bỏ buổi sáng", "không nên bỏ luôn buổi sáng"])
+def test_a_part_that_should_not_be_removed_stays(text):
+    assert times(text, prior=read("mai 2 người từ 8h đến 11h")) == ("08:00", "11:00")
+
+
+@pytest.mark.parametrize("wish", [
+    "don't go to Quán góc phố at all", "tránh Quán góc phố", "trừ Quán góc phố", "avoid Quán góc phố", "trừ Quán góc phố ra", "không gian đẹp, trừ Quán góc phố",
+])
+def test_a_place_that_is_avoided_is_left_out(ask, cafes, trip, wish):
+    r = ask(f"Tối nay đi cà phê với người yêu, {wish}")
+    assert r.plan_previews and "để ngoài" in r.reply and r.structured_request.excluded_poi_ids == [cafes[0].id] and cafes[0].id not in _shown(r)
+    r = ask(wish, after=trip)
+    assert r.requires_edit_confirmation and r.structured_request.excluded_poi_ids == [cafes[0].id] and cafes[0].id not in _shown(r)
+
+
+@pytest.mark.parametrize("wish", [
+    "không cần tránh Quán góc phố", "đừng tránh Quán góc phố", "don't avoid Quán góc phố", "không thể tránh Quán góc phố", "có nên tránh Quán góc phố không?", "should I avoid Quán góc phố?",
+    "tránh Quán góc phố giờ cao điểm", "avoid Quán góc phố at rush hour", "tránh Quán góc phố buổi trưa", "avoid Quán góc phố during lunch", "don't go to Quán góc phố at 7pm",
+    "bỏ hết trừ Quán góc phố", "không đi đâu trừ Quán góc phố", "không thích chỗ nào, trừ Quán góc phố", "bỏ quán cà phê trừ Quán góc phố",  # the only one that is wanted
+])
+def test_a_place_that_is_not_avoided_stays(ask, cafes, trip, wish):
+    for r in (ask(f"Tối nay từ 18h đến 22h đi cà phê với người yêu, {wish}"), ask(wish, after=trip)):
+        assert "để ngoài" not in r.reply and not (r.structured_request and r.structured_request.excluded_poi_ids)

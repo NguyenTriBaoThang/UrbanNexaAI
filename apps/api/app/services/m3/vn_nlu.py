@@ -223,11 +223,16 @@ _TO_GO = (
 REMOVES_VERB = r"loại bỏ|loai bo|bỏ|bo|xóa|xoá|xoa|loại|remove|delete|drop|skip|take out"
 REMOVES_FILLER = r"(?:(?:qua|cả|ca|hết|het|giúp|giup|giùm|gium|luôn|luon|từ|tu|cho|mình|minh|both|out)\s+)*"
 _REFUSES_PART = re.compile(
-    rf"\b(?:{_NO}\s+{_TO_GO}+|(?P<word>không|khong|ko|no)\s+|(?:đừng|not|never|bỏ|(?<!di )bo|hủy|huỷ|tránh|né|trừ|khỏi|ngại|ngai|sợ|ghét|ghet|skip|cancel|remove|avoid|except|without|hate|dislike|thay vì|thay vi"
+    rf"\b(?:{_NO}\s+{_TO_GO}+|(?P<word>không|khong|ko|no)\s+|(?:đừng|dung(?=\s+(?:co\s+)?di\b)|not|never|bỏ|(?<!di )bo|hủy|huỷ|tránh|né|trừ|khỏi|ngại|ngai|sợ|ghét|ghet|skip|cancel|remove|avoid|except|without|hate|dislike|thay vì|thay vi"
     rf"|instead of|rather than)\s+{_TO_GO}*)$"
 )
 _KEEPS_PART = re.compile(rf"\b{_NO}\s+(?:nên\s+|được\s+|muốn\s+|want to\s+)?(?:bỏ|bo|skip|miss|cancel|remove)\s+(?:(?:qua|lỡ|lo|the)\s+)*$")
-_TAKES_PART_OUT = re.compile(rf"(?:(?P<kept>\b{_NO})\s+(?:\w+\s+){{0,3}}?)?(?<!đi )(?<!di )\b(?:{REMOVES_VERB})\s+{REMOVES_FILLER}(?:the\s+)?$")
+# "Không nên bỏ buổi sáng" keeps the morning, "không rảnh nên bỏ buổi sáng" does not.
+_TAKES_PART_OUT = re.compile(
+    rf"(?:(?P<kept>\b{_NO})\s+(?:(?:nên|nen)\s+)?(?:(?!(?:nên|nen|thì|thi)\b)\w+\s+){{0,3}}?)?(?<!đi )(?<!di )\b(?:{REMOVES_VERB})\s+{REMOVES_FILLER}(?:the\s+)?$"
+)
+# "Tối" typed without accents beside another part of the day. At the end only after "chieu": "chieu toi di" may be "chiều tôi đi".
+_PLAIN_EVENING = re.compile(r"\btoi(?=\s+khuya\b)|(?<=\bchieu )toi(?=\s*(?:$|[,.;!?])|\s+(?:nay|mai|nhe|nha|nua|dau|va|hay)\b)")
 _ALSO_REFUSED = re.compile(rf"\s*(?:\b(?:hay|hoặc|hoac|or|nor|và|va|and)\b|[&/])\s*(?:(?:cả|ca|in|the)\s+)*")
 _A_NEW_WISH = re.compile(r"\s+(?:thì|thi|đi|di)\b")  # "không đi buổi sáng chiều đi" goes in the afternoon
 WHY = re.compile(r"\b(?:sao(?!\s+(?:cũng|cung)\b)|why|how come)(?:\s+\w+){0,3}\s+$")  # "sao mình không đi …" turns nothing down, "sao cũng được" asks nothing
@@ -589,11 +594,14 @@ def _parts(spoken: str) -> list[tuple[int, int]]:
 def _split_refused_parts(spoken: str, prior: ExtractedSlots | None) -> tuple[str, list[tuple[int, int]], bool]:
     """The message without the parts of the day it refuses ("không đi buổi sáng"), those parts, and whether one more may be refused or
     wished for ("không đi buổi sáng, buổi tối"). A part to keep ("đừng bỏ buổi sáng") is left out too when the known window has some of it."""
+    text = spoken
+    if spoken == fold_vn(spoken):
+        spoken = _PLAIN_EVENING.sub("tối", spoken)
     masked = _NOT_A_PERIOD.sub(lambda match: "z" * len(match[0]), spoken)
     calm = _calm(spoken, _plain(spoken))
     known = (_minutes(prior.start_time), _minutes(prior.end_time)) if prior and prior.start_time and prior.end_time else None
     refused: list[tuple[int, int]] = []
-    doubtful, text, position, before = False, spoken, 0, None
+    doubtful, position, before = False, 0, None
     last_one = (0, False, False)  # when the part before this one begins, whether it names a day, whether it is a meal
     for match, first, last in sorted(((m, first, last) for words, first, last in _PERIODS for m in words.finditer(masked)), key=lambda item: item[0].start()):
         gap, before_this, before = calm[position:match.start()], before, None
