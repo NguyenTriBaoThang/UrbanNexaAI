@@ -142,6 +142,11 @@ def _find_class(db: Session, slots: ExtractedSlots, request: StructuredTripReque
         if as_aware(slot.start_at).astimezone(VN_TZ).strftime("%H:%M") == visit.start_time
         and slot.available_remaining is not None and slot.available_remaining >= request.group_size
     ]
+    # A later inventory refresh can introduce a second workshop with the same title.
+    # Only a previously selected slot is allowed to disambiguate it.
+    pinned = {lock.slot_id for lock in request.locked_slots}
+    if pinned:
+        matches = [match for match in matches if match.slot_id in pinned]
     return matches[0] if len(matches) == 1 else None
 
 
@@ -331,7 +336,7 @@ def handle_concierge_turn(
     structured_req = _slots_to_structured_request(slots, payload, revision=int(conv.request_revision or 1))
 
     edit = parse_edit(clean_msg)
-    if edit.simple or (edit.visit and intent.primary_intent == "out_of_scope"):
+    if edit.simple or ((edit.visit or edit.delta) and intent.primary_intent == "out_of_scope"):
         kind = "edit" if active_previews else "plan"
         intent = intent.model_copy(update={
             "primary_intent": kind, "intents": [kind],
@@ -347,7 +352,10 @@ def handle_concierge_turn(
         clarif_question, clarif_chips = build_targeted_clarification(slots, language=payload.language)
         blocked = True
     if slots.fixed_visit and structured_req and (editing or "optimize_top5_plans" in intent.actions):
-        lock = _find_class(db, slots, structured_req)
+        lookup = structured_req
+        if not (prior_slots and prior_slots.fixed_visit):
+            lookup = structured_req.model_copy(update={"locked_slots": []})
+        lock = _find_class(db, slots, lookup)
         if lock is None:
             name, at = slots.fixed_visit.name, slots.fixed_visit.start_time
             clarif_question = (
@@ -739,14 +747,14 @@ def handle_concierge_turn(
         structured_request_dict=req_to_persist,
         user_message=clean_msg,
         assistant_reply=reply_text,
-        selected_poi_id=sel_poi,
-        selected_entrance_id=sel_ent,
-        selected_plan_id=sel_plan,
-        selected_plan_version=sel_ver,
+        selected_poi_id=None if preserve else sel_poi,
+        selected_entrance_id=None if preserve else sel_ent,
+        selected_plan_id=None if preserve else sel_plan,
+        selected_plan_version=None if preserve else sel_ver,
         completed_stop_ids=payload.completed_stop_ids or None,
         active_previews=[p.model_dump(mode="json") for p in plan_previews] if (plan_previews and not requires_edit_confirmation) else None,
         pending_edit=pending_edit_payload,
-        clear_pending_edit=editing and not requires_edit_confirmation,
+        clear_pending_edit=bool(conv.pending_edit) and not requires_edit_confirmation,
     )
 
     latency = round((time.perf_counter() - t0) * 1000.0, 2)
@@ -810,6 +818,16 @@ def confirm_conversation_edit(
         db.commit()
         raise HTTPException(status_code=409, detail={"code": "CORRUPT_PENDING_EDIT", "message": "Bản chỉnh sửa nháp không hợp lệ, vui lòng tạo lại."})
     if "extracted_slots" in pending:
+        proposed = ExtractedSlots.model_validate(pending["extracted_slots"])
+        if proposed.fixed_visit:
+            request = StructuredTripRequest.model_validate(pending["structured_request"])
+            if not _find_class(db, proposed, request):
+                conv.pending_edit = None
+                db.commit()
+                raise HTTPException(status_code=409, detail={
+                    "code": "SLOT_UNAVAILABLE",
+                    "message": "Ca học đã thay đổi hoặc không còn đủ chỗ. Lịch trình cũ vẫn được giữ.",
+                })
         conv.extracted_slots = pending["extracted_slots"]
     conv.structured_request = pending["structured_request"]
     conv.active_previews = pending["plans"]

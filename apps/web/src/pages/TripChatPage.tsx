@@ -130,7 +130,7 @@ function TripWorkspace() {
         setGroupReview(e.review); setGroupReviewStale(false); setGroupReviewRetry(null)
         break
       case 'answer': add({ role: 'ai', text: e.text }); break
-      case 'confirm_replan': add({ role: 'ai', text: e.text }); break
+      case 'confirm_replan': break // ConfirmCard already displays the question.
       case 'error': add({ role: 'error', text: e.message }); break
     }
   }
@@ -380,7 +380,8 @@ function TripWorkspace() {
           onPin={tripId != null && version != null && !proposal && !busy && !viewingOld(version, latest) ? pin : undefined} />
         <Rail busy={busy} trips={trips} currentId={tripId} onNewTrip={tripId != null ? newTrip : undefined}
           onOpenTrip={(id) => openTrip(id)} />
-        <FloatingPanel side="left" title={current ? tripLabel(current) : t('tripChat.newTrip')}
+        <FloatingPanel side="left" title={current ? tripLabel(current, locale) : t('tripChat.newTrip')}
+          switchTo={narrow && itinerary ? { label: t('tripChat.itineraryPanel'), open: panels.timeline, show: () => openPanel('timeline', true) } : undefined}
           subtitle={budget != null ? t('tripChat.budget', { amount: formatCurrency(budget) }) : t('tripChat.assistant')}
           open={panels.chat} onToggle={() => openPanel('chat', !panels.chat)}
           badge={panels.chat ? 0 : unread}>
@@ -394,11 +395,13 @@ function TripWorkspace() {
               onSubmit={(a) => answer(clarify.tripId, a)} />}
             {confirm && <ConfirmCard text={confirm.text} busy={busy}
               onYes={() => run((on) => streamReplan(confirm, on))}
-              onNo={() => { setConfirm(null); add({ role: 'ai', text: t('tripChat.keptOriginal') }) }} />}
+              onNo={() => void send(locale === 'en' ? 'Keep original' : 'Giữ nguyên')} />}
           </ChatPanel>
         </FloatingPanel>
         {itinerary && (
-          <FloatingPanel side="right" title={t('tripChat.itineraryPanel')} open={panels.timeline} onToggle={() => openPanel('timeline', !panels.timeline)}>
+          <FloatingPanel side="right" title={t('tripChat.itineraryPanel')} open={panels.timeline}
+            switchTo={narrow ? { label: unread ? `Chat (${unread})` : 'Chat', open: panels.chat, show: () => openPanel('chat', true) } : undefined}
+            onToggle={() => openPanel('timeline', !panels.timeline)}>
             <Timeline itinerary={itinerary} places={places} budget={budget} busy={busy} changed={changed}
               onReplanUnderBudget={tripId != null && version != null && !proposal ? () => run((on) =>
                 streamReplan({ tripId, changes: {}, message: t('tripChat.replanUnderBudget') }, on)) : undefined}

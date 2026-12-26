@@ -20,6 +20,19 @@ PLAN = {
 }
 
 
+def test_class_slot_cannot_be_substituted_even_when_other_times_fit(client, db_session, sample_experience):
+    add_slot(db_session, sample_experience)
+    ten = add_slot(db_session, sample_experience, start="2030-10-01T03:00:00+00:00", available=3)
+    request = {**PLAN, "group_size": 3, "required_slot_id": ten.id, "locked_experience_ids": [sample_experience.id]}
+    response = client.post("/api/itineraries/plan", json=request)
+    assert response.status_code == 200, response.text
+    assert [stop["slot_id"] for stop in response.json()["stops"]] == [ten.id]
+    assert response.json()["estimated_cost_vnd"] == 300_000
+    for update in ({"group_size": 4}, {"locked_experience_ids": []}, {"end_at": "2030-10-01T10:30:00+07:00"}):
+        rejected = client.post("/api/itineraries/plan", json={**request, **update})
+        assert rejected.status_code in (409, 422), rejected.text
+
+
 def test_feasible_plan(client, db_session, sample_experience):
     add_slot(db_session, sample_experience)
     response = client.post("/api/itineraries/plan", json=PLAN)

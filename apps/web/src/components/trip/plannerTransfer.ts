@@ -58,13 +58,14 @@ type ClassQuery = {
   group: number
   budget: number
   locale: string
+  slotIds?: string[]
   stops?: Stop[]
   pois?: Poi[]
 }
 
 // Resolve on every preview. A numbered Chat place ID is never an inventory ID.
 export async function resolveClassSlot(
-  { visit, start, end, group, budget, locale, stops = [], pois = [] }: ClassQuery,
+  { visit, start, end, group, budget, locale, slotIds, stops = [], pois = [] }: ClassQuery,
   load: (params: Record<string, string | number | boolean>) => Promise<Experience[]>,
 ) {
   if (!visit) return null
@@ -89,6 +90,7 @@ export async function resolveClassSlot(
     const words = subject(activity.name)
     if (!terms.length || !terms.every(term => words.includes(term))) return []
     return activity.slots.filter(slot => {
+      if (slotIds && !slotIds.includes(slot.id)) return false
       const seats = slot.available_remaining === undefined ? slot.available_reported : slot.available_remaining
       return Date.parse(slot.start_at) === at && Date.parse(slot.end_at) <= Date.parse(end)
         && ['available', 'open'].includes(slot.status) && seats != null && seats >= group
@@ -97,4 +99,3 @@ export async function resolveClassSlot(
   if (matches.length !== 1) throw unavailable()
   return matches[0]
 }
-

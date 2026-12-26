@@ -19240,6 +19240,16 @@
       },
       "ExtractedSlots": {
         "properties": {
+          "fixed_visit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FixedVisit"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "trip_date": {
             "anyOf": [
               {
@@ -19526,6 +19536,29 @@
           "review_text"
         ],
         "title": "FeedbackLabelRequest"
+      },
+      "FixedVisit": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "start_time": {
+            "type": "string",
+            "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$",
+            "title": "Start Time"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "start_time"
+        ],
+        "title": "FixedVisit",
+        "description": "A requested activity and local start time. No inventory or booking is implied."
       },
       "FloodRiskRequest": {
         "properties": {
@@ -27398,6 +27431,19 @@
             "maxItems": 6,
             "title": "Preferred Slot Ids"
           },
+          "required_slot_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Required Slot Id"
+          },
           "require_verified": {
             "type": "boolean",
             "title": "Require Verified",
@@ -30970,6 +31016,16 @@
             },
             "type": "array",
             "title": "Locked Pois"
+          },
+          "fixed_visit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FixedVisit"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "is_complete": {
             "type": "boolean",

@@ -234,10 +234,9 @@ export const setPin = (tripId: number, placeId: number, pinned: boolean) =>
 export const restoreVersion = (tripId: number, version: number) =>
   request<RestoreEvent>(`/trips/${tripId}/restore/${version}`, 'POST', {})
 
-/** Đang xem một bản cũ (chỉ đọc) chứ không phải bản mới nhất. */
-export function tripLabel(t: TripSummary): string {
-  const d = new Date(t.created_at)
-  const dd = String(d.getDate()).padStart(2, '0'), mm = String(d.getMonth() + 1).padStart(2, '0')
-  return `${t.destination_name ?? t.spec.destination} · ${t.spec.days} ngày · ${dd}/${mm}`
+export function tripLabel(t: TripSummary, locale: 'vi' | 'en' = 'vi'): string {
+  const days = locale === 'en' ? (t.spec.days === 1 ? 'day' : 'days') : 'ngày'
+  const date = t.spec.start_date?.split('-').slice(1).reverse().join('/')
+  return `${t.destination_name ?? t.spec.destination} · ${t.spec.days} ${days}${date ? ' · ' + date : ''}`
 }
 

@@ -18,7 +18,7 @@ _DELTA = re.compile(
 _CLASS = re.compile(
     r"\b(?:lop|workshop|class|pottery class|ceramics class)\b"
     r"(?:\s+[\w-]+){0,6}?\s+(?:luc|vao luc|at|@)\s*"
-    r"(?P<hour>[01]?\d|2[0-3])(?:(?:h|:)(?P<minute>[0-5]\d)|\s*(?:h|gio))?"
+    r"(?P<hour>[01]?\d|2[0-3])(?:(?:h|:|\s*gio)\s*(?P<minute>[0-5]\d)|\s*(?:h|gio)(?:\s*(?P<half>ruoi))?)?"
     r"\s*(?P<period>am|pm|sang|chieu|toi)?(?![\d:])\b"
 )
 _FILLER = re.compile(r"\b(?:cho|minh|tui|toi|nhom|nhe|nha|vui long|van|giu|nguyen|va|and|please|keep|the)\b|[\s,!.;]+")
@@ -59,7 +59,8 @@ def parse_edit(message: str) -> TurnEdit:
         label = re.split(r"\s+(?:lúc|luc|vào lúc|vao luc|at|@)\s*", original[match.start():match.end()],
                          maxsplit=1, flags=re.I)[0]
         if len(label) <= 100:
-            visit = FixedVisit(name=label, start_time=f"{hour:02d}:{match['minute'] or '00'}")
+            minute = "30" if match["half"] else match["minute"] or "00"
+            visit = FixedVisit(name=label, start_time=f"{hour:02d}:{minute}")
     # Mixed requests (new budget, different date, etc.) still need the normal parser.
     rest = _CLASS.sub(" ", _DELTA.sub(" ", text, count=1), count=1)
     simple = bool(delta or visit) and not _FILLER.sub("", rest)

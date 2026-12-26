@@ -33,6 +33,11 @@ export function M3ConciergeDrawer({ locale = 'vi', onOpenItinerary, onOpenPlanne
   const [selectedPlanVersion, setSelectedPlanVersion] = useState<number | null>(null)
   const [statusNotice, setStatusNotice] = useState<{ kind: 'success' | 'error'; text: string } | null>(null)
   const [resolvedEditRevisions, setResolvedEditRevisions] = useState<Record<string, 'applied' | 'cancelled'>>({})
+  const last = turns[turns.length - 1]
+  const awaitingConfirmation = last?.response?.requires_edit_confirmation && !resolvedEditRevisions[last.id]
+  const currentPlan = !awaitingConfirmation && [...turns].reverse().find(turn =>
+    turn.response?.structured_request && turn.response.plan_previews.length &&
+    (!turn.response.requires_edit_confirmation || resolvedEditRevisions[turn.id] === 'applied'))
   const abortRef = useRef<AbortController | null>(null)
 
   useEffect(() => {
@@ -231,7 +236,7 @@ export function M3ConciergeDrawer({ locale = 'vi', onOpenItinerary, onOpenPlanne
 
         {turns.map((turn, index) => {
           const latest = index === turns.length - 1
-          const accepted = !turn.response?.requires_edit_confirmation || resolvedEditRevisions[turn.id] === 'applied'
+          const active = turn === currentPlan
           const request = turn.response?.structured_request
           const visit = turn.response?.extracted_slots?.fixed_visit
           return (
@@ -370,7 +375,7 @@ export function M3ConciergeDrawer({ locale = 'vi', onOpenItinerary, onOpenPlanne
                         {visit && <> · {visit.name} {visit.start_time} ({en ? 'not booked' : 'chưa đặt chỗ'})</>}
                       </div>
                     </div>
-                    {latest && accepted && onOpenPlanner && (
+                    {active && onOpenPlanner && (
                       <button type="button" className="rounded-lg bg-emerald-700 px-3 py-2 text-white" disabled={busy}
                         onClick={() => onOpenPlanner(request, visit)}>
                         {en ? 'Open in Planner' : 'Mở trong Planner'}
@@ -421,7 +426,7 @@ export function M3ConciergeDrawer({ locale = 'vi', onOpenItinerary, onOpenPlanne
                     plans={turn.response.plan_previews}
                     fewerThanFiveReason={turn.response.fewer_than_five_reason}
                     selectedPlanId={selectedPlanId}
-                    busy={busy || !latest || !accepted}
+                    busy={busy || !active}
                     locale={locale}
                     onSelectPlan={(p) => {
                       setSelectedPlanId(p.plan_id)

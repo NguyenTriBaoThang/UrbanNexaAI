@@ -24,7 +24,7 @@ from app.services.trip.domain import FixedStop, Itinerary, Trip, TripAnswers
 from app.services.trip.replan import to_draft
 from app.services.trip.followup import InvalidEdit, changed_trip, followup, review_group_feedback
 from app.services.trip.places import list_destinations, search_places
-from app.services.trip.rules import BudgetExceeded, InvalidDraft, budget_problem, build_itinerary
+from app.services.trip.rules import BudgetExceeded, InvalidDraft, budget_problem, build_itinerary, last_day_limit
 
 logger = logging.getLogger(__name__)
 VN_TZ = ZoneInfo("Asia/Ho_Chi_Minh")
@@ -166,7 +166,7 @@ def _replan(db, client, model, trip_id: int, trip: Trip, user_messages: list[str
         if trip.fixed_visit:
             recalculated.summary += f" Giữ {trip.fixed_visit.name} lúc {trip.fixed_visit.start_time}, chưa đặt chỗ."
         option, client = (recalculated, places), None
-    if (previous and budget_problem(previous[0].total_cost, trip.budget)
+    if (option is None and previous and budget_problem(previous[0].total_cost, trip.budget)
             and not changes and not row.pinned_place_ids
             and len(user_messages) == 1 and short_trip(user_messages[0])):
         yield sse({"type": "thinking", "text": "Đang tìm chỗ ở và điểm ghé có tổng chi phí dưới ngân sách…"})
@@ -274,6 +274,13 @@ def _message(db: Session, user: User, message: str, trip_id: int | None, provide
     if prev:
         edit = parse_edit(message)
         pending = prev.pending_replan or {}
+        if pending and fold(message).strip(" .!") in {"giu nguyen", "huy", "keep original", "cancel"}:
+            prev.pending_replan = None
+            store.log_message(db, prev.id, "user", message)
+            text = "Kept the original itinerary." if message.lower() in {"keep original", "cancel"} else "Đã giữ nguyên lịch trình."
+            store.log_message(db, prev.id, "ai", text)
+            yield sse({"type": "answer", "text": text})
+            return
         if pending.get("version") and fold(message).strip(" .!") in {"ok", "oke", "dong y", "xac nhan", "yes"}:
             store.log_message(db, prev.id, "user", message)
             yield from _replan_job(db, user, prev.id, pending["changes"], pending["message"])
@@ -292,8 +299,8 @@ def _message(db: Session, user: User, message: str, trip_id: int | None, provide
                 visit = _match_class(edit.visit, latest[1], {i: p.name for i, p in places.items()})
             changes = {"travelers": count} if edit.delta else {}
             text = f"Tính lại lịch cho {count} người với ngân sách nhóm {current.budget:,} ₫"
-            if deadline := current.last_day_end or current.departure_time:
-                text += f", hạn về {deadline}"
+            if (limit := last_day_limit(current)) is not None:
+                text += f", hạn về {limit // 60:02d}:{limit % 60:02d}"
             if visit:
                 text += f", giữ {visit.name} lúc {visit.start_time} ngày {visit.day}"
             text += "?"
