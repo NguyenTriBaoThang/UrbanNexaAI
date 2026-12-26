@@ -1035,7 +1035,7 @@ export function PlannerPage() {
             onSelectPlan={(plan) => setMapped({ planId: plan.plan_id })}
             onSelectStop={(plan, stop) => setMapped({ planId: plan.plan_id, stopId: stop.stop_id })}
             onSavePlan={(plan) => void savePlan(plan)}
-            saveLabel={user ? (locale === 'en' ? 'Save plan' : 'Lưu lịch') : (locale === 'en' ? 'Sign in to save' : 'Đăng nhập để lưu lịch')}
+            saveLabel={user ? undefined : locale === 'en' ? 'Sign in to save' : 'Đăng nhập để lưu lịch'}
             saveState={saveState}
           />}
           {mappedPlan && <section ref={mapRef} className="planner-map" aria-label={mapTitle}>

@@ -24,7 +24,7 @@ import {
 import { MapAdapter, type MapPoint, type MapRoute } from '../components/map/MapAdapter'
 import { SimulatedBadge } from '../components/common/StatusBadge'
 import { CollaborationPanel } from '../components/itinerary/CollaborationPanel'
-import { keepOwnerNotes, priceText, tripTotal, trustText } from '../components/trip/stopFacts'
+import { cautionText, keepOwnerNotes, priceText, reasonsText, tripTotal, trustText } from '../components/trip/stopFacts'
 import { useItineraryCollaboration } from '../hooks/useItineraryCollaboration'
 import type { Booking, Itinerary, ItineraryCollaborationEvent, ItineraryEditProposal } from '../types'
 import { useAuth } from '../auth'
@@ -843,8 +843,8 @@ export function ItineraryPage() {
                   {stop.slot_id && <span className={stop.availability_known ? '' : 'is-warn'}>{stop.availability_known ? t('itinerary.reportedCapacity') : t('itinerary.callToConfirm')}</span>}
                 </p>
                 {!stop.hours_known && <p className="is-warn">{t('itinerary.hoursUnknown')}</p>}
-                {(stop.taste_reasons?.length ?? 0) > 0 && <p>{tr('Hợp vì', 'Why it fits')}: {stop.taste_reasons?.map((reason) => reason[locale]).join('. ')}</p>}
-                {stop.taste_caution && <p className="is-warn">{tr('Lưu ý', 'Note')}: {stop.taste_caution[locale]}</p>}
+                {(stop.taste_reasons?.length ?? 0) > 0 && <p>{reasonsText(stop.taste_reasons, locale)}</p>}
+                {stop.taste_caution && <p className="is-warn">{cautionText(stop.taste_caution, locale)}</p>}
                 {stop.diet_note && <p>{locale === 'vi' ? stop.diet_note : t('insight.dietNote')}</p>}
                 <p className="trip-facts">
                   {stop.poi.community_rating_average != null && (stop.poi.community_rating_count ?? 0) > 0

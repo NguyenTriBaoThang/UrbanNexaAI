@@ -19,6 +19,7 @@ import Rail from '../components/trip/Rail'
 import Timeline from '../components/trip/Timeline'
 import TripPrintView from '../components/trip/TripPrintView'
 import { NARROW, setPanel, type Panels } from '../components/trip/layout'
+import { readAsk } from '../components/trip/chatFacts'
 import { type Selected } from '../components/trip/place'
 import { buildTripPrintModel, type TripPrintModel } from '../components/trip/tripPrint'
 import { useJourney } from '../journey'
@@ -418,7 +419,13 @@ export default function TripChatPage() {
   const location = useLocation()
   const navigate = useNavigate()
   const { t, locale } = useTranslation()
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
+  // Kept in the address until there is somebody to show it to: the way back from the sign-in page needs it.
+  const [ask] = useState(() => readAsk(searchParams))
+  const askShown = user?.role === 'traveler' && searchParams.has('ask')
+  useEffect(() => {
+    if (askShown) setSearchParams((current) => { current.delete('ask'); return current }, { replace: true, state: location.state })
+  }, [askShown])
   const [chatMode, setChatMode] = useState<'concierge' | 'workspace'>(() =>
     searchParams.get('mode') === 'workspace' || searchParams.has('prompt') || searchParams.has('q') ? 'workspace' : 'concierge',
   )
@@ -447,7 +454,7 @@ export default function TripChatPage() {
         </button>
       </div>
       {chatMode === 'concierge' ? (
-        <M3ConciergeDrawer locale={locale} onOpenItinerary={(id) => navigate(`/itinerary/${id}`)} />
+        <M3ConciergeDrawer initialInput={ask} onOpenItinerary={(id) => navigate(`/itinerary/${id}`)} />
       ) : (
         <TripWorkspace key={user.id} />
       )}

@@ -1,16 +1,22 @@
-/** M3-23: Responsive Context-Aware AI Concierge UI with Evidence Cards, Top-5 Comparison, Diff Confirm & HITL Booking. */
+/** M3-23: Responsive Context-Aware AI Concierge UI with Evidence Cards, Top-5 Comparison & Diff Confirm. Saving holds no seats. */
 
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight, CalendarDays, Coffee, Route } from 'lucide-react'
 import {
-  confirmM3Booking,
   confirmM3Edit,
+  saveM5Plan,
   sendM3ConciergeMessage,
   type M3ConciergeResponse,
   type M5PlanCandidate,
+  type StructuredTripRequest,
 } from '../../api/m3m5'
-import { buildIdempotencyKey, buildM4SelectionForPlan, emitM4SelectionEvent, formatDurationMin } from '../trip/m5Helpers'
+import { getPOI } from '../../api/client'
+import { useTranslation } from '../../i18n'
+import { ASK_LIMIT, chatError, editFacts, isPreview, understood } from '../trip/chatFacts'
+import { cautionText, priceText, reasonsText, trustText } from '../trip/stopFacts'
+import { tasteName } from '../planner/TastePicker'
+import { emitM4SelectionEvent, formatDurationMin } from '../trip/m5Helpers'
 import { AgentTrace } from '../agent/AgentTrace'
 import { BriefText, Composer, Working } from '../agent/Composer'
 import { MapAdapter, type MapPoint } from '../map/MapAdapter'
@@ -21,20 +27,36 @@ interface Turn {
   id: string
   userText: string
   response?: M3ConciergeResponse
+  /** An i18n key. */
   error?: string
 }
 
-export function M3ConciergeDrawer({ locale = 'vi', onOpenItinerary }: { locale?: 'vi' | 'en'; onOpenItinerary?: (itineraryId: string) => void }) {
+/** What became of a change that waited for a yes. `error` is an i18n key. */
+type EditOutcome = { done?: 'applied' | 'cancelled'; error?: string }
+
+// The two buttons are gone once the change is settled, so a keyboard user continues from the result.
+const focusWhenShown = (element: HTMLElement | null) => element?.focus({ preventScroll: true })
+
+export function M3ConciergeDrawer({ onOpenItinerary, initialInput = '' }: {
+  onOpenItinerary: (itineraryId: string) => void
+  /** A question to read and send, never sent by itself. */
+  initialInput?: string
+}) {
+  const { t, locale } = useTranslation()
   const en = locale === 'en'
   const [turns, setTurns] = useState<Turn[]>([])
-  const [input, setInput] = useState('')
+  const [input, setInput] = useState(initialInput)
   const [busy, setBusy] = useState(false)
   const [conversationId, setConversationId] = useState<string | null>(null)
-  const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null)
-  const [selectedPlanVersion, setSelectedPlanVersion] = useState<number | null>(null)
-  const [statusNotice, setStatusNotice] = useState<{ kind: 'success' | 'error'; text: string } | null>(null)
-  const [resolvedEditRevisions, setResolvedEditRevisions] = useState<Record<number, 'applied' | 'cancelled'>>({})
-  const [mapPointId, setMapPointId] = useState<string>()
+  // The plan the API works on. A change that waits has plans the API does not know yet, so those are only viewed.
+  const [openPlan, setOpenPlan] = useState<{ id: string; version: number } | null>(null)
+  const [viewedPlanId, setViewedPlanId] = useState<string | null>(null)
+  const [saveState, setSaveState] = useState<{ planId: string; error?: string } | null>(null)
+  const saving = Boolean(saveState && !saveState.error)
+  const [edits, setEdits] = useState<Record<string, EditOutcome>>({})
+  const [pickedId, setPickedId] = useState<string>()
+  const [hoveredId, setHoveredId] = useState<string>()
+  const [fetchedNames, setFetchedNames] = useState<Record<string, string | null>>({})
   const abortRef = useRef<AbortController | null>(null)
   const endRef = useRef<HTMLDivElement>(null)
 
@@ -46,21 +68,37 @@ export function M3ConciergeDrawer({ locale = 'vi', onOpenItinerary }: { locale?:
 
   // Bring the newest question to the top of the view, so its answer is read from the start.
   useEffect(() => {
-    if (turns.length) endRef.current?.querySelector('article:last-of-type')?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+    const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+    if (turns.length) endRef.current?.querySelector(':scope > article:last-of-type')?.scrollIntoView({ block: 'start', behavior })
   }, [turns.length])
 
   // The map shows the plan being looked at, or else the latest places found.
   const answers = turns.flatMap((turn) => turn.response ?? []).reverse()
-  const shownPlan = answers.flatMap((answer) => answer.plan_previews).find((plan) => plan.plan_id === selectedPlanId)
+  const shownPlan = answers.flatMap((answer) => answer.plan_previews).find((plan) => plan.plan_id === viewedPlanId)
   const latest = answers.find((answer) => answer.poi_cards.length > 0 || answer.plan_previews.length > 0)
   const mapPoints: MapPoint[] = shownPlan && latest?.plan_previews.length
     ? shownPlan.stops.map((stop, i) => ({ id: stop.stop_id, placeId: stop.poi_id, name: stop.poi_name, category: stop.category, latitude: stop.latitude, longitude: stop.longitude, number: i + 1 }))
     : (latest?.poi_cards ?? []).map((poi, i) => ({ id: poi.poi_id, placeId: poi.poi_id, name: poi.name, category: poi.category, latitude: poi.latitude, longitude: poi.longitude, number: i + 1, address: poi.address }))
 
+  // A place left out is in no plan and on no card, so its name has to be looked up.
+  const names = new Map(answers.flatMap((answer) => [
+    ...answer.poi_cards.map((poi) => [poi.poi_id, poi.name] as const),
+    ...answer.plan_previews.flatMap((plan) => plan.stops.map((stop) => [stop.poi_id, stop.poi_name] as const)),
+  ]))
+  const nameless = [...new Set(answers.flatMap(({ structured_request: request }) => request
+    ? [...request.must_visit_poi_ids ?? [], ...request.prefer_poi_ids ?? [], ...request.excluded_poi_ids ?? []] : []))]
+    .filter((id) => !names.has(id) && !(id in fetchedNames)).join('\n')
+  useEffect(() => {
+    if (!nameless) return
+    for (const id of nameless.split('\n')) {
+      void getPOI(id).then((place) => place.name, () => null).then((name) => setFetchedNames((current) => ({ ...current, [id]: name })))
+    }
+  }, [nameless])
+
   const quickPrompts = en
     ? [
         'Plan a 2-person trip tomorrow 09:00-15:00 budget 600k with coffee and culture',
-        'Find verified cafes near Independence Palace',
+        'Find quiet cafes near Independence Palace',
         'Route from Saigon Central Post Office to Independence Palace by motorcycle',
       ]
     : [
@@ -71,12 +109,12 @@ export function M3ConciergeDrawer({ locale = 'vi', onOpenItinerary }: { locale?:
 
   async function submitMessage(rawMessage: string) {
     const trimmed = rawMessage.trim()
-    if (!trimmed || busy) return
+    if (!trimmed || busy || saving) return
     const turnId = `turn-${Date.now()}`
     setTurns((prev) => [...prev, { id: turnId, userText: trimmed }])
     setInput('')
     setBusy(true)
-    setStatusNotice(null)
+    setSaveState(null)
 
     const ctrl = new AbortController()
     abortRef.current = ctrl
@@ -86,17 +124,16 @@ export function M3ConciergeDrawer({ locale = 'vi', onOpenItinerary }: { locale?:
           message: trimmed,
           conversation_id: conversationId,
           language: locale,
-          selected_plan_id: selectedPlanId,
-          selected_plan_version: selectedPlanVersion,
+          selected_poi_id: mapPoints.find((point) => point.id === pickedId)?.placeId,
+          selected_plan_id: openPlan?.id,
+          selected_plan_version: openPlan?.version,
         },
         ctrl.signal,
       )
       setConversationId(res.conversation_id)
-      // A new set of plans replaces the one on the map, unless the plan being viewed is still in it.
-      if (res.plan_previews.length > 0 && !res.plan_previews.some((plan) => plan.plan_id === selectedPlanId)) {
-        setSelectedPlanId(res.plan_previews[0].plan_id)
-        setSelectedPlanVersion(res.plan_previews[0].version)
-      }
+      if (res.requires_edit_confirmation) setViewedPlanId(res.plan_previews[0]?.plan_id ?? null)
+      // A new set of plans replaces the one on the map, unless the open plan is still in it.
+      else if (res.plan_previews.length > 0) open(res.plan_previews.find((plan) => plan.plan_id === openPlan?.id) ?? res.plan_previews[0])
       if (res.selection_event) {
         emitM4SelectionEvent({
           selectedPOIId: (res.selection_event.selectedPOIId as string | null) ?? null,
@@ -106,14 +143,10 @@ export function M3ConciergeDrawer({ locale = 'vi', onOpenItinerary }: { locale?:
           selectedLegId: (res.selection_event.selectedLegId as string | null) ?? null,
         })
       }
-      setTurns((prev) => prev.map((t) => (t.id === turnId ? { ...t, response: res } : t)))
+      setTurns((prev) => prev.map((turn) => (turn.id === turnId ? { ...turn, response: res } : turn)))
     } catch (err) {
-      const msg = err instanceof Error && err.name === 'AbortError'
-        ? (en ? 'Request cancelled.' : 'Đã hủy yêu cầu.')
-        : err instanceof Error
-          ? err.message
-          : (en ? 'The assistant could not be reached. Try again.' : 'Chưa kết nối được trợ lý. Hãy thử lại.')
-      setTurns((prev) => prev.map((t) => (t.id === turnId ? { ...t, error: msg } : t)))
+      const error = err instanceof Error && err.name === 'AbortError' ? 'ask.cancelled' : chatError('send', err)
+      setTurns((prev) => prev.map((turn) => (turn.id === turnId ? { ...turn, error } : turn)))
     } finally {
       abortRef.current = null
       setBusy(false)
@@ -124,60 +157,38 @@ export function M3ConciergeDrawer({ locale = 'vi', onOpenItinerary }: { locale?:
     abortRef.current?.abort()
   }
 
-  async function handleConfirmEdit(revision: number, confirm: boolean) {
-    if (!conversationId || busy) return
+  function open(plan: M5PlanCandidate) {
+    setOpenPlan({ id: plan.plan_id, version: plan.version })
+    setViewedPlanId(plan.plan_id)
+  }
+
+  function view(turn: Turn, plan: M5PlanCandidate) {
+    if (turn.response && isPreview(turn.response, edits[turn.id]?.done)) setViewedPlanId(plan.plan_id)
+    else open(plan)
+  }
+
+  async function handleConfirmEdit(turnId: string, response: M3ConciergeResponse, confirm: boolean) {
+    if (busy || saving) return
     setBusy(true)
     try {
-      const res = await confirmM3Edit(conversationId, revision, confirm)
-      setResolvedEditRevisions((prev) => ({ ...prev, [revision]: res.applied ? 'applied' : 'cancelled' }))
-      setStatusNotice({
-        kind: 'success',
-        text: res.applied
-          ? (en ? 'The change is now in your itinerary.' : 'Đã cập nhật lịch trình.')
-          : (en ? 'Change cancelled.' : 'Đã hủy thay đổi.'),
-      })
+      const { applied } = await confirmM3Edit(response.conversation_id, response.request_revision, confirm)
+      setEdits((current) => ({ ...current, [turnId]: { done: applied ? 'applied' : 'cancelled' } }))
+      if (!applied) setViewedPlanId(openPlan?.id ?? null)
+      else if (response.plan_previews.length > 0) open(response.plan_previews.find((plan) => plan.plan_id === viewedPlanId) ?? response.plan_previews[0])
     } catch (err) {
-      setStatusNotice({
-        kind: 'error',
-        text: err instanceof Error
-          ? err.message
-          : (en ? 'Edit confirmation failed.' : 'Không thể xác nhận chỉnh sửa lịch trình.'),
-      })
+      setEdits((current) => ({ ...current, [turnId]: { error: chatError('edit', err) } }))
     } finally {
       setBusy(false)
     }
   }
 
-  async function handleHoldFromChat(plan: M5PlanCandidate) {
-    if (!conversationId || busy) return
-    setBusy(true)
+  async function savePlan(plan: M5PlanCandidate, request: StructuredTripRequest) {
+    if (busy || saving) return
+    setSaveState({ planId: plan.plan_id })
     try {
-      const slotVersions: Record<string, number> = {}
-      for (const s of plan.stops) {
-        if (s.slot_id && s.slot_version != null) slotVersions[s.slot_id] = s.slot_version
-      }
-      const res = await confirmM3Booking(
-        conversationId,
-        plan.plan_id,
-        buildIdempotencyKey('chat-hold', plan.plan_id),
-        slotVersions,
-      )
-      setStatusNotice({
-        kind: 'success',
-        text: en
-          ? `${res.holds.length} time slots held for 15 minutes.`
-          : `Đã giữ ${res.holds.length} khung giờ trong 15 phút.`,
-      })
-      onOpenItinerary?.(res.itinerary_id)
+      onOpenItinerary((await saveM5Plan(plan, request)).itinerary_id)
     } catch (err) {
-      setStatusNotice({
-        kind: 'error',
-        text: err instanceof Error
-          ? err.message
-          : (en ? 'Booking confirmation failed.' : 'Không thể xác nhận giữ chỗ.'),
-      })
-    } finally {
-      setBusy(false)
+      setSaveState({ planId: plan.plan_id, error: chatError('save', err) })
     }
   }
 
@@ -187,10 +198,11 @@ export function M3ConciergeDrawer({ locale = 'vi', onOpenItinerary }: { locale?:
     setBusy(false)
     setTurns([])
     setConversationId(null)
-    setSelectedPlanId(null)
-    setSelectedPlanVersion(null)
-    setResolvedEditRevisions({})
-    setStatusNotice(null)
+    setOpenPlan(null)
+    setViewedPlanId(null)
+    setPickedId(undefined)
+    setEdits({})
+    setSaveState(null)
   }
   const modes: Record<string, string> = en
     ? { walking: 'walking', motorcycle: 'by motorbike', car: 'by car', driving: 'by car', transit: 'by public transport' }
@@ -221,7 +233,7 @@ export function M3ConciergeDrawer({ locale = 'vi', onOpenItinerary }: { locale?:
           <article key={turn.id}>
             <p className="ask-me"><BriefText text={turn.userText} /></p>
 
-            {turn.error && <p role="alert" className="ask-note is-bad">{turn.error}</p>}
+            {turn.error && <p role="alert" className="ask-note is-bad">{t(turn.error)}</p>}
             {!turn.error && !turn.response && <Working>{en ? 'Looking for a good answer…' : 'Đang tìm câu trả lời…'}</Working>}
 
             {turn.response && (
@@ -230,6 +242,7 @@ export function M3ConciergeDrawer({ locale = 'vi', onOpenItinerary }: { locale?:
                 <p className="ask-text">{turn.response.reply}</p>
                 {turn.response.security_flagged && <p className="ask-note is-bad">{en ? 'This request was blocked for safety.' : 'Yêu cầu này bị chặn vì lý do an toàn.'}</p>}
 
+                {(turn.response.assumptions ?? []).map((assumed) => <p key={assumed.code} className="ask-assumed">{assumed[locale]}</p>)}
                 {turn.response.clarification_chips.length > 0 && (
                   <div className="ask-chips" role="group" aria-label={en ? 'Quick answers' : 'Gợi ý trả lời nhanh'}>
                     {turn.response.clarification_chips.map((chip, idx) => (
@@ -242,14 +255,17 @@ export function M3ConciergeDrawer({ locale = 'vi', onOpenItinerary }: { locale?:
                 {turn.response.poi_cards.length > 0 && (
                   <ul className="ask-places">
                     {turn.response.poi_cards.map((poi) => (
-                      <li key={poi.poi_id} data-hue={categoryHue(poi.category)} onMouseEnter={() => setMapPointId(poi.poi_id)}>
+                      <li key={poi.poi_id} data-hue={categoryHue(poi.category)} onMouseEnter={() => setHoveredId(poi.poi_id)} onMouseLeave={() => setHoveredId(undefined)}>
                         <h3><Link to={`/places/${poi.poi_id}`}>{poi.name}{poi.branch_label ? ` (${poi.branch_label})` : ''}</Link></h3>
                         <p>{poi.address || areaLabel(poi.district)}</p>
                         <p>
-                          <span>{poi.price_unknown || poi.price_vnd == null ? (en ? 'Price not known yet' : 'Chưa rõ giá') : poi.price_vnd === 0 ? (en ? 'Free' : 'Miễn phí') : `${poi.price_vnd.toLocaleString(en ? 'en-US' : 'vi-VN')} ₫`}</span>
-                          <span>{poi.opening_hours || (en ? 'Opening hours not known yet' : 'Chưa rõ giờ mở cửa')}</span>
+                          <span>{priceText({ ...poi, cost_vnd: poi.price_vnd ?? null }, 1, locale)}</span>
+                          <span>{trustText(poi, locale)}</span>
                         </p>
-                        {poi.unknown_flags.includes('UNVERIFIED_SOURCE') && <p className="is-warn">{en ? 'Not verified yet, check before you go.' : 'Chưa xác minh, hãy kiểm tra trước khi đi.'}</p>}
+                        {poi.opening_hours ? <p>{poi.opening_hours}</p> : <p className="is-warn">{t('itinerary.hoursUnknown')}</p>}
+                        {(poi.taste_reasons?.length ?? 0) > 0 && <p>{reasonsText(poi.taste_reasons, locale)}</p>}
+                        {poi.taste_caution && <p className="is-warn">{cautionText(poi.taste_caution, locale)}</p>}
+                        {poi.diet_note && <p>{en ? t('insight.dietNote') : poi.diet_note}</p>}
                         {poi.source_url && <a href={poi.source_url} target="_blank" rel="noreferrer">{en ? 'Source' : 'Nguồn thông tin'}</a>}
                       </li>
                     ))}
@@ -281,35 +297,55 @@ export function M3ConciergeDrawer({ locale = 'vi', onOpenItinerary }: { locale?:
                 {turn.response.requires_edit_confirmation && turn.response.edit_diff_preview && (
                   <div className="ask-card is-pending">
                     <h3>{en ? 'Apply this change?' : 'Áp dụng thay đổi này?'}</h3>
-                    <p>
-                      {turn.response.edit_diff_preview.cost_delta_vnd !== null && <>{en ? 'Cost difference' : 'Chênh lệch chi phí'}: {turn.response.edit_diff_preview.cost_delta_vnd.toLocaleString(en ? 'en-US' : 'vi-VN')} ₫.{' '}</>}
-                      {turn.response.edit_diff_preview.reasons.join(', ')}
-                    </p>
-                    {resolvedEditRevisions[turn.response.request_revision] ? (
-                      <p><strong>{resolvedEditRevisions[turn.response.request_revision] === 'applied'
+                    {editFacts(turn.response.edit_diff_preview, locale, t).map((fact) => <p key={fact}>{fact}</p>)}
+                    {edits[turn.id]?.done ? (
+                      <p ref={focusWhenShown} tabIndex={-1}><strong>{edits[turn.id].done === 'applied'
                         ? (en ? 'Applied.' : 'Đã áp dụng.')
                         : (en ? 'Cancelled.' : 'Đã hủy.')}</strong></p>
                     ) : (
-                      <div className="set-buttons">
-                        <button type="button" disabled={busy} className="btn-mark" onClick={() => void handleConfirmEdit(turn.response!.request_revision, true)}>{en ? 'Apply' : 'Áp dụng'}</button>
-                        <button type="button" disabled={busy} className="btn-line" onClick={() => void handleConfirmEdit(turn.response!.request_revision, false)}>{en ? 'Keep as is' : 'Giữ như cũ'}</button>
-                      </div>
+                      <>
+                        <p>{t('ask.previewPlans')}</p>
+                        <div className="set-buttons">
+                          <button type="button" aria-disabled={busy} className="btn-mark" onClick={() => void handleConfirmEdit(turn.id, turn.response!, true)}>{en ? 'Apply' : 'Áp dụng'}</button>
+                          <button type="button" aria-disabled={busy} className="btn-line" onClick={() => void handleConfirmEdit(turn.id, turn.response!, false)}>{en ? 'Keep as is' : 'Giữ như cũ'}</button>
+                        </div>
+                        {edits[turn.id]?.error && <p role="alert" className="ask-note is-bad">{t(edits[turn.id].error!)}</p>}
+                      </>
                     )}
                   </div>
+                )}
+
+                {turn.response.structured_request && (turn.response.plan_previews.length > 0 || turn.response.tools_invoked.includes('optimize_top5_plans')) && (
+                  <div className="ask-understood">
+                    <h3>{t('ask.understood')}</h3>
+                    <dl>
+                      {understood(turn.response.structured_request, {
+                        locale, t, taste: (group, code) => tasteName(group, code, locale), place: (id) => names.get(id) ?? fetchedNames[id] ?? undefined,
+                      }).map((fact) => <div key={fact.label}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>)}
+                    </dl>
+                    <p>{t('ask.correct')}</p>
+                  </div>
+                )}
+
+                {turn.response.plan_previews.length === 0 && (turn.response.notices?.length ?? 0) > 0 && (
+                  <ul className="route-notices">{turn.response.notices?.map((notice) => <li key={notice.code}>{notice[locale]}</li>)}</ul>
                 )}
 
                 {turn.response.plan_previews.length > 0 && (
                   <M5Top5ComparisonPanel
                     plans={turn.response.plan_previews}
                     groupSize={turn.response.structured_request?.group_size ?? 1}
-                    selectedPlanId={selectedPlanId}
-                    busy={busy}
-                    onSelectPlan={(p) => {
-                      setSelectedPlanId(p.plan_id)
-                      setSelectedPlanVersion(p.version)
-                      emitM4SelectionEvent(buildM4SelectionForPlan(p))
+                    notices={turn.response.notices}
+                    selectedPlanId={viewedPlanId}
+                    busy={busy || saving}
+                    onSelectPlan={(plan) => view(turn, plan)}
+                    onSelectStop={(plan, stop) => {
+                      view(turn, plan)
+                      setPickedId(stop.stop_id)
                     }}
-                    onHoldPlan={(p) => void handleHoldFromChat(p)}
+                    onSavePlan={turn.response.structured_request && !isPreview(turn.response, edits[turn.id]?.done)
+                      ? (plan) => void savePlan(plan, turn.response!.structured_request!) : undefined}
+                    saveState={saveState?.error ? { ...saveState, error: t(saveState.error) } : saveState}
                   />
                 )}
               </div>
@@ -317,7 +353,6 @@ export function M3ConciergeDrawer({ locale = 'vi', onOpenItinerary }: { locale?:
           </article>
         ))}
 
-        {statusNotice && <p role={statusNotice.kind === 'error' ? 'alert' : 'status'} className={`ask-note ${statusNotice.kind === 'error' ? 'is-bad' : 'is-good'}`}>{statusNotice.text}</p>}
       </div>
 
       <Composer
@@ -326,6 +361,8 @@ export function M3ConciergeDrawer({ locale = 'vi', onOpenItinerary }: { locale?:
         onSubmit={() => void submitMessage(input)}
         onStop={cancelActive}
         busy={busy}
+        disabled={saving}
+        maxLength={ASK_LIMIT}
         label={en ? 'Message the travel assistant' : 'Nhắn cho trợ lý du lịch'}
         placeholder={en ? 'Two days in Saigon, 2 people, 3 million VND, coffee and history' : 'Sài Gòn 2 ngày, 2 người, 3 triệu, thích cà phê và lịch sử'}
         submit={en ? 'Send' : 'Gửi'}
@@ -333,7 +370,7 @@ export function M3ConciergeDrawer({ locale = 'vi', onOpenItinerary }: { locale?:
       </div>
       {mapPoints.length > 0 && (
         <aside className="ask-map" aria-label={en ? 'Map' : 'Bản đồ'}>
-          <MapAdapter points={mapPoints} selectedId={mapPointId} onSelect={setMapPointId} showJourneyTracker={false}
+          <MapAdapter points={mapPoints} selectedId={hoveredId ?? pickedId} onSelect={setPickedId} showJourneyTracker={false}
             mapFooterLabel={shownPlan ? (en ? 'Stops of the plan you are viewing' : 'Các điểm dừng của lịch trình đang xem') : (en ? 'Places the assistant found' : 'Địa điểm trợ lý vừa tìm')} />
         </aside>
       )}

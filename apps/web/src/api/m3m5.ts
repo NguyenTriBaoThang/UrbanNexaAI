@@ -52,6 +52,8 @@ export interface StructuredTripRequest {
   must_visit_poi_ids?: string[]
   must_visit_experience_ids?: string[]
   prefer_poi_ids?: string[]
+  /** Set by the chat, for places the visitor turned down. */
+  excluded_poi_ids?: string[]
   locked_slots?: SlotLock[]
   buffer_min?: number
   require_wheelchair?: boolean
@@ -194,12 +196,19 @@ export interface POIEvidenceCard {
   entrance_label?: string | null
   price_vnd?: number | null
   price_unknown: boolean
+  cost_basis: StopFacts['cost_basis']
+  price_level?: string | null
   opening_hours?: string | null
   open_state: string
   verified_at?: string | null
   source_url?: string | null
   confidence: 'high' | 'medium' | 'low'
   verification_status: string
+  trust: StopFacts['trust']
+  people_count?: number | null
+  taste_reasons?: StopReason[]
+  taste_caution?: StopReason | null
+  diet_note?: string | null
   unknown_flags: string[]
   rank_score: number
   rank_reasons: string[]
@@ -255,11 +264,14 @@ export interface M3ConciergeResponse {
   }
   reply: string
   structured_request?: StructuredTripRequest | null
+  /** What the request holds that the visitor never said. */
+  assumptions?: LocalText[]
   clarification_question?: string | null
   clarification_chips: ClarificationChip[]
   poi_cards: POIEvidenceCard[]
   route_card?: M3RouteCard | null
   plan_previews: M5PlanCandidate[]
+  notices?: LocalText[]
   fewer_than_five_reason?: string | null
   edit_diff_preview?: {
     cost_delta_vnd: number | null
@@ -361,6 +373,7 @@ export function sendM3ConciergeMessage(
     message: string
     conversation_id?: string | null
     language?: 'vi' | 'en'
+    selected_poi_id?: string | null
     selected_plan_id?: string | null
     selected_plan_version?: number | null
   },
@@ -377,22 +390,5 @@ export function confirmM3Edit(conversationId: string, expectedRevision: number, 
   return apiJson(`/api/chat/conversations/${encodeURIComponent(conversationId)}/confirm-edit`, {
     method: 'POST',
     body: JSON.stringify({ expected_revision: expectedRevision, confirm }),
-  })
-}
-
-export function confirmM3Booking(
-  conversationId: string,
-  planId: string,
-  idempotencyKey: string,
-  expectedSlotVersions: Record<string, number>,
-): Promise<{ itinerary_id: string; holds: Array<{ booking_id: string; slot_id: string }> }> {
-  return apiJson(`/api/chat/conversations/${encodeURIComponent(conversationId)}/confirm-booking`, {
-    method: 'POST',
-    body: JSON.stringify({
-      plan_id: planId,
-      idempotency_key: idempotencyKey,
-      confirm_hold: true,
-      expected_slot_versions: expectedSlotVersions,
-    }),
   })
 }

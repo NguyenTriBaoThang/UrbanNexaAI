@@ -1,0 +1,70 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import type { StructuredTripRequest } from '../../api/m3m5'
+import { ASK_LIMIT, chatError, editFacts, isPreview, readAsk, understood } from './chatFacts'
+
+const request: StructuredTripRequest = {
+  origin: { latitude: 10.7769, longitude: 106.7009 }, destination: { latitude: 10.7769, longitude: 106.7009 },
+  start_at: '2026-12-26T18:00:00+07:00', end_at: '2026-12-26T15:00:00Z', group_size: 2, budget_vnd: 600000, travel_mode: 'motorcycle',
+  taste: { companions: 'cap_doi', likes: ['ca_phe', 'handicraft'], identity: null, vibe: [], avoid: ['on'], vegetarian: true, pace: 'vua' },
+  must_visit_poi_ids: ['a'], prefer_poi_ids: ['a', 'b'], excluded_poi_ids: ['c', 'x', 'y'],
+}
+const names: Record<string, string> = { a: 'Quán A', b: 'Quán B', c: 'Quán C' }
+const words = (locale: 'vi' | 'en') => ({
+  locale, place: (id: string) => names[id], taste: (group: string, code: string) => `${group}:${code}`,
+  t: (key: string, params?: Record<string, string | number>) => key + (params ? JSON.stringify(params) : ''),
+})
+
+test('a question in the link is plain text of a length the chat takes', () => {
+  assert.equal(readAsk(new URLSearchParams('ask=' + encodeURIComponent('  <b>Quán A</b> có gì?  '))), '<b>Quán A</b> có gì?')
+  assert.equal(readAsk(new URLSearchParams('prompt=x')), '')
+  assert.equal(readAsk(new URLSearchParams('ask=' + 'a'.repeat(5000))).length, ASK_LIMIT)
+})
+
+test('what was understood names the day, hours, people, budget, taste and places', () => {
+  const facts = understood(request, words('vi'))
+  const value = (label: string) => facts.find((fact) => fact.label === label)?.value
+  assert.match(value('planner.dateLabel')!, /26/)
+  assert.equal(value('ask.hours'), '18:00 đến 22:00') // Vietnam time, whatever offset the API sent
+  assert.equal(value('ask.group'), 'ask.people{"count":2}')
+  assert.equal(value('ask.budget'), '600.000đ')
+  assert.equal(value('planner.companions'), 'ai:cap_doi')
+  assert.equal(value('planner.likes'), 'gu:ca_phe, gu:handicraft')
+  assert.equal(value('planner.avoid'), 'ngai:on')
+  assert.ok(facts.some((fact) => fact.value === 'planner.vegetarian'))
+  assert.equal(value('ask.wanted'), 'Quán A, Quán B')
+  assert.equal(value('ask.leftOut'), 'Quán C, ask.unnamed{"count":2}') // an id is never shown
+})
+
+test('nothing is said about what the visitor did not say', () => {
+  const facts = understood({ ...request, taste: null, must_visit_poi_ids: undefined, prefer_poi_ids: undefined, excluded_poi_ids: undefined }, words('en'))
+  assert.deepEqual(facts.map((fact) => fact.label), ['planner.dateLabel', 'ask.hours', 'ask.group', 'ask.budget'])
+  assert.equal(facts[1].value, '18:00 to 22:00')
+})
+
+test('a change says its cost and delay in words, never a code', () => {
+  const diff = { cost_delta_vnd: -50000, travel_delta_sec: 0, added_poi_ids: [], removed_poi_ids: [], preserved_booked_slot_ids: [], reasons: ['DELAY_30M', 'PENDING_USER_CONFIRMATION', 'NEW_CODE'] }
+  const { t } = words('vi')
+  assert.deepEqual(editFacts(diff, 'vi', t), ['ask.costLess{"amount":"50.000đ"}', 'ask.delayed{"minutes":"30"}'])
+  assert.deepEqual(editFacts({ ...diff, cost_delta_vnd: 50000, reasons: ['USER_EDIT_PREVIEW'] }, 'en', t), ['ask.costMore{"amount":"50,000 VND"}'])
+  assert.deepEqual(editFacts({ ...diff, cost_delta_vnd: null, reasons: [] }, 'vi', t), []) // unknown is not 0
+  assert.deepEqual(editFacts({ ...diff, cost_delta_vnd: 0, reasons: [] }, 'vi', t), ['ask.costSame'])
+})
+
+test('plans of a change can be saved only after it is confirmed', () => {
+  assert.equal(isPreview({ requires_edit_confirmation: true }, undefined), true)
+  assert.equal(isPreview({ requires_edit_confirmation: true }, 'cancelled'), true)
+  assert.equal(isPreview({ requires_edit_confirmation: true }, 'applied'), false)
+  assert.equal(isPreview({ requires_edit_confirmation: false }, undefined), false)
+})
+
+test('an error is told by its status, for both kinds of request', () => {
+  assert.equal(chatError('edit', { status: 409 }), 'ask.editOutdated')
+  assert.equal(chatError('save', { response: { status: 409 } }), 'ask.planOutdated')
+  assert.equal(chatError('save', { response: { status: 422 } }), 'ask.planOutdated')
+  assert.equal(chatError('save', { response: { status: 403 } }), 'planner.notAllowed')
+  assert.equal(chatError('save', new Error('x')), 'planner.saveFailed')
+  assert.equal(chatError('send', { status: 429 }), 'ask.tooFast')
+  for (const kind of ['send', 'edit'] as const) assert.equal(chatError(kind, new Error('x')), 'ask.failed')
+  for (const kind of ['send', 'edit', 'save'] as const) assert.equal(chatError(kind, { status: 401 }), 'ask.signedOut')
+})

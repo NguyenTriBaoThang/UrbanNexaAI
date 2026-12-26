@@ -13,7 +13,7 @@ from fastapi import HTTPException
 from app.core.config import settings
 from app.models.entities import POI
 from app.models.insight_entities import PlaceInsight
-from app.schemas.m3_chat import M3ConciergeRequest, M3ConfirmEditRequest, M3RetrievalSearchRequest, POIEvidenceCard
+from app.schemas.m3_chat import M3ConciergeRequest, M3ConfirmEditRequest, M3RetrievalSearchRequest, M3UserPreferences, POIEvidenceCard
 from app.schemas.m5_planner import EXTRA_LIKES, LocalText, M5Top5Response, StructuredTripRequest, TripTaste
 from app.services import chat_response_service
 from app.services.chat_response_service import _catalog_context, route_chat_message
@@ -23,10 +23,12 @@ from app.services.m3.grounding import claims_unverified_place, verify_response_g
 from app.services.m3.orchestrator import handle_concierge_turn
 from app.services.m3.retrieval import search_unified_pois
 from app.services.m3.security import chat_rate_limiter
+from app.services.m3.session_store import upsert_user_preferences
 from app.services.m5.optimizer import optimize_top5_from_db
 from app.services.offline_chat_fallback import build_offline_constraints
 from app.services.m3.vn_nlu import _TASTE_WORDS, extract_vietnamese_slots
 from app.services.place_insights import LABELS
+from tests.helpers import make_user
 from tests.test_place_insights import _poi
 
 VN = timezone(timedelta(hours=7))
@@ -187,7 +189,7 @@ def test_today_is_the_date_in_vietnam():
 def test_missing_budget_is_assumed_and_said(ask, cafes):
     r = ask(SENTENCE)
     assert r.structured_request.budget_vnd == 600_000
-    assert "300.000" in r.assumptions[0].vi and any(c.field == "budget_vnd" for c in r.clarification_chips)
+    assert "300.000đ/người, cả nhóm 600.000đ" in r.assumptions[0].vi and any(c.field == "budget_vnd" for c in r.clarification_chips)
     assert "300,000" in r.assumptions[0].en
     assert r.extracted_slots.budget_vnd is None  # an assumption is not something the visitor said
     chip = next(c for c in r.clarification_chips if c.field == "budget_vnd")
@@ -1547,6 +1549,32 @@ def test_going_together_with_the_partner_is_a_couple(known, text):
 def test_somebody_who_goes_with_the_partner_is_one_more(text):
     s = read(text, prior=read("tối mai 2 người đi cà phê"))
     assert s.group_size is None and "group_size" in s.missing_required
+
+
+@pytest.mark.parametrize("opted_out", [False, True])
+def test_a_first_question_about_a_place_is_answered_for_somebody_signed_in(db_session, cafes, opted_out):
+    user = make_user(db_session, "traveler")
+    if opted_out:
+        upsert_user_preferences(db_session, user, M3UserPreferences(opt_out=True))
+    r = handle_concierge_turn(db_session, M3ConciergeRequest(message="Quán góc phố có ồn không?"), user=user)
+    assert [card.poi_id for card in r.poi_cards] == [cafes[0].id] and r.structured_request is None
+    r = handle_concierge_turn(db_session, M3ConciergeRequest(message=SENTENCE, conversation_id=r.conversation_id), user=user)
+    assert r.plan_previews
+
+
+@pytest.mark.parametrize("name", ["Cơm Trưa Thử", "Morning Thử", "Cà phê Hai Người Thử", "Trạm Xe Buýt Thử"])
+@pytest.mark.parametrize("text, language", [("{} có yên tĩnh không?", "vi"), ("Is {} quiet?", "en")])
+def test_the_words_of_a_name_are_not_about_the_trip(db_session, ask, cafes, name, text, language):
+    place = _place(db_session, name, labels={"kk:yen_tinh": "ke"})
+    r = ask(text.format(name), language=language)
+    assert [card.poi_id for card in r.poi_cards] == [place.id] and r.clarification_question is None
+    s = r.extracted_slots
+    assert (s.start_time, s.end_time, s.group_size, s.travel_mode) == (None, None, None, None)
+
+
+def test_the_hours_of_a_question_about_the_trip_still_count(ask, cafes):
+    s = ask("Tối mai đi Quán góc phố với người yêu, có yên tĩnh không?").extracted_slots
+    assert (s.start_time, s.end_time, s.group_size) == ("18:00", "22:00", 2)
 
 
 def test_a_broken_conversation_row_does_not_put_taste_in_the_log(db_session, ask, cafes, caplog):

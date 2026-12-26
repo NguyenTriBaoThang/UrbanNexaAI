@@ -1,5 +1,5 @@
 /** What a saved trip says about prices and trust. No React or DOM here, so the node test can load it. */
-import type { ItineraryProposalStop, ItineraryStop, TripCost } from '../../types'
+import type { ItineraryProposalStop, ItineraryStop, StopReason, TripCost } from '../../types'
 
 type Locale = 'vi' | 'en'
 
@@ -31,7 +31,7 @@ export function priceText(stop: Omit<StopFacts, 'trust' | 'people_count'>, group
   return `${moneyText(Math.round(cost / groupSize), locale)}${locale === 'en' ? ' per person' : '/người'}`
 }
 
-export function trustText(stop: StopFacts, locale: Locale): string {
+export function trustText(stop: Pick<StopFacts, 'trust' | 'people_count'>, locale: Locale): string {
   const en = locale === 'en'
   if (stop.trust === 'verified') return en ? 'Verified' : 'Đã xác minh'
   if (stop.trust === 'simulated') return en ? 'Sample data' : 'Dữ liệu mẫu'
@@ -40,6 +40,13 @@ export function trustText(stop: StopFacts, locale: Locale): string {
   if (!en) return `Có ${stop.people_count} người kể`
   return stop.people_count === 1 ? '1 person told us about it' : `${stop.people_count} people told us about it`
 }
+
+/** Empty when there is no reason. */
+export const reasonsText = (reasons: StopReason[] | undefined, locale: Locale): string =>
+  reasons?.length ? `${locale === 'en' ? 'Why it fits' : 'Hợp vì'}: ${reasons.map((reason) => reason[locale]).join('. ')}` : ''
+
+export const cautionText = (caution: StopReason | null | undefined, locale: Locale): string =>
+  caution ? `${locale === 'en' ? 'Note' : 'Lưu ý'}: ${caution[locale]}` : ''
 
 const TRUST_COUNTS: Record<StopFacts['trust'], Record<Locale, string>> = {
   verified: { vi: 'đã xác minh', en: 'verified' },

@@ -185,6 +185,15 @@ def _names_in(folded: str, names: dict[str, list[str]]) -> list[str]:
     return [name for name in names if name in folded and re.search(rf"(?<!\w){re.escape(name)}(?!\w)", folded)]
 
 
+def _without_names(message: str, names: dict[str, list[str]]) -> str:
+    text = unicodedata.normalize("NFC", message)
+    plain = "".join(fold_vn(ch)[:1] or " " for ch in text)  # the same length as the text
+    for name in _names_in(plain, names):  # the longest first
+        for found in re.finditer(rf"(?<!\w){re.escape(name)}(?!\w)", plain):
+            text = text[:found.start()] + " " * len(name) + text[found.end():]
+    return text
+
+
 def _read_change(message: str, names: dict[str, list[str]], plan: M5PlanCandidate | None, selected_poi_id: str | None,
                  prior: ExtractedSlots | None, now: datetime) -> _Change | None:
     """`names` are folded names, the longest first, with the places that carry them. `selected_poi_id` is what "quán này" means."""
@@ -393,7 +402,9 @@ def _slots_to_structured_request(
 ) -> StructuredTripRequest | None:
     if slots.missing_required or slots.contradictions:
         return None
-    assert slots.trip_date and slots.start_time and slots.end_time and slots.group_size is not None
+    # The slots of somebody signed in start from their preferences alone, and then nothing is listed as missing.
+    if not (slots.trip_date and slots.start_time and slots.end_time and slots.group_size is not None):
+        return None
     sh, sm = map(int, slots.start_time.split(":"))
     eh, em = map(int, slots.end_time.split(":"))
     start_dt = datetime.combine(slots.trip_date, dt_time(sh, sm), tzinfo=VN_TZ)
@@ -426,7 +437,7 @@ def _budget_assumption(group_size: int) -> LocalText:
     total = f"{ASSUMED_BUDGET_PER_PERSON_VND * group_size:,}"
     return LocalText(
         code="BUDGET_ASSUMED",
-        vi=f"Bạn chưa nói ngân sách nên mình tạm tính {per_person}đ/người, cả nhóm {total}đ.".replace(",", "."),
+        vi=f"Bạn chưa nói ngân sách nên mình tạm tính {per_person.replace(',', '.')}đ/người, cả nhóm {total.replace(',', '.')}đ.",
         en=f"You gave no budget, so I assumed {per_person} VND per person, {total} VND for the group.",
     )
 
@@ -665,24 +676,30 @@ def handle_concierge_turn(
     likes_lost = bool(set(old_likes) - set(slots.taste.likes if slots.taste else []))
     if change and change.unclear and likes_lost:
         change = None  # "bỏ quán bar" takes back a taste, not a place
-    said_when = bool(said.trip_date or said.start_time or said.end_time or {"DATE_PASSED", "DATE_INVALID", "TIME_WINDOW_UNCLEAR"} & {*said.contradictions}
-                     or "TIME_WINDOW_UNCLEAR" in slots.contradictions)
+    folded = fold_vn(clean_msg)
+    asked = _names_in(folded, names)
+    if asked and said.taste is not None and _ASKS_ABOUT.search(folded):  # "Cơm Trưa A có ồn không?" says nothing about noon
+        unnamed = _without_names(request_msg, names)
+        trip_said, trip_slots = extract_vietnamese_slots(unnamed, now=now), extract_vietnamese_slots(unnamed, prior=draft_slots, now=now)
+    else:
+        trip_said, trip_slots = said, slots
+    said_when = bool(trip_said.trip_date or trip_said.start_time or trip_said.end_time or {"DATE_PASSED", "DATE_INVALID", "TIME_WINDOW_UNCLEAR"} & {*trip_said.contradictions}
+                     or "TIME_WINDOW_UNCLEAR" in trip_slots.contradictions)
     other_change = bool(
-        said_when or said.group_size or said.travel_mode or said.budget_vnd is not None or said.budget_per_person_ambiguous
-        or slots.group_size != (draft_slots.group_size if draft_slots else None)
+        said_when or trip_said.group_size or trip_said.travel_mode or trip_said.budget_vnd is not None or trip_said.budget_per_person_ambiguous
+        or trip_slots.group_size != (draft_slots.group_size if draft_slots else None)
     )
     taste_changed = slots.taste != (draft_slots.taste if draft_slots else None)  # "không thích cà phê nữa" alone says no wish
     under_way = has_active_plan or bool(prior_slots and (prior_slots.missing_required or prior_slots.contradictions))
 
     # "quán đó có ồn không?" asks about places and changes nothing.
-    folded = fold_vn(clean_msg)
-    asked = _names_in(folded, names)
     asks_about = said.taste is not None and not other_change and bool(_ASKS_ABOUT.search(folded)) and bool(asked or has_active_plan)
     about_ids = [poi_id for name in asked for poi_id in names[name]] or (
         plan_poi_ids if _POINTS_AT.search(re.sub(r"\b(?:is|are) there\b", " ", folded)) else [])
     noted = False
     if asks_about:
-        slots = draft_slots or slots.model_copy(update={"taste": None})
+        slots = draft_slots or trip_slots.model_copy(update={
+            "taste": None, **{key: getattr(slots, key) for key in ("must_visit_names", "prefer_names", "must_visit_poi_ids", "prefer_poi_ids")}})
         # "mình ngại ồn, có quán nào yên tĩnh hơn không": the first half is no question.
         told = ". ".join(part for part in re.split(r"[,.;!?\n]", request_msg) if part.strip() and not _ASKS_ABOUT.search(fold_vn(part)))
         if told and extract_vietnamese_slots(told, now=now).taste:

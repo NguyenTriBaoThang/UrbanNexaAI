@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { buildIdempotencyKey, buildM4SelectionForPlan, formatDurationMin, formatUtilityPct } from './m5Helpers'
+import { buildM4SelectionForPlan, formatDurationMin, formatUtilityPct } from './m5Helpers'
 
 test('M5-18 UI helpers build M4 selection sync payload and format metrics', () => {
   const samplePlan = {
@@ -27,5 +27,4 @@ test('M5-18 UI helpers build M4 selection sync payload and format metrics', () =
   assert.equal(formatUtilityPct(null), '—')
   assert.equal(formatDurationMin(2040), '34 phút')
   assert.equal(formatDurationMin(4500), '1g 15p')
-  assert.ok(buildIdempotencyKey('hold', 'plan-abc').startsWith('hold-plan-abc-'))
 })

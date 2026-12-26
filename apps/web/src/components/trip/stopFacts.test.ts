@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { keepOwnerNotes, priceText, proposalKey, proposalStop, totalText, tripTotal, trustCounts, trustText, type StopFacts } from './stopFacts'
+import { cautionText, keepOwnerNotes, priceText, proposalKey, proposalStop, reasonsText, totalText, tripTotal, trustCounts, trustText, type StopFacts } from './stopFacts'
 
 const s: StopFacts = { cost_basis: 'free', cost_vnd: 0, trust: 'verified' }
 
@@ -40,6 +40,23 @@ test('trust labels', () => {
   assert.equal(trustText({ ...s, trust: 'simulated' }, 'vi'), 'Dữ liệu mẫu')
   assert.equal(trustText({ ...s, trust: 'community', people_count: null }, 'vi'), 'Cần kiểm lại') // the stories were withdrawn
   assert.equal(trustText({ ...s, trust: 'community', people_count: 1 }, 'en'), '1 person told us about it')
+})
+
+test('a card from a guest or an old conversation may lack every fact', () => {
+  const old = {} as StopFacts
+  for (const locale of ['vi', 'en'] as const) {
+    assert.doesNotMatch(priceText(old, 1, locale), /0/)
+    assert.equal(reasonsText(undefined, locale), '')
+    assert.equal(cautionText(null, locale), '')
+  }
+  assert.equal(priceText(old, 1, 'vi'), 'Chưa rõ giá')
+  assert.equal(trustText(old, 'vi'), 'Cần kiểm lại')
+})
+
+test('reasons and the caution carry their label', () => {
+  const reason = (vi: string) => ({ code: 'kk:x', vi, en: `${vi} en`, source: 'ke' as const })
+  assert.equal(reasonsText([reason('A'), reason('B')], 'vi'), 'Hợp vì: A. B')
+  assert.equal(cautionText(reason('C'), 'en'), 'Note: C en')
 })
 
 test('a plan counts its stops per trust label', () => {

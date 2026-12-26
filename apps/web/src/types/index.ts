@@ -133,6 +133,7 @@ export interface POI {
   category: string
   address: string
   verification_status: string
+  trust: StopFacts['trust']
   source_evidence?: SourceEvidence[]
   district?: string | null
   image_urls?: string[]

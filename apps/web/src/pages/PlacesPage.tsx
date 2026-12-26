@@ -5,6 +5,7 @@ import { getPOIs } from '../api/client'
 import { areaLabel, categoryHue, categoryIcon, isKnownCategory } from '../categories'
 import { useTranslation } from '../i18n'
 import { filterGroups, labelName, matchesLabels, readLabels, writeLabels } from '../insightLabels'
+import { trustText } from '../components/trip/stopFacts'
 import type { POI } from '../types'
 
 const CATEGORY_TABS = [
@@ -365,7 +366,8 @@ export function PlacesPage() {
                   <p className="place-addr">{place.address || areaText}</p>
                   {place.description && <p className="place-desc">{humanizeDescription(place.description, catLabel, t('places.group'))}</p>}
                   <p className="place-meta">
-                    <span><CategoryIcon size={16} aria-hidden="true" /> {label}{place.verification_status === 'verified' && `, ${t('places.verified').toLowerCase()}`}</span>
+                    <span><CategoryIcon size={16} aria-hidden="true" /> {label}</span>
+                    <span>{trustText({ trust: place.trust, people_count: place.insight?.people_count }, locale)}</span>
                     <Link
                       to={`/directions?dest=${encodeURIComponent(place.id)}`}
                       aria-label={isVi ? `Chỉ đường tới ${place.name}` : `Directions to ${place.name}`}

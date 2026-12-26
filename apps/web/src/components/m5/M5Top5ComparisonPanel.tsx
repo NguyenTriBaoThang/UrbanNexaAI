@@ -3,7 +3,7 @@
 import type { LocalText, M5PlanCandidate, M5Stop } from '../../api/m3m5'
 import { useTranslation } from '../../i18n'
 import { buildM4SelectionForPlan, emitM4SelectionEvent, formatUtilityPct } from '../trip/m5Helpers'
-import { priceText, totalText, trustCounts, trustText } from '../trip/stopFacts'
+import { cautionText, priceText, reasonsText, totalText, trustCounts, trustText } from '../trip/stopFacts'
 import { noPlanReasons } from '../trip/tripRequest'
 
 interface Props {
@@ -21,15 +21,13 @@ interface Props {
   saveLabel?: string
   /** The plan being saved, or with an error the one that could not be saved. */
   saveState?: { planId: string; error?: string } | null
-  /** Holds the seats of the plan's sessions as well. */
-  onHoldPlan?: (plan: M5PlanCandidate) => void
 }
 
 const PLAN_HUES = ['pink', 'teal', 'orange', 'green', 'plum']
 
 export function M5Top5ComparisonPanel({
   plans, groupSize, notices = [], infeasibilityReasons = [], selectedPlanId, busy = false,
-  onSelectPlan, onSelectStop, onSavePlan, saveLabel, saveState, onHoldPlan,
+  onSelectPlan, onSelectStop, onSavePlan, saveLabel, saveState,
 }: Props) {
   const { t, locale, formatDuration } = useTranslation()
   const en = locale === 'en'
@@ -55,7 +53,7 @@ export function M5Top5ComparisonPanel({
     )
   }
 
-  const booked = (plan: M5PlanCandidate) => plan.stops.filter((stop) => stop.stop_kind === 'BOOKED_SLOT').length
+  const booked = (plan: M5PlanCandidate) => plan.stops.some((stop) => stop.stop_kind === 'BOOKED_SLOT')
   return (
     <section aria-label={tr('So sánh các phương án', 'Plan comparison')} className="routes">
       <h3>{tr(`${plans.length} phương án để so sánh`, `${plans.length} ${plans.length === 1 ? 'plan' : 'plans'} to compare`)}</h3>
@@ -99,8 +97,8 @@ export function M5Top5ComparisonPanel({
                     {(stop.is_must || stop.is_locked_slot) && <span>{tr('Điểm bạn chọn', 'Your pick')}</span>}
                     <span>{priceText(stop, groupSize, locale)}</span>
                     <span>{trustText(stop, locale)}</span>
-                    {stop.taste_reasons.length > 0 && <span>{tr('Hợp vì', 'Why it fits')}: {stop.taste_reasons.map((reason) => reason[locale]).join('. ')}</span>}
-                    {stop.taste_caution && <span className="is-warn">{tr('Lưu ý', 'Note')}: {stop.taste_caution[locale]}</span>}
+                    {stop.taste_reasons.length > 0 && <span>{reasonsText(stop.taste_reasons, locale)}</span>}
+                    {stop.taste_caution && <span className="is-warn">{cautionText(stop.taste_caution, locale)}</span>}
                     {!stop.hours_known && <span className="is-warn">{t('itinerary.hoursUnknown')}</span>}
                     {stop.diet_note && <span>{en ? t('insight.dietNote') : stop.diet_note}</span>}
                   </li>
@@ -115,16 +113,9 @@ export function M5Top5ComparisonPanel({
               </div>
               {/* The button being used is not disabled, or a keyboard user would lose their place. */}
               {onSavePlan && <button type="button" disabled={busy && !saving} aria-disabled={saving} onClick={() => { if (!saving) onSavePlan(plan) }} className="btn-plate">
-                {saving ? t('planner.saving') : saveLabel}{planName}
+                {saving ? t('planner.saving') : saveLabel ?? tr('Lưu lịch', 'Save plan')}{planName}
               </button>}
               {saveError && <p role="alert" className="form-alert-3d">{saveError}</p>}
-              {onHoldPlan && (
-                <button type="button" disabled={busy} onClick={() => onHoldPlan(plan)} className="btn-plate">
-                  {booked(plan) > 0
-                    ? tr(`Giữ ${booked(plan)} ca trong 15 phút`, `Hold ${booked(plan)} slot(s) for 15 min`)
-                    : tr('Lưu lịch trình', 'Save itinerary')}
-                </button>
-              )}
               <button
                 type="button"
                 disabled={busy}
