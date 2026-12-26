@@ -13,7 +13,7 @@ import {
 } from '../../api/m3m5'
 import { getPOI } from '../../api/client'
 import { useTranslation } from '../../i18n'
-import { ASK_LIMIT, chatError, editFacts, isPreview, liveCards, understood, type EditOutcome } from '../trip/chatFacts'
+import { ASK_LIMIT, chatError, editFacts, liveCards, understood, type EditOutcome } from '../trip/chatFacts'
 import { cautionText, priceText, reasonsText, trustText } from '../trip/stopFacts'
 import { tasteName } from '../planner/TastePicker'
 import { emitM4SelectionEvent, formatDurationMin } from '../trip/m5Helpers'
@@ -331,7 +331,7 @@ export function M3ConciergeDrawer({ onOpenItinerary, initialInput = '' }: {
                   <ul className="route-notices">{turn.response.notices?.map((notice) => <li key={notice.code}>{notice[locale]}</li>)}</ul>
                 )}
 
-                {turn.response.plan_previews.length > 0 && live.plans !== turn.id && !isPreview(turn.response, edits[turn.id]?.done) && (
+                {live.older.includes(turn.id) && (
                   <p className="ask-note">{t('ask.olderPlans')}</p>
                 )}
                 {turn.response.plan_previews.length > 0 && (

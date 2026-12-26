@@ -63,7 +63,7 @@ const change = (id: string, revision: number) => ({ id, response: { ...plans(id,
 const talk = (id: string, revision: number) => ({ id, response: { ...plans(id, revision).response, plan_previews: [] } })
 
 test('only the change that waits can be answered', () => {
-  assert.deepEqual(liveCards([plans('1'), change('2', 1)], {}), { edit: '2', plans: '1' }) // the current plan can still be saved
+  assert.deepEqual(liveCards([plans('1'), change('2', 1)], {}), { edit: '2', plans: '1', older: [] }) // the current plan can still be saved
   assert.equal(liveCards([plans('1'), change('2', 1), plans('3', 1)], {}).edit, '2') // a question leaves it waiting
   assert.equal(liveCards([plans('1'), change('2', 1), change('3', 2)], {}).edit, '3')
   assert.equal(liveCards([plans('1'), change('2', 1), talk('3', 2)], {}).edit, undefined) // "giữ như cũ" was typed
@@ -79,7 +79,16 @@ test('only the newest settled plans can be saved', () => {
   // A question on the way repeats the old plans. The change applied after it is newer.
   assert.equal(liveCards([plans('1'), change('2', 1), plans('3', 1)], { 2: { done: 'applied', after: '3' } }).plans, '2')
   assert.equal(liveCards([plans('1'), change('2', 1), plans('3', 1), plans('4', 2)], { 2: { done: 'applied', after: '3' } }).plans, '4')
-  assert.deepEqual(liveCards([{ id: '1' }], {}), { edit: undefined, plans: undefined })
+  assert.deepEqual(liveCards([{ id: '1' }], {}), { edit: undefined, plans: undefined, older: [] })
+})
+
+test('plans are called older only when newer ones can be saved', () => {
+  // A question back ("ngày 31/2") repeats the plans with no request, so that card has nothing to save, but it is not old.
+  const asksBack = (id: string) => ({ id, response: { ...plans(id).response, structured_request: null } })
+  assert.deepEqual(liveCards([plans('1'), asksBack('2')], {}), { edit: undefined, plans: '1', older: [] })
+  assert.deepEqual(liveCards([plans('1'), asksBack('2'), plans('3', 2)], {}).older, ['1', '2'])
+  assert.deepEqual(liveCards([plans('1'), change('2', 1), plans('3', 1)], { 2: { done: 'applied', after: '3' } }).older, ['1', '3'])
+  assert.deepEqual(liveCards([asksBack('1')], {}).older, [])
 })
 
 test('an error is told by its status, for both kinds of request', () => {

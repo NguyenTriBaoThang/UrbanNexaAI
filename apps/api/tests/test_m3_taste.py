@@ -716,6 +716,52 @@ def test_a_card_that_could_not_be_read_back_is_not_confirmed_as_the_next(db_sess
     assert _confirm(db_session, new)["applied"] is True
 
 
+@pytest.mark.parametrize("name, text", [
+    ("Morning", "Morning có yên tĩnh không?"), ("Morning", "Is Morning quiet?"), ("Cơm Trưa", "cơm trưa có yên tĩnh không?"),
+    ("Cơm Trưa", "Cơm trưa có yên tĩnh không?"), ("Cơm Trưa", "com trua co yen tinh khong?"), ("Góc Sáng", "góc sáng có ồn không?"),
+    ("Chợ Chiều", "chợ chiều có ồn không?"), ("Cà Phê 2 Người", "cà phê 2 người có ồn không?"), ("Cơm Trưa Bà Hai", "cơm trưa bà hai này có ồn không?"),
+])
+def test_a_question_about_a_short_name_leaves_the_trip_alone(db_session, ask, cafes, engine_runs, name, text):
+    place = _place(db_session, name)
+    r = ask(text)
+    assert [card.poi_id for card in r.poi_cards] == [place.id] and r.clarification_question is None
+    assert (r.extracted_slots.start_time, r.extracted_slots.end_time) == (None, None)
+    first = ask("Tối mai đi cà phê với người yêu")
+    before = _conv(db_session, first).structured_request
+    engine_runs.clear()
+    r = ask(text, after=first)
+    assert [card.poi_id for card in r.poi_cards] == [place.id] and not engine_runs
+    assert _conv(db_session, r).structured_request == before
+
+
+@pytest.mark.parametrize("name, text, expected", [
+    ("Cà Phê Sáng", "Đi cà phê sáng mai với người yêu", (date(2026, 12, 27), "08:00", "11:30", 2)),
+    ("Cà Phê Tối", "đi cà phê tối nay", (date(2026, 12, 26), "18:00", "22:00", None)),
+    ("Quán Ăn Sáng", "tìm quán ăn sáng mai cho 2 người", (date(2026, 12, 27), "08:00", "11:30", 2)),
+    ("Cà Phê 2 Người", "đi cà phê 2 người", (None, None, None, 2)),
+    ("Quán Số 5", "quán số 5 người", (None, None, None, 5)),
+    ("Cà Phê 2 Người", "đi cà phê 2 người chiều mai, 3 người", (date(2026, 12, 27), "13:30", "17:30", 3)),
+    ("Quán Cô Mai", "đi quán cô mai tối nay", (date(2026, 12, 26), "18:00", "22:00", None)),
+    ("Morning", "Sáng mai đi Morning với người yêu, có yên tĩnh không?", (date(2026, 12, 27), "08:00", "11:30", 2)),
+])
+def test_a_common_name_does_not_swallow_what_is_said(db_session, ask, cafes, name, text, expected):
+    _place(db_session, name)
+    s = ask(text).extracted_slots
+    assert (s.trip_date, s.start_time, s.end_time, s.group_size) == expected
+
+
+def test_a_common_name_does_not_swallow_a_change(db_session, ask, cafes):
+    _place(db_session, "Cà Phê Sáng")
+    r = ask("đổi sang cà phê sáng mai", after=ask("Tối mai đi cà phê với người yêu"))
+    assert r.structured_request.start_at.astimezone(VN).hour == 8
+
+
+def test_a_name_with_two_spaces_is_found_as_it_is_typed(db_session, ask, cafes):
+    place = _place(db_session, "Cơm Trưa  Bà Hai")
+    r = ask("Cơm Trưa Bà Hai có yên tĩnh không?")
+    assert [card.poi_id for card in r.poi_cards] == [place.id] and r.extracted_slots.start_time is None
+
+
 @pytest.mark.parametrize("language", ["vi", "en"])
 def test_an_edit_that_cannot_be_read_is_asked_about(db_session, ask, cafes, engine_runs, language):
     first = ask(SENTENCE)

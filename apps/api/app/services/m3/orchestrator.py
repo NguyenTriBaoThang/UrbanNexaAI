@@ -181,20 +181,28 @@ class _Change:
     unclear: bool = False  # a part of it could not be read, so none of it is done
 
 
+_PEOPLE = re.compile(r"\b(?:người|nguoi)\b", re.IGNORECASE)
+_DAY_OR_PEOPLE = re.compile(r"\s+(?:mai|nay|người|nguoi)\b", re.IGNORECASE)
+
+
 def _names_in(folded: str, names: dict[str, list[str]]) -> list[str]:
     return [name for name in names if name in folded and re.search(rf"(?<!\w){re.escape(name)}(?!\w)", folded)]
 
 
-def _without_names(message: str, names: dict[str, list[str]], written: set[str]) -> str:
+def _without_names(message: str, names: dict[str, list[str]], written: set[str], *, short: bool = False) -> str:
     """The message with "quán" for each place it names. A short name may be ordinary words, as "Buổi Sáng", so one of two words
-    counts only as it is written in the catalog, and one of a single word never does."""
+    counts only as it is written in the catalog, and one of a single word never does, unless `short`. "Cà phê sáng mai" is a coffee
+    tomorrow, not the place "Cà Phê Sáng"."""
     text = unicodedata.normalize("NFC", message)
     plain = "".join(fold_vn(ch)[:1] or " " for ch in text)  # the same length as the text
     spans: list[tuple[int, int]] = []
     for name in _names_in(plain, names):  # the longest first
         for found in re.finditer(rf"(?<!\w){re.escape(name)}(?!\w)", plain):
             begin, end = found.span()
-            sure = len(name.split()) > 2 or (len(name.split()) == 2 and text[begin:end] in written)
+            words, as_written = len(name.split()), text[begin:end] in written
+            own_words = _DAY_OR_PEOPLE.match(text, end) or (  # "đi cà phê 2 người", unless who comes along is said beside it
+                not short and _PEOPLE.search(text, begin, end) and not _PEOPLE.search(f"{text[:begin]} . {text[end:]}"))
+            sure = (short or words > 2 or (words == 2 and as_written)) and (as_written or not own_words)
             if sure and not any(begin < other_end and other_begin < end for other_begin, other_end in spans):
                 spans.append((begin, end))
     for begin, end in sorted(spans, reverse=True):
@@ -368,10 +376,11 @@ def _load_poi_aliases(db: Session) -> tuple[dict[str, tuple[str, str]], set[str]
     valid_ids: set[str] = set()
     for p in pois:
         valid_ids.add(p.id)
-        aliases[fold_vn(p.name)] = (p.id, p.name)
+        name = " ".join(p.name.split())  # as it is typed
+        aliases[fold_vn(name)] = (p.id, name)
         for al in (p.aliases or []):
             if al:
-                aliases[fold_vn(al)] = (p.id, p.name)
+                aliases[fold_vn(al)] = (p.id, name)
     return aliases, valid_ids
 
 
@@ -387,6 +396,8 @@ _TRIP_FACTS = (
     "trip_date", "start_time", "end_time", "group_size", "budget_vnd", "budget_per_person_ambiguous", "budget_per_person_value", "travel_mode",
     "travel_mode_confirmed", "slot_lock_hints", "buffer_min", "delay_min", "query_time", "contradictions", "missing_required",
 )
+
+_NOTHING_SAID = extract_vietnamese_slots("")
 
 # What an edit takes from the conversation. The rest of the stored request stays, such as its start point and its confirmed delays.
 _FROM_SLOTS = (
@@ -685,7 +696,17 @@ def handle_concierge_turn(
         request_msg = read_short_answer(request_msg, asked_about, known=draft_slots, offered=open_chips[0].value if open_chips else None, now=now)
 
     # "Cơm Trưa A" says nothing about noon: when, how many and how much are read without the names.
-    trip_msg = _without_names(request_msg, names, {unicodedata.normalize("NFC", name) for _, name in poi_aliases.values()})
+    written = {unicodedata.normalize("NFC", name) for _, name in poi_aliases.values()}
+    trip_msg = _without_names(request_msg, names, written)
+    folded = fold_vn(clean_msg)
+    asked = _names_in(folded, names)
+    if asked and _ASKS_ABOUT.search(folded):  # "Morning có ồn không?" is about the place, unless something about the trip is left without it
+        rest = _without_names(request_msg, names, written, short=True)
+        left, known = extract_vietnamese_slots(rest, now=now), draft_slots or ExtractedSlots()
+        if all(getattr(left, key) == getattr(_NOTHING_SAID, key) for key in _TRIP_FACTS) and (
+            extract_vietnamese_slots(rest, prior=draft_slots, now=now).group_size == known.group_size
+        ):
+            trip_msg = rest
 
     def read(prior: ExtractedSlots | None = None, aliases: dict[str, tuple[str, str]] | None = None) -> ExtractedSlots:
         everything = extract_vietnamese_slots(request_msg, prior=prior, now=now, poi_aliases=aliases)
@@ -710,8 +731,6 @@ def handle_concierge_turn(
     under_way = has_active_plan or bool(prior_slots and (prior_slots.missing_required or prior_slots.contradictions))
 
     # "quán đó có ồn không?" asks about places and changes nothing.
-    folded = fold_vn(clean_msg)
-    asked = _names_in(folded, names)
     asks_about = said.taste is not None and not other_change and bool(_ASKS_ABOUT.search(folded)) and bool(asked or has_active_plan)
     about_ids = [poi_id for name in asked for poi_id in names[name]] or (
         plan_poi_ids if _POINTS_AT.search(re.sub(r"\b(?:is|are) there\b", " ", folded)) else [])
@@ -731,7 +750,7 @@ def handle_concierge_turn(
         and not back & {*draft_req.excluded_poi_ids}
     )
     intent = classify_multi_intent(
-        "" if given_up or only_kept else request_msg if asked_about else clean_msg,
+        "" if given_up or only_kept else trip_msg if asks_about else request_msg if asked_about else clean_msg,
         has_active_plan=has_active_plan,
         is_outing=(said_when and said.taste is not None) or (under_way and likes_lost and not asks_about),
         updates_trip=not (asks_about or given_up or only_kept) and (said.taste is not None or (under_way and (other_change or taste_changed))),

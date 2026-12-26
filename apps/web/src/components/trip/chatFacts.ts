@@ -64,17 +64,18 @@ export type EditOutcome = { done?: 'applied' | 'cancelled'; error?: string; afte
 
 type CardTurn = { id: string; response?: Pick<M3ConciergeResponse, 'request_revision' | 'requires_edit_confirmation' | 'structured_request'> & { plan_previews: unknown[] } }
 
-/** The turns whose cards still count: the change that waits for an answer, and the plans that can be saved. */
-export function liveCards(turns: CardTurn[], edits: Record<string, EditOutcome>): { edit?: string; plans?: string } {
+/** The turns whose cards still count: the change that waits for an answer, and the plans that can be saved. `older` have plans from before those. */
+export function liveCards(turns: CardTurn[], edits: Record<string, EditOutcome>): { edit?: string; plans?: string; older: string[] } {
   const answered = turns.flatMap((turn, at) => turn.response ? [{ id: turn.id, at, response: turn.response }] : [])
   const change = answered.filter(({ response }) => response.requires_edit_confirmation).pop()
   // The API raises the revision when a waiting change is dropped or replaced.
   const waits = change && !edits[change.id]?.done && answered[answered.length - 1].response.request_revision === change.response.request_revision
   const settled = answered
-    .filter(({ id, response }) => response.plan_previews.length > 0 && response.structured_request && !isPreview(response, edits[id]?.done))
-    .map(({ id, at }) => ({ id, at: edits[id]?.after ? turns.findIndex((turn) => turn.id === edits[id].after) + 0.5 : at }))
+    .filter(({ id, response }) => response.plan_previews.length > 0 && !isPreview(response, edits[id]?.done))
+    .map(({ id, at, response }) => ({ id, savable: Boolean(response.structured_request), at: edits[id]?.after ? turns.findIndex((turn) => turn.id === edits[id].after) + 0.5 : at }))
     .sort((a, b) => a.at - b.at)
-  return { edit: waits ? change.id : undefined, plans: settled.pop()?.id }
+  const newest = settled.map(({ savable }) => savable).lastIndexOf(true)
+  return { edit: waits ? change.id : undefined, plans: settled[newest]?.id, older: settled.slice(0, Math.max(newest, 0)).map(({ id }) => id) }
 }
 
 /** The text for a failed request. The API's own text is in one language and may name codes. */
