@@ -134,9 +134,9 @@ Chạy từ `apps/api`, trên cơ sở dữ liệu có gói lời kể:
 REAL_DATA_ONLY=true python -m scripts.check_taste_planner
 ```
 
-Lệnh chỉ đọc. Nó xếp 12 yêu cầu mẫu cho thứ Bảy kế tiếp, in từng phương án và thoát mã 1 khi: dưới 10 yêu cầu có từ 2 phương án; yêu cầu không có lịch mà thiếu lý do; "cặp đôi, yên tĩnh" và "nhóm bạn, đông vui" ra cùng phương án đầu; điểm chưa rõ giá lại có số tiền; điểm ghi "đã xác minh" mà không có nguồn còn hạn.
+Lệnh chỉ đọc. Nó xếp 12 yêu cầu mẫu cho thứ Bảy kế tiếp, in từng phương án và thoát mã 1 khi: dưới 10 yêu cầu có từ 2 phương án; yêu cầu không có lịch mà thiếu lý do; "cặp đôi, yên tĩnh" và "nhóm bạn, đông vui" ra cùng phương án đầu, hoặc một trong hai không có phương án để so; điểm chưa rõ giá lại có số tiền; điểm ghi "đã xác minh" mà không có nguồn còn hạn.
 
-`--real-routes` gọi dịch vụ chỉ đường thật cho một yêu cầu và tốn lượt gọi. Chỉ dùng khi chủ dự án đồng ý.
+`--real-routes` gọi dịch vụ chỉ đường thật cho một yêu cầu và tốn lượt gọi, tối đa 30 lượt kể cả gọi lại. Chỉ dùng khi chủ dự án đồng ý.
 
 Ngày 27/12/2026, trên dữ liệu đang có: 12/12 yêu cầu có 5 phương án, chậm nhất 0,19 giây.
 

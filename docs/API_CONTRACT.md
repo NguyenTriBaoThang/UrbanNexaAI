@@ -117,7 +117,7 @@ When the [Valhalla walking pilot](./baselines/M2-04-valhalla-walking.md) is read
 - Each stop also carries `trust`, `people_count`, `hours_known`, `taste_reasons[]`, `taste_caution` and `diet_note`. A reason has `code`, `vi`, `en` and `source`: `ke` (said by visitors), `suy` (inferred) or `catalog`. A shared link and a collaboration invite leave out the reasons, the caution and the diet note.
 - A trip total has `cost_estimated` (it holds at least one `level` price) and `unknown_price_count` (stops it leaves out). Show both next to the total.
 - `notices[]` (`code`, `vi`, `en`) on Top 5, replan and concierge responses say what applies to the whole answer, for example that travel times are estimates. Concierge `assumptions` lists what it filled in for the traveler, such as the budget.
-- `POST /api/itineraries/top5/select-and-hold` computes prices again on the server. With `confirm_hold: false` it saves the trip and holds no seats. The same `idempotency_key` from one account gives one trip, also when two requests arrive at once.
+- `POST /api/itineraries/top5/select-and-hold` computes prices again on the server. With `confirm_hold: false` it saves the trip and holds no seats. The same `idempotency_key` from one account gives one trip, also when two requests arrive at once. A reused key returns the first trip, whatever the new body says.
 - A collaboration proposal names a time slot as `{experience_id, slot_id}` and a free visit as `{stop_id}`.
 - A saved Top 5 trip opens and can be edited while no routing provider is configured. Its new legs are estimates.
 
