@@ -21,10 +21,9 @@ from app.schemas.m3_chat import M3RetrievalSearchRequest, M3RetrievalSearchRespo
 from app.services.catalog_h3_geometry import cells_covering_radius, lat_lon_to_cell
 from app.services.catalog_hours import evaluate_poi_hours, has_known_hours
 from app.services.e5_search_service import E5NotConfigured, E5ProviderError, E5SearchService
-from app.services.evidence_service import is_current_and_unexpired
 from app.services.m3.intents import fold_vn
 from app.services.m5.taste import diet_note, is_outdoor_place, taste_fits, taste_reasons
-from app.services.place_facts import PlacePrice, hours_expired, place_price, place_trust, slot_cost_basis
+from app.services.place_facts import PlacePrice, current_sources, hours_expired, place_price, place_trust
 from app.services.place_insights import bookable_statuses, schedulable
 
 logger = logging.getLogger("urbannexa.m3.retrieval")
@@ -317,11 +316,7 @@ def search_unified_pois(
             if diet_note(poi, insight, taste) and "an:chay" not in (insight.labels if insight else {}) and not asked_for:
                 continue
 
-        prices = [int(e.price_vnd) for e in offered if e.price_vnd is not None]
-        price = (
-            PlacePrice(slot_cost_basis(min(prices)), min(prices)) if prices
-            else place_price(poi, insight, evidence_by_poi.get(poi.id) or [], check_now)
-        )
+        price = place_price(poi, insight, evidence_by_poi.get(poi.id) or [], check_now)  # the planner's price, never a session's
         if price.basis == "unknown":
             unknown_flags.append("PRICE_UNKNOWN")
 
@@ -370,7 +365,7 @@ def search_unified_pois(
 
         # Source freshness signal
         evs = evidence_by_poi.get(poi.id) or []
-        valid_ev = next((e for e in evs if e.verification_status == "verified" and is_current_and_unexpired(e, check_now)), None)
+        valid_ev = next(iter(current_sources(poi, evs, check_now)), None)
         verified_at = valid_ev.verified_at if valid_ev else None
         source_url = (valid_ev.source_uri if valid_ev else None) or poi.source_url
         insight = insights.get(poi.id)

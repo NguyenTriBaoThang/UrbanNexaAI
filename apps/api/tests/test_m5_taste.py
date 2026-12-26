@@ -22,7 +22,7 @@ from app.services.m5.simulator import (
 )
 from app.services.m5.taste import pace_stops, pick_by_taste, suggested_windows, taste_fits, taste_reasons
 from app.services.place_insights import DIET_NOTE, LABELS
-from tests.conftest import add_slot
+from tests.conftest import add_evidence, add_slot
 from tests.test_place_insights import _poi, community_poi, m5_request  # noqa: F401  (fixture)
 
 SOLVERS = ("beam", "greedy", "exhaustive")
@@ -408,6 +408,8 @@ def test_vegetarian_is_hard_for_meals(db_session):
 
 def test_booked_experience_at_an_unlabelled_restaurant_follows_the_vegetarian_rule(db_session, sample_experience):
     craft, sample_experience.poi = sample_experience.poi, _story(db_session, "Quán chưa rõ món chay", ["an_trua"], {})
+    sample_experience.verification_status = "verified"
+    add_evidence(db_session, sample_experience)
     slot = add_slot(db_session, sample_experience, start="2030-10-01T04:00:00+00:00")
     request = m5_request(sample_experience.poi).model_copy(update={"excluded_poi_ids": [craft.id]})
     assert [n.slot_id for n in generate_m5_candidates(db_session, request)[0]] == [slot.id]

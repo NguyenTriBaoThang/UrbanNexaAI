@@ -316,14 +316,67 @@ def test_chat_card_never_shows_zero_for_an_unknown_price(db_session, community_p
     assert (card().price_vnd, card().price_unknown) == (None, True)
 
 
-@pytest.mark.parametrize("status, sourced, trust", [("verified", True, "verified"), ("verified", False, "recheck"), ("simulated", False, "simulated")])
-def test_slot_trust_follows_the_experience(db_session, community_experience, evidence_for, status, sourced, trust):
-    community_experience.verification_status = status
-    add_slot(db_session, community_experience, start="2030-10-01T02:00:00+00:00")
-    if sourced:
-        evidence_for(community_experience)
-    node = next(n for n in generate_m5_candidates(db_session, m5_request(near=community_experience.poi))[0] if n.stop_kind == "BOOKED_SLOT")
-    assert (node.trust, node.pricing.basis) == (trust, "listed")
+@pytest.mark.parametrize("place, status, source, trust", [
+    ("community", "verified", {}, "verified"),
+    ("simulated", "simulated", None, "simulated"),
+    ("community", "verified", None, None),
+    ("community", "verified", EXPIRED, None),
+    ("community", "simulated", None, None),  # like the older planner: a sample session needs a sample place
+])
+def test_top5_offers_a_session_only_where_its_page_opens(db_session, community_experience, evidence_for, place, status, source, trust):
+    poi = community_experience.poi
+    poi.verification_status, community_experience.verification_status = place, status
+    slot = add_slot(db_session, community_experience, start="2030-10-01T02:00:00+00:00")
+    if source is not None:
+        evidence_for(community_experience, **source)
+    nodes = [n for n in generate_m5_candidates(db_session, m5_request(near=poi))[0] if n.poi_id == poi.id]
+    assert (ExperienceRepository(db_session).get_experience(community_experience.id) is not None) is (trust is not None)
+    session = [(n.stop_kind, n.slot_id, n.pricing.basis, n.trust) for n in nodes]
+    if trust:
+        assert session == [("BOOKED_SLOT", slot.id, "listed", trust)]
+    else:  # the place itself stays, at a price nobody knows
+        assert session == [("FREE_VISIT", None, "unknown", "community")]
+
+
+def test_chat_card_and_planner_agree_on_the_price_of_a_place(db_session, community_experience, evidence_for):
+    poi = community_experience.poi
+    community_experience.price_vnd, community_experience.price_basis = 100_000, "per_group"
+    source = evidence_for(community_experience)
+
+    def prices():
+        card = search_unified_pois(db_session, m3_request(poi.name)).items[0]
+        node = next(
+            n for n in generate_m5_candidates(db_session, m5_request(near=poi))[0] if n.poi_id == poi.id and n.stop_kind == "FREE_VISIT"
+        )
+        assert (card.cost_basis, card.price_level) == (node.pricing.basis, node.pricing.level)
+        assert card.price_unknown is (card.cost_basis == "unknown")
+        return card.cost_basis, card.price_vnd
+
+    assert prices() == ("unknown", None)  # what a session costs is not what the place costs
+    # Six people share the group price, so 150,000 is not too little for them.
+    tight = m3_request(poi.name).model_copy(update={"max_budget_vnd": 150_000, "party_size": 6})
+    assert poi.id in {c.poi_id for c in search_unified_pois(db_session, tight).items}
+    source.expires_at = EXPIRED["expires_at"]; db_session.commit()
+    assert prices() == ("unknown", None)
+    poi.verification_status, poi.ticket_price_vnd = "verified", 40_000
+    evidence_for(poi, "ticket_price_vnd")
+    assert prices() == ("listed", 40_000)
+
+
+def test_a_source_for_an_older_version_of_the_place_is_not_quoted(db_session, verified_poi, evidence_for):
+    verified_poi.source_url = "https://example.org/place"
+    source = evidence_for(verified_poi)
+
+    def quoted():
+        card = search_unified_pois(db_session, m3_request(verified_poi.name)).items[0]
+        node = generate_m5_candidates(db_session, m5_request(near=verified_poi))[0][0]
+        assert (card.source_url, card.verified_at) == (node.source_url, node.verified_at)
+        return card.source_url
+
+    source.verified_at = source.observed_at; db_session.commit()
+    assert quoted() == source.source_uri
+    verified_poi.data_revision += 1; db_session.commit()
+    assert quoted() == "https://example.org/place"
 
 
 def test_plan_total_leaves_unknown_prices_out(client, db_session, community_poi, monkeypatch):

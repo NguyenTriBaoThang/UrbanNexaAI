@@ -54,13 +54,14 @@ def _approved(target: POI | Experience, evidence: list[Evidence]) -> list[Eviden
     return [e for e in evidence if e.target_type == kind and e.target_id == target.id and e.verification_status == "verified"]
 
 
-def _current(target: POI | Experience, evidence: list[Evidence], now: datetime) -> list[Evidence]:
+def current_sources(target: POI | Experience, evidence: list[Evidence], now: datetime) -> list[Evidence]:
+    """The approved, unexpired sources that speak of the target as it stands now."""
     return [e for e in _approved(target, evidence) if e.target_revision == target.data_revision and is_current_and_unexpired(e, now)]
 
 
 def _sourced(target: POI | Experience, evidence: list[Evidence], now: datetime) -> set[str]:
     """Fields whose present value a current approved source states. The one rule for price, hours and trust."""
-    return proven_fields(target, _current(target, evidence, now))
+    return proven_fields(target, current_sources(target, evidence, now))
 
 
 def ticket_price(poi: POI, evidence: list[Evidence], now: datetime) -> int | None:

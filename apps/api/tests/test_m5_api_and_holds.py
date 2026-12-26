@@ -196,6 +196,9 @@ def test_top5_hold_and_booking_refuse_the_same_slot(client, db_session, sample_e
     body = _m5_request(base_poi.latitude, base_poi.longitude, must_visit_experience_ids=[sample_experience.id])
     plan = client.post("/api/itineraries/top5", json=body).json()["plans"][0]
     headers = _make_traveler(client, db_session, "same-rule@example.com")
+    payload = {"plan": plan, "trip_request": body, "idempotency_key": "idem-same-rule"}
+    path = "/api/itineraries/top5/select-and-hold"
+    earlier = client.post(path, json=payload | {"idempotency_key": "idem-earlier", "confirm_hold": False}, headers=headers).json()
     evidence = db_session.query(Evidence).filter(Evidence.target_type == target).one()
     if change is None:
         db_session.delete(evidence)
@@ -203,16 +206,18 @@ def test_top5_hold_and_booking_refuse_the_same_slot(client, db_session, sample_e
         setattr(evidence, column, value)
     db_session.commit()
 
-    payload = {"plan": plan, "trip_request": body, "idempotency_key": "idem-same-rule"}
-    path = "/api/itineraries/top5/select-and-hold"
     held = client.post(path, json=payload, headers=headers)
     assert (held.status_code, held.json()["error"]["code"]) == (409, code)
-    assert db_session.query(Itinerary).count() == db_session.query(Booking).count() == 0
+    assert (db_session.query(Itinerary).count(), db_session.query(Booking).count()) == (1, 0)
 
-    # Without a hold the trip can be saved, and the booking route then says the same.
+    # Without a hold, a session that is still public can be saved; one without an approved source cannot, at any price.
     saved = client.post(path, json=payload | {"confirm_hold": False}, headers=headers)
-    assert (saved.status_code, saved.json()["holds"]) == (201, [])
-    stop = next(s for s in db_session.get(Itinerary, saved.json()["itinerary_id"]).stops if s.slot_id)
+    if target == "slot":
+        assert (saved.status_code, saved.json()["holds"]) == (201, [])
+    else:
+        assert (saved.status_code, saved.json()["error"]["code"]) == (409, "EXPERIENCE_NOT_BOOKABLE")
+    # The booking route says the same as the hold for a trip saved before the source went.
+    stop = next(s for s in db_session.get(Itinerary, earlier["itinerary_id"]).stops if s.slot_id)
     booked = client.post("/api/bookings", json={"itinerary_id": stop.itinerary_id, "itinerary_stop_id": stop.id, "quantity": 2}, headers=headers)
     assert (booked.status_code, booked.json()["error"]["code"]) == (409, code)
     assert booked.json()["error"]["message"] == held.json()["error"]["message"]
@@ -252,11 +257,11 @@ def test_top5_hold_and_booking_need_a_verified_email_and_an_active_provider(
     assert booked.json()["error"]["message"] == held.json()["error"]["message"]
 
 
-@pytest.mark.parametrize("kind", ["simulated", "no source"])
+@pytest.mark.parametrize("kind", ["simulated", "no slot source"])
 def test_a_plan_whose_seats_cannot_be_held_can_still_be_saved(client, db_session, sample_experience, monkeypatch, kind):
     monkeypatch.setattr(settings, "routing_provider", "mock")
     base_poi, _, _ = _seed_m5_catalog(db_session, sample_experience)
-    db_session.query(Evidence).delete()
+    db_session.query(Evidence).filter(Evidence.target_type == "slot").delete()
     if kind == "simulated":
         base_poi.verification_status = sample_experience.verification_status = "simulated"
     db_session.commit()
@@ -468,6 +473,7 @@ def test_m5_20_replan_remaining_preserves_completed_stops_and_confirmed_bookings
     ("experience", "verification_status", "pending"),
     ("poi", "verification_status", "hidden"),
     ("poi", "catalog_status", "archived"),
+    ("experience", "data_revision", 9),  # its source speaks of an older version, as good as lapsed
 ])
 def test_replan_keeps_a_booked_stop_that_left_the_public_catalog(
     client, db_session, sample_experience, monkeypatch, target, column, value

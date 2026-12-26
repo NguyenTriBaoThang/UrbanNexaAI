@@ -230,11 +230,12 @@ def select_and_hold_plan(
                     status_code=409,
                     detail={"code": "EXPERIENCE_NOT_FOUND", "message": f"Trải nghiệm {slot.experience_id} không còn tồn tại."},
                 )
+            not_bookable = HTTPException(
+                status_code=409,
+                detail={"code": "EXPERIENCE_NOT_BOOKABLE", "message": f"Trải nghiệm {exp.id} hiện không nhận đặt chỗ."},
+            )
             if exp.verification_status not in bookable_statuses():
-                raise HTTPException(
-                    status_code=409,
-                    detail={"code": "EXPERIENCE_NOT_BOOKABLE", "message": f"Trải nghiệm {exp.id} hiện không nhận đặt chỗ."},
-                )
+                raise not_bookable
             if exp.poi_id != stop.poi_id:
                 raise HTTPException(
                     status_code=422,
@@ -271,6 +272,8 @@ def select_and_hold_plan(
                 )
             if payload.confirm_hold and (refusal := repository.booking_refusal(exp, slot)):
                 raise HTTPException(status_code=409, detail={"code": refusal[0], "message": refusal[1], "slot_id": slot.id})
+            if not repository.is_public(exp):  # its source lapsed since the plan was made: the price is no longer known
+                raise not_bookable
             requested_by_slot[slot.id] = requested_by_slot.get(slot.id, 0) + payload.trip_request.group_size
             rem = remaining_seats(slot, holds_map)
             if rem is not None and rem < requested_by_slot[slot.id]:

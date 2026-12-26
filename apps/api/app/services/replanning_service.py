@@ -149,7 +149,7 @@ class ReplanningService:
             .options(selectinload(Experience.slots), joinedload(Experience.poi))
         ).all()
         repository = ExperienceRepository(self.db)
-        experiences = [experience for experience in experiences if repository.is_public(experience)]
+        experiences = repository.public_experiences(experiences)
         candidates: list[ReplanCandidate] = []
         old_travel = 0
         if previous:

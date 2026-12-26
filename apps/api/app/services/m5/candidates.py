@@ -13,10 +13,10 @@ from app.core.enums import PriceBasis
 from app.db.spatial import geodesic_distance_meters
 from app.models.entities import Evidence, Experience, ExperienceSlot, POI
 from app.models.insight_entities import PlaceInsight
+from app.repositories.experience_repository import ExperienceRepository
 from app.schemas.m5_planner import CandidateDiagnostic, LocalText, StructuredTripRequest
 from app.services.catalog_h3_geometry import cells_covering_radius, lat_lon_to_cell
 from app.services.catalog_hours import evaluate_poi_hours, has_known_hours, parse_opening_hours_text
-from app.services.evidence_service import is_current_and_unexpired
 from app.services.m5.cost import StopPricing, compute_stop_cost
 from app.services.m5.inventory import SharedInventoryService
 from app.services.m5.simulator import CandidateNode, TimeInterval, as_aware
@@ -24,8 +24,8 @@ from app.services.m5.taste import (
     MAIN_MEAL_ROLES, canonical_group, catalog_fits, diet_note, is_main_meal, is_outdoor_place, pick_by_taste, suggested_windows, taste_fits,
     taste_reasons,
 )
-from app.services.place_facts import experience_trust, hours_expired, place_price, place_trust
-from app.services.place_insights import bookable_statuses, schedulable, schedulable_statuses
+from app.services.place_facts import current_sources, experience_trust, hours_expired, place_price, place_trust
+from app.services.place_insights import schedulable, schedulable_statuses
 from app.services.routing_entrances import select_entrance_for_poi
 
 
@@ -226,6 +226,8 @@ def generate_m5_candidates(
     }
     vegetarian_pois = {poi_id for poi_id, row in insights.items() if "an:chay" in row.labels}
 
+    public_ids = {e.id for e in ExperienceRepository(db).public_experiences([e for p in pois for e in p.experiences])}
+
     # Compute H3 coverage around origin/destination midpoint + radius
     mid_lat = (request.origin.latitude + request.destination.latitude) / 2.0
     mid_lon = (request.origin.longitude + request.destination.longitude) / 2.0
@@ -318,7 +320,7 @@ def generate_m5_candidates(
         )
         allowed_modes = tuple(matched_ent.allowed_modes or ()) if matched_ent is not None else ()
 
-        valid_ev = next((e for e in ev_list if e.verification_status == "verified" and is_current_and_unexpired(e, check_now)), None)
+        valid_ev = next(iter(current_sources(poi, ev_list, check_now)), None)
         verified_at = valid_ev.verified_at if valid_ev else None
         source_url = (valid_ev.source_uri if valid_ev else None) or poi.source_url
         quality = float(poi.quality_score) if poi.quality_score is not None else (0.85 if poi.verification_status == "verified" else 0.65)
@@ -327,7 +329,7 @@ def generate_m5_candidates(
         booked_added_for_poi = False
 
         for exp in exps:
-            offered = poi_offered and exp.verification_status in bookable_statuses()
+            offered = poi_offered and exp.id in public_ids
             booked = any(slot.id in booked_slot_ids for slot in exp.slots or [])
             if not offered and not booked:
                 continue  # travelers may not see it: no diagnostic either

@@ -13,7 +13,7 @@ from app.models.entities import POI, POIEntrance, User
 from app.services.m3.intents import classify_multi_intent
 from app.services.m3.security import chat_rate_limiter
 from app.services.m3.vn_nlu import extract_vietnamese_slots
-from tests.conftest import add_slot
+from tests.conftest import add_evidence, add_slot
 from tests.helpers import sign_in
 
 
@@ -41,6 +41,8 @@ def _seed_m3_pois(db_session, sample_experience):
     base_poi.data_version = "2026.12.20-m3"
     sample_experience.verification_status = "verified"
     slot = add_slot(db_session, sample_experience, start="2030-12-21T03:00:00+00:00", available=5, status="open")
+    for target in (base_poi, sample_experience):  # a session is offered only while both have an approved source
+        add_evidence(db_session, target)
 
     # Add two same-name branches to test branch disambiguation (M3-11) + one far must-visit POI (M3-10)
     p1 = POI(

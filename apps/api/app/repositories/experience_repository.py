@@ -62,8 +62,7 @@ class ExperienceRepository:
         if slot_criteria:
             query = query.execution_options(populate_existing=True)
         items = list(self.db.scalars(query.order_by(Experience.name)).unique())
-        self._prime_caches(experiences=items)
-        items = [item for item in items if self._matches_district(item.poi, district) and self.is_public(item)]
+        items = [item for item in self.public_experiences(items) if self._matches_district(item.poi, district)]
         if intent:
             items = [item for item in items if intent in (item.intent_tags or [])]
         return items
@@ -188,6 +187,11 @@ class ExperienceRepository:
         if item.verification_status == "simulated" and item.poi.verification_status == "simulated":
             return not settings.real_data_only
         return self._is_verified("experience", item) and self.can_host_bookings(item.poi)
+
+    def public_experiences(self, items: list[Experience]) -> list[Experience]:
+        """Those of the given experiences that are public, with their sources loaded in one go."""
+        self._prime_caches(experiences=items)
+        return [item for item in items if self.is_public(item)]
 
     def can_host_bookings(self, poi: POI) -> bool:
         """An approved experience may be booked here. This does not mean the place itself is verified."""
