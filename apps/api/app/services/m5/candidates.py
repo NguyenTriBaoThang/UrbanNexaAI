@@ -318,7 +318,7 @@ def generate_m5_candidates(
         )
         allowed_modes = tuple(matched_ent.allowed_modes or ()) if matched_ent is not None else ()
 
-        valid_ev = next((e for e in ev_list if is_current_and_unexpired(e, check_now)), None)
+        valid_ev = next((e for e in ev_list if e.verification_status == "verified" and is_current_and_unexpired(e, check_now)), None)
         verified_at = valid_ev.verified_at if valid_ev else None
         source_url = (valid_ev.source_uri if valid_ev else None) or poi.source_url
         quality = float(poi.quality_score) if poi.quality_score is not None else (0.85 if poi.verification_status == "verified" else 0.65)

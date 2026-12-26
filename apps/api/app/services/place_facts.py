@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -63,13 +63,18 @@ def _sourced(target: POI | Experience, evidence: list[Evidence], now: datetime) 
     return proven_fields(target, _current(target, evidence, now))
 
 
+def ticket_price(poi: POI, evidence: list[Evidence], now: datetime) -> int | None:
+    """The ticket price per person while an approved source states it, else None."""
+    return poi.ticket_price_vnd if "ticket_price_vnd" in _sourced(poi, evidence, now) else None
+
+
 def place_price(poi: POI, insight: PlaceInsight | None, evidence: list[Evidence], now: datetime) -> PlacePrice:
-    ticket = poi.ticket_price_vnd
-    if ticket is not None and "ticket_price_vnd" in _sourced(poi, evidence, now):
+    ticket = ticket_price(poi, evidence, now)
+    if ticket is not None:
         return PlacePrice("free" if ticket == 0 else "listed", ticket)
     if any((x.price_vnd or 0) > 0 and x.verification_status not in ("hidden", "rejected") for x in poi.experiences):
         return PlacePrice("unknown")
-    if ticket is None and _says_free(poi.ticket_info or ""):  # once a source priced the ticket, only a source may call it free
+    if poi.ticket_price_vnd is None and _says_free(poi.ticket_info or ""):  # once a source priced the ticket, only a source may call it free
         return PlacePrice("free", 0)
     if insight and insight.active:
         levels = [level for level in LEVEL_RESERVE_VND if insight.labels.get(f"tien:{level}") == "ke"]
@@ -174,6 +179,15 @@ def hours_lapsed(db: Session, poi: POI) -> bool:
     return hours_expired(poi, evidence, utc_now())
 
 
+def _without(details: dict, unwanted: Callable[[str], bool]) -> dict:
+    return {key: _without(value, unwanted) if isinstance(value, dict) else value for key, value in details.items() if not unwanted(key)}
+
+
 def without_hours(details: dict) -> dict:
     """The raw source details minus every opening-hours entry, at any depth."""
-    return {key: without_hours(value) if isinstance(value, dict) else value for key, value in details.items() if "hours" not in key}
+    return _without(details, lambda key: "hours" in key)
+
+
+def without_fees(details: dict) -> dict:
+    """The raw source details minus every admission price or fee text, at any depth."""
+    return _without(details, {"fee", "fee_note", "charge", "public_admission_fee_vnd", "price_vnd"}.__contains__)

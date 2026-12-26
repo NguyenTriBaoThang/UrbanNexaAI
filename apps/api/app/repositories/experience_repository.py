@@ -16,7 +16,7 @@ from app.services.evidence_service import (
     target_revision,
     utc_now,
 )
-from app.services.place_facts import PlacePrice, experience_trust, hours_expired, once_sourced, place_price, place_trust
+from app.services.place_facts import PlacePrice, experience_trust, hours_expired, once_sourced, place_price, place_trust, ticket_price
 from app.services.place_insights import bookable_statuses, schedulable, visible_poi_statuses
 from app.services.pilot_area import (
     is_pilot_district,
@@ -163,11 +163,7 @@ class ExperienceRepository:
         return place_price(poi, self.insight(poi.id), self._approved("poi", poi.id), utc_now())
 
     def ticket_price(self, poi: POI) -> int | None:
-        """The approved ticket price per person while its source stands, else None."""
-        if poi.ticket_price_vnd is None:
-            return None
-        price = self.price(poi)
-        return price.per_person_vnd if price.basis in ("listed", "free") else None
+        return ticket_price(poi, self._approved("poi", poi.id), utc_now())
 
     def hours_expired(self, poi: POI) -> bool:
         return hours_expired(poi, self._approved("poi", poi.id), utc_now())

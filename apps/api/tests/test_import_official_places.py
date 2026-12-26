@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 from geoalchemy2.elements import WKTElement
-from sqlalchemy import func, select
+from sqlalchemy import event, func, select
 from sqlalchemy.orm import sessionmaker
 
 from app.core.config import settings
@@ -345,6 +345,25 @@ def test_an_older_source_never_replaces_a_newer_one(db_session, queue, review, c
     assert ExperienceRepository(db_session).price(community_poi).per_person_vnd == 50_000
 
 
+def test_an_older_source_waits_for_every_newer_one_still_approved(db_session, queue, review, community_poi):
+    days = [local_today() - timedelta(days=n) for n in (40, 20, 1)]
+    oldest, middle, latest = price_sources(db_session, queue, community_poi, *zip((50_000, 30_000, 20_000), ("08:00-12:00", "09:00-17:00", "10:00-18:00"), days))
+    review("evidence", middle)
+    review("evidence", latest)
+    review("evidence", latest, "reject")  # the place still holds its values
+    assert review("evidence", oldest, status=409)["error"]["code"] == "NEWER_SOURCE_APPROVED"
+    assert (community_poi.ticket_price_vnd, oldest.verification_status) == (20_000, "pending")
+
+
+def test_an_older_source_does_not_replace_a_newer_one_after_a_hand_edit(db_session, queue, review, community_poi):
+    older, newer = price_sources(db_session, queue, community_poi, (30_000, "08:00-12:00", OLDER), (30_000, "09:00-17:00", VIEWED))
+    review("evidence", newer)
+    community_poi.opening_hours = "10:00-18:00"
+    db_session.commit()
+    assert review("evidence", older, status=409)["error"]["code"] == "NEWER_SOURCE_APPROVED"
+    assert community_poi.opening_hours == "10:00-18:00"
+
+
 def test_an_older_source_that_agrees_is_accepted(db_session, queue, review, community_poi):
     older, newer = price_sources(db_session, queue, community_poi, (30_000, "09:00-17:00", OLDER), (30_000, "09:00-17:00", VIEWED))
     review("evidence", newer)
@@ -377,7 +396,8 @@ def test_hours_leave_with_their_only_source(client, db_session, queue, review, c
     point_ = {"latitude": community_poi.latitude, "longitude": community_poi.longitude, "label": "Gốc"}
     request = StructuredTripRequest(origin=point_, destination=point_, start_at="2030-10-01T08:00:00+07:00",
                                     end_at="2030-10-01T15:00:00+07:00", group_size=2, budget_vnd=600_000)
-    assert [node.hours_known for node in generate_m5_candidates(db_session, request)[0]] == [False]
+    [node] = generate_m5_candidates(db_session, request)[0]
+    assert (node.hours_known, node.source_url, node.verified_at) == (False, community_poi.source_url, None)
 
 
 def test_a_place_with_a_story_cannot_be_rejected_while_it_waits(db_session, queue, review):
@@ -419,6 +439,49 @@ def test_public_place_shows_the_approved_price_instead_of_the_old_text(client, d
     source.expires_at = utc_now() - timedelta(minutes=1)
     db_session.commit()
     assert public() == (None, None)
+
+
+def test_a_lapsed_price_does_not_bring_back_old_fee_texts(client, db_session, queue, review, community_poi):
+    community_poi.details = {
+        "fee": "Vé 60.000đ", "phone": "1900", "venue_facts": {"fee_note": "Vé 60.000đ", "public_admission_fee_vnd": 60_000},
+        "source_candidate": {"source_fields": {"price_vnd": 60_000, "note": "Có mái che", "drink:coffee": "yes"}},
+    }
+    queue(raw())
+
+    def details() -> dict:
+        return client.get(f"/api/pois/{community_poi.id}?scope=citywide").json()["details"]
+
+    assert details() == community_poi.details  # no structured price yet: the texts are all there is
+    source = sources(db_session)[PRICE_URL]
+    review("evidence", source)
+    source.expires_at = utc_now() - timedelta(minutes=1)
+    db_session.commit()
+    assert details() == {"phone": "1900", "venue_facts": {}, "source_candidate": {"source_fields": {"note": "Có mái che", "drink:coffee": "yes"}}}
+
+
+def test_prices_without_a_current_source_cost_no_query_per_place(client, db_session):
+    places = [add_poi(db_session, name=f"Điểm {n}", stable_key=f"k{n}", verification_status="community") for n in range(6)]
+
+    def queries() -> int:
+        seen = []
+
+        def record(*args) -> None:
+            seen.append(args[2])
+
+        engine = db_session.get_bind()
+        db_session.expire_all()
+        event.listen(engine, "before_cursor_execute", record)
+        try:
+            assert len(client.get("/api/pois?scope=citywide").json()) == 6
+        finally:
+            event.remove(engine, "before_cursor_execute", record)
+        return len(seen)
+
+    without_prices = queries()
+    for poi in places:
+        poi.ticket_price_vnd = 30_000
+    db_session.commit()
+    assert queries() == without_prices
 
 
 def test_known_categories_are_those_of_the_portal():

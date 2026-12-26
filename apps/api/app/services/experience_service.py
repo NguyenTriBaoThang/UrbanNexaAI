@@ -6,7 +6,7 @@ from app.models.entities import POI
 from app.repositories.experience_repository import ExperienceRepository
 from app.repositories.catalog_capacity import held_seats_by_slot, remaining_seats
 from app.schemas.common import ExperienceRead, ORMModel, POIRead, SlotRead
-from app.services.place_facts import without_hours
+from app.services.place_facts import without_fees, without_hours
 
 
 def _catalogue_read[Model: ORMModel](schema: type[Model], row: object, **computed: object) -> Model:
@@ -29,7 +29,8 @@ def place_read(repository: ExperienceRepository, poi: POI, **computed: object) -
         computed |= {"opening_hours": None, "details": without_hours(poi.details or {})}
     computed["ticket_price_vnd"] = repository.ticket_price(poi)
     if poi.ticket_price_vnd is not None:
-        computed["ticket_info"] = None  # the older text may name another price
+        # Older texts may name another price, and must not come back when the approved one lapses.
+        computed |= {"ticket_info": None, "details": without_fees(computed.get("details", poi.details) or {})}
     return _catalogue_read(POIRead, poi, trust=repository.trust(poi), **computed)
 
 

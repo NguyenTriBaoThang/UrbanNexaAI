@@ -74,13 +74,19 @@ def proven_fields(target: POI | Experience | ExperienceSlot, evidence_items: lis
 
 
 def outdated_fields(db: Session, poi: POI, evidence: Evidence) -> set[str]:
-    """Fields where the source would replace a value that a current approved source stated on a later day."""
+    """Fields where the source would replace what a current approved source stated on a later day.
+
+    Such a source counts even when the place no longer holds its value; one that states no values vouches for the place's own.
+    """
     newer = [
         item for item in current_verified_evidence(db, "poi", poi.id, poi.data_revision)
         if to_local_datetime(item.observed_at) > to_local_datetime(evidence.observed_at)
     ]
     proposed = evidence.proposed_values or {}
-    return {field for field in proven_fields(poi, newer) if proposed.get(field) not in (None, getattr(poi, field))}
+    return {
+        field for item in newer for field in (item.fields_covered or [])
+        if proposed.get(field) not in (None, (item.proposed_values or {}).get(field, getattr(poi, field)))
+    }
 
 
 def provable_fields(evidence: Evidence) -> set[str]:
