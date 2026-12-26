@@ -175,6 +175,8 @@ def check_real_routes(db: Session, day: date) -> list[str]:
         found.append("không lượt nào tới dịch vụ, chưa đo được")
     if "ok" not in legs:
         found.append("không chặng nào có đường thật")
+    if legs.count("ok") < len(legs):
+        found.append(f"chỉ {legs.count('ok')}/{len(legs)} chặng có đường thật")
     return found
 
 

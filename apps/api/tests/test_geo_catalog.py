@@ -610,3 +610,12 @@ def test_provider_cannot_propose_changes_to_someone_elses_poi(client, seeded, sa
     assert ok.status_code == 200 and ok.json()["status"] == "pending_review"
     bad = {**body, "proposed_changes": {"verification_status": "verified"}}
     assert client.post(path, json=bad, headers=bearer_for(owner)).status_code == 422
+
+
+def test_a_source_that_names_an_unknown_field_does_not_break_the_next_approval(client, seeded):
+    poi = _poi(seeded, "Bảo tàng Thử", 10.7725, 106.698, address="1 Đường Thử", verification_status="verified")
+    partner = _queued(seeded, poi, status="verified", bang_gia="20k")
+    partner.proposed_values, partner.observed_at = None, datetime.now(timezone.utc) - timedelta(days=1)
+    seeded.commit()
+    _approve(client, seeded, _queued(seeded, poi, ticket_price_vnd=30_000))
+    assert poi.ticket_price_vnd == 30_000

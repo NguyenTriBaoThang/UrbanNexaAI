@@ -149,3 +149,11 @@ def test_real_routes_tells_cache_hits_from_requests(db_session, community_poi, s
     assert "không lượt nào tới dịch vụ, chưa đo được" in check_real_routes(db_session, day)
     assert len(left) == sent
     assert f"0 lượt gửi tới dịch vụ, {sent} lượt lấy từ bộ nhớ đệm" in capsys.readouterr().out
+
+
+def test_real_routes_fails_when_one_leg_has_no_real_route(db_session, community_poi, stub_service, monkeypatch):
+    send, left = stub_service
+    monkeypatch.setattr(settings, "routing_retry_max_attempts", 1)
+    send.answer = lambda request: _route(request) if len(left) == 1 else _time_out(request)
+    _open_all_day(db_session, community_poi)
+    assert check_real_routes(db_session, next_saturday(date.today())) == ["chỉ 1/2 chặng có đường thật"]

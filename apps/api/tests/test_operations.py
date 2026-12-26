@@ -1,3 +1,6 @@
+import pytest
+
+
 from app.services import rate_limit
 from app.models.entities import NotificationDelivery
 from app import main
@@ -81,3 +84,15 @@ def test_forwarded_ip_is_used_only_from_configured_proxy(client, monkeypatch):
     assert main._client_ip(FakeRequest()) == "198.51.100.7"
     FakeRequest.client = type("Peer", (), {"host": "203.0.113.4"})()
     assert main._client_ip(FakeRequest()) == "203.0.113.4"
+
+
+@pytest.mark.parametrize("path, group", [
+    ("/api/itineraries/top5", "costly"), ("/api/itineraries/departure-grid", "costly"),
+    ("/api/itineraries/top5/select-and-hold", "general"), ("/api/itineraries/generate", "general"),
+])
+def test_planning_five_trips_counts_as_costly(client, monkeypatch, path, group):
+    asked = []
+    monkeypatch.setattr(main.settings, "rate_limit_enabled", True)
+    monkeypatch.setattr(main, "check_rate_limit", lambda key, limit: asked.append((key.split(":")[-3], limit)) or (False, 0))
+    assert client.post(path, json={}).status_code == 429
+    assert asked == [(group, getattr(main.settings, f"rate_limit_{group}_per_minute"))]

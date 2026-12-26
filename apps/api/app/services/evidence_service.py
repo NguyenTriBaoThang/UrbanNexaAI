@@ -85,7 +85,7 @@ def outdated_fields(db: Session, poi: POI, evidence: Evidence) -> set[str]:
     proposed = evidence.proposed_values or {}
     return {
         field for item in newer for field in (item.fields_covered or [])
-        if proposed.get(field) not in (None, (item.proposed_values or {}).get(field, getattr(poi, field)))
+        if proposed.get(field) not in (None, (item.proposed_values or {}).get(field, getattr(poi, field, None)))
     }
 
 
