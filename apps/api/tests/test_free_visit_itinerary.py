@@ -4,6 +4,8 @@ import json
 from datetime import datetime, timedelta, timezone
 
 import pytest
+from sqlalchemy import event
+from sqlalchemy.dialects import postgresql
 
 from app.adapters.routing.provider import RoutingProviderError
 from app.api.dependencies import get_llm_provider
@@ -197,6 +199,19 @@ def test_saved_trip_survives_a_place_hidden_later(client, db_session, free_plan,
     withdrawn = reopened.json()["stops"][1]
     assert (withdrawn["taste_reasons"], withdrawn["taste_caution"], withdrawn["people_count"]) == ([], None, None)
     assert _share(client, saved_id, headers).status_code == 200
+
+
+def test_the_same_save_sent_twice_at_once_waits_for_the_first(client, db_session, free_plan, headers):
+    """SQLite has no row locks, so this reads the statements as PostgreSQL gets them."""
+    asked = []
+
+    def remember(state):
+        asked.append(" ".join(str(state.statement.compile(dialect=postgresql.dialect())).split()))
+
+    event.listen(db_session, "do_orm_execute", remember)
+    _save(client, free_plan, headers)
+    lock = next(i for i, sql in enumerate(asked) if sql.startswith("SELECT users.id") and sql.endswith("FOR NO KEY UPDATE"))
+    assert lock < next(i for i, sql in enumerate(asked) if "FROM itineraries" in sql)  # before looking for the first save
 
 
 def test_saved_trip_opens_when_routing_does_not_answer(client, free_plan, headers, monkeypatch, caplog):

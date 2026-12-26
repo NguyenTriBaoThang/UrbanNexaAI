@@ -108,6 +108,8 @@ def select_and_hold_plan(
     now = _now()
 
     # 1. Idempotency check: return existing itinerary + holds if this user already submitted idempotency_key
+    # The same request sent twice at once waits here, or both would find nothing and save the trip and its holds twice.
+    db.scalar(select(User.id).where(User.id == user.id).with_for_update(key_share=True))  # lets this user's bookings through
     existing_itineraries = db.scalars(
         select(Itinerary).where(Itinerary.user_id == user.id).order_by(Itinerary.created_at.desc()).limit(50)
     ).all()
