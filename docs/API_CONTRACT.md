@@ -106,7 +106,20 @@ When the [Valhalla walking pilot](./baselines/M2-04-valhalla-walking.md) is read
 - `GET /api/pois` and `GET /api/pois/{poi_id}` return `insight`: what visitors say about the place (`summary`, `tips`, `cautions`, `labels` as `{code: "ke"|"suy"}`, `people_count`, `latest_month`, `diet_note`, `position`), or `null`. A place known only from these stories has `verification_status: "community"`, `data_mode: "real"`, `data_status: "unverified"` and empty `source_evidence`.
 - `GET /api/pois?label=ai:gia_dinh&label=gu:chup_anh` filters by repeatable label codes: codes of one group are alternatives, every requested group must match, and only `"ke"` labels count. An unknown code returns `422 UNKNOWN_LABEL`.
 - A `poi` nested in another response (an experience, an itinerary stop) has no visitor story: its `insight` is always `null`. Read `GET /api/pois/{poi_id}` for it.
+- `GET /api/pois*` also return `ticket_price_vnd` (`null` = unknown, `0` = free) and `trust`: `verified` (a valid approved source), `recheck` (the source lapsed or is missing), `community` (told by visitors), `simulated`.
 - `GET /api/catalog/pois`, `POST /api/catalog/corridor` and `GET /api/h3/cells*` leave out `draft`, `hidden`, `rejected` and `pending` places, and simulated ones when `REAL_DATA_ONLY=true`. `min_price_vnd: null` means the price is unknown. Administrators search every published record with `GET /api/admin/geo-catalog/pois` (`admin:places`).
+
+### 4.2. Taste and stop prices in trips
+
+- `POST /api/itineraries/top5` accepts an optional `taste`: `companions`, `likes[]`, `identity`, `vibe[]`, `avoid[]`, `vegetarian`, `pace` (`thong_tha`, `vua`, `day`). Codes are those of `packages/shared/src/insight-labels.json` without their group prefix. An unknown code is a `422`. `POST /api/chat/concierge` reads the same taste from the message and returns it in `extracted_slots.taste`.
+- A stop may be a free visit: `experience_id` and `slot_id` are `null`. Identify stops by `id` (`stop_id` in a preview). Only a stop with a slot can be booked; a saved stop says so in `bookable`.
+- Each stop carries `cost_vnd` for the whole group, `cost_basis` (`listed`, `free`, `level`, `unknown`) and `price_level`. `cost_vnd` is `null` when the price is unknown. It is never `0` for that reason. `level` is an estimate.
+- Each stop also carries `trust`, `people_count`, `hours_known`, `taste_reasons[]`, `taste_caution` and `diet_note`. A reason has `code`, `vi`, `en` and `source`: `ke` (said by visitors), `suy` (inferred) or `catalog`. A shared link and a collaboration invite leave out the reasons, the caution and the diet note.
+- A trip total has `cost_estimated` (it holds at least one `level` price) and `unknown_price_count` (stops it leaves out). Show both next to the total.
+- `notices[]` (`code`, `vi`, `en`) on Top 5, replan and concierge responses say what applies to the whole answer, for example that travel times are estimates. Concierge `assumptions` lists what it filled in for the traveler, such as the budget.
+- `POST /api/itineraries/top5/select-and-hold` computes prices again on the server. With `confirm_hold: false` it saves the trip and holds no seats. The same `idempotency_key` from one account gives one trip, also when two requests arrive at once.
+- A collaboration proposal names a time slot as `{experience_id, slot_id}` and a free visit as `{stop_id}`.
+- A saved Top 5 trip opens and can be edited while no routing provider is configured. Its new legs are estimates.
 
 ---
 

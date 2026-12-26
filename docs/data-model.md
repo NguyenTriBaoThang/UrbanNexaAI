@@ -248,6 +248,16 @@ Migration `0011_poi_source_details` adds a JSON document to preserve source-back
 POI facts and individual image credits/licenses without claiming those fields
 are operationally verified. See [District 1 catalog crawl and display](district1-place-catalog.md).
 
+Migration `0036_stop_pricing` adds four nullable columns. `itinerary_stops.cost_basis`
+(`listed`, `free`, `level`, `unknown`) and `itinerary_stops.price_level`
+(`binh_dan`, `vua`, `thoai_mai`) record how the price of a stop was known when the
+trip was saved, so an unknown price is never read back as zero. `pois.ticket_price_vnd`
+is the admission price for one adult: null is unknown, 0 is free. It counts only while
+an approved source that covers it is still valid. `evidence.proposed_values` holds the
+values a source states. They are written to the place when a person approves the
+source, not at import. A free visit is a stop of type `poi_visit` without an
+experience or a slot.
+
 Migration `0007_booking_payments` adds temporary reservations (`bookings`), a
 gateway transaction ledger (`payment_transactions`), and state/audit history
 (`booking_events`). Provider acceptance is distinct from paid confirmation.

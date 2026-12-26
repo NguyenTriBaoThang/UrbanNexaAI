@@ -2,10 +2,11 @@
 
 M1 giữ danh mục địa điểm chung cho cả nền tảng: tên, tọa độ, loại, giờ mở cửa, nguồn, mức tin cậy và lời kể của người đã đi. Chỉ đường (M2), chat (M3), bản đồ 3D (M4) và lịch trình (M5) đều đọc từ đây.
 
-Tài liệu này thay bản kế hoạch M1 ban đầu, vốn chỉ là danh sách 32 việc cần làm. Tình trạng ghi theo code ngày 25/12/2026:
+Tài liệu này thay bản kế hoạch M1 ban đầu, vốn chỉ là danh sách 32 việc cần làm. Bảng 32 việc ghi theo code ngày 25/12/2026. Phần mức tin cậy, giá và việc tiếp theo cập nhật ngày 27/12/2026:
 
 - 1 việc xong, 30 việc xong một phần, 1 việc chưa có. Chi tiết ở [bảng 32 việc](#32-việc-của-kế-hoạch-ban-đầu).
 - Luồng nhập và hiện lời kể đã có code và test.
+- Địa điểm có người kể đã vào lịch trình Top 5 và chat, xếp theo gu của khách.
 - Còn mở: cảnh 3D vẫn hiện hình nền của địa điểm bị ẩn. Xem [lỗi còn mở](#lỗi-còn-mở).
 
 ## Ai cần M1
@@ -21,6 +22,7 @@ Tài liệu này thay bản kế hoạch M1 ban đầu, vốn chỉ là danh sá
 
 - **Danh mục có nguồn**: OpenStreetMap, trang chính thức, thông tin do đối tác gửi. Quản trị viên đối chiếu nguồn rồi mới xác minh.
 - **Gói lời kể**: một file JSON theo định dạng `saigon-insights-v1`. Mỗi điểm có tóm tắt đã viết lại, mẹo, điều cần lưu ý, nhãn, số người kể và tháng gần nhất. Vị trí lấy từ OpenStreetMap hoặc Overture Maps.
+- **Trang chính thức**: `data/official/places.json` giữ địa chỉ, giá vé, giờ mở cửa đọc từ trang chính thức, kèm URL và ngày xem. Tệp chỉ vào hàng chờ duyệt. Xem [duyệt nguồn chính thức](#duyệt-nguồn-chính-thức).
 - **Dữ liệu mô phỏng**: dùng để thử và trình diễn.
 
 Trong gói lời kể, mỗi nhãn có một trong hai mức. `ke` nghĩa là có người kể điều đó. `suy` nghĩa là suy ra từ loại địa điểm hoặc món ăn. Bộ lọc và trang địa điểm chỉ dùng `ke`.
@@ -39,14 +41,33 @@ Mức tin cậy nằm ở cột `pois.verification_status`.
 | Trang địa điểm, danh sách | Có | Có, kèm nhãn "Có người đi thật kể" | Chỉ khi `REAL_DATA_ONLY=false` |
 | Bộ lọc theo lời kể | Có, nếu địa điểm có lời kể | Có | Như dòng trên, nếu có lời kể |
 | Chỉ đường | Có | Có | Chỉ khi `REAL_DATA_ONLY=false` |
-| Lịch trình Top 5 | Có | Chưa | Chỉ khi `REAL_DATA_ONLY=false` |
-| Chat | Có | Chưa | Chỉ khi `REAL_DATA_ONLY=false` |
+| Lịch trình Top 5 | Có | Có, là điểm ghé tự do | Chỉ khi `REAL_DATA_ONLY=false` |
+| Chat tìm địa điểm và lập lịch (`/api/chat/concierge`) | Có | Có, kèm số người kể | Chỉ khi `REAL_DATA_ONLY=false` |
+| Bộ xếp lịch cũ: nhiều ngày, sửa lịch đã lưu | Có, khi có ca | Không thêm mới | Chỉ khi `REAL_DATA_ONLY=false` |
 | Đặt chỗ | Có, khi trải nghiệm đã xác minh và còn ca | Không | Không |
 | Bộ sưu tập trang chủ | Có, khi quản trị viên chọn | Có, khi quản trị viên chọn. Không có gì tự thêm | Chỉ khi `REAL_DATA_ONLY=false` |
 
 Địa điểm nháp, chờ duyệt, bị ẩn hoặc bị từ chối không vào chỗ nào trong bảng. Danh mục bản đồ công khai (`/api/catalog/pois`, hành lang, ô lưới) còn hiện thêm địa điểm chưa xác minh (`unverified`) và đang chờ xem lại (`pending_review`), kèm đúng mức đó. Các điều kiện này khai báo một lần ở `apps/api/app/services/place_insights.py`.
 
-Địa điểm "có người kể" chưa vào Top 5 và chat vì hai chỗ đó đang tính giá vé bị thiếu là 0 đồng và gọi mọi địa điểm là đã xác minh. Web cũng ẩn nút thêm vào chuyến đi và nút hỏi AI ở các địa điểm này.
+Trong lịch trình và chat, mỗi điểm mang một nhãn `trust`:
+
+| Nhãn | Khi nào | Khách thấy |
+|---|---|---|
+| `verified` | Đã xác minh và nguồn còn hạn | Đã xác minh |
+| `recheck` | Đã xác minh nhưng nguồn đã hết hạn hoặc thiếu, hoặc lời kể đã rút | Cần kiểm lại |
+| `community` | Có người kể, chưa ai đối chiếu | Có N người kể |
+| `simulated` | Dữ liệu thử | Dữ liệu mẫu |
+
+Giá đi kèm cách biết giá (`cost_basis`), và giá thiếu không bao giờ thành 0 đồng:
+
+| `cost_basis` | Giá lấy từ đâu | Trong tổng tiền |
+|---|---|---|
+| `listed` | Giá vé đã duyệt, hoặc giá của ca | Cộng đúng số |
+| `free` | Nguồn ghi miễn phí | 0 đồng |
+| `level` | Mức giá trong lời kể: bình dân, vừa phải, thoải mái | Cộng số ước tính, tổng ghi "ước tính" |
+| `unknown` | Không ai biết | Không cộng, ghi rõ còn bao nhiêu điểm chưa rõ giá |
+
+Giá vé và giờ mở cửa từ nguồn chính thức hết hạn cùng với nguồn. Khi đó chúng trở lại "chưa rõ".
 
 Một địa điểm đã xác minh vẫn có thể kèm lời kể. Lời kể không làm đổi mức tin cậy.
 
@@ -90,6 +111,35 @@ Gói đổi tên, địa chỉ, tọa độ hoặc loại của một địa đi
 
 Nhập lại cùng một gói thì không có gì thay đổi. Code ở `apps/api/scripts/import_insights.py`, luật kiểm nội dung ở `apps/api/app/schemas/place_insights.py`.
 
+## Duyệt nguồn chính thức
+
+Chạy từ `apps/api`, thêm `--dry-run` để xem trước:
+
+```bash
+python -m scripts.import_official_places ../../data/official/places.json
+```
+
+Lệnh chỉ tạo nguồn chờ duyệt, không đổi dữ liệu đang hiện. Sau đó quản trị viên mở portal, vào Nội dung, tab "Kiểm duyệt", và làm hai bước:
+
+1. Duyệt từng nguồn. Bảng hiện giá trị đang có và giá trị nguồn đề xuất. Giá trị được ghi vào địa điểm lúc này.
+2. Duyệt địa điểm. Khi các nguồn đã duyệt chứng minh đủ thông tin bắt buộc, địa điểm hiện trong danh sách chờ. Duyệt xong nó mới thành "đã xác minh".
+
+Dừng ở bước 1 thì địa điểm vẫn chưa được ghi là đã xác minh. Nguồn có hạn 90 ngày kể từ ngày xem trang.
+
+## Kiểm bộ xếp lịch theo gu
+
+Chạy từ `apps/api`, trên cơ sở dữ liệu có gói lời kể:
+
+```bash
+REAL_DATA_ONLY=true python -m scripts.check_taste_planner
+```
+
+Lệnh chỉ đọc. Nó xếp 12 yêu cầu mẫu cho thứ Bảy kế tiếp, in từng phương án và thoát mã 1 khi: dưới 10 yêu cầu có từ 2 phương án; yêu cầu không có lịch mà thiếu lý do; "cặp đôi, yên tĩnh" và "nhóm bạn, đông vui" ra cùng phương án đầu; điểm chưa rõ giá lại có số tiền; điểm ghi "đã xác minh" mà không có nguồn còn hạn.
+
+`--real-routes` gọi dịch vụ chỉ đường thật cho một yêu cầu và tốn lượt gọi. Chỉ dùng khi chủ dự án đồng ý.
+
+Ngày 27/12/2026, trên dữ liệu đang có: 12/12 yêu cầu có 5 phương án, chậm nhất 0,19 giây.
+
 ## Quản trị viên xử lý thế nào
 
 Mở portal, vào Địa điểm, tab "Có người kể".
@@ -103,6 +153,8 @@ Bản nháp có phiên bản, xem trước tác động, quay lui, cổng, ranh 
 
 ## Lỗi còn mở
 
+- **Lịch theo gu hay kết thúc sớm.** Trong 60 phương án của bộ kiểm, 40 phương án còn trống ít nhất 3 giờ cuối, 11 phương án có hai quán cà phê liền nhau. Chuyến 09:00 đến 21:00 thường không có bữa tối.
+- **Sửa một lịch đã lưu vẫn dùng bộ xếp lịch cũ.** Bộ cũ chỉ xếp điểm có ca, nên với lịch toàn điểm ghé tự do, nút "Sửa thông tin chuyến đi" và "Sửa bằng chat" không ra được lịch mới. Đổi thứ tự hoặc bỏ điểm thì dùng phần cùng chỉnh sửa lịch trình.
 - **Cảnh 3D còn hiện hình nền của địa điểm bị ẩn.** Danh sách điểm và ô lưới trong cảnh đã bỏ địa điểm không công khai. Riêng lớp hình nền tòa nhà (`models_3d_registry.py`) chỉ xét `catalog_status`, nên vẫn trả hình nền kèm tên của địa điểm bị ẩn, nháp hoặc bị từ chối.
 - **Bản nháp lưu trước ngày 25/12/2026 còn chứa giá trị trống.** Trước ngày đó, bản nháp ở `/admin/geo-catalog` ghi trống các trường mà biểu mẫu không có, như tag, mô tả, thông tin vé, ghi công nguồn, giờ mở cửa theo ngày. Lưu lại bản nháp trước khi phát hành để không xóa nhầm.
 
@@ -192,7 +244,8 @@ python -m pytest -q tests/test_geo_catalog.py tests/test_place_insights.py tests
 ## Việc tiếp theo
 
 1. Bỏ hình nền của địa điểm bị ẩn khỏi cảnh 3D. Xem [lỗi còn mở](#lỗi-còn-mở).
-2. Đưa địa điểm "có người kể" vào lịch trình và chat, xếp theo gu (M3, M5). Trước đó phải bỏ cách coi giá thiếu là 0 đồng.
-3. Làm giao diện cho nội dung mới, gồm bản tiếng Anh của lời kể.
-4. Thay ranh giới phường bằng dữ liệu thật, thêm hình nền tòa nhà và mã H3 chuẩn (M2, M4).
+2. Duyệt 30 nguồn chính thức của 14 điểm trung tâm, rồi duyệt 14 điểm đó. Xem [duyệt nguồn chính thức](#duyệt-nguồn-chính-thức).
+3. Cho lịch theo gu dùng hết thời gian của khách, và cho sửa lịch đã lưu bằng bộ xếp lịch mới. Xem [lỗi còn mở](#lỗi-còn-mở).
+4. Làm giao diện cho nội dung mới, gồm bản tiếng Anh của lời kể.
+5. Thay ranh giới phường bằng dữ liệu thật, thêm hình nền tòa nhà và mã H3 chuẩn (M2, M4).
 6. Khảo sát thực địa bốn phường thí điểm: Tân Định, Sài Gòn, Bến Thành, Cầu Ông Lãnh. M1-08 và M1-28 chỉ xong khi có số liệu này.
