@@ -4,6 +4,7 @@ import { intentChips, mealOf, rainable, viewingOld, type Day, type DisruptionReq
 import { useTranslation } from '../../i18n'
 import type { Selected } from './place'
 import PlaceThumb from './PlaceThumb'
+import { leftOutText, moneyText, multiDayTotal, referenceHeading, referencePrice, totalText } from './stopFacts'
 
 function FloodRouteNotice({ day, places }: { day: Day; places: Record<string, Place> }) {
   const { t, locale } = useTranslation()
@@ -72,7 +73,7 @@ export default function Timeline({ itinerary, places, budget, busy = false, chan
   selected?: Selected; onSelect?: (s: Selected) => void
   children?: ReactNode
 }) {
-  const { t, locale, formatCurrency } = useTranslation()
+  const { t, locale } = useTranslation()
   const root = useRef<HTMLDivElement>(null)
   useEffect(() => {
     root.current?.querySelector('[data-selected]')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
@@ -80,7 +81,9 @@ export default function Timeline({ itinerary, places, budget, busy = false, chan
   if (!itinerary) return null
   const stay = itinerary.stay_place_id != null ? places[itinerary.stay_place_id] : undefined
   const old = viewingOld(version, latest)
-  const remaining = budget == null ? null : budget - itinerary.total_cost
+  const total = multiDayTotal(itinerary, places)
+  // With no known cost at all there is nothing to set against the budget.
+  const remaining = budget == null || !total.vnd ? null : budget - total.vnd
   // Historical versions may contain an outdated budget warning.
   const conflicts = itinerary.conflicts.filter(c => remaining == null || c.kind !== 'over_budget')
 
@@ -89,6 +92,13 @@ export default function Timeline({ itinerary, places, budget, busy = false, chan
     const key = `weather.code${code}`
     const res = t(key)
     return res !== key ? res : `${t('weather.conditionSky')} ${code}`
+  }
+
+  // Walking costs nothing: leave the money out rather than print 0.
+  const travelSummary = (day: Day) => {
+    const dist = `${day.legs.reduce((a, l) => a + l.distance_km, 0).toFixed(1)} km`
+    const cost = day.legs.reduce((a, l) => a + l.cost, 0)
+    return cost ? t('tripChat.travelSummary', { dist, cost: moneyText(cost, locale) }) : t('tripChat.travelDistance', { dist })
   }
 
   return (
@@ -131,20 +141,24 @@ export default function Timeline({ itinerary, places, budget, busy = false, chan
       )}
       <div className="mb-3 rounded-xl bg-[var(--bg-surface)] p-3 shadow-sm">
         <div className="text-sm text-[var(--text-muted)]">{t('chat.estTotalCost')}</div>
-        <div className="trip-total">{formatCurrency(itinerary.total_cost)}</div>
-        {budget != null && <div className="text-xs text-[var(--text-muted)]">{t('tripChat.budget', { amount: formatCurrency(budget) })}, {locale === 'en' ? 'excludes city transit' : 'chưa gồm vé đến/rời thành phố'}</div>}
-        {budget != null && budget > 0 && (
+        {/* The label above already says it is an estimate; what the figure leaves out goes under it in small type. */}
+        <div className="trip-total">{totalText(total.vnd ? { vnd: total.vnd, estimated: false, unknown: 0 } : total, locale)}</div>
+        {total.vnd > 0 && total.unknown > 0 && <div className="text-xs text-[var(--text-muted)]">{leftOutText(total.unknown, locale).replace(/^./, (c) => c.toUpperCase())}</div>}
+        <div className="text-xs text-[var(--text-muted)]">{referenceHeading(locale)}</div>
+        {budget != null && <div className="text-xs text-[var(--text-muted)]">{t('tripChat.budget', { amount: moneyText(budget, locale) })}, {locale === 'en' ? 'excludes city transit' : 'chưa gồm vé đến/rời thành phố'}</div>}
+        {budget != null && budget > 0 && total.vnd > 0 && (
           <meter className="journal-budget" min={0} max={budget} value={Math.min(budget, itinerary.total_cost)}
             aria-label={locale === 'en' ? 'Estimated group cost' : 'Chi phí dự kiến của nhóm'}
-            aria-valuetext={formatCurrency(itinerary.total_cost)} data-within={itinerary.total_cost < budget} />
+            aria-valuetext={totalText(total, locale)} data-within={itinerary.total_cost < budget} />
         )}
         {remaining != null && (remaining > 0 ? (
           <p className="mt-1 text-sm font-medium text-emerald-700">
-            {t('tripChat.budgetLeft', { amount: formatCurrency(remaining) })}
+            {t('tripChat.budgetLeft', { amount: moneyText(remaining, locale) })}
+            {total.unknown > 0 && `, ${leftOutText(total.unknown, locale)}`}
           </p>
         ) : (
           <div role="status" className="mt-2 rounded-lg bg-amber-50 p-2 text-sm text-amber-950">
-            <p>{remaining < 0 ? t('tripChat.budgetExceeded', { amount: formatCurrency(-remaining) }) : t('tripChat.budgetReached')}</p>
+            <p>{remaining < 0 ? t('tripChat.budgetExceeded', { amount: moneyText(-remaining, locale) }) : t('tripChat.budgetReached')}</p>
             {!old && onReplanUnderBudget && (
               <button type="button" disabled={busy} onClick={onReplanUnderBudget}
                 className="mt-2 rounded-lg bg-emerald-700 px-3 py-1.5 text-white disabled:opacity-50">
@@ -244,7 +258,7 @@ export default function Timeline({ itinerary, places, budget, busy = false, chan
                       onClick={(e) => { e.stopPropagation(); onSelect?.({ day: i, stop: j }) }}>
                       <span className="tabular-nums">{s.start_time}</span> {p?.name}
                     </button>
-                    <span className="shrink-0 tabular-nums">{formatCurrency(s.est_cost)}</span>
+                    <span className="shrink-0 tabular-nums">{referencePrice(s.est_cost, p?.kind ?? '', locale, false)}</span>
                   </div>
                   <p className="mt-0.5 text-xs text-[var(--text-muted)]">{s.reason}</p>
                   {p?.rank_position != null && (
@@ -289,10 +303,7 @@ export default function Timeline({ itinerary, places, budget, busy = false, chan
             })}
           </ol>
           <p className="mt-1 text-xs text-[var(--text-muted)]">
-            {t('tripChat.travelSummary', {
-              dist: `${day.legs.reduce((a, l) => a + l.distance_km, 0).toFixed(1)} km`,
-              cost: formatCurrency(day.legs.reduce((a, l) => a + l.cost, 0)),
-            })}
+            {travelSummary(day)}
           </p>
         </section>
       ))}

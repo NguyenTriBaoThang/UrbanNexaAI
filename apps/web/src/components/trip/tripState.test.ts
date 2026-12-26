@@ -28,5 +28,5 @@ test('print uses the selected snapshot and does not invent missing places', () =
   assert.equal(model.version, 2)
   assert.equal(model.stayName, null)
   assert.equal(model.days[0].stops[0].placeName, 'Địa điểm không xác định')
-  assert.equal(model.totalCost, 45000)
+  assert.deepEqual(model.total, { vnd: 45000, estimated: true, unknown: 0 })
 })

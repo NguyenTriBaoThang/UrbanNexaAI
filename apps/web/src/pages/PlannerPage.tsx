@@ -1,3 +1,4 @@
+import { referenceHeading, referenceNote, referencePrice } from '../components/trip/stopFacts'
 import { hasUnusableLock, inclusiveDays, matchChatStops, plannerInterests } from '../components/trip/plannerTransfer'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import {
@@ -816,12 +817,12 @@ export function PlannerPage() {
             {chatContext && <div className="planner-chat-route-stops">
               <div className="planner-chat-route-stops-heading">
                 <div><strong>{locale === 'en' ? 'Stops from your AI Chat itinerary' : 'Danh sách điểm từ lịch trình AI Chat'}</strong></div>
-                <span>{chatContext.routeStops.length} {locale === 'en' ? 'stops' : 'điểm ghé'}</span>
+                <span>{chatContext.routeStops.length} {locale === 'en' ? 'stops' : 'điểm ghé'}, {referenceNote(locale)}</span>
               </div>
               {chatContext.routeStops.length ? <ol>
                 {chatContext.routeStops.map((stop, index) => <li key={`${stop.day}-${stop.placeId}-${index}`}>
                   <div className="planner-chat-route-stop-time"><span>{locale === 'en' ? `Day ${stop.day}` : `Ngày ${stop.day}`}{stop.date ? ` ${stop.date.split('-').reverse().slice(0, 2).join('/')}` : ''}</span><strong>{stop.startTime}</strong></div>
-                  <div className="planner-chat-route-stop-main"><strong>{stop.name}</strong><small>{stop.durationMin} {locale === 'en' ? 'min' : 'phút'}, {stop.costVnd.toLocaleString('vi-VN')} ₫</small></div>
+                  <div className="planner-chat-route-stop-main"><strong>{stop.name}</strong><small>{stop.durationMin} {locale === 'en' ? 'min' : 'phút'}, {referencePrice(stop.costVnd, stop.kind, locale, false)}</small></div>
                   {stop.rankPosition != null && <span className="planner-chat-route-rank">Ranker: {locale === 'en' ? `rank ${stop.rankPosition}/${stop.rankCandidateCount ?? '—'}` : `hạng ${stop.rankPosition}/${stop.rankCandidateCount ?? '—'}`}</span>}
                 </li>)}
               </ol> : <p className="planner-chat-route-stops-empty">{locale === 'en' ? 'The current Chat itinerary has no stops to transfer.' : 'Lịch trình hiện tại trong AI Chat chưa có điểm ghé để chuyển.'}</p>}
@@ -925,7 +926,7 @@ export function PlannerPage() {
                       {locale === 'en' ? 'Choose stops from your AI Chat itinerary' : 'Chọn điểm ghé từ lịch trình AI Chat'}
                       <span className="planner-stop-count">{chatContext.selectedRouteStopIds.length}/{chatContext.routeStops.length}</span>
                     </span>
-                    <small>{locale === 'en' ? 'These options come from the itinerary above. Select the stops you want to keep.' : 'Danh sách lấy trực tiếp từ lịch trình AI Chat phía trên. Chọn các điểm bạn muốn giữ.'}</small>
+                    <small>{locale === 'en' ? 'These options come from the itinerary above. Select the stops you want to keep.' : 'Danh sách lấy trực tiếp từ lịch trình AI Chat phía trên. Chọn các điểm bạn muốn giữ.'} {referenceHeading(locale)}.</small>
                   </div>
                   {chatContext.routeStops.length > 6 && (
                     <div className="poi-search-box-mini">
@@ -943,7 +944,7 @@ export function PlannerPage() {
                       <span className="poi-lock-status">{selected && <Check size={14} strokeWidth={3} aria-hidden="true" />}</span>
                       <div className="poi-lock-info">
                         <strong>{stop.name}</strong>
-                        <small>{locale === 'en' ? `Day ${stop.day}, ${stop.startTime}` : `Ngày ${stop.day}, ${stop.startTime}`}, {stop.durationMin} {locale === 'en' ? 'min' : 'phút'}, {stop.costVnd.toLocaleString('vi-VN')} ₫</small>
+                        <small>{locale === 'en' ? `Day ${stop.day}, ${stop.startTime}` : `Ngày ${stop.day}, ${stop.startTime}`}, {stop.durationMin} {locale === 'en' ? 'min' : 'phút'}, {referencePrice(stop.costVnd, stop.kind, locale, false)}</small>
                       </div>
                       {stop.rankPosition != null && <span className="planner-chat-route-rank">{locale === 'en' ? `Rank ${stop.rankPosition}/${stop.rankCandidateCount ?? '—'}` : `Hạng ${stop.rankPosition}/${stop.rankCandidateCount ?? '—'}`}</span>}
                     </button>

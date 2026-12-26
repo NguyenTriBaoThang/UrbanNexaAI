@@ -31,6 +31,46 @@ export function priceText(stop: Omit<StopFacts, 'trust' | 'people_count'>, group
   return `${moneyText(Math.round(cost / groupSize), locale)}${locale === 'en' ? ' per person' : '/người'}`
 }
 
+/** Multi-day trips. Their prices are unchecked, and their API sends 0 for a price nobody knows, never for free. */
+export const referenceNote = (locale: Locale): string => locale === 'en' ? 'reference price, not checked' : 'giá tham khảo, chưa kiểm'
+
+export const referenceHeading = (locale: Locale): string => locale === 'en' ? 'Reference price, not checked' : 'Giá tham khảo, chưa kiểm'
+
+/** `note` is off inside a table that says it once at its head. */
+export function referencePrice(vnd: number, kind: string, locale: Locale, note = true): string {
+  const en = locale === 'en'
+  if (!vnd) return kind === 'tham-quan' ? (en ? 'Ticket price unknown' : 'Chưa rõ giá vé') : (en ? 'Price unknown' : 'Chưa rõ giá')
+  return note ? `${moneyText(vnd, locale)} (${referenceNote(locale)})` : moneyText(vnd, locale)
+}
+
+/** For totalText: the trip total, and how many stops and stays it has no price for. */
+export function multiDayTotal(
+  trip: { total_cost: number; stay_place_id: number | null; days: { stops: { est_cost: number }[] }[] },
+  places: Record<string, { price: number }>,
+) {
+  const unknown = trip.days.flatMap((day) => day.stops).filter((stop) => !stop.est_cost).length
+    + (trip.stay_place_id != null && places[trip.stay_place_id]?.price === 0 ? 1 : 0)
+  // A total of 0 holds no known price at all, so it must not read as free.
+  return { vnd: trip.total_cost, estimated: true, unknown: trip.total_cost ? unknown : unknown || 1 }
+}
+
+type PricedDays = { days: { stops: { place_id: number; est_cost: number }[] }[] }
+
+/** False when a stop that was swapped in or out has no price, so the cost change cannot be told. */
+export function deltaKnown(before: PricedDays, after: PricedDays): boolean {
+  const stops = (trip: PricedDays) => trip.days.flatMap((day) => day.stops)
+  // Counted, not just looked up: the place swapped in may already be on another day.
+  const swapped = (from: PricedDays, to: PricedDays) => {
+    const left = stops(to).map((stop) => stop.place_id)
+    return stops(from).filter((stop) => {
+      const at = left.indexOf(stop.place_id)
+      if (at >= 0) left.splice(at, 1)
+      return at < 0
+    })
+  }
+  return [...swapped(before, after), ...swapped(after, before)].every((stop) => stop.est_cost)
+}
+
 export function trustText(stop: Pick<StopFacts, 'trust' | 'people_count'>, locale: Locale): string {
   const en = locale === 'en'
   if (stop.trust === 'verified') return en ? 'Verified' : 'Đã xác minh'
@@ -63,16 +103,17 @@ export function trustCounts(stops: Pick<StopFacts, 'trust' | 'people_count'>[], 
     .filter(([count]) => count > 0).map((pair) => pair.join(' ')).join(', ')
 }
 
+export const leftOutText = (unknown: number, locale: Locale): string => locale === 'en'
+  ? `not including ${unknown} ${unknown === 1 ? 'stop with an unknown price' : 'stops with unknown prices'}`
+  : `chưa gồm ${unknown} điểm chưa rõ giá`
+
 /** Starts in lower case: it follows a label or a date. */
 export function totalText(total: { vnd: number; estimated: boolean; unknown: number }, locale: Locale): string {
   const { vnd, unknown } = total
   const en = locale === 'en'
   if (vnd === 0) return unknown > 0 ? (en ? 'price unknown' : 'chưa rõ giá') : (en ? 'free' : 'miễn phí')
   const sum = `${total.estimated ? (en ? 'estimated ' : 'ước tính ') : ''}${moneyText(vnd, locale)} ${en ? 'for the group' : 'cả nhóm'}`
-  if (unknown === 0) return sum
-  return en
-    ? `${sum}, not including ${unknown} ${unknown === 1 ? 'stop with an unknown price' : 'stops with unknown prices'}`
-    : `${sum}, chưa gồm ${unknown} điểm chưa rõ giá`
+  return unknown === 0 ? sum : `${sum}, ${leftOutText(unknown, locale)}`
 }
 
 export const tripTotal = (trip: TripCost, locale: Locale): string =>

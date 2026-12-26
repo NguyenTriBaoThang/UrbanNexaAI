@@ -403,7 +403,7 @@ function TripWorkspace() {
               onExportPdf={current && version != null ? exportPdf : undefined}
               onOpenPlanner={() => void openPlanner()}
               selected={selected} onSelect={setSelected}>
-              {proposal && <ProposalPanel proposal={proposal} busy={busy} onApply={apply}
+              {proposal && <ProposalPanel proposal={proposal} itinerary={itinerary} busy={busy} onApply={apply}
                 onClose={() => { setProposal(null); setSearchPins([]) }} />}
             </Timeline>
           </FloatingPanel>
