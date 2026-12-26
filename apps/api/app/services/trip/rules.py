@@ -82,6 +82,12 @@ def is_open(place: Place, weekday: str, start: str, duration_min: int) -> bool:
 
 def _check_draft(trip: Trip, draft: Draft, places: dict[int, Place], pinned=frozenset()) -> None:
     ids = {s.place_id for d in draft.days for s in d.stops}
+    if visit := trip.fixed_visit:
+        if visit.day > len(draft.days) or not any(
+            s.place_id == visit.place_id and s.start_time == visit.start_time
+            for s in draft.days[visit.day - 1].stops
+        ):
+            raise InvalidDraft(f"Phải giữ {visit.name} lúc {visit.start_time} ngày {visit.day}.")
     missing = sorted(set(pinned) - ids)
     if missing:
         raise InvalidDraft(f"Thiếu Place đã ghim: {missing} — phải giữ các Place này trong lịch")

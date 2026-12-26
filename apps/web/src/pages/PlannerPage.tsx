@@ -1,4 +1,4 @@
-import { hasUnusableLock, inclusiveDays, matchChatStops } from '../components/trip/plannerTransfer'
+import { hasUnusableLock, inclusiveDays, matchChatStops, resolveClassSlot } from '../components/trip/plannerTransfer'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import {
   ArrowRight,
@@ -21,7 +21,7 @@ import {
   X,
 } from 'lucide-react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { apiErrorMessage, createItinerary, geocodeAddress, getPOIs, getRoutingCapabilities, getItinerarySuggestions, type ItinerarySuggestion, type ItinerarySuggestions } from '../api/client'
+import { apiErrorMessage, createItinerary, geocodeAddress, getExperiences, getPOIs, getRoutingCapabilities, getItinerarySuggestions, type ItinerarySuggestion, type ItinerarySuggestions } from '../api/client'
 import type { GeocodeResponse, Itinerary, PlanRequest, POI, RoutingCapabilities } from '../types'
 import { categoryHue } from '../categories'
 import { useTranslation } from '../i18n'
@@ -121,6 +121,7 @@ export function PlannerPage() {
   const [error, setError] = useState('')
   const [suggestions, setSuggestions] = useState<{ key: string; data: ItinerarySuggestions } | null>(null)
   const [m5Result, setM5Result] = useState<M5Top5Response | null>(null)
+  const [m5InputKey, setM5InputKey] = useState('')
   const [m5LastRequest, setM5LastRequest] = useState<StructuredTripRequest | null>(null)
   const [m5SelectedPlanId, setM5SelectedPlanId] = useState<string | null>(null)
   const [m5Busy, setM5Busy] = useState(false)
@@ -153,7 +154,7 @@ export function PlannerPage() {
     setTrip((current) => ({
       ...current,
       durationDays: days,
-      chatContext: null,
+      chatContext: null, concierge: null, fixedVisit: null,
       demo: editSource.data_mode !== 'real',
       selected: editSource.stops.map((stop) => ({ id: stop.experience_id, name: stop.name, poiId: stop.poi.id })),
     }))
@@ -263,6 +264,16 @@ export function PlannerPage() {
     ? (locale === 'en' ? `${durationDays} days, return by ${endTime} on the final day` : `${durationDays} ngày, về trước ${endTime} ngày cuối`)
     : totalHours > 0 ? t('planner.durationHours', { hours: totalHours }) : t('planner.checkHours')
   const chatContext = trip.chatContext
+  const concierge = trip.concierge
+  useEffect(() => {
+    if (!concierge || editSource) return
+    const point = (p: StructuredTripRequest['origin']) => ({
+      formatted_address: p.label || [p.latitude, p.longitude].join(', '),
+      latitude: p.latitude, longitude: p.longitude, place_id: null,
+    })
+    if (!originId) setOriginResolved(point(concierge.origin))
+    if (!destinationId) setDestinationResolved(point(concierge.destination))
+  }, [concierge, editSource])
   const hasOrigin = Boolean(originResolved || originId)
   const hasReturnPoint = Boolean(destinationResolved || destinationId)
   const plannerRequirements = chatContext ? [
@@ -291,11 +302,12 @@ export function PlannerPage() {
   useEffect(() => {
     if (!chatContext || !chatContext.routeStops.length || !chatContext.routeStart || !chatContext.routeEnd
       || !originResolved || !destinationResolved || !date || date < today() || !chatContext.travelMode
+      || (trip.fixedVisit && !pois.length)
       || autoSuggestedChatTrip.current === chatContext.tripId) return
     autoSuggestedChatTrip.current = chatContext.tripId
     const timer = window.setTimeout(() => (document.getElementById('planner-form') as HTMLFormElement | null)?.requestSubmit(), 0)
     return () => window.clearTimeout(timer)
-  }, [chatContext, originResolved, destinationResolved, date])
+  }, [chatContext, originResolved, destinationResolved, date, pois.length, trip.fixedVisit])
 
   const filteredPois = pois.filter((poi) =>
     poi.name.toLowerCase().includes(poiSearch.toLowerCase()) ||
@@ -365,6 +377,17 @@ export function PlannerPage() {
     }
   }
 
+  async function getSlotLocks(start: string, end: string) {
+    // Concierge already resolved the inventory IDs. Never substitute another class by name.
+    const existing = concierge?.locked_slots
+    const lock = await resolveClassSlot({
+      visit: trip.fixedVisit, start, end, group: groupSize, budget, locale,
+      slotIds: existing?.length ? existing.map(slot => slot.slot_id) : undefined,
+      stops: chatContext?.routeStops, pois,
+    }, getExperiences)
+    return existing?.length ? existing : lock ? [lock] : []
+  }
+
   async function submit(event: FormEvent) {
     event.preventDefault()
     setLoading(true)
@@ -405,6 +428,11 @@ export function PlannerPage() {
         setError([message, chatStops.missing.join(', ')].join(' '))
         return
       }
+      const locks = await getSlotLocks(startAt, endAt)
+      if (locks.length > 1 || (locks.length && !locks[0].experience_id)) {
+        throw new Error(locale === 'en' ? 'Use Top 5 to keep all required slots.' : 'Hãy dùng Top 5 để giữ đủ các ca bắt buộc.')
+      }
+      const lock = locks[0]
       const result = await getItinerarySuggestions({
         start_at: startAt,
         end_at: endAt,
@@ -414,8 +442,9 @@ export function PlannerPage() {
         intent_weights: Object.fromEntries(selectedIntents.map((intent) => [intent, 1])),
         require_verified: !trip.demo,
         routing_mode: 'configured',
-        locked_experience_ids: trip.selected.map((item) => item.id),
-        locked_poi_ids: [...new Set([...lockedPois, ...chatStops.ids])],
+        required_slot_id: lock?.slot_id,
+        locked_experience_ids: [...new Set([...trip.selected.map(item => item.id), ...(lock?.experience_id ? [lock.experience_id] : [])])],
+        locked_poi_ids: [...new Set([...lockedPois, ...chatStops.ids, ...(lock?.poi_id ? [lock.poi_id] : [])])],
         ...(originPoint
           ? {
               origin_latitude: originPoint.latitude,
@@ -451,18 +480,31 @@ export function PlannerPage() {
         <p>
           {chatContext
             ? (locale === 'en'
-              ? `${chatContext.days} days, ${chatContext.travelers} travelers, and your chat preferences are ready to edit.`
-              : `${chatContext.days} ngày, ${chatContext.travelers} người và các sở thích từ Chat đã sẵn sàng để chỉnh sửa.`)
+              ? `${durationDays} ${durationDays === 1 ? 'day' : 'days'}, ${groupSize} ${groupSize === 1 ? 'traveler' : 'travelers'}, and your chat preferences are ready to edit.`
+              : `${durationDays} ngày, ${groupSize} người và các sở thích từ Chat đã sẵn sàng để chỉnh sửa.`)
             : t('planner.headingLead')}
         </p>
       </header>
 
+      {trip.fixedVisit && (
+        <div className="planner-standalone-summary">
+          <div>
+            <strong>{trip.fixedVisit.name} · {trip.fixedVisit.start_time}
+              {trip.fixedVisit.day && <> · {locale === 'en' ? 'Day' : 'Ngày'} {trip.fixedVisit.day}</>}
+            </strong>
+            <p>{locale === 'en'
+              ? 'Required session from Chat. Planner checks seats and the return deadline before suggesting a route. No booking yet.'
+              : 'Ca bắt buộc từ Chat. Planner kiểm tra số chỗ và hạn về trước khi gợi ý tuyến. Chưa đặt chỗ.'}</p>
+          </div>
+        </div>
+      )}
       {chatContext && <PlannerChatBrief context={chatContext} locale={locale} date={date} endDate={tripEndDate}
         durationDays={durationDays} startTime={startTime} endTime={endTime} durationLabel={durationLabel}
         groupSize={groupSize} budget={budget} travelModeLabel={transportModes.find((mode) => mode.id === transport)?.label ?? ''}
-        requirements={plannerRequirements} onReturnChat={() => navigate('/chat')}
+        requirements={plannerRequirements} onReturnChat={() => navigate('/chat?mode=workspace')}
         onGoTo={(requirement) => document.getElementById(requirement.anchor)?.scrollIntoView({ behavior: 'smooth', block: 'center' })} />}
 
+      {concierge && <p className="edit-note">{date} · {startTime}–{endTime} · {groupSize} {locale === 'en' ? 'travelers' : 'người'} · {budget.toLocaleString(locale === 'en' ? 'en-US' : 'vi-VN')} ₫</p>}
       {trip.selected.length > 0 && (
         <section className="planner-pins" aria-label={locale === 'en' ? 'Pinned itinerary stops' : 'Các điểm đang ghim'}>
           <strong>{locale === 'en' ? 'Pinned stops' : 'Đang giữ trong lịch trình'}</strong>
@@ -906,7 +948,11 @@ export function PlannerPage() {
           <button
             type="button"
             disabled={m5Busy}
-            onClick={() => {
+            onClick={async () => {
+              if (!date) {
+                setM5Notice(locale === 'en' ? 'Choose a date first.' : 'Hãy chọn ngày đi trước.')
+                return
+              }
               const originPoi = pois.find((p) => p.id === originId)
               const destPoi = pois.find((p) => p.id === destinationId)
               const oLat = originResolved?.latitude ?? originPoi?.latitude ?? 10.7798
@@ -917,8 +963,9 @@ export function PlannerPage() {
               const list = selectedIntents.length > 0 ? selectedIntents : ['culture', 'food']
               for (const k of list) weights[k] = 1 / list.length
               const req: StructuredTripRequest = {
-                origin: { latitude: oLat, longitude: oLon, label: originPoi?.name || originAddress || 'Quận 1' },
-                destination: { latitude: dLat, longitude: dLon, label: destPoi?.name || destinationAddress || 'Quận 1' },
+                ...concierge,
+                origin: { latitude: oLat, longitude: oLon, label: originResolved?.formatted_address || originPoi?.name || originAddress || 'Quận 1' },
+                destination: { latitude: dLat, longitude: dLon, label: destinationResolved?.formatted_address || destPoi?.name || destinationAddress || 'Quận 1' },
                 start_at: `${date}T${startTime}:00+07:00`,
                 end_at: `${addDays(date, Math.max(0, durationDays - 1))}T${endTime}:00+07:00`,
                 group_size: groupSize,
@@ -926,20 +973,23 @@ export function PlannerPage() {
                 travel_mode: (transport as StructuredTripRequest['travel_mode']) || 'motorcycle',
                 intent_weights: weights,
                 must_visit_poi_ids: lockedPois,
-                buffer_min: 5,
+                buffer_min: concierge?.buffer_min ?? 5,
                 max_stops: 4,
                 verify_final_routes: true,
               }
               setM5Busy(true)
               setM5Notice('')
-              setM5LastRequest(req)
-              void fetchM5Top5(req)
-                .then((res) => {
-                  setM5Result(res)
-                  setM5SelectedPlanId(res.plans[0]?.plan_id ?? null)
-                })
-                .catch((err) => setM5Notice(err instanceof Error ? err.message : (locale === 'en' ? 'Could not compute the plans.' : 'Chưa tính được các phương án.')))
-                .finally(() => setM5Busy(false))
+              setM5Result(null)
+              try {
+                req.locked_slots = await getSlotLocks(req.start_at, req.end_at)
+                const res = await fetchM5Top5(req)
+                setM5InputKey(inputKey)
+                setM5LastRequest(req)
+                setM5Result(res)
+                setM5SelectedPlanId(res.plans[0]?.plan_id ?? null)
+              } catch (err) {
+                setM5Notice(apiErrorMessage(err, locale))
+              } finally { setM5Busy(false) }
             }}
             className="btn-line"
           >
@@ -949,7 +999,7 @@ export function PlannerPage() {
           </button>
         </div>
         {m5Notice && <p role="status" className="form-alert-3d">{m5Notice}</p>}
-        {m5Result && (
+        {m5Result && m5InputKey === inputKey && (
           <M5Top5ComparisonPanel
             plans={m5Result.plans}
             fewerThanFiveReason={m5Result.fewer_than_five_reason}

@@ -1,6 +1,14 @@
 export type DataMode = 'real' | 'simulated' | 'replay' | 'mixed'
 
+export interface ClassRequest {
+  name: string
+  start_time: string
+  day?: number
+  place_id?: number
+}
+
 export interface ChatConstraints {
+  fixed_visit?: ClassRequest | null
   trip_date: string | null
   group_size: number | null
   start_time: string | null
@@ -386,6 +394,7 @@ export interface PlanRequest {
   planning_style?: string
   excluded_experience_ids?: string[]
   preferred_slot_ids?: string[]
+  required_slot_id?: string
   require_verified?: boolean
   routing_mode?: 'configured' | 'demo'
   origin_latitude?: number

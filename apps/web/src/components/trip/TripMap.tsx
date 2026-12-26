@@ -63,7 +63,17 @@ export default function TripMap(props: Props) {
     if (!key) { setError(t('tripChat.goongApiKeyMissing')); return }
     let disposed = false
     goongjs.accessToken = key
-    const m = new goongjs.Map({ container: container.current!, style: GOONG_STYLES[getTheme() === 'dark' ? 'dark' : 'streets'], center: latest.current.center, zoom: 12.5, pitch: 45, attributionControl: true })
+    // The constructor can throw synchronously before Goong registers error events.
+    let m: InstanceType<typeof goongjs.Map>
+    try {
+      m = new goongjs.Map({ container: container.current!, style: GOONG_STYLES[getTheme() === 'dark' ? 'dark' : 'streets'],
+        center: latest.current.center, zoom: 12.5, pitch: 45, attributionControl: true })
+    } catch {
+      container.current?.replaceChildren()
+      setError(locale === 'en' ? 'Map unavailable. Chat and the itinerary still work.'
+        : 'Không mở được bản đồ. Bạn vẫn có thể trò chuyện và xem lịch trình.')
+      return
+    }
     map.current = m
     const removeMissingImageFallback = installMissingStyleImageFallback(m)
     // Goong must track layout changes as well as browser window resizes.

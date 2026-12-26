@@ -2,7 +2,8 @@ import { areaLabel } from '../categories'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Composer, Working } from '../components/agent/Composer'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { api, apiErrorMessage, confirmItinerary, getRoutingCapabilities, previewItinerary, sendChatMessage } from '../api/client'
+import { resolveClassSlot } from '../components/trip/plannerTransfer'
+import { api, apiErrorMessage, confirmItinerary, getExperiences, getRoutingCapabilities, previewItinerary, sendChatMessage } from '../api/client'
 import type { ChatConstraints, Itinerary, PlanPreview, PlanRequest, POI, RoutingCapabilities } from '../types'
 import { useTranslation } from '../i18n'
 import { useJourney, useTripField, useAssistantField, chatContext } from '../journey'
@@ -108,7 +109,7 @@ export function ChatPage() {
   const { t, locale } = useTranslation()
   const navigate = useNavigate()
   const location = useLocation()
-  const { trip, applyConstraints } = useJourney()
+  const { trip, setTrip, applyConstraints } = useJourney()
 
   const initialMessage = useMemo<ChatLine>(() => ({
     id: 'welcome',
@@ -483,6 +484,7 @@ export function ChatPage() {
   }
 
   function startNewConversation() {
+    setTrip(current => ({ ...current, fixedVisit: null, concierge: null, lockedPois: [], selected: [] }))
     setConversationId(makeConversationId())
     setMessages([initialMessage])
     setPlanningTurns([])
@@ -508,7 +510,7 @@ export function ChatPage() {
     setPreviewRequest(null)
   }
 
-  function buildPlanRequest(): PlanRequest {
+  async function buildPlanRequest(): Promise<PlanRequest> {
     if (!constraints?.is_complete || !date || !originId || !destinationId || !constraints.travel_mode_confirmed || unresolvedLockedPlaces.length) {
       throw new Error(locale === 'en'
         ? 'Please complete the trip details, choose a date and both route points, and tell me your travel mode.'
@@ -545,6 +547,10 @@ export function ChatPage() {
           : 'Dịch vụ chỉ đường đang tạm ngưng. Bạn thử lại sau nhé.')
       }
 
+      const lock = await resolveClassSlot({
+        visit: constraints.fixed_visit, start: startAt.toISOString(), end: returnAt.toISOString(),
+        group: constraints.group_size!, budget: constraints.budget_vnd!, locale,
+      }, getExperiences)
       return {
         start_at: startAt.toISOString(),
         end_at: returnAt.toISOString(),
@@ -552,8 +558,9 @@ export function ChatPage() {
         budget_vnd: constraints.budget_vnd!,
         transport_mode: constraints.travel_mode,
         intent_weights: constraints.intent_weights,
-        locked_experience_ids: [],
-        locked_poi_ids: lockedPlaces.map((place) => place.poiId),
+        required_slot_id: lock?.slot_id,
+        locked_experience_ids: lock ? [lock.experience_id] : [],
+        locked_poi_ids: [...new Set([...lockedPlaces.map(place => place.poiId), ...(lock ? [lock.poi_id] : [])])],
         origin_latitude: origin.latitude,
         origin_longitude: origin.longitude,
         origin_label: origin.name,
@@ -568,7 +575,7 @@ export function ChatPage() {
     setError('')
     setCreating(true)
     try {
-      const request = buildPlanRequest()
+      const request = await buildPlanRequest()
       const result = await previewItinerary(request)
       setPreviewRequest(request)
       setPlanPreview(result)
@@ -710,6 +717,7 @@ export function ChatPage() {
           <section>
             <h2>{t('chat.conditionsCardTitle')}</h2>
             <dl>{facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd className={value ? undefined : 'is-none'}>{value ?? t('chat.unspecified')}</dd></div>)}</dl>
+            {constraints?.fixed_visit && <p className="edit-note">{constraints.fixed_visit.name} · {constraints.fixed_visit.start_time}</p>}
             {unsupportedTravelMode && !routingUnavailable && <p className="edit-note is-warn">{en ? 'Directions are not available for this way of travelling. Choose motorbike, walking or car.' : 'Chưa chỉ đường được cho phương tiện này. Hãy chọn xe máy, đi bộ hoặc ô tô.'}</p>}
             {routingUnavailable && <p className="edit-note is-warn">{en ? 'Directions are not available right now.' : 'Dịch vụ chỉ đường đang tạm ngưng.'}</p>}
           </section>

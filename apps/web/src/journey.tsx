@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore, type Dispatch, type ReactNode, type SetStateAction } from 'react'
-import type { ChatConstraints } from './types'
+import type { ChatConstraints, ClassRequest } from './types'
+import type { StructuredTripRequest } from './api/m3m5'
 import type { ChatTripSpec, Hub, Itinerary as ChatItinerary, Place as ChatPlace } from './api/trips'
 import { sharedSelectionStore, type SharedSelectionState } from './lib/sharedState'
 
@@ -24,6 +25,8 @@ export type TripDraft = {
   transport: string; intents: string[]; originId: string; destinationId: string
   lockedPois: string[]; selected: SelectedExperience[]; demo: boolean; modelId: string
   chatContext: ChatTripContext | null
+  fixedVisit?: ClassRequest | null
+  concierge?: StructuredTripRequest | null
 }
 type AssistantDraft = { conversationId: string; messages: ChatLine[]; constraints: ChatConstraints | null; busy: boolean }
 const newId = () => globalThis.crypto?.randomUUID?.() ?? `trip-${Date.now()}`
@@ -172,6 +175,7 @@ export function JourneyProvider({ children, owner }: { children: ReactNode; owne
   const applyConstraints = useCallback((constraints: ChatConstraints) => {
     setAssistant((current) => ({ ...current, constraints }))
     setTrip((current) => ({ ...current,
+      chatContext: null, concierge: null, fixedVisit: constraints.fixed_visit ?? null, durationDays: 1,
       groupSize: constraints.group_size ?? current.groupSize, budget: constraints.budget_vnd ?? current.budget,
       startTime: constraints.start_time ?? current.startTime, endTime: constraints.return_deadline ?? current.endTime,
       transport: constraints.travel_mode,
@@ -184,9 +188,11 @@ export function JourneyProvider({ children, owner }: { children: ReactNode; owne
     const transport = plannerTransport(spec.travel_mode)
     const resolvedName = destinationName || (spec.destination === 'tp-hcm' ? 'TP. Hồ Chí Minh' : spec.destination)
     const startTime = offsetTime(spec.arrival_time, 60) ?? paceStart
-    const endTime = spec.last_day_end ?? offsetTime(spec.departure_time, -90) ?? paceEnd
+    const departureLimit = offsetTime(spec.departure_time, -90)
+    const endTime = [spec.last_day_end, departureLimit].filter(Boolean).sort()[0] ?? paceEnd
     setTrip((current) => ({
       ...current,
+      concierge: null, fixedVisit: spec.fixed_visit ?? null,
       date: spec.start_date ?? '', durationDays: spec.days,
       startTime,
       endTime,

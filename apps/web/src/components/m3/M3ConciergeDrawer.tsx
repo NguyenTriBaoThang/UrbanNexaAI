@@ -24,7 +24,11 @@ interface Turn {
   error?: string
 }
 
-export function M3ConciergeDrawer({ locale = 'vi', onOpenItinerary }: { locale?: 'vi' | 'en'; onOpenItinerary?: (itineraryId: string) => void }) {
+export function M3ConciergeDrawer({ locale = 'vi', onOpenItinerary, onOpenPlanner }: {
+  locale?: 'vi' | 'en'
+  onOpenItinerary?: (itineraryId: string) => void
+  onOpenPlanner?: (request: NonNullable<M3ConciergeResponse['structured_request']>, visit?: import('../../types').ClassRequest | null) => void
+}) {
   const en = locale === 'en'
   const [turns, setTurns] = useState<Turn[]>([])
   const [input, setInput] = useState('')
@@ -33,7 +37,12 @@ export function M3ConciergeDrawer({ locale = 'vi', onOpenItinerary }: { locale?:
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null)
   const [selectedPlanVersion, setSelectedPlanVersion] = useState<number | null>(null)
   const [statusNotice, setStatusNotice] = useState<{ kind: 'success' | 'error'; text: string } | null>(null)
-  const [resolvedEditRevisions, setResolvedEditRevisions] = useState<Record<number, 'applied' | 'cancelled'>>({})
+  const [resolvedEditRevisions, setResolvedEditRevisions] = useState<Record<string, 'applied' | 'cancelled'>>({})
+  const last = turns[turns.length - 1]
+  const awaitingConfirmation = last?.response?.requires_edit_confirmation && !resolvedEditRevisions[last.id]
+  const currentPlan = !awaitingConfirmation && [...turns].reverse().find(turn =>
+    turn.response?.structured_request && turn.response.plan_previews.length &&
+    (!turn.response.requires_edit_confirmation || resolvedEditRevisions[turn.id] === 'applied'))
   const [mapPointId, setMapPointId] = useState<string>()
   const abortRef = useRef<AbortController | null>(null)
   const endRef = useRef<HTMLDivElement>(null)
@@ -50,7 +59,8 @@ export function M3ConciergeDrawer({ locale = 'vi', onOpenItinerary }: { locale?:
   }, [turns.length])
 
   // The map shows the plan being looked at, or else the latest places found.
-  const answers = turns.flatMap((turn) => turn.response ?? []).reverse()
+  const answers = turns.flatMap(turn => turn.response &&
+    (!turn.response.requires_edit_confirmation || resolvedEditRevisions[turn.id] === 'applied') ? [turn.response] : []).reverse()
   const shownPlan = answers.flatMap((answer) => answer.plan_previews).find((plan) => plan.plan_id === selectedPlanId)
   const latest = answers.find((answer) => answer.poi_cards.length > 0 || answer.plan_previews.length > 0)
   const mapPoints: MapPoint[] = shownPlan && latest?.plan_previews.length
@@ -93,11 +103,11 @@ export function M3ConciergeDrawer({ locale = 'vi', onOpenItinerary }: { locale?:
       )
       setConversationId(res.conversation_id)
       // A new set of plans replaces the one on the map, unless the plan being viewed is still in it.
-      if (res.plan_previews.length > 0 && !res.plan_previews.some((plan) => plan.plan_id === selectedPlanId)) {
+      if (!res.requires_edit_confirmation && res.plan_previews.length > 0 && !res.plan_previews.some((plan) => plan.plan_id === selectedPlanId)) {
         setSelectedPlanId(res.plan_previews[0].plan_id)
         setSelectedPlanVersion(res.plan_previews[0].version)
       }
-      if (res.selection_event) {
+      if (res.selection_event && !res.requires_edit_confirmation) {
         emitM4SelectionEvent({
           selectedPOIId: (res.selection_event.selectedPOIId as string | null) ?? null,
           selectedEntranceId: (res.selection_event.selectedEntranceId as string | null) ?? null,
@@ -124,12 +134,18 @@ export function M3ConciergeDrawer({ locale = 'vi', onOpenItinerary }: { locale?:
     abortRef.current?.abort()
   }
 
-  async function handleConfirmEdit(revision: number, confirm: boolean) {
+  async function handleConfirmEdit(turn: Turn, confirm: boolean) {
     if (!conversationId || busy) return
     setBusy(true)
     try {
-      const res = await confirmM3Edit(conversationId, revision, confirm)
-      setResolvedEditRevisions((prev) => ({ ...prev, [revision]: res.applied ? 'applied' : 'cancelled' }))
+      const res = await confirmM3Edit(conversationId, turn.response!.request_revision, confirm)
+      const plan = turn.response?.plan_previews[0]
+      if (res.applied && plan) {
+        setSelectedPlanId(plan.plan_id)
+        setSelectedPlanVersion(plan.version)
+        emitM4SelectionEvent(buildM4SelectionForPlan(plan))
+      }
+      setResolvedEditRevisions((prev) => ({ ...prev, [turn.id]: res.applied ? 'applied' : 'cancelled' }))
       setStatusNotice({
         kind: 'success',
         text: res.applied
@@ -217,7 +233,12 @@ export function M3ConciergeDrawer({ locale = 'vi', onOpenItinerary }: { locale?:
       )}
 
       <div className="ask-feed" aria-live="polite" ref={endRef}>
-        {turns.map((turn) => (
+        {turns.map((turn, index) => {
+          const latest = index === turns.length - 1
+          const active = turn === currentPlan
+          const request = turn.response?.structured_request
+          const visit = turn.response?.extracted_slots?.fixed_visit
+          return (
           <article key={turn.id}>
             <p className="ask-me"><BriefText text={turn.userText} /></p>
 
@@ -278,21 +299,37 @@ export function M3ConciergeDrawer({ locale = 'vi', onOpenItinerary }: { locale?:
                   </div>
                 )}
 
-                {turn.response.requires_edit_confirmation && turn.response.edit_diff_preview && (
+                {request && turn.response.plan_previews.length > 0 && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-y border-[var(--border)] py-3 text-sm">
+                    <div>
+                      <strong>{request.group_size} {en ? 'travelers' : 'người'} · {request.budget_vnd.toLocaleString(en ? 'en-US' : 'vi-VN')} ₫</strong>
+                      <div>{en ? 'Return by' : 'Về trước'} {new Date(request.end_at).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit' })}
+                        {visit && <> · {visit.name} {visit.start_time} ({en ? 'not booked' : 'chưa đặt chỗ'})</>}
+                      </div>
+                    </div>
+                    {active && onOpenPlanner && (
+                      <button type="button" className="btn-mark" disabled={busy}
+                        onClick={() => onOpenPlanner(request, visit)}>
+                        {en ? 'Open in Planner' : 'Mở trong Planner'}
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {(latest || resolvedEditRevisions[turn.id]) && turn.response.requires_edit_confirmation && turn.response.edit_diff_preview && (
                   <div className="ask-card is-pending">
                     <h3>{en ? 'Apply this change?' : 'Áp dụng thay đổi này?'}</h3>
                     <p>
-                      {en ? 'Cost difference' : 'Chênh lệch chi phí'}: {turn.response.edit_diff_preview.cost_delta_vnd.toLocaleString(en ? 'en-US' : 'vi-VN')} ₫.{' '}
-                      {turn.response.edit_diff_preview.reasons.join(', ')}
+                      {en ? 'Cost difference' : 'Chênh lệch chi phí'}: {turn.response.edit_diff_preview.cost_delta_vnd.toLocaleString(en ? 'en-US' : 'vi-VN')} ₫
                     </p>
-                    {resolvedEditRevisions[turn.response.request_revision] ? (
-                      <p><strong>{resolvedEditRevisions[turn.response.request_revision] === 'applied'
+                    {resolvedEditRevisions[turn.id] ? (
+                      <p><strong>{resolvedEditRevisions[turn.id] === 'applied'
                         ? (en ? 'Applied.' : 'Đã áp dụng.')
                         : (en ? 'Cancelled.' : 'Đã hủy.')}</strong></p>
                     ) : (
                       <div className="set-buttons">
-                        <button type="button" disabled={busy} className="btn-mark" onClick={() => void handleConfirmEdit(turn.response!.request_revision, true)}>{en ? 'Apply' : 'Áp dụng'}</button>
-                        <button type="button" disabled={busy} className="btn-line" onClick={() => void handleConfirmEdit(turn.response!.request_revision, false)}>{en ? 'Keep as is' : 'Giữ như cũ'}</button>
+                        <button type="button" disabled={busy} className="btn-mark" onClick={() => void handleConfirmEdit(turn, true)}>{en ? 'Apply' : 'Áp dụng'}</button>
+                        <button type="button" disabled={busy} className="btn-line" onClick={() => void handleConfirmEdit(turn, false)}>{en ? 'Keep as is' : 'Giữ như cũ'}</button>
                       </div>
                     )}
                   </div>
@@ -303,7 +340,7 @@ export function M3ConciergeDrawer({ locale = 'vi', onOpenItinerary }: { locale?:
                     plans={turn.response.plan_previews}
                     fewerThanFiveReason={turn.response.fewer_than_five_reason}
                     selectedPlanId={selectedPlanId}
-                    busy={busy}
+                    busy={busy || !active}
                     locale={locale}
                     onSelectPlan={(p) => {
                       setSelectedPlanId(p.plan_id)
@@ -316,7 +353,8 @@ export function M3ConciergeDrawer({ locale = 'vi', onOpenItinerary }: { locale?:
               </div>
             )}
           </article>
-        ))}
+          )
+        })}
 
         {statusNotice && <p role={statusNotice.kind === 'error' ? 'alert' : 'status'} className={`ask-note ${statusNotice.kind === 'error' ? 'is-bad' : 'is-good'}`}>{statusNotice.text}</p>}
       </div>

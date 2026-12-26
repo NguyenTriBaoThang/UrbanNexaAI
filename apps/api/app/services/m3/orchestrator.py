@@ -39,6 +39,10 @@ from app.schemas.m5_planner import (
     StructuredTripRequest,
 )
 from app.services.m5.inventory import SharedInventoryService
+from app.services.chat_edits import class_terms, parse_edit
+from app.services.experience_service import ExperienceService
+from app.repositories.experience_repository import ExperienceRepository
+from app.core.pilot_area import PILOT_DISTRICT
 from app.schemas.routing import DetailedRouteRequest, RouteEndpoint
 from app.services.m3.clarifier import build_targeted_clarification
 from app.services.m3.grounding import verify_response_grounding
@@ -122,6 +126,29 @@ def _slots_to_structured_request(
         verify_final_routes=False,
         request_revision=revision,
     )
+
+
+def _find_class(db: Session, slots: ExtractedSlots, request: StructuredTripRequest) -> SlotLock | None:
+    visit = slots.fixed_visit
+    assert visit
+    terms = class_terms(visit.name)
+    items = ExperienceService(ExperienceRepository(db)).list(
+        start_at=request.start_at, end_at=request.end_at, group_size=request.group_size,
+        district=PILOT_DISTRICT, total_budget_vnd=request.budget_vnd, verified_only=True,
+    )
+    matches = [
+        SlotLock(slot_id=slot.id, experience_id=item.id, poi_id=item.poi_id)
+        for item in items if terms and terms <= class_terms(item.name)
+        for slot in item.slots
+        if as_aware(slot.start_at).astimezone(VN_TZ).strftime("%H:%M") == visit.start_time
+        and slot.available_remaining is not None and slot.available_remaining >= request.group_size
+    ]
+    # A later inventory refresh can introduce a second workshop with the same title.
+    # Only a previously selected slot is allowed to disambiguate it.
+    pinned = {lock.slot_id for lock in request.locked_slots}
+    if pinned:
+        matches = [match for match in matches if match.slot_id in pinned]
+    return matches[0] if len(matches) == 1 else None
 
 
 def _format_plan_comparison(plans: list[M5PlanCandidate], fewer_reason: str | None) -> str:
@@ -309,6 +336,44 @@ def handle_concierge_turn(
 
     structured_req = _slots_to_structured_request(slots, payload, revision=int(conv.request_revision or 1))
 
+    edit = parse_edit(clean_msg)
+    if edit.simple or ((edit.visit or edit.delta) and intent.primary_intent == "out_of_scope"):
+        kind = "edit" if active_previews else "plan"
+        intent = intent.model_copy(update={
+            "primary_intent": kind, "intents": [kind],
+            "actions": ["edit_itinerary_preview" if active_previews else "optimize_top5_plans"],
+        })
+
+    editing = any(a in intent.actions for a in ("edit_itinerary_preview", "replan_after_delay"))
+    previous_locks = (conv.structured_request or {}).get("locked_slots", [])
+    if structured_req:
+        structured_req.locked_slots = [SlotLock.model_validate(lock) for lock in previous_locks]
+    blocked = False
+    if editing and structured_req is None:
+        clarif_question, clarif_chips = build_targeted_clarification(slots, language=payload.language)
+        blocked = True
+    if slots.fixed_visit and structured_req and (editing or "optimize_top5_plans" in intent.actions):
+        lookup = structured_req
+        if not (prior_slots and prior_slots.fixed_visit):
+            lookup = structured_req.model_copy(update={"locked_slots": []})
+        lock = _find_class(db, slots, lookup)
+        if lock is None:
+            name, at = slots.fixed_visit.name, slots.fixed_visit.start_time
+            clarif_question = (
+                f"Cannot identify one available {name} at {at} for {slots.group_size} people. Check the date and seats."
+                if payload.language == "en" else
+                f"Chưa xác định được duy nhất một ca {name} lúc {at} cho {slots.group_size} người. "
+                "Hãy kiểm tra ngày, địa điểm và số chỗ."
+            )
+            blocked = True
+        elif not any(existing.slot_id == lock.slot_id for existing in structured_req.locked_slots):
+            structured_req.locked_slots.append(lock)
+    if blocked:
+        intent = intent.model_copy(update={"actions": []})
+        reply_parts.append(clarif_question or "Hãy kiểm tra lại thời gian và số khách.")
+        structured_req = None
+        plan_previews = []
+
     # Execute ordered tool actions strictly through allowlist!
     if intent.primary_intent == "out_of_scope":
         reply_parts.append(
@@ -469,7 +534,8 @@ def handle_concierge_turn(
         tool_name = "replan_after_delay" if "replan_after_delay" in intent.actions else "edit_itinerary_preview"
         enforce_tool_allowlist(tool_name, {"budget_vnd": slots.budget_vnd}, actor_user_id=actor_id)
         tools_invoked.append(tool_name)
-        base_plan = plan_previews[0] if plan_previews else None
+        selected = payload.selected_plan_id or conv.selected_plan_id
+        base_plan = next((p for p in plan_previews if p.plan_id == selected), plan_previews[0] if plan_previews else None)
         base_req: StructuredTripRequest | None = None
         if conv.structured_request:
             try:
@@ -483,7 +549,7 @@ def handle_concierge_turn(
             new_start = as_aware(base_req.start_at) + timedelta(minutes=delay_m)
             completed_set = set(payload.completed_stop_ids or conv.completed_stop_ids or [])
             completed_poi_ids = [s.poi_id for s in (base_plan.stops if base_plan else []) if s.stop_id in completed_set]
-            preserved_locks = list(base_req.locked_slots)
+            preserved_locks = list(structured_req.locked_slots if structured_req else base_req.locked_slots)
             existing_lock_ids = {lk.slot_id for lk in preserved_locks}
             for s in (base_plan.stops if base_plan else []):
                 if s.stop_kind == "BOOKED_SLOT" and s.slot_id and s.slot_id not in existing_lock_ids and s.stop_id not in completed_set:
@@ -495,6 +561,7 @@ def handle_concierge_turn(
                 updated_req = base_req.model_copy(
                     update={
                         "start_at": new_start,
+                        "group_size": slots.group_size or base_req.group_size,
                         "budget_vnd": slots.budget_vnd if slots.budget_vnd is not None else base_req.budget_vnd,
                         "must_visit_poi_ids": list(dict.fromkeys([*base_req.must_visit_poi_ids, *slots.must_visit_poi_ids])),
                         "locked_slots": preserved_locks,
@@ -523,6 +590,11 @@ def handle_concierge_turn(
                         reasons=[f"DELAY_{delay_m}M" if delay_m else "USER_EDIT_PREVIEW", "PENDING_USER_CONFIRMATION"],
                     )
                     requires_edit_confirmation = True
+                    structured_req = updated_req
+                    plan_previews = reopt.plans
+                    slots.start_time = updated_req.start_at.astimezone(VN_TZ).strftime("%H:%M")
+                    slots.end_time = updated_req.end_at.astimezone(VN_TZ).strftime("%H:%M")
+                    slots.delay_min = None
                     pending_edit_payload = {
                         "target_revision": updated_req.request_revision,
                         "extracted_slots": slots.model_dump(mode="json"),
@@ -663,8 +735,12 @@ def handle_concierge_turn(
     }
 
     # Do NOT overwrite committed conversation slots/structured_request or bump revision while an edit awaits confirmation!
-    slots_to_persist = (prior_slots or slots) if requires_edit_confirmation else slots
-    req_to_persist = None if requires_edit_confirmation else (structured_req.model_dump(mode="json") if structured_req else None)
+    preserve = requires_edit_confirmation or ((editing or blocked) and bool(active_previews))
+    if preserve and not requires_edit_confirmation:
+        structured_req = None
+        plan_previews = []
+    slots_to_persist = (prior_slots or slots) if preserve else slots
+    req_to_persist = None if preserve else (structured_req.model_dump(mode="json") if structured_req else None)
     revision = update_conversation_state(
         db,
         conv,
@@ -672,13 +748,14 @@ def handle_concierge_turn(
         structured_request_dict=req_to_persist,
         user_message=clean_msg,
         assistant_reply=reply_text,
-        selected_poi_id=sel_poi,
-        selected_entrance_id=sel_ent,
-        selected_plan_id=sel_plan,
-        selected_plan_version=sel_ver,
+        selected_poi_id=None if preserve else sel_poi,
+        selected_entrance_id=None if preserve else sel_ent,
+        selected_plan_id=None if preserve else sel_plan,
+        selected_plan_version=None if preserve else sel_ver,
         completed_stop_ids=payload.completed_stop_ids or None,
         active_previews=[p.model_dump(mode="json") for p in plan_previews] if (plan_previews and not requires_edit_confirmation) else None,
         pending_edit=pending_edit_payload,
+        clear_pending_edit=bool(conv.pending_edit) and not requires_edit_confirmation,
     )
 
     latency = round((time.perf_counter() - t0) * 1000.0, 2)
@@ -742,6 +819,16 @@ def confirm_conversation_edit(
         db.commit()
         raise HTTPException(status_code=409, detail={"code": "CORRUPT_PENDING_EDIT", "message": "Bản chỉnh sửa nháp không hợp lệ, vui lòng tạo lại."})
     if "extracted_slots" in pending:
+        proposed = ExtractedSlots.model_validate(pending["extracted_slots"])
+        if proposed.fixed_visit:
+            request = StructuredTripRequest.model_validate(pending["structured_request"])
+            if not _find_class(db, proposed, request):
+                conv.pending_edit = None
+                db.commit()
+                raise HTTPException(status_code=409, detail={
+                    "code": "SLOT_UNAVAILABLE",
+                    "message": "Ca học đã thay đổi hoặc không còn đủ chỗ. Lịch trình cũ vẫn được giữ.",
+                })
         conv.extracted_slots = pending["extracted_slots"]
     conv.structured_request = pending["structured_request"]
     conv.active_previews = pending["plans"]

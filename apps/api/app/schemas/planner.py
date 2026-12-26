@@ -11,6 +11,7 @@ class PlanRequest(BaseModel):
     planning_style: Literal['balanced', 'budget', 'nearby', 'relaxed', 'interests'] = 'balanced'
     excluded_experience_ids: list[str] = Field(default_factory=list, max_length=100)
     preferred_slot_ids: list[str] = Field(default_factory=list, max_length=6)
+    required_slot_id: str | None = Field(default=None, min_length=1, max_length=128)
     require_verified: bool = False
     routing_mode: Literal["configured", "demo"] = "configured"
     start_at: datetime
