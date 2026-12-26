@@ -64,7 +64,7 @@ jobs:
           npm run build:docs
 
       - name: Upload M0-32 Acceptance Artifact & Release Notes
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: urbannexa-release-acceptance-artifacts
           path: |
