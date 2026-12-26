@@ -59,6 +59,24 @@ export function editFacts(diff: NonNullable<M3ConciergeResponse['edit_diff_previ
 export const isPreview = (response: Pick<M3ConciergeResponse, 'requires_edit_confirmation'>, outcome: 'applied' | 'cancelled' | undefined): boolean =>
   response.requires_edit_confirmation && outcome !== 'applied'
 
+/** What became of a change that waited for a yes. `error` is an i18n key, `after` the last turn there was when it was applied. */
+export type EditOutcome = { done?: 'applied' | 'cancelled'; error?: string; after?: string }
+
+type CardTurn = { id: string; response?: Pick<M3ConciergeResponse, 'request_revision' | 'requires_edit_confirmation' | 'structured_request'> & { plan_previews: unknown[] } }
+
+/** The turns whose cards still count: the change that waits for an answer, and the plans that can be saved. */
+export function liveCards(turns: CardTurn[], edits: Record<string, EditOutcome>): { edit?: string; plans?: string } {
+  const answered = turns.flatMap((turn, at) => turn.response ? [{ id: turn.id, at, response: turn.response }] : [])
+  const change = answered.filter(({ response }) => response.requires_edit_confirmation).pop()
+  // The API raises the revision when a waiting change is dropped or replaced.
+  const waits = change && !edits[change.id]?.done && answered[answered.length - 1].response.request_revision === change.response.request_revision
+  const settled = answered
+    .filter(({ id, response }) => response.plan_previews.length > 0 && response.structured_request && !isPreview(response, edits[id]?.done))
+    .map(({ id, at }) => ({ id, at: edits[id]?.after ? turns.findIndex((turn) => turn.id === edits[id].after) + 0.5 : at }))
+    .sort((a, b) => a.at - b.at)
+  return { edit: waits ? change.id : undefined, plans: settled.pop()?.id }
+}
+
 /** The text for a failed request. The API's own text is in one language and may name codes. */
 export function chatError(action: 'send' | 'edit' | 'save', reason: unknown): string {
   const { status = 0, response } = reason as { status?: number; response?: { status?: number } }

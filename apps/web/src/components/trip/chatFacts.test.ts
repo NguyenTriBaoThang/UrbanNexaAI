@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { StructuredTripRequest } from '../../api/m3m5'
-import { ASK_LIMIT, chatError, editFacts, isPreview, readAsk, understood } from './chatFacts'
+import { ASK_LIMIT, chatError, editFacts, isPreview, liveCards, readAsk, understood } from './chatFacts'
 
 const request: StructuredTripRequest = {
   origin: { latitude: 10.7769, longitude: 106.7009 }, destination: { latitude: 10.7769, longitude: 106.7009 },
@@ -56,6 +56,30 @@ test('plans of a change can be saved only after it is confirmed', () => {
   assert.equal(isPreview({ requires_edit_confirmation: true }, 'cancelled'), true)
   assert.equal(isPreview({ requires_edit_confirmation: true }, 'applied'), false)
   assert.equal(isPreview({ requires_edit_confirmation: false }, undefined), false)
+})
+
+const plans = (id: string, revision = 1) => ({ id, response: { request_revision: revision, requires_edit_confirmation: false, plan_previews: [{}], structured_request: request } })
+const change = (id: string, revision: number) => ({ id, response: { ...plans(id, revision).response, requires_edit_confirmation: true } })
+const talk = (id: string, revision: number) => ({ id, response: { ...plans(id, revision).response, plan_previews: [] } })
+
+test('only the change that waits can be answered', () => {
+  assert.deepEqual(liveCards([plans('1'), change('2', 1)], {}), { edit: '2', plans: '1' }) // the current plan can still be saved
+  assert.equal(liveCards([plans('1'), change('2', 1), plans('3', 1)], {}).edit, '2') // a question leaves it waiting
+  assert.equal(liveCards([plans('1'), change('2', 1), change('3', 2)], {}).edit, '3')
+  assert.equal(liveCards([plans('1'), change('2', 1), talk('3', 2)], {}).edit, undefined) // "giữ như cũ" was typed
+  assert.equal(liveCards([plans('1'), change('2', 1), talk('3', 2), change('4', 2)], {}).edit, '4')
+  assert.equal(liveCards([plans('1'), change('2', 1)], { 2: { done: 'cancelled' } }).edit, undefined)
+  assert.equal(liveCards([plans('1'), change('2', 1), { id: '3' }], {}).edit, '2') // no answer yet, or a failed one
+})
+
+test('only the newest settled plans can be saved', () => {
+  assert.equal(liveCards([plans('1'), plans('2', 2), talk('3', 2)], {}).plans, '2')
+  assert.equal(liveCards([plans('1'), change('2', 1)], { 2: { done: 'cancelled' } }).plans, '1')
+  assert.equal(liveCards([plans('1'), change('2', 1)], { 2: { done: 'applied', after: '2' } }).plans, '2')
+  // A question on the way repeats the old plans. The change applied after it is newer.
+  assert.equal(liveCards([plans('1'), change('2', 1), plans('3', 1)], { 2: { done: 'applied', after: '3' } }).plans, '2')
+  assert.equal(liveCards([plans('1'), change('2', 1), plans('3', 1), plans('4', 2)], { 2: { done: 'applied', after: '3' } }).plans, '4')
+  assert.deepEqual(liveCards([{ id: '1' }], {}), { edit: undefined, plans: undefined })
 })
 
 test('an error is told by its status, for both kinds of request', () => {

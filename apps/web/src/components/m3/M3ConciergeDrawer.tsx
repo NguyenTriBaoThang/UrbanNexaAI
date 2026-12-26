@@ -13,7 +13,7 @@ import {
 } from '../../api/m3m5'
 import { getPOI } from '../../api/client'
 import { useTranslation } from '../../i18n'
-import { ASK_LIMIT, chatError, editFacts, isPreview, understood } from '../trip/chatFacts'
+import { ASK_LIMIT, chatError, editFacts, isPreview, liveCards, understood, type EditOutcome } from '../trip/chatFacts'
 import { cautionText, priceText, reasonsText, trustText } from '../trip/stopFacts'
 import { tasteName } from '../planner/TastePicker'
 import { emitM4SelectionEvent, formatDurationMin } from '../trip/m5Helpers'
@@ -30,9 +30,6 @@ interface Turn {
   /** An i18n key. */
   error?: string
 }
-
-/** What became of a change that waited for a yes. `error` is an i18n key. */
-type EditOutcome = { done?: 'applied' | 'cancelled'; error?: string }
 
 // The two buttons are gone once the change is settled, so a keyboard user continues from the result.
 const focusWhenShown = (element: HTMLElement | null) => element?.focus({ preventScroll: true })
@@ -71,6 +68,8 @@ export function M3ConciergeDrawer({ onOpenItinerary, initialInput = '' }: {
     const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
     if (turns.length) endRef.current?.querySelector(':scope > article:last-of-type')?.scrollIntoView({ block: 'start', behavior })
   }, [turns.length])
+
+  const live = liveCards(turns, edits)
 
   // The map shows the plan being looked at, or else the latest places found.
   const answers = turns.flatMap((turn) => turn.response ?? []).reverse()
@@ -115,6 +114,7 @@ export function M3ConciergeDrawer({ onOpenItinerary, initialInput = '' }: {
     setInput('')
     setBusy(true)
     setSaveState(null)
+    setFetchedNames((current) => Object.fromEntries(Object.entries(current).filter(([, name]) => name))) // look again for those not found
 
     const ctrl = new AbortController()
     abortRef.current = ctrl
@@ -163,8 +163,8 @@ export function M3ConciergeDrawer({ onOpenItinerary, initialInput = '' }: {
   }
 
   function view(turn: Turn, plan: M5PlanCandidate) {
-    if (turn.response && isPreview(turn.response, edits[turn.id]?.done)) setViewedPlanId(plan.plan_id)
-    else open(plan)
+    if (turn.id === live.plans) open(plan)
+    else setViewedPlanId(plan.plan_id)
   }
 
   async function handleConfirmEdit(turnId: string, response: M3ConciergeResponse, confirm: boolean) {
@@ -172,7 +172,7 @@ export function M3ConciergeDrawer({ onOpenItinerary, initialInput = '' }: {
     setBusy(true)
     try {
       const { applied } = await confirmM3Edit(response.conversation_id, response.request_revision, confirm)
-      setEdits((current) => ({ ...current, [turnId]: { done: applied ? 'applied' : 'cancelled' } }))
+      setEdits((current) => ({ ...current, [turnId]: applied ? { done: 'applied', after: turns[turns.length - 1]?.id } : { done: 'cancelled' } }))
       if (!applied) setViewedPlanId(openPlan?.id ?? null)
       else if (response.plan_previews.length > 0) open(response.plan_previews.find((plan) => plan.plan_id === viewedPlanId) ?? response.plan_previews[0])
     } catch (err) {
@@ -302,7 +302,7 @@ export function M3ConciergeDrawer({ onOpenItinerary, initialInput = '' }: {
                       <p ref={focusWhenShown} tabIndex={-1}><strong>{edits[turn.id].done === 'applied'
                         ? (en ? 'Applied.' : 'Đã áp dụng.')
                         : (en ? 'Cancelled.' : 'Đã hủy.')}</strong></p>
-                    ) : (
+                    ) : live.edit !== turn.id ? <p>{t('ask.editOutdated')}</p> : (
                       <>
                         <p>{t('ask.previewPlans')}</p>
                         <div className="set-buttons">
@@ -331,6 +331,9 @@ export function M3ConciergeDrawer({ onOpenItinerary, initialInput = '' }: {
                   <ul className="route-notices">{turn.response.notices?.map((notice) => <li key={notice.code}>{notice[locale]}</li>)}</ul>
                 )}
 
+                {turn.response.plan_previews.length > 0 && live.plans !== turn.id && !isPreview(turn.response, edits[turn.id]?.done) && (
+                  <p className="ask-note">{t('ask.olderPlans')}</p>
+                )}
                 {turn.response.plan_previews.length > 0 && (
                   <M5Top5ComparisonPanel
                     plans={turn.response.plan_previews}
@@ -343,7 +346,7 @@ export function M3ConciergeDrawer({ onOpenItinerary, initialInput = '' }: {
                       view(turn, plan)
                       setPickedId(stop.stop_id)
                     }}
-                    onSavePlan={turn.response.structured_request && !isPreview(turn.response, edits[turn.id]?.done)
+                    onSavePlan={live.plans === turn.id
                       ? (plan) => void savePlan(plan, turn.response!.structured_request!) : undefined}
                     saveState={saveState?.error ? { ...saveState, error: t(saveState.error) } : saveState}
                   />

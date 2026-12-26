@@ -688,6 +688,34 @@ def test_changes_add_up_while_one_waits_for_confirmation(db_session, ask, cafes,
     assert _conv(db_session, two).structured_request["budget_vnd"] == 2_000_000
 
 
+@pytest.mark.parametrize("drop", ["giữ như cũ", "keep as is", "button"])
+def test_a_dropped_card_cannot_confirm_a_later_change(db_session, ask, cafes, drop):
+    first = ask(SENTENCE)
+    old = ask("Bỏ Quán góc phố", after=first)
+    if drop == "button":
+        orchestrator.confirm_conversation_edit(
+            db_session, old.conversation_id, M3ConfirmEditRequest(expected_revision=old.request_revision, confirm=False), None)
+    else:
+        assert ask(drop, after=old).request_revision != old.request_revision
+    new = ask("Bỏ Quán yên tĩnh", after=old)
+    with pytest.raises(HTTPException) as refused:
+        _confirm(db_session, old)
+    assert refused.value.status_code == 409
+    assert _confirm(db_session, new)["applied"] is True
+    assert _conv(db_session, new).structured_request["excluded_poi_ids"] == [cafes[1].id]
+
+
+def test_a_card_that_could_not_be_read_back_is_not_confirmed_as_the_next(db_session, ask, cafes):
+    old = ask("Bỏ Quán góc phố", after=ask(SENTENCE))
+    corrupt = _conv(db_session, old)
+    corrupt.pending_edit = {**corrupt.pending_edit, "structured_request": {}}
+    db_session.commit()
+    new = ask("Bỏ Quán yên tĩnh", after=old)
+    with pytest.raises(HTTPException):
+        _confirm(db_session, old)
+    assert _confirm(db_session, new)["applied"] is True
+
+
 @pytest.mark.parametrize("language", ["vi", "en"])
 def test_an_edit_that_cannot_be_read_is_asked_about(db_session, ask, cafes, engine_runs, language):
     first = ask(SENTENCE)
@@ -1570,6 +1598,38 @@ def test_the_words_of_a_name_are_not_about_the_trip(db_session, ask, cafes, name
     assert [card.poi_id for card in r.poi_cards] == [place.id] and r.clarification_question is None
     s = r.extracted_slots
     assert (s.start_time, s.end_time, s.group_size, s.travel_mode) == (None, None, None, None)
+
+
+@pytest.mark.parametrize("name", ["Cơm Trưa Thử", "Cà phê Hai Người Thử"])
+@pytest.mark.parametrize("text", ["{} có mở cửa không?", "{} có đông không?", "Tìm {}"])
+def test_a_name_sets_no_trip_facts_whatever_is_asked(db_session, ask, cafes, name, text):
+    _place(db_session, name)
+    s = ask(text.format(name)).extracted_slots
+    assert (s.start_time, s.end_time, s.group_size) == (None, None, None)
+
+
+@pytest.mark.parametrize("text", ["Đổi sang 4 người, Cơm Trưa Thử có yên tĩnh không?", "Đổi sang 4 người, thêm Cơm Trưa Thử"])
+def test_a_change_beside_a_name_keeps_the_hours(db_session, ask, cafes, text):
+    _place(db_session, "Cơm Trưa Thử")
+    first = ask("Tối mai đi cà phê với người yêu")
+    r = ask(text, after=first)
+    assert r.plan_previews and r.structured_request.group_size == 4
+    assert r.structured_request.start_at.astimezone(VN).hour == 18 and r.structured_request.end_at.astimezone(VN).hour == 22
+
+
+@pytest.mark.parametrize("name, text, expected", [
+    ("Cà phê Hai Người Thử", "Mình đi Cà phê Hai Người Thử với 4 người, có ồn không?", (None, None, 4)),
+    ("Cơm Trưa Thử", "Tối mai đi Cơm Trưa Thử với người yêu", ("18:00", "22:00", 2)),
+    ("Cơm Trưa Thử", "toi mai di com trua thu voi nguoi yeu", ("18:00", "22:00", 2)),
+    # A short name can be ordinary words, so it counts as a name only when it is written like one.
+    ("Buổi Sáng", "buổi sáng mai đi cà phê với người yêu", ("08:00", "11:30", 2)),
+    ("Sáng", "Sáng mai đi cà phê với người yêu", ("08:00", "11:30", 2)),
+    ("Hai Người", "Tối mai hai người đi cà phê", ("18:00", "22:00", 2)),
+])
+def test_what_is_said_beside_a_name_counts(db_session, ask, cafes, name, text, expected):
+    _place(db_session, name)
+    s = ask(text).extracted_slots
+    assert (s.start_time, s.end_time, s.group_size) == expected
 
 
 def test_the_hours_of_a_question_about_the_trip_still_count(ask, cafes):

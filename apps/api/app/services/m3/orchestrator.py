@@ -185,12 +185,20 @@ def _names_in(folded: str, names: dict[str, list[str]]) -> list[str]:
     return [name for name in names if name in folded and re.search(rf"(?<!\w){re.escape(name)}(?!\w)", folded)]
 
 
-def _without_names(message: str, names: dict[str, list[str]]) -> str:
+def _without_names(message: str, names: dict[str, list[str]], written: set[str]) -> str:
+    """The message with "quán" for each place it names. A short name may be ordinary words, as "Buổi Sáng", so one of two words
+    counts only as it is written in the catalog, and one of a single word never does."""
     text = unicodedata.normalize("NFC", message)
     plain = "".join(fold_vn(ch)[:1] or " " for ch in text)  # the same length as the text
+    spans: list[tuple[int, int]] = []
     for name in _names_in(plain, names):  # the longest first
         for found in re.finditer(rf"(?<!\w){re.escape(name)}(?!\w)", plain):
-            text = text[:found.start()] + " " * len(name) + text[found.end():]
+            begin, end = found.span()
+            sure = len(name.split()) > 2 or (len(name.split()) == 2 and text[begin:end] in written)
+            if sure and not any(begin < other_end and other_begin < end for other_begin, other_end in spans):
+                spans.append((begin, end))
+    for begin, end in sorted(spans, reverse=True):
+        text = f"{text[:begin]}quán{text[end:]}"
     return text
 
 
@@ -373,6 +381,12 @@ def _resolve_poi_by_text(db: Session, text: str) -> POI | None:
         return None
     return db.get(POI, res.items[0].poi_id)
 
+
+# What is read from a message without the names of places. The rest is about the places themselves.
+_TRIP_FACTS = (
+    "trip_date", "start_time", "end_time", "group_size", "budget_vnd", "budget_per_person_ambiguous", "budget_per_person_value", "travel_mode",
+    "travel_mode_confirmed", "slot_lock_hints", "buffer_min", "delay_min", "query_time", "contradictions", "missing_required",
+)
 
 # What an edit takes from the conversation. The rest of the stored request stays, such as its start point and its confirmed delays.
 _FROM_SLOTS = (
@@ -670,36 +684,40 @@ def handle_concierge_turn(
     if asked_about and not given_up:
         request_msg = read_short_answer(request_msg, asked_about, known=draft_slots, offered=open_chips[0].value if open_chips else None, now=now)
 
-    said = extract_vietnamese_slots(request_msg, now=now)  # this message alone
-    slots = extract_vietnamese_slots(request_msg, prior=draft_slots, now=now, poi_aliases=poi_aliases)
+    # "Cơm Trưa A" says nothing about noon: when, how many and how much are read without the names.
+    trip_msg = _without_names(request_msg, names, {unicodedata.normalize("NFC", name) for _, name in poi_aliases.values()})
+
+    def read(prior: ExtractedSlots | None = None, aliases: dict[str, tuple[str, str]] | None = None) -> ExtractedSlots:
+        everything = extract_vietnamese_slots(request_msg, prior=prior, now=now, poi_aliases=aliases)
+        if trip_msg == request_msg:
+            return everything
+        trip = extract_vietnamese_slots(trip_msg, prior=prior, now=now)
+        return everything.model_copy(update={key: getattr(trip, key) for key in _TRIP_FACTS})
+
+    said = read()  # this message alone
+    slots = read(draft_slots, poi_aliases)
     old_likes = draft_slots.taste.likes if draft_slots and draft_slots.taste else []
     likes_lost = bool(set(old_likes) - set(slots.taste.likes if slots.taste else []))
     if change and change.unclear and likes_lost:
         change = None  # "bỏ quán bar" takes back a taste, not a place
-    folded = fold_vn(clean_msg)
-    asked = _names_in(folded, names)
-    if asked and said.taste is not None and _ASKS_ABOUT.search(folded):  # "Cơm Trưa A có ồn không?" says nothing about noon
-        unnamed = _without_names(request_msg, names)
-        trip_said, trip_slots = extract_vietnamese_slots(unnamed, now=now), extract_vietnamese_slots(unnamed, prior=draft_slots, now=now)
-    else:
-        trip_said, trip_slots = said, slots
-    said_when = bool(trip_said.trip_date or trip_said.start_time or trip_said.end_time or {"DATE_PASSED", "DATE_INVALID", "TIME_WINDOW_UNCLEAR"} & {*trip_said.contradictions}
-                     or "TIME_WINDOW_UNCLEAR" in trip_slots.contradictions)
+    said_when = bool(said.trip_date or said.start_time or said.end_time or {"DATE_PASSED", "DATE_INVALID", "TIME_WINDOW_UNCLEAR"} & {*said.contradictions}
+                     or "TIME_WINDOW_UNCLEAR" in slots.contradictions)
     other_change = bool(
-        said_when or trip_said.group_size or trip_said.travel_mode or trip_said.budget_vnd is not None or trip_said.budget_per_person_ambiguous
-        or trip_slots.group_size != (draft_slots.group_size if draft_slots else None)
+        said_when or said.group_size or said.travel_mode or said.budget_vnd is not None or said.budget_per_person_ambiguous
+        or slots.group_size != (draft_slots.group_size if draft_slots else None)
     )
     taste_changed = slots.taste != (draft_slots.taste if draft_slots else None)  # "không thích cà phê nữa" alone says no wish
     under_way = has_active_plan or bool(prior_slots and (prior_slots.missing_required or prior_slots.contradictions))
 
     # "quán đó có ồn không?" asks about places and changes nothing.
+    folded = fold_vn(clean_msg)
+    asked = _names_in(folded, names)
     asks_about = said.taste is not None and not other_change and bool(_ASKS_ABOUT.search(folded)) and bool(asked or has_active_plan)
     about_ids = [poi_id for name in asked for poi_id in names[name]] or (
         plan_poi_ids if _POINTS_AT.search(re.sub(r"\b(?:is|are) there\b", " ", folded)) else [])
     noted = False
     if asks_about:
-        slots = draft_slots or trip_slots.model_copy(update={
-            "taste": None, **{key: getattr(slots, key) for key in ("must_visit_names", "prefer_names", "must_visit_poi_ids", "prefer_poi_ids")}})
+        slots = draft_slots or slots.model_copy(update={"taste": None})
         # "mình ngại ồn, có quán nào yên tĩnh hơn không": the first half is no question.
         told = ". ".join(part for part in re.split(r"[,.;!?\n]", request_msg) if part.strip() and not _ASKS_ABOUT.search(fold_vn(part)))
         if told and extract_vietnamese_slots(told, now=now).taste:
@@ -757,7 +775,7 @@ def handle_concierge_turn(
 
     structured_req = _slots_to_structured_request(slots, payload, revision=int(conv.request_revision or 1))
     before = draft_slots or ExtractedSlots()
-    moved_now = slots.trip_date != before.trip_date or names_a_start(request_msg) or (slots.start_time or "") < (before.start_time or "")
+    moved_now = slots.trip_date != before.trip_date or names_a_start(trip_msg) or (slots.start_time or "") < (before.start_time or "")
     moved = bool(pending and pending.get("moved")) or moved_now
     # A confirmed delay is in the stored start only. It gives way to another day or start, not to another end.
     known_req = draft_req if editing else standing_req
@@ -991,7 +1009,7 @@ def handle_concierge_turn(
         must = [p for p in dict.fromkeys([*draft_req.must_visit_poi_ids, *slots.must_visit_poi_ids]) if p not in excluded]
         draft_req = draft_req.model_copy(update={"must_visit_poi_ids": must, "excluded_poi_ids": excluded})
         # A card that was shown before this one must no longer be confirmable: it does not say what would be applied.
-        target_revision = int(conv.request_revision or 1) + (2 if pending else 1)
+        target_revision = int(conv.request_revision or 1) + (2 if conv.pending_edit else 1)
         # A delay said together with something that had to be asked about waits for the answer too.
         delay_m = (slots.delay_min or 0) + (int(pending.get("delay_min") or 0) if pending and not moved_now else 0)
         if change and change.unclear:
@@ -1201,8 +1219,6 @@ def handle_concierge_turn(
 
     # A change that waits leaves the conversation as it was confirmed: its slots, its request, its plans and the plan selected.
     waiting = editing or (pending is not None and not planning)
-    if pending and pending_edit_payload:
-        conv.request_revision = int(conv.request_revision or 1) + 1
     revision = update_conversation_state(
         db,
         conv,
@@ -1277,11 +1293,13 @@ def confirm_conversation_edit(
         raise HTTPException(status_code=409, detail={"code": "REVISION_CONFLICT", "message": "Phiên hội thoại đã thay đổi revision. Hãy tạo lại bản xem trước."})
     if not payload.confirm:
         conv.pending_edit = None
+        conv.request_revision += 1  # the next card must not share the number of the one turned down
         db.commit()
         return {"applied": False, "request_revision": conv.request_revision}
     pending = conv.pending_edit
     if not isinstance(pending, dict) or not {"structured_request", "plans", "target_revision"}.issubset(pending.keys()):
         conv.pending_edit = None
+        conv.request_revision += 1
         db.commit()
         raise HTTPException(status_code=409, detail={"code": "CORRUPT_PENDING_EDIT", "message": "Bản chỉnh sửa nháp không hợp lệ, vui lòng tạo lại."})
     if "extracted_slots" in pending:
