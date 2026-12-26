@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { TripDraft } from '../../journey'
-import { buildTripRequest, emptyTaste, leaveChat, noPlanReasons, readTaste, usesTop5 } from './tripRequest'
+import { buildTripRequest, emptyTaste, leaveChat, noPlanReasons, placesProblem, readTaste, usesTop5 } from './tripRequest'
 
 const draft: TripDraft = {
   date: '2026-12-26', durationDays: 1, startTime: '17:00', endTime: '22:00', groupSize: 2, budget: 1000000, transport: 'motorcycle',
@@ -67,4 +67,23 @@ test('leaving the chat starts a new one-day trip that keeps the date, the group,
   assert.deepEqual(leaveChat(fromChat, fresh), { ...fresh, date: '2027-02-03', groupSize: 5, budget: 9, transport: 'motorcycle', taste: draft.taste })
   assert.equal(leaveChat({ ...fromChat, date: '' }, fresh).date, '2027-01-02') // the chat may not know the date yet
   assert.equal(usesTop5({ days: leaveChat(fromChat, fresh).durationDays, editing: false, fromChat: false }), true)
+})
+
+test('a missing place list stops only what cannot be planned without it, and says whether to wait or to act', () => {
+  const picked = { oneDay: false, picks: true, pointMissing: false }
+  assert.equal(placesProblem({ ...picked, list: 'loading' }), 'planner.placesLoading')
+  assert.equal(placesProblem({ ...picked, list: 'retrying' }), 'planner.placesLoading')
+  assert.equal(placesProblem({ ...picked, list: 'failed' }), 'planner.picksNeedList')
+  assert.equal(placesProblem({ ...picked, list: 'ready' }), null)
+  assert.equal(placesProblem({ ...picked, list: 'failed', picks: false }), null)
+  assert.equal(placesProblem({ ...picked, list: 'failed', oneDay: true }), null) // the API knows the places by their ids
+})
+
+test('a trip never starts somewhere else because its chosen start point is not known', () => {
+  for (const oneDay of [true, false]) {
+    const point = { oneDay, picks: false, pointMissing: true }
+    assert.equal(placesProblem({ ...point, list: 'loading' }), 'planner.placesLoading')
+    assert.equal(placesProblem({ ...point, list: 'failed' }), 'planner.pointNeedsList')
+    assert.equal(placesProblem({ ...point, list: 'ready' }), 'planner.pointGone')
+  }
 })

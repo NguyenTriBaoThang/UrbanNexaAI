@@ -44,6 +44,17 @@ export const leaveChat = (trip: TripDraft, fresh: TripDraft): TripDraft => ({
   ...fresh, date: trip.date || fresh.date, groupSize: trip.groupSize, budget: trip.budget, taste: trip.taste, transport: trip.transport,
 })
 
+export type PlaceList = 'loading' | 'ready' | 'failed' | 'retrying'
+
+/** The text that tells why the places in a draft cannot be planned now, or null. A one-day request needs only the ids of the picks,
+ * but a start or end point needs its place, or the trip would quietly start from the city center. */
+export function placesProblem({ list, oneDay, picks, pointMissing }: { list: PlaceList; oneDay: boolean; picks: boolean; pointMissing: boolean }) {
+  if (list === 'ready') return pointMissing ? 'planner.pointGone' : null
+  if (!pointMissing && (oneDay || !picks)) return null
+  if (list !== 'failed') return 'planner.placesLoading'
+  return pointMissing ? 'planner.pointNeedsList' : 'planner.picksNeedList'
+}
+
 /** One day's request. How many stops to make and how to weigh the likes is the server's decision. */
 export function buildTripRequest(draft: TripDraft, origin: Point | null, destination: Point | null): StructuredTripRequest {
   const start = origin ?? CITY_CENTER
