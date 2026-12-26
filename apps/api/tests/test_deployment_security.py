@@ -188,6 +188,16 @@ def test_validate_deployment_security_detects_unsafe_configs_and_passes_hardened
     assert validate_deployment_security(hardened_staging, require_https_urls=True) == []
 
 
+def test_dependency_audits_run_without_dependabot_pull_requests():
+    # Keep independent audits running after disabling dependency update PRs.
+    workflow = (REPO_ROOT / ".github/workflows/security.yml").read_text(encoding="utf-8")
+    assert "schedule:" in workflow and "cron:" in workflow
+    assert "python -m pip_audit" in workflow
+    assert "npm audit" in workflow
+    for path in (".github/dependabot.yml", ".github/dependabot.yaml", ".github/workflows/dependabot-auto-merge.yml"):
+        assert not (REPO_ROOT / path).exists()
+
+
 def test_repo_deployment_templates_nginx_and_hygiene_gates_pass(monkeypatch):
     required_paths = [
         ".env.example",
@@ -201,7 +211,6 @@ def test_repo_deployment_templates_nginx_and_hygiene_gates_pass(monkeypatch):
         "scripts/check_deploy_safety.py",
         "scripts/backup-postgres.sh",
         "scripts/restore-postgres.sh",
-        ".github/dependabot.yml",
         ".github/workflows/security.yml",
     ]
     for rel in required_paths:
