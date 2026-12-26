@@ -41,3 +41,6 @@ Bảo tàng Mỹ thuật: trang riêng (baotangmythuattphcm.com.vn) chỉ mở �
 ## Điểm chưa đưa vào
 
 Chợ Tân Định: hai trang chính thức ghi địa chỉ khác nhau, 314–336 Hai Bà Trưng (visithcmc.vn) và 314–316 Hai Bà Trưng (danh mục di tích trên cổng Thành phố). Địa chỉ là thông tin bắt buộc nên điểm này chờ xác nhận. visithcmc.vn ghi giờ 05:00–23:00 hằng ngày.
+
+- visithcmc.vn, xem lại ngày 27/12/2026: https://visithcmc.vn/listing/shopping/the-unique-markets-in-the-city-you-should-not-miss/
+- Cổng Thành phố: bản PDF danh mục di tích, tên tệp ghi ngày 14-4-2026, số quyết định để trống. Lúc đọc chỉ ghi lại tên tài liệu, chưa ghi đường dẫn, và tìm lại theo sơ đồ trang của cổng thì không thấy.
