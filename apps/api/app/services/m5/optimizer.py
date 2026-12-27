@@ -13,6 +13,7 @@ from app.schemas.m5_planner import LocalText, M5Top5Response, StructuredTripRequ
 from app.services.m5.candidates import generate_m5_candidates
 from app.services.m5.ranking import select_diverse_top_k
 from app.services.m5.scoring import DEFAULT_UTILITY_WEIGHTS, UtilityWeights
+from app.services.m5.cost import StopPricing
 from app.services.m5.simulator import (
     DESTINATION_NODE_ID,
     ORIGIN_NODE_ID,
@@ -177,11 +178,12 @@ def optimize_top5_from_db(
     *,
     now: datetime | None = None,
     booked_slot_ids: frozenset[str] = frozenset(),
+    booked_prices: dict[str, StopPricing] | None = None,
 ) -> M5Top5Response:
     """End-to-end DB-backed M5 Top-5 optimizer over the M1 catalog; only the final plans ask M2 for routes."""
     notices: list[LocalText] = []
     candidates, diagnostics, data_version = generate_m5_candidates(
-        db, request, max_candidates=24, now=now, booked_slot_ids=booked_slot_ids, notices=notices
+        db, request, max_candidates=24, now=now, booked_slot_ids=booked_slot_ids, booked_prices=booked_prices, notices=notices
     )
     if not candidates:
         return M5Top5Response(

@@ -68,6 +68,11 @@ def compute_stop_cost(pricing: StopPricing, group_size: int, *, strict_budget: b
     return CostEvaluation(cost_vnd=total, is_unknown=False, used_upper_bound=used_upper, basis=pricing.basis)
 
 
+def reaches_budget(total: int, budget: int) -> bool:
+    """Positive group limits are exclusive. A free-only trip may cost exactly zero."""
+    return total >= budget if budget > 0 else total > 0
+
+
 def check_budget_feasibility(
     accumulated_cost_vnd: int,
     candidate_eval: CostEvaluation,
@@ -76,13 +81,13 @@ def check_budget_feasibility(
     transport_cost_vnd: int = 0,
     allow_unknown_price: bool = False,
 ) -> tuple[bool, str | None]:
-    """Validate C <= B strictly. B == 0 allows only stops whose basis is "free"."""
+    """Validate C < B for positive budgets. B == 0 allows only stops whose basis is "free"."""
     if candidate_eval.is_unknown and not allow_unknown_price:
         return False, "PRICE_UNKNOWN"
 
     total = accumulated_cost_vnd + candidate_eval.cost_vnd + max(0, transport_cost_vnd)
     if budget_vnd == 0 and (candidate_eval.basis != "free" or total > 0):
         return False, "ZERO_BUDGET_REQUIRES_FREE"
-    if total > budget_vnd:
+    if reaches_budget(total, budget_vnd):
         return False, "BUDGET_EXCEEDED"
     return True, None

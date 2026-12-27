@@ -17,7 +17,7 @@ from app.repositories.experience_repository import ExperienceRepository
 from app.schemas.m5_planner import CandidateDiagnostic, LocalText, StructuredTripRequest
 from app.services.catalog_h3_geometry import cells_covering_radius, lat_lon_to_cell
 from app.services.catalog_hours import evaluate_poi_hours, has_known_hours, parse_opening_hours_text
-from app.services.m5.cost import StopPricing, compute_stop_cost
+from app.services.m5.cost import StopPricing, compute_stop_cost, reaches_budget
 from app.services.m5.inventory import SharedInventoryService
 from app.services.m5.simulator import CandidateNode, TimeInterval, as_aware
 from app.services.m5.taste import (
@@ -175,6 +175,7 @@ def generate_m5_candidates(
     max_candidates: int = 40,
     now: datetime | None = None,
     booked_slot_ids: frozenset[str] = frozenset(),
+    booked_prices: dict[str, StopPricing] | None = None,
     notices: list[LocalText] | None = None,
 ) -> tuple[list[CandidateNode], list[CandidateDiagnostic], str]:
     """Generate FREE_VISIT & BOOKED_SLOT candidates from M1 published catalog + H3/PostGIS.
@@ -353,13 +354,13 @@ def generate_m5_candidates(
                 is_free_verified=(exp.price_vnd == 0),
             )
             cost_ev = compute_stop_cost(pricing, request.group_size, strict_budget=True)
-            if cost_ev.cost_vnd > request.budget_vnd and exp.id not in must_exp_set:
+            if not booked and reaches_budget(cost_ev.cost_vnd, request.budget_vnd) and exp.id not in must_exp_set:
                 diagnostics.append(
                     CandidateDiagnostic(
                         poi_id=poi.id,
                         experience_id=exp.id,
                         reason_code="OVER_BUDGET",
-                        detail=f"{exp.name}: {cost_ev.cost_vnd} > {request.budget_vnd}",
+                        detail=f"{exp.name}: {cost_ev.cost_vnd} >= {request.budget_vnd}",
                     )
                 )
                 continue
@@ -398,7 +399,7 @@ def generate_m5_candidates(
                             latitude=entrance_lat,
                             longitude=entrance_lon,
                             service_duration_sec=int(round((s_end - s_start).total_seconds())),
-                            pricing=pricing,
+                            pricing=(booked_prices or {}).get(slot.id, pricing),
                             **_fit_fields(poi, insight, request, quality, exp.intent_tags or []),
                             diet_note=note,
                             entrance_id=entrance_id,

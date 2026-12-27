@@ -417,14 +417,25 @@ def test_a_version_keeps_the_price_of_a_booked_stop(client, db_session, sample_e
         return stop["cost_vnd"], stop["cost_basis"], stop["price_level"]
 
     paid = booked(client.get(path, headers=headers).json()["stops"])
-    sample_experience.price_vnd += 50_000
+    sample_experience.price_vnd += 1_000_000
     db_session.commit()
-    replanned = client.post(f"{path}/replan-remaining", json={"delay_min": 5, "apply_changes": True}, headers=headers).json()
+    changes = {"delay_min": 5, "new_budget_vnd": 650_000}
+    preview = client.post(f"{path}/replan-remaining", json=changes, headers=headers).json()
+    assert preview["feasible"] and booked(preview["preview_plan"]["stops"]) == paid
+    assert db_session.get(Itinerary, held["itinerary_id"]).budget_vnd == body["budget_vnd"]
+    replanned = client.post(f"{path}/replan-remaining", json={**changes, "apply_changes": True}, headers=headers).json()
+    assert db_session.get(Itinerary, held["itinerary_id"]).budget_vnd == 650_000
     assert replanned["applied"] is True, replanned
     trip = client.get(path, headers=headers).json()
     version = client.get(f"{path}/versions", headers=headers).json()[-1]
     assert booked(trip["stops"]) == booked(version["stops"]) == paid
     assert version["total_cost_vnd"] == trip["estimated_cost_vnd"]
+    paid_row = next(s for s in db_session.get(Itinerary, held["itinerary_id"]).stops if s.slot_id == slot.id)
+    limit = client.post(f"{path}/replan-remaining", headers=headers, json={
+        "completed_stop_ids": [paid_row.id], "new_budget_vnd": paid[0], "apply_changes": True,
+    }).json()
+    assert not limit["applied"] and limit["infeasibility_reasons"] == ["BUDGET_EXCEEDED"]
+    assert db_session.get(Itinerary, held["itinerary_id"]).budget_vnd == 650_000
 
 
 def test_m5_20_replan_remaining_preserves_completed_stops_and_confirmed_bookings(
@@ -647,3 +658,33 @@ def test_m5_security_server_side_pricing_legs_persistence_and_apply_replan(
     assert adata["new_version"] == 2
     itin = db_session.get(Itinerary, itin_id)
     assert itin is not None and itin.version == 2
+
+
+@pytest.mark.parametrize("confirm_hold", [False, True])
+def test_reprice_before_save_rejects_group_limit_without_writes(
+    client, db_session, sample_experience, monkeypatch, confirm_hold
+):
+    monkeypatch.setattr(settings, "routing_provider", "mock")
+    poi, _, slot = _seed_m5_catalog(db_session, sample_experience)
+    req = _m5_request(poi.latitude, poi.longitude, must_visit_experience_ids=[sample_experience.id])
+    plan = client.post(TOP5, json=req).json()["plans"][0]
+    headers = _make_traveler(client, db_session, "reprice@example.com")
+    sample_experience.price_vnd = req["budget_vnd"]
+    db_session.commit()
+    plan["total_cost_vnd"] = 1
+    res = client.post(f"{TOP5}/select-and-hold", headers=headers, json={
+        "plan": plan, "trip_request": req, "idempotency_key": "hold-budget-recheck", "confirm_hold": confirm_hold,
+    })
+    assert res.status_code == 409 and res.json()["error"]["code"] == "BUDGET_EXCEEDED"
+    assert db_session.query(Itinerary).count() == db_session.query(Booking).count() == 0
+
+
+def test_solver_does_not_offer_a_plan_at_the_exact_group_limit(client, db_session, sample_experience, monkeypatch):
+    monkeypatch.setattr(settings, "routing_provider", "mock")
+    poi, _, _ = _seed_m5_catalog(db_session, sample_experience)
+    req = _m5_request(poi.latitude, poi.longitude, must_visit_experience_ids=[sample_experience.id])
+    plans = client.post(TOP5, json=req).json()["plans"]
+    limit = min(plan["total_cost_vnd"] for plan in plans)
+    assert limit > 0
+    result = client.post(TOP5, json={**req, "budget_vnd": limit}).json()
+    assert all(plan["total_cost_vnd"] < limit for plan in result["plans"])

@@ -28,7 +28,7 @@ from app.models.entities import (
 from app.repositories.catalog_capacity import HOLD_STATUSES, LIVE_STATUSES, held_seats_by_slot, remaining_seats
 from app.repositories.experience_repository import ExperienceRepository
 from app.services.account_tokens import require_verified_email
-from app.services.m5.cost import CostEvaluation, StopPricing, compute_stop_cost
+from app.services.m5.cost import CostEvaluation, StopPricing, compute_stop_cost, reaches_budget
 from app.schemas.m5_planner import (
     GeoPoint,
     M5DepartureGridEntry,
@@ -291,7 +291,20 @@ def select_and_hold_plan(
         slot_costs[stop.slot_id] if stop.stop_kind == "BOOKED_SLOT" else visit_costs[stop.poi_id]
         for stop in payload.plan.stops
     ]
-    server_total_cost = sum(cost.cost_vnd for cost in stop_costs)  # an unknown price counts as 0
+    server_total_cost = sum(cost.cost_vnd for cost in stop_costs)
+    budget = payload.trip_request.budget_vnd
+    # Recheck catalogue prices before writing the itinerary or reserving any seats.
+    # At zero, only positively verified free stops qualify.
+    if budget == 0 and any(cost.basis != "free" for cost in stop_costs):
+        raise HTTPException(status_code=409, detail={
+            "code": "ZERO_BUDGET_REQUIRES_FREE", "message": "Có điểm chưa xác minh miễn phí. Hãy tạo lại lịch.",
+        })
+    if reaches_budget(server_total_cost, budget):
+        raise HTTPException(status_code=409, detail={
+            "code": "BUDGET_EXCEEDED",
+            "message": "Chi phí hiện tại đã chạm hoặc vượt ngân sách nhóm. Hãy tạo lại lịch.",
+            "total_cost_vnd": server_total_cost, "budget_vnd": budget,
+        })
 
     # 4. Persist Itinerary, ItineraryStop (FREE_VISIT & BOOKED_SLOT), ItineraryLeg, ItineraryVersion
     itinerary = Itinerary(
@@ -594,7 +607,14 @@ def replan_remaining_itinerary(
     ]
 
     buffer_min = int((itinerary.constraints or {}).get("buffer_min", 0))
+    failure = None
     if replan_end <= replan_start or (replan_end - replan_start).total_seconds() <= buffer_min * 60:
+        failure = "DELAY_EXCEEDS_RETURN_DEADLINE"
+    elif reaches_budget(spent_cost, total_budget):
+        failure = "BUDGET_EXCEEDED"
+    elif total_budget == 0 and any(stop_cost(s)[0] != "free" for s in completed_stops):
+        failure = "ZERO_BUDGET_REQUIRES_FREE"
+    if failure:
         return M5ReplanResponse(
             itinerary_id=itinerary.id,
             base_version=itinerary.current_version,
@@ -604,9 +624,9 @@ def replan_remaining_itinerary(
             diff=M5ReplanDiff(
                 preserved_completed_stop_ids=[s.id for s in completed_stops],
                 preserved_booked_slot_ids=sorted(booked_slot_ids),
-                reasons=["DELAY_EXCEEDS_RETURN_DEADLINE"],
+                reasons=[failure],
             ),
-            infeasibility_reasons=["DELAY_EXCEEDS_RETURN_DEADLINE"],
+            infeasibility_reasons=[failure],
         )
 
     protected_pois = set(must_pois) | {lk.poi_id for lk in locked_slots_list if lk.poi_id}
@@ -641,7 +661,16 @@ def replan_remaining_itinerary(
     if meals:
         req = req.after_meal(min(max(as_aware(s.departure_at) for s in meals), replan_start))
 
-    opt = optimize_top5_from_db(db, req, booked_slot_ids=frozenset(booked_slot_ids))
+    # A booked amount already covers the group. A later catalogue change must
+    # neither price the booking again per guest nor remove it from the preview.
+    booked_prices = {}
+    for row in remaining_existing:
+        if row.slot_id in booked_slot_ids:
+            basis, amount = stop_cost(row)
+            booked_prices[row.slot_id] = StopPricing(
+                price_per_group_vnd=amount or 0, basis=basis, level=row.price_level,
+            )
+    opt = optimize_top5_from_db(db, req, booked_slot_ids=frozenset(booked_slot_ids), booked_prices=booked_prices)
     if not opt.plans:
         return M5ReplanResponse(
             itinerary_id=itinerary.id,
@@ -706,16 +735,17 @@ def replan_remaining_itinerary(
             s.position = temp_offset + idx
         db.flush()
 
-        kept_booked_by_poi = {s.poi_id: s for s in kept_booked}
+        kept_booked_by_slot = {s.slot_id: s for s in kept_booked}
         final_rows: list[ItineraryStop] = []
         for idx, s in enumerate(completed_stops, start=1):
+            s.status = "completed"
             s.stop_order = idx
             s.position = idx
             final_rows.append(s)
         next_order = len(completed_stops) + 1
         for stop in best.stops:
-            if stop.poi_id in kept_booked_by_poi:
-                kept_row = kept_booked_by_poi.pop(stop.poi_id)
+            if stop.slot_id in kept_booked_by_slot:
+                kept_row = kept_booked_by_slot.pop(stop.slot_id)
                 kept_row.stop_order = next_order
                 kept_row.position = next_order
                 final_rows.append(kept_row)
@@ -747,13 +777,22 @@ def replan_remaining_itinerary(
                 db.add(new_row)
                 final_rows.append(new_row)
             next_order += 1
-        for leftover in kept_booked_by_poi.values():
+        for leftover in kept_booked_by_slot.values():
             leftover.stop_order = next_order
             leftover.position = next_order
             final_rows.append(leftover)
             next_order += 1
 
         new_version = int(itinerary.current_version or 1) + 1
+        if payload.new_budget_vnd is not None or payload.new_end_at is not None:
+            itinerary.budget_vnd = total_budget
+            itinerary.end_at = itinerary.return_deadline = _as_utc(replan_end)
+            if saved:
+                itinerary.constraints = {
+                    **itinerary.constraints, "trip_request": {
+                        **saved, "budget_vnd": total_budget, "end_at": replan_end.isoformat(),
+                    },
+                }
         itinerary.current_version = new_version
         itinerary.version = new_version
         itinerary.estimated_cost_vnd = trip_cost(map(stop_cost, final_rows))["estimated_cost_vnd"]
