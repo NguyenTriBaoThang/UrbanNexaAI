@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from pathlib import Path
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import FileResponse, PlainTextResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
@@ -36,6 +37,7 @@ from app.schemas.geo_catalog import (
     EntranceUpdateInput,
     FootprintInput,
     FootprintLinkInput,
+    H3CatalogPoint,
     HistoricalRemapRequest,
     MapOpsTaskCreateRequest,
     MapOpsTaskUpdateRequest,
@@ -91,6 +93,29 @@ router = APIRouter(prefix="/api/admin/geo-catalog", tags=["admin-geo-catalog"])
 # ---------------------------------------------------------------------------
 # Drafts, Impact Preview, Atomic Publish & Rollback
 # ---------------------------------------------------------------------------
+
+
+@router.get("/h3/reference", dependencies=[Depends(require_user(P.ADMIN_PLACES))], response_class=FileResponse)
+def h3_district_reference():
+    """Sanitized ODbL comparison layer, never used as a route graph or live inventory."""
+    path = Path(__file__).resolve().parents[3] / "data" / "h3_q1.json"
+    if not path.is_file():
+        raise HTTPException(status_code=503, detail="District 1 H3 reference data unavailable")
+    return FileResponse(path, media_type="application/json", headers={"Cache-Control": "private, no-store"})
+
+
+@router.get("/h3/points", dependencies=[Depends(require_user(P.ADMIN_PLACES))], response_model=list[H3CatalogPoint])
+def h3_catalog_points(db: Session = Depends(get_db)):
+    """One lightweight row per catalog point, including new drafts. No truncation to search page size."""
+    rows = db.execute(
+        select(
+            POI.id, POI.name, POI.latitude.label("lat"), POI.longitude.label("lon"), POI.category,
+            POI.address, POI.opening_hours.label("hours"), POI.catalog_status.label("status"),
+            POI.verification_status.label("verification"), POI.data_revision.label("revision"),
+            POI.h3_r9.label("internal_cell"), POI.source_url,
+        ).where(POI.catalog_status.in_(("published", "draft"))).order_by(POI.id)
+    )
+    return rows.mappings().all()
 
 
 @router.get("/pois", response_model=CatalogSearchResponse, dependencies=[Depends(require_user(P.ADMIN_PLACES))])

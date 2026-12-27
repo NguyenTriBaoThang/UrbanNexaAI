@@ -148,6 +148,7 @@ jobs:
         run: |
           npm ci
           npm run lint
+          npm run test:h3
           npm run build
 
       - name: Build docs-site

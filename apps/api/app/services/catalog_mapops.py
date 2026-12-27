@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import csv
 import io
+import re
 from datetime import datetime, timezone
 from uuid import uuid4
 
 from geoalchemy2.elements import WKTElement
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from app.db.spatial import geodesic_distance_meters, make_point_wkt
@@ -577,9 +579,16 @@ def save_poi_draft(
     assign = assign_point_to_admin_unit(db, lat, lon)
 
     if req.poi_id is None:
+        # One draft per OSM object. A unique stable key also protects simultaneous imports.
+        osm = re.fullmatch(r"https://www\.openstreetmap\.org/((?:node|way|relation)/[0-9]+)", req.source_url or "")
+        stable_key = f"poi-draft-{uuid4().hex[:10]}"
+        if osm:
+            stable_key = "osm:" + osm[1]
+            if db.scalar(select(POI.id).where((POI.source_url == req.source_url) | (POI.stable_key == stable_key))):
+                raise OptimisticLockConflictError("This OpenStreetMap object is already in the catalog.")
         poi = POI(
             id=str(uuid4()),
-            stable_key=f"poi-draft-{uuid4().hex[:10]}",
+            stable_key=stable_key,
             name=req.name.strip(),
             aliases=list(req.aliases),
             category=req.category.strip().lower(),
@@ -607,7 +616,13 @@ def save_poi_draft(
             data_version="catalog-draft-v1",
         )
         db.add(poi)
-        db.flush()
+        try:
+            db.flush()
+        except IntegrityError as exc:
+            db.rollback()
+            if osm and db.scalar(select(POI.id).where(POI.stable_key == stable_key)):
+                raise OptimisticLockConflictError("This OpenStreetMap object is already in the catalog.") from exc
+            raise
         before_snap: dict = {}
         next_ver_num = 1
     else:

@@ -57,8 +57,10 @@ def current_catalog_version(db: Session) -> str:
     return row or "v1"
 
 
-def _listed(include_hidden: bool) -> ColumnElement[bool]:
-    """Public places only, or every published record for the admin page."""
+def _listed(include_hidden: bool, *, direct: bool = False) -> ColumnElement[bool]:
+    """Allow a direct admin lookup of a draft, never list it in search results."""
+    if include_hidden and direct:
+        return POI.catalog_status.in_(("published", "draft"))
     return POI.catalog_status == "published" if include_hidden else in_public_geo_catalog()
 
 
@@ -224,7 +226,9 @@ def resolve_poi_id_or_alias(
 ) -> tuple[str | None, str | None]:
     """Resolve direct POI id, stable_key, or POIAlias redirect to canonical POI id."""
     listed = _listed(include_hidden)
-    if db.scalar(select(POI.id).where(POI.id == identifier, listed)):
+    # Admin direct links must also open a new, unpublished draft for review.
+    direct = _listed(include_hidden, direct=True)
+    if db.scalar(select(POI.id).where(POI.id == identifier, direct)):
         return identifier, None
     by_stable = db.scalar(select(POI.id).where(POI.stable_key == identifier, listed))
     if by_stable is not None:
@@ -415,7 +419,7 @@ def search_catalog_pois(
         poi_obj = db.scalars(
             select(POI)
             .options(selectinload(POI.entrances), selectinload(POI.experiences).selectinload(Experience.slots))
-            .where(POI.id == resolved_id, _listed(include_hidden))
+            .where(POI.id == resolved_id, _listed(include_hidden, direct=True))
         ).first()
         if poi_obj is None:
             return CatalogSearchResponse(
