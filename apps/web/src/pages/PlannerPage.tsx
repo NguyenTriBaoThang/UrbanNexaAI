@@ -560,6 +560,7 @@ export function PlannerPage() {
       }
       const lock = locks[0]
       const result = await getItinerarySuggestions({
+        exclusive_budget: fromChat,
         start_at: startAt,
         end_at: endAt,
         group_size: groupSize,

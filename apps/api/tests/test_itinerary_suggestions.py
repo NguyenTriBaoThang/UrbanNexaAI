@@ -19,7 +19,7 @@ def test_suggestions_never_relax_the_chat_class(client, db_session, sample_exper
     monkeypatch.setattr(settings, 'routing_provider', 'mock')
     add_slot(db_session, sample_experience, available=5)
     ten = add_slot(db_session, sample_experience, start="2030-10-01T03:00:00+00:00", available=3)
-    request = {**payload(sample_experience.poi), "group_size": 3, "required_slot_id": ten.id,
+    request = {**payload(sample_experience.poi), "group_size": 3, "required_slot_id": ten.id, "exclusive_budget": True,
                "locked_experience_ids": [sample_experience.id], "locked_poi_ids": [sample_experience.poi_id]}
     response = client.post('/api/itineraries/suggestions', json=request)
     assert response.status_code == 200, response.text
@@ -27,7 +27,10 @@ def test_suggestions_never_relax_the_chat_class(client, db_session, sample_exper
     assert options
     for option in options:
         assert option["request"]["required_slot_id"] == ten.id
+        assert option["request"]["exclusive_budget"] is True
         assert any(stop["slot_id"] == ten.id for stop in option["preview"]["stops"])
+    exact = client.post('/api/itineraries/suggestions', json={**request, "budget_vnd": 3 * sample_experience.price_vnd})
+    assert exact.status_code in (409, 422) or exact.json()["options"] == []
     unavailable = client.post('/api/itineraries/suggestions', json={**request, "group_size": 4})
     assert unavailable.status_code in (409, 422) or unavailable.json()["options"] == []
 
