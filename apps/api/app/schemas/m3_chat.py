@@ -8,6 +8,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.enums import CostBasis, PriceLevel, Trust
+from app.schemas.ai import FixedVisit
 from app.schemas.m5_planner import LocalText, M5PlanCandidate, M5ReplanDiff, StopReason, StructuredTripRequest, TripTaste
 from app.schemas.routing import TravelMode
 
@@ -34,6 +35,7 @@ class IntentDecomposition(BaseModel):
 
 
 class ExtractedSlots(BaseModel):
+    fixed_visit: FixedVisit | None = None
     trip_date: date | None = None
     start_time: str | None = None
     end_time: str | None = None

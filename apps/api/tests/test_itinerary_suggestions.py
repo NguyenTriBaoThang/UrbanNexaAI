@@ -15,6 +15,23 @@ def payload(poi):
     }
 
 
+def test_suggestions_never_relax_the_chat_class(client, db_session, sample_experience, monkeypatch):
+    monkeypatch.setattr(settings, 'routing_provider', 'mock')
+    add_slot(db_session, sample_experience, available=5)
+    ten = add_slot(db_session, sample_experience, start="2030-10-01T03:00:00+00:00", available=3)
+    request = {**payload(sample_experience.poi), "group_size": 3, "required_slot_id": ten.id,
+               "locked_experience_ids": [sample_experience.id], "locked_poi_ids": [sample_experience.poi_id]}
+    response = client.post('/api/itineraries/suggestions', json=request)
+    assert response.status_code == 200, response.text
+    options = response.json()["options"]
+    assert options
+    for option in options:
+        assert option["request"]["required_slot_id"] == ten.id
+        assert any(stop["slot_id"] == ten.id for stop in option["preview"]["stops"])
+    unavailable = client.post('/api/itineraries/suggestions', json={**request, "group_size": 4})
+    assert unavailable.status_code in (409, 422) or unavailable.json()["options"] == []
+
+
 def test_five_distinct_previews_do_not_write_and_choice_is_revalidated(client, db_session, sample_experience, monkeypatch):
     monkeypatch.setattr(settings, 'routing_provider', 'mock')
     add_slot(db_session, sample_experience)

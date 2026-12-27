@@ -1,5 +1,5 @@
 /** What the one-day planner asks the API for. No React or DOM here, so the node test can load it. */
-import type { GeoPoint, StructuredTripRequest, TripTaste } from '../../api/m3m5'
+import type { GeoPoint, SlotLock, StructuredTripRequest, TripTaste } from '../../api/m3m5'
 import { insightGroups } from '../../insightLabels'
 import type { TripDraft } from '../../journey'
 
@@ -56,9 +56,15 @@ export function placesProblem({ list, oneDay, picks, pointMissing }: { list: Pla
 }
 
 /** One day's request. How many stops to make and how to weigh the likes is the server's decision. */
-export function buildTripRequest(draft: TripDraft, origin: Point | null, destination: Point | null): StructuredTripRequest {
+export function buildTripRequest(draft: TripDraft, origin: Point | null, destination: Point | null, locks: SlotLock[] = []): StructuredTripRequest {
   const start = origin ?? CITY_CENTER
+  // What the chat knew and the form does not show, such as the places left out. The form's own answers win.
+  const { intent_weights: weights, excluded_poi_ids: excluded, ...fromChat } = draft.concierge ?? {}
   return {
+    ...fromChat,
+    ...(weights && !draft.taste.likes.length ? { intent_weights: weights } : {}),
+    ...(excluded ? { excluded_poi_ids: excluded.filter((id) => !draft.lockedPois.includes(id)) } : {}),
+    ...(locks.length || draft.concierge ? { locked_slots: locks } : {}),
     origin: start,
     destination: destination ?? start,
     start_at: `${draft.date}T${draft.startTime}:00+07:00`,
@@ -69,7 +75,7 @@ export function buildTripRequest(draft: TripDraft, origin: Point | null, destina
     taste: draft.taste,
     must_visit_poi_ids: draft.lockedPois,
     must_visit_experience_ids: draft.selected.map((item) => item.id),
-    buffer_min: 5,
+    buffer_min: draft.concierge?.buffer_min ?? 5,
   }
 }
 

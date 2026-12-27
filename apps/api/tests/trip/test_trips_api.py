@@ -313,6 +313,98 @@ def test_replan_applies_changes_and_reuses_old_places(client, db_session, trip_p
     assert row.user_messages == ["x", "cho 3 triệu"] and row.spec["budget"] == 3_000_000
 
 
+def test_class_followup_keeps_time_and_reprices_without_losing_spec(client, db_session, trip_places, monkeypatch):
+    pottery = trip_places["cf-1"]
+    pottery.name = "Xưởng gốm thử nghiệm"
+    db_session.commit()
+    responses = happy(pottery.id)
+    responses[0] = reply(("record_trip", {**RECORD, "travelers": 2, "budget": 3_000_000,
+                                         "last_day_end": "16:00", "travel_mode": "grab"}))
+    responses[1] = reply(("search_places", {"query": "gốm"}))
+    responses[2] = reply(("submit_itinerary", {"summary": "Lớp gốm", "days": [{"stops": [
+        {"place_id": pottery.id, "start_time": "10:00", "duration_min": 60, "reason": "Làm gốm"}]}]}))
+    use_llm(monkeypatch, responses)
+    h = auth(db_session)
+    first = events_of(client, "/api/trips", {"message": "2 người, 3 triệu, lớp gốm lúc 10 giờ, về trước 16 giờ"}, h)
+    assert first[-1]["type"] == "itinerary", first
+    trip_id = first[-1]["trip_id"]
+    url = f"/api/trips/{trip_id}"
+
+    def send(text):
+        return events_of(client, "/api/trips", {"trip_id": trip_id, "message": text}, h)[-1]
+
+    def view():
+        return client.get(url, headers=h).json()
+
+    monkeypatch.setattr(llm, "chat_client", lambda db: None)
+    proposal = send("Thêm 1 người, giữ lớp gốm lúc 10 giờ")
+    assert proposal["type"] == "confirm_replan"
+    assert proposal["changes"] == {"travelers": 3}
+    assert view()["trip"]["travelers"] == 2
+    body = {k: proposal[k] for k in ("changes", "message")}
+    assert events_of(client, url + "/replan", body, h)[-1]["version"] == 2
+    assert events_of(client, url + "/replan", body, h)[-1]["type"] == "error"
+    cancel = send("Thêm 1 người")
+    assert cancel["changes"] == {"travelers": 4}
+    assert send("Giữ nguyên")["type"] == "answer"
+    cancelled = {k: cancel[k] for k in ("changes", "message")}
+    assert events_of(client, url + "/replan", cancelled, h)[-1]["type"] == "error"
+    assert view()["trip"]["travelers"] == 3
+    assert send("Thêm một người")["changes"] == {"travelers": 4}
+    assert send("Đồng ý")["version"] == 3
+    assert send("Bớt 1 người")["changes"] == {"travelers": 3}
+    assert send("OK")["version"] == 4
+    latest = view()
+    assert latest["trip"]["travelers"] == 3
+    assert latest["trip"]["budget"] == 3_000_000
+    assert latest["trip"]["last_day_end"] == "16:00"
+    assert latest["trip"]["fixed_visit"]["place_id"] == pottery.id
+    stop = latest["itinerary"]["days"][0]["stops"][0]
+    assert (stop["place_id"], stop["start_time"], stop["est_cost"]) == (pottery.id, "10:00", 3 * pottery.price)
+    assert send("Giữ lớp gốm lúc 11 giờ")["type"] == "error"
+    assert send("Thêm 9 người")["type"] == "error"
+    assert view()["versions"] == latest["versions"]
+
+
+def test_two_days_followup_preserves_second_day_class_and_rolls_back_over_budget(client, db_session, trip_places, monkeypatch):
+    pottery = trip_places["cf-1"]
+    pottery.name = "Xưởng gốm thử nghiệm"
+    db_session.commit()
+    hotel, museum = trip_places["o-1"], trip_places["tq-dinh"]
+    use_llm(monkeypatch, [
+        reply(("record_trip", {**RECORD, "days": 2, "travelers": 2, "budget": 3_000_000,
+                               "last_day_end": "16:00", "travel_mode": "grab"})),
+        reply(("search_places", {"query": "gốm"}), ("search_places", {"query": "khách sạn"}),
+              ("search_places", {"query": "Dinh Độc Lập"})),
+        reply(("submit_itinerary", {"summary": "Sài Gòn", "stay_place_id": hotel.id, "days": [
+            {"stops": [{"place_id": museum.id, "start_time": "09:00", "duration_min": 60, "reason": "Di sản"}]},
+            {"stops": [{"place_id": pottery.id, "start_time": "10:00", "duration_min": 60, "reason": "Làm gốm"}]},
+        ]})),
+    ])
+    h = auth(db_session)
+    first = events_of(client, "/api/trips", {"message": "2 ngày 2 người, 3 triệu, lớp gốm lúc 10 giờ ngày 2, xong trước 16h"}, h)
+    assert first[-1]["type"] == "itinerary", first
+    trip_id = first[-1]["trip_id"]
+    url = f"/api/trips/{trip_id}"
+    monkeypatch.setattr(llm, "chat_client", lambda db: None)
+
+    def apply(text):
+        preview = events_of(client, "/api/trips", {"trip_id": trip_id, "message": text}, h)[-1]
+        assert preview["type"] == "confirm_replan"
+        return events_of(client, url + "/replan", {k: preview[k] for k in ("changes", "message")}, h)[-1]
+
+    assert apply("Thêm 1 người, giữ lớp gốm lúc 10 giờ")["version"] == 2
+    committed = client.get(url, headers=h).json()
+    assert committed["trip"]["fixed_visit"]["day"] == 2
+    assert committed["itinerary"]["days"][1]["stops"][0]["start_time"] == "10:00"
+    assert committed["trip"]["travelers"] == 3 and committed["trip"]["last_day_end"] == "16:00"
+    assert committed["itinerary"]["total_cost"] < committed["trip"]["budget"] == 3_000_000
+    assert apply("Thêm 2 người")["type"] == "error"
+    after = client.get(url, headers=h).json()
+    for key in ("trip", "itinerary", "version"):
+        assert after[key] == committed[key]
+
+
 def test_replan_bad_changes_422_other_user_404(client, db_session, trip_places, monkeypatch):
     h, trip_id, _ = trip_with_itinerary(client, db_session, monkeypatch, trip_places)
     assert client.post(f"/api/trips/{trip_id}/replan", headers=h,

@@ -27,13 +27,14 @@ import { categoryHue } from '../categories'
 import { LivingPhoto } from '../components/cinema/LivingPhoto'
 import { useTranslation } from '../i18n'
 import { M3ConciergeDrawer } from '../components/m3/M3ConciergeDrawer'
+import { conciergeDraft } from '../components/trip/plannerTransfer'
 
 // Saved planner itineraries and numbered Chat trips use separate APIs and identifiers.
 const SavedItineraryChat = lazy(() => import('./ChatPage').then(({ ChatPage }) => ({ default: ChatPage })))
 
 function TripWorkspace() {
   const { user, setUser } = useAuth()
-  const { t, formatCurrency } = useTranslation()
+  const { t, formatCurrency, locale } = useTranslation()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const [initialPrompt, setInitialPrompt] = useState(() => searchParams.get('prompt') ?? searchParams.get('q') ?? '')
@@ -132,7 +133,7 @@ function TripWorkspace() {
         setGroupReview(e.review); setGroupReviewStale(false); setGroupReviewRetry(null)
         break
       case 'answer': add({ role: 'ai', text: e.text }); break
-      case 'confirm_replan': add({ role: 'ai', text: e.text }); break
+      case 'confirm_replan': break // ConfirmCard already displays the question.
       case 'error': add({ role: 'error', text: e.message }); break
     }
   }
@@ -351,14 +352,21 @@ function TripWorkspace() {
 
   const current = trips.find((t) => t.id === tripId)
   async function openPlanner() {
-    if (itinerary) syncChatItinerary(itinerary, places)
-    if (tripId != null) {
-      const view = await call(() => getTrip(tripId, version ?? undefined))
-      if (view) {
-        syncChatTrip(view.trip_id, view.trip, current?.destination_name)
-        syncChatItinerary(view.itinerary, view.places, view.hub)
-      }
+    if (busy || tripId == null) return
+    if (confirm || proposal || groupReview || viewingOld(version, latest)) {
+      add({ role: 'error', text: locale === 'en'
+        ? 'Resolve pending edits and open the latest version before switching to Planner.'
+        : 'Hãy xử lý chỉnh sửa đang chờ và mở phiên bản mới nhất trước khi sang Planner.' })
+      return
     }
+    const view = await call(() => getTrip(tripId))
+    if (!view) return
+    if (view.version !== version || !view.itinerary) {
+      add({ role: 'error', text: locale === 'en' ? 'Reload the latest itinerary first.' : 'Hãy tải lại lịch trình mới nhất.' })
+      return
+    }
+    syncChatTrip(view.trip_id, view.trip, current?.destination_name)
+    syncChatItinerary(view.itinerary, view.places, view.hub)
     navigate('/planner')
   }
   const exportPdf = () => {
@@ -375,7 +383,8 @@ function TripWorkspace() {
           onPin={tripId != null && version != null && !proposal && !busy && !viewingOld(version, latest) ? pin : undefined} />
         <Rail busy={busy} trips={trips} currentId={tripId} onNewTrip={tripId != null ? newTrip : undefined}
           onOpenTrip={(id) => openTrip(id)} />
-        <FloatingPanel side="left" title={current ? tripLabel(current) : t('tripChat.newTrip')}
+        <FloatingPanel side="left" title={current ? tripLabel(current, locale) : t('tripChat.newTrip')}
+          switchTo={narrow && itinerary ? { label: t('tripChat.itineraryPanel'), open: panels.timeline, show: () => openPanel('timeline', true) } : undefined}
           subtitle={budget != null ? t('tripChat.budget', { amount: formatCurrency(budget) }) : t('tripChat.assistant')}
           open={panels.chat} onToggle={() => openPanel('chat', !panels.chat)}
           badge={panels.chat ? 0 : unread}>
@@ -389,11 +398,13 @@ function TripWorkspace() {
               onSubmit={(a) => answer(clarify.tripId, a)} />}
             {confirm && <ConfirmCard text={confirm.text} busy={busy}
               onYes={() => run((on) => streamReplan(confirm, on))}
-              onNo={() => { setConfirm(null); add({ role: 'ai', text: t('tripChat.keptOriginal') }) }} />}
+              onNo={() => void send(locale === 'en' ? 'Keep original' : 'Giữ nguyên')} />}
           </ChatPanel>
         </FloatingPanel>
         {itinerary && (
-          <FloatingPanel side="right" title={t('tripChat.itineraryPanel')} open={panels.timeline} onToggle={() => openPanel('timeline', !panels.timeline)}>
+          <FloatingPanel side="right" title={t('tripChat.itineraryPanel')} open={panels.timeline}
+            switchTo={narrow ? { label: unread ? `Chat (${unread})` : 'Chat', open: panels.chat, show: () => openPanel('chat', true) } : undefined}
+            onToggle={() => openPanel('timeline', !panels.timeline)}>
             <Timeline itinerary={itinerary} places={places} budget={budget} busy={busy} changed={changed}
               onReplanUnderBudget={tripId != null && version != null && !proposal ? () => run((on) =>
                 streamReplan({ tripId, changes: {}, message: t('tripChat.replanUnderBudget') }, on)) : undefined}
@@ -420,6 +431,7 @@ export default function TripChatPage() {
   const navigate = useNavigate()
   const { t, locale } = useTranslation()
   const [searchParams, setSearchParams] = useSearchParams()
+  const { setTrip } = useJourney()
   // Kept in the address until there is somebody to show it to: the way back from the sign-in page needs it.
   const [ask] = useState(() => readAsk(searchParams))
   const askShown = user?.role === 'traveler' && searchParams.has('ask')
@@ -454,7 +466,11 @@ export default function TripChatPage() {
         </button>
       </div>
       {chatMode === 'concierge' ? (
-        <M3ConciergeDrawer initialInput={ask} onOpenItinerary={(id) => navigate(`/itinerary/${id}`)} />
+        <M3ConciergeDrawer initialInput={ask} onOpenItinerary={(id) => navigate(`/itinerary/${id}`)}
+          onOpenPlanner={(request, visit) => {
+            setTrip(current => ({ ...current, ...conciergeDraft(request, visit) }))
+            navigate('/planner')
+          }} />
       ) : (
         <TripWorkspace key={user.id} />
       )}

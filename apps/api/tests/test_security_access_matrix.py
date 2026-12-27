@@ -21,6 +21,7 @@ from app.models.auth_entities import AuthSession
 from app.models.entities import (
     POI,
     Booking,
+    Experience,
     Itinerary,
     OperatorOrg,
     Provider,
@@ -265,3 +266,53 @@ def test_cors_csrf_and_encrypted_secret_store_never_leak(client, db_session, mon
     goong_field = next(f for f in routing_group["fields"] if f["key"] == "goong_api_key")
     assert goong_field["configured"] is True
     assert goong_field["value"] is None
+
+
+@pytest.mark.parametrize("status", ["pending", "verified"])
+def test_running_an_experience_at_a_place_does_not_allow_editing_the_place(
+    client, db_session, sample_experience, status
+):
+    guest = Provider(name="Guest Provider", status="active", verification_status="verified")
+    db_session.add(guest)
+    db_session.commit()
+    headers = bearer_for(make_user(db_session, "provider", provider_id=guest.id))
+    poi = db_session.get(POI, sample_experience.poi_id)
+    before = (poi.name, poi.latitude, poi.verification_status, poi.data_revision)
+    created = client.post(
+        "/api/provider/experiences",
+        headers=headers,
+        json={
+            "poi_id": poi.id,
+            "title": "Lớp học thử",
+            "description": "Một buổi học ngắn tại đây.",
+            "primary_intent": "thủ_công",
+            "intent_tags": ["thủ_công"],
+            "is_hands_on": True,
+            "is_indoor": True,
+            "duration_min": 60,
+            "price_basis": "per_person",
+            "price_vnd": 100000,
+        },
+    )
+    assert created.status_code == 201, created.text
+    db_session.get(Experience, created.json()["id"]).verification_status = status
+    db_session.commit()
+
+    draft = {
+        "name": "Tên bị đổi",
+        "description": "",
+        "district": None,
+        "latitude": 10.9,
+        "longitude": 106.9,
+        "category": "cafe",
+        "address": "1 Đường Khác",
+    }
+    refused = client.patch(f"/api/provider/pois/{poi.id}", json=draft, headers=headers)
+    assert (refused.status_code, refused.json()["error"]["code"]) == (403, "POI_FORBIDDEN")
+    db_session.refresh(poi)
+    assert (poi.name, poi.latitude, poi.verification_status, poi.data_revision) == before
+
+    own = client.post("/api/provider/pois", json=draft, headers=headers).json()["id"]
+    assert client.patch(f"/api/provider/pois/{own}", json=draft, headers=headers).status_code == 200
+    listed = {item["id"]: item["can_edit"] for item in client.get("/api/provider/pois", headers=headers).json()}
+    assert listed == {poi.id: False, own: True}

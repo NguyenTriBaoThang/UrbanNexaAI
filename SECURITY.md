@@ -27,5 +27,5 @@ If you discover a security vulnerability in **UrbanNexaAI**, please **do not** o
 
 1. **No Secrets in Git:** `.env`, `.env.*` (except `*.example`), `.local-secrets/`, `*.sqlite*`, `*.key`, and `*.pem` are strictly excluded via `.gitignore` and verified by `scripts/secret_scan.py`.
 2. **Payment Gateways:** VNPay/MoMo stay locked to `sandbox` unless `PAYMENT_LIVE_APPROVED=true`, valid merchant credentials, public HTTPS Return/IPN URLs, and [M0-27 deployment sign-off](./docs/baselines/M0-27-deployment-security-checklist.md) are completed.
-3. **Dependency & Deployment Scanning:** Automated secret, config, Python (`pip-audit`), and Node (`npm audit`) checks run via [.github/workflows/security.yml](./.github/workflows/security.yml) alongside `.github/dependabot.yml`.
+3. **Dependency & Deployment Scanning:** Automated secret, config, Python (`pip-audit`), and Node (`npm audit`) checks run via [.github/workflows/security.yml](./.github/workflows/security.yml). Dependabot pull requests and automatic merging are disabled.
 4. **Dataset Licensing:** `data/raw/hcmc_flood_reports_2002_2026.csv` (`CC BY-NC 4.0`) is restricted to non-commercial research ([NOTICE](./NOTICE)).

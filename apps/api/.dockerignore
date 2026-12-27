@@ -2,6 +2,7 @@
 *
 !requirements*.txt
 !alembic.ini
+!data/vn_34_provinces_2025.geojson
 !app/
 !app/**
 !scripts/

@@ -12,11 +12,12 @@ import {
   type StructuredTripRequest,
 } from '../../api/m3m5'
 import { getPOI } from '../../api/client'
+import type { ClassRequest } from '../../types'
 import { useTranslation } from '../../i18n'
 import { ASK_LIMIT, chatError, editFacts, liveCards, understood, type EditOutcome } from '../trip/chatFacts'
 import { cautionText, priceText, reasonsText, trustText } from '../trip/stopFacts'
 import { tasteName } from '../planner/TastePicker'
-import { emitM4SelectionEvent, formatDurationMin } from '../trip/m5Helpers'
+import { buildM4SelectionForPlan, emitM4SelectionEvent, formatDurationMin } from '../trip/m5Helpers'
 import { AgentTrace } from '../agent/AgentTrace'
 import { BriefText, Composer, Working } from '../agent/Composer'
 import { MapAdapter, type MapPoint } from '../map/MapAdapter'
@@ -34,8 +35,9 @@ interface Turn {
 // The two buttons are gone once the change is settled, so a keyboard user continues from the result.
 const focusWhenShown = (element: HTMLElement | null) => element?.focus({ preventScroll: true })
 
-export function M3ConciergeDrawer({ onOpenItinerary, initialInput = '' }: {
+export function M3ConciergeDrawer({ onOpenItinerary, onOpenPlanner, initialInput = '' }: {
   onOpenItinerary: (itineraryId: string) => void
+  onOpenPlanner: (request: StructuredTripRequest, visit?: ClassRequest | null) => void
   /** A question to read and send, never sent by itself. */
   initialInput?: string
 }) {
@@ -134,7 +136,7 @@ export function M3ConciergeDrawer({ onOpenItinerary, initialInput = '' }: {
       if (res.requires_edit_confirmation) setViewedPlanId(res.plan_previews[0]?.plan_id ?? null)
       // A new set of plans replaces the one on the map, unless the open plan is still in it.
       else if (res.plan_previews.length > 0) open(res.plan_previews.find((plan) => plan.plan_id === openPlan?.id) ?? res.plan_previews[0])
-      if (res.selection_event) {
+      if (res.selection_event && !res.requires_edit_confirmation) {
         emitM4SelectionEvent({
           selectedPOIId: (res.selection_event.selectedPOIId as string | null) ?? null,
           selectedEntranceId: (res.selection_event.selectedEntranceId as string | null) ?? null,
@@ -174,7 +176,11 @@ export function M3ConciergeDrawer({ onOpenItinerary, initialInput = '' }: {
       const { applied } = await confirmM3Edit(response.conversation_id, response.request_revision, confirm)
       setEdits((current) => ({ ...current, [turnId]: applied ? { done: 'applied', after: turns[turns.length - 1]?.id } : { done: 'cancelled' } }))
       if (!applied) setViewedPlanId(openPlan?.id ?? null)
-      else if (response.plan_previews.length > 0) open(response.plan_previews.find((plan) => plan.plan_id === viewedPlanId) ?? response.plan_previews[0])
+      else if (response.plan_previews.length > 0) {
+        const plan = response.plan_previews.find((item) => item.plan_id === viewedPlanId) ?? response.plan_previews[0]
+        open(plan)
+        emitM4SelectionEvent(buildM4SelectionForPlan(plan))
+      }
     } catch (err) {
       setEdits((current) => ({ ...current, [turnId]: { error: chatError('edit', err) } }))
     } finally {
@@ -229,7 +235,10 @@ export function M3ConciergeDrawer({ onOpenItinerary, initialInput = '' }: {
       )}
 
       <div className="ask-feed" aria-live="polite" ref={endRef}>
-        {turns.map((turn) => (
+        {turns.map((turn) => {
+          const request = turn.response?.structured_request
+          const visit = turn.response?.extracted_slots?.fixed_visit
+          return (
           <article key={turn.id}>
             <p className="ask-me"><BriefText text={turn.userText} /></p>
 
@@ -315,15 +324,19 @@ export function M3ConciergeDrawer({ onOpenItinerary, initialInput = '' }: {
                   </div>
                 )}
 
-                {turn.response.structured_request && (turn.response.plan_previews.length > 0 || turn.response.tools_invoked.includes('optimize_top5_plans')) && (
+                {request && (turn.response.plan_previews.length > 0 || turn.response.tools_invoked.includes('optimize_top5_plans')) && (
                   <div className="ask-understood">
                     <h3>{t('ask.understood')}</h3>
                     <dl>
-                      {understood(turn.response.structured_request, {
+                      {understood(request, {
                         locale, t, taste: (group, code) => tasteName(group, code, locale), place: (id) => names.get(id) ?? fetchedNames[id] ?? undefined,
                       }).map((fact) => <div key={fact.label}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>)}
+                      {visit && <div><dt>{t('ask.class')}</dt><dd>{visit.name} {visit.start_time} ({t('ask.notBooked')})</dd></div>}
                     </dl>
                     <p>{t('ask.correct')}</p>
+                    {live.plans === turn.id && (
+                      <button type="button" className="btn-line" disabled={busy || saving} onClick={() => onOpenPlanner(request, visit)}>{t('ask.openPlanner')}</button>
+                    )}
                   </div>
                 )}
 
@@ -354,7 +367,8 @@ export function M3ConciergeDrawer({ onOpenItinerary, initialInput = '' }: {
               </div>
             )}
           </article>
-        ))}
+          )
+        })}
 
       </div>
 

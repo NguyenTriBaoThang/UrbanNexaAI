@@ -13,6 +13,12 @@ class StrictModel(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+class FixedVisit(StrictModel):
+    """A requested activity and local start time. No inventory or booking is implied."""
+    name: str = Field(min_length=1, max_length=100)
+    start_time: str = Field(pattern=r"^(?:[01]\d|2[0-3]):[0-5]\d$")
+
+
 class StructuredConstraints(StrictModel):
     trip_date: date | None = None
     group_size: int | None = Field(default=None, ge=1, le=50)
@@ -23,6 +29,7 @@ class StructuredConstraints(StrictModel):
     travel_mode_confirmed: bool = False
     intent_weights: dict[IntentName, float]
     locked_pois: list[str]
+    fixed_visit: FixedVisit | None = None
     is_complete: bool
     missing_fields: list[str]
     clarification_question_vi: str | None

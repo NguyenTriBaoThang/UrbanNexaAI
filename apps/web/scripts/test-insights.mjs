@@ -1,4 +1,4 @@
-import ts from 'typescript'
+import { transpileTest } from './transpile-test.mjs'
 import assert from 'node:assert/strict'
 import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -10,7 +10,7 @@ const dir = await mkdtemp(join(tmpdir(), 'local-explorer-insight-tests-'))
 try {
   const data = await readFile(new URL('../../../packages/shared/src/insight-labels.json', import.meta.url), 'utf8')
   const source = await readFile(new URL('../src/insightLabels.ts', import.meta.url), 'utf8')
-  const output = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText
+  const output = (await transpileTest(source))
     .replace(/import (\w+) from ['"][^'"]+insight-labels\.json['"];?/, (_, name) => `const ${name} = ${data};`)
   await writeFile(join(dir, 'insightLabels.mjs'), output)
   const { filterGroups, labelName, ownText, matchesLabels, readLabels, writeLabels } = await import(pathToFileURL(join(dir, 'insightLabels.mjs')))

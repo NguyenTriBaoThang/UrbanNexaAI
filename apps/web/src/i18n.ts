@@ -225,6 +225,9 @@ export const translations = {
     // Around the plans in the chat
     'ask.understood': 'Trợ lý hiểu là',
     'ask.correct': 'Có chỗ chưa đúng thì nhắn lại, ví dụ “4 người” hoặc “từ 18h đến 22h”.',
+    'ask.class': 'Ca bắt buộc',
+    'ask.notBooked': 'chưa đặt chỗ',
+    'ask.openPlanner': 'Mở trong Planner',
     'ask.hours': 'Giờ',
     'ask.group': 'Nhóm',
     'ask.people': '{count} người',
@@ -1224,6 +1227,9 @@ export const translations = {
     // Around the plans in the chat
     'ask.understood': 'The assistant understood',
     'ask.correct': 'If something is wrong, send a message such as “4 people” or “from 18:00 to 22:00”.',
+    'ask.class': 'Session to keep',
+    'ask.notBooked': 'not booked',
+    'ask.openPlanner': 'Open in Planner',
     'ask.hours': 'Hours',
     'ask.group': 'Group',
     'ask.people': '{count} people',

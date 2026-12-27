@@ -38,12 +38,20 @@ PACE_HOURS = {"thong-tha": ("09:00", "20:00"), "vua": ("08:00", "21:00"), "day":
 HHMM = r"^([01]\d|2[0-3]):[0-5]\d$"
 
 
+class FixedStop(BaseModel):
+    place_id: int
+    day: int = Field(ge=1, le=7)
+    name: str
+    start_time: str = Field(pattern=HHMM)
+
+
 class Trip(BaseModel):
     destination: str
     days: int = Field(ge=1, le=7)
     start_date: dt.date | None = None
     budget: int = Field(gt=0)
     travelers: int = Field(default=1, ge=1, le=10)
+    fixed_visit: FixedStop | None = None
     required_tags: list[str] = []
     preferred_tags: list[str] = []
     avoided_tags: list[str] = []

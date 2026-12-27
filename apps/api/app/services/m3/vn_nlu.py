@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo
 from app.schemas.m3_chat import ExtractedSlots
 from app.schemas.m5_planner import TripTaste
 from app.services.m3.intents import fold_vn
+from app.services.chat_edits import parse_edit, without_class
 
 VN_TZ = ZoneInfo("Asia/Ho_Chi_Minh")
 
@@ -372,7 +373,9 @@ def _extract_vn_date(folded: str, today: date) -> date | None:
 
 
 def _extract_group_size(folded: str, spoken: str) -> tuple[int | None, int | None]:
-    """The number of people in all, or else how many join ("thêm 1 người bạn"): 0 when they only come along ("với 3 người bạn")."""
+    """The number of people in all, or else how many join ("thêm 1 người bạn") or leave ("bớt 1 người"): 0 when they only come along ("với 3 người bạn")."""
+    if (leaving := parse_edit(spoken).delta) < 0:
+        return None, leaving
     text = spoken if len(spoken) == len(folded) else folded
     vi, en = r"(\d{1,2}|mot|hai|ba(?! m[ea]\b)|bon|tu|nam|sau|bay|tam|chin|muoi)", rf"(\d{{1,2}}|{'|'.join(_ENGLISH_NUMBERS)})"
     people = r"(?:nguoi(?: lon| gia)?|khach|ban|thanh vien|pax|people|persons)"
@@ -423,7 +426,7 @@ def _extract_group_size(folded: str, spoken: str) -> tuple[int | None, int | Non
     if m := re.search(rf"\b(?:nhom|gia dinh|team)\s+{vi}\b(?:\s+(?:{people}|vo chong)\b)?(?!\s+(?:cap|the he)\b)|\b(?:family|group|party|team|table) of {en}\b", folded):
         if val := number(m[1] or m[2]):
             return (None, 0) if joining is not None or and_children(m.end(), val) or others_follow(m) else (val, None)
-    return None, joining
+    return None, parse_edit(folded).delta or None if joining is None else joining
 
 
 def _extract_budget(folded: str) -> tuple[int | None, bool, int | None, str | None]:
@@ -897,7 +900,7 @@ def _company(text: str, taste: TripTaste | None, prior: ExtractedSlots | None, f
                 taste = None
     if size is None:
         if joining and prior and prior.group_size:
-            size = min(50, prior.group_size + joining)
+            size = prior.group_size + joining if 1 <= prior.group_size + joining <= 50 else None  # else how many is asked
         elif not crowd and company != old_company and (company in alone or old_company in alone):
             size = alone.get(company)
         elif not crowd and prior:
@@ -951,7 +954,7 @@ def read_short_answer(message: str, field: str, *, known: ExtractedSlots, offere
 
 def names_a_start(message: str) -> bool:
     """Whether the message says when to start, and not only until when."""
-    spoken = _spoken(message)
+    spoken = _spoken(without_class(message))
     return _extract_times(_plain_clocks(spoken, part_named=bool(_parts(spoken))))[0] is not None
 
 
@@ -991,7 +994,9 @@ def extract_vietnamese_slots(
         budget_vnd = prior.budget_vnd
         per_person_ambig, per_person_val = prior.budget_per_person_ambiguous, prior.budget_per_person_value
 
-    start_t, end_t, query_t, slot_locks, window_unclear = _time_window(spoken, prior)
+    edit = parse_edit(message)
+    # The hour of "giữ lớp gốm lúc 10 giờ sáng" is the hour of the class, not of the trip.
+    start_t, end_t, query_t, slot_locks, window_unclear = _time_window(_spoken(without_class(message)), prior)
     if prior and not window_unclear:
         start_t, end_t = start_t or prior.start_time, end_t or prior.end_time
 
@@ -1109,6 +1114,9 @@ def extract_vietnamese_slots(
     if start_t is None or end_t is None:
         missing.append("time_window")
 
+    visit = edit.visit or (prior.fixed_visit if prior else None)
+    if visit:
+        slot_locks.append(visit.start_time)
     merged_slot_locks = list(dict.fromkeys([*(prior.slot_lock_hints if prior else []), *slot_locks]))
 
     return ExtractedSlots(
@@ -1128,6 +1136,7 @@ def extract_vietnamese_slots(
         must_visit_poi_ids=must_ids,
         prefer_poi_ids=prefer_ids,
         slot_lock_hints=merged_slot_locks,
+        fixed_visit=visit,
         buffer_min=buffer_min,
         require_wheelchair=require_wheelchair,
         dietary_tags=dietary,

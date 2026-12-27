@@ -1,3 +1,4 @@
+import { transpileTest } from './transpile-test.mjs'
 import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -6,13 +7,9 @@ import { test } from 'node:test'
 import { pathToFileURL } from 'node:url'
 
 const webRoot = resolve(import.meta.dirname, '..')
-const tsPath = resolve(webRoot, 'node_modules/typescript/lib/typescript.js')
-const ts = (await import(pathToFileURL(tsPath).href)).default
 
-function transpileFile(absPath) {
-  return ts.transpileModule(readFileSync(absPath, 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-  }).outputText
+async function transpileFile(absPath) {
+  return transpileTest(readFileSync(absPath, 'utf8'))
 }
 
 const tmpDir = mkdtempSync(join(tmpdir(), 'urbannexa-digital-twin-test-'))
@@ -20,12 +17,12 @@ try {
   writeFileSync(join(tmpDir, 'package.json'), '{"type":"module"}', 'utf8')
   writeFileSync(
     join(tmpDir, 'digitalTwinEngine.js'),
-    transpileFile(join(webRoot, 'src/lib/digitalTwinEngine.ts')),
+    await transpileFile(join(webRoot, 'src/lib/digitalTwinEngine.ts')),
     'utf8',
   )
   writeFileSync(
     join(tmpDir, 'sharedStore.js'),
-    transpileFile(resolve(webRoot, '../../packages/shared/src/store.ts')),
+    await transpileFile(resolve(webRoot, '../../packages/shared/src/store.ts')),
     'utf8',
   )
 

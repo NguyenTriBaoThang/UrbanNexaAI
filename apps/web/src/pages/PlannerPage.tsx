@@ -1,5 +1,5 @@
 import { referenceHeading, referenceNote, referencePrice } from '../components/trip/stopFacts'
-import { hasUnusableLock, inclusiveDays, matchChatStops, plannerInterests } from '../components/trip/plannerTransfer'
+import { hasUnusableLock, inclusiveDays, matchChatStops, plannerInterests, resolveClassSlot } from '../components/trip/plannerTransfer'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import {
   ArrowRight,
@@ -22,7 +22,7 @@ import {
   X,
 } from 'lucide-react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { apiErrorMessage, createItinerary, geocodeAddress, getPOIs, getRoutingCapabilities, getItinerarySuggestions, type ItinerarySuggestion, type ItinerarySuggestions } from '../api/client'
+import { apiErrorMessage, createItinerary, geocodeAddress, getExperiences, getPOIs, getRoutingCapabilities, getItinerarySuggestions, type ItinerarySuggestion, type ItinerarySuggestions } from '../api/client'
 import type { GeocodeResponse, Itinerary, ItineraryStop, PlanRequest, POI, RoutingCapabilities } from '../types'
 import { categoryHue } from '../categories'
 import { useTranslation } from '../i18n'
@@ -181,7 +181,7 @@ export function PlannerPage() {
     setTrip((current) => ({
       ...current,
       durationDays: days,
-      chatContext: null,
+      chatContext: null, concierge: null, fixedVisit: null,
       demo: editSource.data_mode !== 'real',
       selected: pinnedExperiences(editSource.stops),
     }))
@@ -334,6 +334,17 @@ export function PlannerPage() {
     ? (locale === 'en' ? `${durationDays} days, return by ${endTime} on the final day` : `${durationDays} ngày, về trước ${endTime} ngày cuối`)
     : totalHours > 0 ? t('planner.durationHours', { hours: totalHours }) : t('planner.checkHours')
   const chatContext = trip.chatContext
+  const concierge = trip.concierge
+  const fromChat = Boolean(chatContext || concierge || trip.fixedVisit)
+  useEffect(() => {
+    if (!concierge || editSource) return
+    const point = (p: StructuredTripRequest['origin']) => ({
+      formatted_address: p.label || [p.latitude, p.longitude].join(', '),
+      latitude: p.latitude, longitude: p.longitude, place_id: null,
+    })
+    if (!originId) setOriginResolved(point(concierge.origin))
+    if (!destinationId) setDestinationResolved(point(concierge.destination))
+  }, [concierge, editSource])
   const hasOrigin = Boolean(originResolved || originId)
   const hasReturnPoint = Boolean(destinationResolved || destinationId)
   const plannerRequirements = chatContext ? [
@@ -454,6 +465,17 @@ export function PlannerPage() {
     headingRef.current?.focus()
   }
 
+  async function getSlotLocks(start: string, end: string) {
+    // Concierge already resolved the inventory IDs. Never substitute another class by name.
+    const existing = concierge?.locked_slots
+    const lock = await resolveClassSlot({
+      visit: trip.fixedVisit, start, end, group: groupSize, budget, locale,
+      slotIds: existing?.length ? existing.map(slot => slot.slot_id) : undefined,
+      stops: chatContext?.routeStops, pois,
+    }, getExperiences)
+    return existing?.length ? existing : lock ? [lock] : []
+  }
+
   async function submit(event: FormEvent) {
     event.preventDefault()
     const current = ++latestSubmit.current
@@ -495,7 +517,7 @@ export function PlannerPage() {
         if (new Date(startAt) <= new Date()) throw new Error(t('planner.startInPast'))
         const point = (place: typeof originPoint): Point | null => place
           ? { latitude: place.latitude, longitude: place.longitude, label: 'formatted_address' in place ? place.formatted_address : place.name } : null
-        const request = buildTripRequest(trip, point(originPoint), point(destinationPoint))
+        const request = buildTripRequest(trip, point(originPoint), point(destinationPoint), await getSlotLocks(startAt, endAt))
         try {
           setTop5({ key: inputKey, request, data: await fetchM5Top5(request) })
         } catch (reason) {
@@ -516,6 +538,11 @@ export function PlannerPage() {
         setError([message, chatStops.missing.join(', ')].join(' '))
         return
       }
+      const locks = await getSlotLocks(startAt, endAt)
+      if (locks.length > 1 || (locks.length && !locks[0].experience_id)) {
+        throw new Error(locale === 'en' ? 'A trip of several days can keep one session only. Choose one day to keep them all.' : 'Lịch nhiều ngày chỉ giữ được một ca. Hãy chọn 1 ngày để giữ đủ các ca bắt buộc.')
+      }
+      const lock = locks[0]
       const result = await getItinerarySuggestions({
         start_at: startAt,
         end_at: endAt,
@@ -525,8 +552,9 @@ export function PlannerPage() {
         intent_weights: Object.fromEntries(selectedIntents.map((intent) => [intent, 1])),
         require_verified: !trip.demo,
         routing_mode: 'configured',
-        locked_experience_ids: trip.selected.map((item) => item.id),
-        locked_poi_ids: [...new Set([...usableLocks, ...chatStops.ids])],
+        required_slot_id: lock?.slot_id,
+        locked_experience_ids: [...new Set([...trip.selected.map((item) => item.id), ...(lock?.experience_id ? [lock.experience_id] : [])])],
+        locked_poi_ids: [...new Set([...usableLocks, ...chatStops.ids, ...(lock?.poi_id ? [lock.poi_id] : [])])],
         ...(originPoint
           ? {
               origin_latitude: originPoint.latitude,
@@ -562,19 +590,30 @@ export function PlannerPage() {
         <p>
           {chatContext
             ? (locale === 'en'
-              ? `${chatContext.days} days, ${chatContext.travelers} travelers, and your chat preferences are ready to edit.`
-              : `${chatContext.days} ngày, ${chatContext.travelers} người và các sở thích từ Chat đã sẵn sàng để chỉnh sửa.`)
+              ? `${durationDays} ${durationDays === 1 ? 'day' : 'days'}, ${groupSize} ${groupSize === 1 ? 'traveler' : 'travelers'}, and your chat preferences are ready to edit.`
+              : `${durationDays} ngày, ${groupSize} người và các sở thích từ Chat đã sẵn sàng để chỉnh sửa.`)
             : t(oneDay ? 'planner.headingLeadDay' : 'planner.headingLead')}
         </p>
       </header>
 
-      {chatContext && <p className="planner-from-chat">{t('planner.fromChat')} <button type="button" className="link-btn" onClick={startOwnPlan}>{t('planner.leaveChat')}</button></p>}
+      {fromChat && <p className="planner-from-chat">{t('planner.fromChat')} <button type="button" className="link-btn" onClick={startOwnPlan}>{t('planner.leaveChat')}</button></p>}
+      {trip.fixedVisit && (
+        <div className="planner-standalone-summary">
+          <div>
+            <strong>{trip.fixedVisit.name}, {trip.fixedVisit.start_time}{trip.fixedVisit.day && `, ${locale === 'en' ? 'day' : 'ngày'} ${trip.fixedVisit.day}`}</strong>
+            <p>{locale === 'en'
+              ? 'Required session from Chat. Planner checks seats and the return deadline before suggesting a route. No booking yet.'
+              : 'Ca bắt buộc từ Chat. Planner kiểm tra số chỗ và hạn về trước khi gợi ý tuyến. Chưa đặt chỗ.'}</p>
+          </div>
+        </div>
+      )}
       {chatContext && <PlannerChatBrief context={chatContext} locale={locale} date={date} endDate={tripEndDate}
         durationDays={durationDays} startTime={startTime} endTime={endTime} durationLabel={durationLabel}
         groupSize={groupSize} budget={budget} travelModeLabel={transportModes.find((mode) => mode.id === transport)?.label ?? ''}
-        requirements={plannerRequirements} onReturnChat={() => navigate('/chat')}
+        requirements={plannerRequirements} onReturnChat={() => navigate('/chat?mode=workspace')}
         onGoTo={(requirement) => document.getElementById(requirement.anchor)?.scrollIntoView({ behavior: scrollMotion(), block: 'center' })} />}
 
+      {concierge && <p className="edit-note">{date} · {startTime}–{endTime} · {groupSize} {locale === 'en' ? 'travelers' : 'người'} · {budget.toLocaleString(locale === 'en' ? 'en-US' : 'vi-VN')} ₫</p>}
       {trip.selected.length > 0 && (
         <section className="planner-pins" aria-label={locale === 'en' ? 'Pinned itinerary stops' : 'Các điểm đang ghim'}>
           <strong>{locale === 'en' ? 'Pinned stops' : 'Đang giữ trong lịch trình'}</strong>

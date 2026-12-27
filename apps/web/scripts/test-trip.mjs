@@ -1,4 +1,4 @@
-import ts from 'typescript'
+import { transpileTest } from './transpile-test.mjs'
 import { mkdtemp, readFile, writeFile, rm, readdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
@@ -12,7 +12,7 @@ try {
   const labels = await readFile(new URL('../../../packages/shared/src/insight-labels.json', import.meta.url), 'utf8')
   for (const file of [...files, '../../insightLabels.ts']) {
     const input = await readFile(new URL(file, source), 'utf8')
-    const output = ts.transpileModule(input, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText
+    const output = (await transpileTest(input))
       .replace(/import (\w+) from ['"][^'"]+insight-labels\.json['"];?/, (_, name) => `const ${name} = ${labels};`)
       .replace(/(from\s+['"])\.\.\/\.\.\/insightLabels(['"])/g, '$1./insightLabels$2')
       .replace(/(from\s+['"]\.\/[^'"]+?)(?:\.ts)?(['"])/g, '$1.mjs$2')

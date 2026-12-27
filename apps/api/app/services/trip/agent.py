@@ -211,6 +211,8 @@ def trip_brief(trip: Trip, rain: list[int | None] | None, hub: Hub | None = None
     if trip.departure_time:
         lines.append(f"Giờ về ngày cuối: {trip.departure_time} — Stop cuối ngày cuối kết thúc trước ít nhất "
                      f"{DEPARTURE_BUFFER_MIN} phút")
+    if fixed := trip.fixed_visit:
+        lines.append(f"Giữ nguyên ngày {fixed.day}, place_id {fixed.place_id} lúc {fixed.start_time}.")
     if trip.last_day_end:
         lines.append(f"Ngày cuối xong mọi hoạt động trước {trip.last_day_end} (Stop cuối phải kết thúc trước giờ này)")
     if hub:
