@@ -3,7 +3,7 @@ import type { ChatConstraints, ClassRequest } from './types'
 import type { ChatTripSpec, Hub, Itinerary as ChatItinerary, Place as ChatPlace } from './api/trips'
 import type { StructuredTripRequest, TripTaste } from './api/m3m5'
 import { draftKey, dropGuestDraft, pickDraft, withTabStore } from './components/trip/draftStore'
-import { chatWeights, plannerInterests } from './components/trip/plannerTransfer'
+import { chatWeights, plannerInterests, type ChatNames } from './components/trip/plannerTransfer'
 import { emptyTaste, readTaste } from './components/trip/tripRequest'
 import { sharedSelectionStore, type SharedSelectionState } from './lib/sharedState'
 
@@ -32,6 +32,7 @@ export type TripDraft = {
   taste: TripTaste
   fixedVisit?: ClassRequest | null
   concierge?: StructuredTripRequest | null
+  chatNames?: ChatNames
 }
 type AssistantDraft = { conversationId: string; messages: ChatLine[]; constraints: ChatConstraints | null; busy: boolean }
 const newId = () => globalThis.crypto?.randomUUID?.() ?? `trip-${Date.now()}`

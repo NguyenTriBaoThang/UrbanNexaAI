@@ -1,5 +1,5 @@
 import { referenceHeading, referenceNote, referencePrice } from '../components/trip/stopFacts'
-import { hasUnusableLock, inclusiveDays, matchChatStops, plannerInterests, resolveClassSlot } from '../components/trip/plannerTransfer'
+import { dropClass, hasUnusableLock, inclusiveDays, keptSessions, matchChatStops, plannerInterests, slotLocks, unusedInDays } from '../components/trip/plannerTransfer'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import {
   ArrowRight,
@@ -22,7 +22,7 @@ import {
   X,
 } from 'lucide-react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { apiErrorMessage, createItinerary, geocodeAddress, getExperiences, getPOIs, getRoutingCapabilities, getItinerarySuggestions, type ItinerarySuggestion, type ItinerarySuggestions } from '../api/client'
+import { apiErrorMessage, createItinerary, geocodeAddress, getExperiences, getMyBookings, getPOIs, getRoutingCapabilities, getItinerarySuggestions, type ItinerarySuggestion, type ItinerarySuggestions } from '../api/client'
 import type { GeocodeResponse, Itinerary, ItineraryStop, PlanRequest, POI, RoutingCapabilities } from '../types'
 import { categoryHue } from '../categories'
 import { useTranslation } from '../i18n'
@@ -345,6 +345,29 @@ export function PlannerPage() {
     if (!originId) setOriginResolved(point(concierge.origin))
     if (!destinationId) setDestinationResolved(point(concierge.destination))
   }, [concierge, editSource])
+  // Seats the traveller has booked or holds, among the sessions of the chat's plan.
+  const [booked, setBooked] = useState<string[]>([])
+  const hasLocks = Boolean(user && concierge?.locked_slots?.length)
+  useEffect(() => {
+    if (!hasLocks) return
+    void getMyBookings().then((bookings) => setBooked(bookings.flatMap(({ status, slot_id, hold_expires_at: until }) =>
+      status === 'confirmed' || status === 'cancellation_requested'
+        || ((status === 'pending_provider' || status === 'awaiting_payment') && until && Date.parse(until) > Date.now()) ? [slot_id] : []))).catch(() => undefined)
+  }, [hasLocks])
+  const sessions = keptSessions(trip, booked)
+  const dropSession = (id: string) => setTrip((current) => ({ ...current,
+    concierge: current.concierge && { ...current.concierge, locked_slots: current.concierge.locked_slots?.filter((lock) => lock.slot_id !== id) },
+  }))
+  // "28/12, 10:00" reads the same in both languages; vi-VN writes "10:00 28-12".
+  const clock = (iso: string) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit',
+    day: '2-digit', month: '2-digit', hourCycle: 'h23' }).format(new Date(iso))
+  const placeNames = (ids: string[] = []) => {
+    const names = ids.filter((id) => !lockedPois.includes(id)).map((id) => trip.chatNames?.places[id] ?? pois.find((poi) => poi.id === id)?.name)
+    const unnamed = names.filter((name) => !name).length
+    return [...names.filter(Boolean), ...(unnamed ? [t('ask.unnamed', { count: unnamed })] : [])].join(', ')
+  }
+  const chatPlaces = [[t('ask.wanted'), placeNames(concierge?.prefer_poi_ids)], [t('ask.leftOut'), placeNames(concierge?.excluded_poi_ids)]].filter(([, names]) => names)
+  const unused = durationDays > 1 ? unusedInDays(trip, { t, taste: (group, code) => tasteName(group, code, locale) }) : []
   const hasOrigin = Boolean(originResolved || originId)
   const hasReturnPoint = Boolean(destinationResolved || destinationId)
   const plannerRequirements = chatContext ? [
@@ -466,14 +489,7 @@ export function PlannerPage() {
   }
 
   async function getSlotLocks(start: string, end: string) {
-    // Concierge already resolved the inventory IDs. Never substitute another class by name.
-    const existing = concierge?.locked_slots
-    const lock = await resolveClassSlot({
-      visit: trip.fixedVisit, start, end, group: groupSize, budget, locale,
-      slotIds: existing?.length ? existing.map(slot => slot.slot_id) : undefined,
-      stops: chatContext?.routeStops, pois,
-    }, getExperiences)
-    return existing?.length ? existing : lock ? [lock] : []
+    return slotLocks(trip, { booked, start, end, group: groupSize, budget, locale, stops: chatContext?.routeStops, pois }, getExperiences)
   }
 
   async function submit(event: FormEvent) {
@@ -605,6 +621,7 @@ export function PlannerPage() {
               ? 'Required session from Chat. Planner checks seats and the return deadline before suggesting a route. No booking yet.'
               : 'Ca bắt buộc từ Chat. Planner kiểm tra số chỗ và hạn về trước khi gợi ý tuyến. Chưa đặt chỗ.'}</p>
           </div>
+          <button type="button" className="link-btn" onClick={() => setTrip(dropClass)}>{t('planner.dropSession')}</button>
         </div>
       )}
       {chatContext && <PlannerChatBrief context={chatContext} locale={locale} date={date} endDate={tripEndDate}
@@ -613,7 +630,20 @@ export function PlannerPage() {
         requirements={plannerRequirements} onReturnChat={() => navigate('/chat?mode=workspace')}
         onGoTo={(requirement) => document.getElementById(requirement.anchor)?.scrollIntoView({ behavior: scrollMotion(), block: 'center' })} />}
 
-      {concierge && <p className="edit-note">{date} · {startTime}–{endTime} · {groupSize} {locale === 'en' ? 'travelers' : 'người'} · {budget.toLocaleString(locale === 'en' ? 'en-US' : 'vi-VN')} ₫</p>}
+      {(sessions.length > 0 || chatPlaces.length > 0 || unused.length > 0) && (
+        <section className="planner-chat-facts" aria-label={t('planner.chatPlaces')}>
+          {chatPlaces.map(([label, names]) => <p key={label}><strong>{label}</strong> {names}</p>)}
+          {sessions.length > 0 && <div className="planner-pins">
+            <strong>{t('planner.keptSessions')}</strong>
+            {sessions.map(({ slot_id: id, name, start_at: at }) => (
+              <button key={id} type="button" className="chip" onClick={() => dropSession(id)}>
+                {name || t('ask.unnamed', { count: 1 })}{at && `, ${clock(at)}`} <X size={15} aria-hidden="true" /><span className="sr-only">{t('planner.dropSession')}</span>
+              </button>
+            ))}
+          </div>}
+          {unused.length > 0 && <p role="status">{t('planner.unusedInDays', { list: unused.join('; ') })}</p>}
+        </section>
+      )}
       {trip.selected.length > 0 && (
         <section className="planner-pins" aria-label={locale === 'en' ? 'Pinned itinerary stops' : 'Các điểm đang ghim'}>
           <strong>{locale === 'en' ? 'Pinned stops' : 'Đang giữ trong lịch trình'}</strong>

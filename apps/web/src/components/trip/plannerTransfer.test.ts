@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { buildTripRequest } from './tripRequest'
-import { chatWeights, chosenWeights, conciergeDraft, hasUnusableLock, inclusiveDays, matchChatStops, plannerInterests, resolveClassSlot, sentWeights, savedTripIntro } from './plannerTransfer'
+import { chatWeights, chosenWeights, conciergeDraft, dropClass, hasUnusableLock, keptSessions, slotLocks, unusedInDays, inclusiveDays, matchChatStops, plannerInterests, resolveClassSlot, sentWeights, savedTripIntro } from './plannerTransfer'
 
 test('selected Chat stops map to distinct catalog IDs and deselection clears them', () => {
   const stop = { name: 'Bưu điện', placeId: 7, latitude: 10.78, longitude: 106.70 }
@@ -89,6 +89,51 @@ test('a chat trip opened in the planner asks for the same taste, places and kept
     [4, 10, '2030-12-21T09:00:00+07:00', '2030-12-21T15:00:00+07:00'])
   // Picking a place left out in the chat wins over leaving it out.
   assert.deepEqual(buildTripRequest({ ...draft, lockedPois: ['market'] }, null, null).excluded_poi_ids, [])
+})
+
+const kept = () => {
+  const point = { latitude: 10.78, longitude: 106.7 }
+  return conciergeDraft({
+    origin: point, destination: point, group_size: 2, budget_vnd: 3_000_000, travel_mode: 'motorcycle',
+    start_at: '2030-12-21T02:00:00Z', end_at: '2030-12-21T08:00:00Z', prefer_poi_ids: ['cafe', 'museum'], excluded_poi_ids: ['market'],
+    must_visit_poi_ids: ['museum'], taste: { companions: null, likes: ['lich_su'], identity: null, vibe: [], avoid: ['on'], vegetarian: true, pace: 'vua' },
+    locked_slots: [{ slot_id: 'gom-21', experience_id: 'gom', poi_id: 'studio' }, { slot_id: 've-21', experience_id: 've', poi_id: 'studio' }],
+  }, { name: 'lớp gốm', start_time: '10:00' }, {
+    places: { cafe: 'Quán A', market: 'Chợ B' },
+    sessions: { 'gom-21': { name: 'Lớp làm gốm', start_at: '2030-12-21T03:00:00Z' }, 've-21': { name: 'Lớp vẽ', start_at: '2030-12-21T06:00:00Z' } },
+  })
+}
+
+test('another day drops the sessions nobody asked for and looks the class up again', async () => {
+  const draft = kept()
+  const slot = (id: string, start: string) => ({ id, start_at: start, end_at: start.replace('T03', 'T04'), available_reported: 5, available_remaining: 5, status: 'open' })
+  const load = async () => [
+    { name: 'Lớp làm gốm', id: 'gom', poi_id: 'studio', slots: [slot('gom-21', '2030-12-21T03:00:00Z'), slot('gom-22', '2030-12-22T03:00:00Z')] },
+    { name: 'Lớp gốm khác', id: 'gom-2', poi_id: 'other', slots: [slot('khac-22', '2030-12-22T03:00:00Z')] },
+  ] as unknown as import('../../types').Experience[]
+  const ask = (date: string, booked: string[] = [], trip = draft) => slotLocks({ ...trip, date }, {
+    start: `${date}T02:00:00Z`, end: `${date}T08:00:00Z`, group: 2, budget: 3_000_000, locale: 'vi', booked,
+  }, load).then((locks) => locks.map((lock) => lock.slot_id))
+  assert.deepEqual(await ask('2030-12-21'), ['gom-21', 've-21'])
+  assert.deepEqual(await ask('2030-12-22'), ['gom-22'])
+  assert.deepEqual(await ask('2030-12-22', ['ve-21']), ['ve-21', 'gom-22'])  // booked, so it stays
+  assert.deepEqual(await ask('2030-12-22', [], { ...draft, fixedVisit: null }), [])
+  await assert.rejects(ask('2030-12-23'), /10:00/)
+})
+
+test('the sessions in force are named, the class to keep on its own', () => {
+  const draft = kept()
+  assert.deepEqual(keptSessions(draft, []).map(({ slot_id, name }) => [slot_id, name]), [['ve-21', 'Lớp vẽ']])
+  assert.deepEqual(keptSessions({ ...draft, date: '2030-12-22' }, []), [])
+  assert.deepEqual(keptSessions({ ...draft, date: '2030-12-22' }, ['ve-21']).map(({ slot_id }) => slot_id), ['ve-21'])
+  const dropped = dropClass({ ...draft, date: '2030-12-22' })
+  assert.deepEqual([dropped.fixedVisit, dropped.concierge?.locked_slots?.map(({ slot_id }) => slot_id)], [null, ['ve-21']])
+})
+
+test('a trip of several days names what it does not use', () => {
+  const words = { t: (key: string) => key, taste: (group: string, code: string) => `${group}:${code}` }
+  assert.deepEqual(unusedInDays(kept(), words), ['ask.wanted', 'ask.leftOut', 'planner.avoid: ngai:on', 'planner.vegetarian'])
+  assert.deepEqual(unusedInDays({ ...kept(), concierge: null }, words), [])
 })
 
 test('workspace requires a unique catalog slot at the right venue, day, hour and capacity', async () => {

@@ -467,8 +467,8 @@ export default function TripChatPage() {
       </div>
       {chatMode === 'concierge' ? (
         <M3ConciergeDrawer initialInput={ask} onOpenItinerary={(id) => navigate(`/itinerary/${id}`)}
-          onOpenPlanner={(request, visit) => {
-            setTrip(current => ({ ...current, ...conciergeDraft(request, visit) }))
+          onOpenPlanner={(...chat) => {
+            setTrip(current => ({ ...current, ...conciergeDraft(...chat) }))
             navigate('/planner')
           }} />
       ) : (

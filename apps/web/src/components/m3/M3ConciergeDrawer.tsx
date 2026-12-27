@@ -12,7 +12,7 @@ import {
   type StructuredTripRequest,
 } from '../../api/m3m5'
 import { getPOI } from '../../api/client'
-import type { ClassRequest } from '../../types'
+import { conciergeDraft } from '../trip/plannerTransfer'
 import { useTranslation } from '../../i18n'
 import { ASK_LIMIT, chatError, editFacts, liveCards, understood, type EditOutcome } from '../trip/chatFacts'
 import { cautionText, priceText, reasonsText, trustText } from '../trip/stopFacts'
@@ -37,7 +37,7 @@ const focusWhenShown = (element: HTMLElement | null) => element?.focus({ prevent
 
 export function M3ConciergeDrawer({ onOpenItinerary, onOpenPlanner, initialInput = '' }: {
   onOpenItinerary: (itineraryId: string) => void
-  onOpenPlanner: (request: StructuredTripRequest, visit?: ClassRequest | null) => void
+  onOpenPlanner: (...chat: Parameters<typeof conciergeDraft>) => void
   /** A question to read and send, never sent by itself. */
   initialInput?: string
 }) {
@@ -95,6 +95,12 @@ export function M3ConciergeDrawer({ onOpenItinerary, onOpenPlanner, initialInput
       void getPOI(id).then((place) => place.name, () => null).then((name) => setFetchedNames((current) => ({ ...current, [id]: name })))
     }
   }, [nameless])
+
+  const namesOf = (response: M3ConciergeResponse) => ({
+    places: Object.fromEntries([...Object.entries(fetchedNames).flatMap(([id, name]) => name ? [[id, name] as const] : []), ...names]),
+    sessions: Object.fromEntries(response.plan_previews.flatMap((plan) => plan.stops.flatMap((stop) => stop.slot_id
+      ? [[stop.slot_id, { name: stop.experience_name || stop.poi_name, start_at: stop.service_start_at }]] : []))),
+  })
 
   const quickPrompts = en
     ? [
@@ -335,7 +341,7 @@ export function M3ConciergeDrawer({ onOpenItinerary, onOpenPlanner, initialInput
                     </dl>
                     <p>{t('ask.correct')}</p>
                     {live.plans === turn.id && (
-                      <button type="button" className="btn-line" disabled={busy || saving} onClick={() => onOpenPlanner(request, visit)}>{t('ask.openPlanner')}</button>
+                      <button type="button" className="btn-line" disabled={busy || saving} onClick={() => onOpenPlanner(request, visit, namesOf(turn.response!))}>{t('ask.openPlanner')}</button>
                     )}
                   </div>
                 )}

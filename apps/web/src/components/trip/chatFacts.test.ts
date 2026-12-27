@@ -93,6 +93,7 @@ test('plans are called older only when newer ones can be saved', () => {
 
 test('an error is told by its status, for both kinds of request', () => {
   assert.equal(chatError('edit', { status: 409 }), 'ask.editOutdated')
+  assert.equal(chatError('edit', { status: 409, code: 'SLOT_UNAVAILABLE' }), 'ask.sessionChanged')
   assert.equal(chatError('save', { response: { status: 409 } }), 'ask.planOutdated')
   assert.equal(chatError('save', { response: { status: 422 } }), 'ask.planOutdated')
   assert.equal(chatError('save', { response: { status: 403 } }), 'planner.notAllowed')

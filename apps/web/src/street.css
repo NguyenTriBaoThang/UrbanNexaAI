@@ -667,6 +667,9 @@ a.auth-hint-text, button.auth-hint-text { min-height: 24px; color: var(--nx-acce
 .planner-pins strong { margin-right: 6px; }
 .planner-pins .link-btn { margin-left: 6px; font-size: 14px; }
 .planner-from-chat { margin: 0 0 16px; }
+.planner-chat-facts { display: grid; gap: 8px; margin: 0 0 28px; }
+.planner-chat-facts p, .planner-chat-facts .planner-pins { margin: 0; }
+.planner-chat-facts strong { margin-right: 6px; }
 .planner-list-failed { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .planner-list-failed p { flex: 1 1 220px; margin: 0; }
 .planner-grid-3d { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 56px; align-items: start; margin: 0; }

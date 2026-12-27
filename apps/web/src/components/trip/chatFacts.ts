@@ -80,12 +80,13 @@ export function liveCards(turns: CardTurn[], edits: Record<string, EditOutcome>)
 
 /** The text for a failed request. The API's own text is in one language and may name codes. */
 export function chatError(action: 'send' | 'edit' | 'save', reason: unknown): string {
-  const { status = 0, response } = reason as { status?: number; response?: { status?: number } }
+  const { status = 0, code: name, response } = reason as { status?: number; code?: string; response?: { status?: number } }
   const code = response?.status ?? status
   if (code === 401) return 'ask.signedOut'
   if (action === 'save') return code === 409 || code === 422 ? 'ask.planOutdated' : code === 403 ? 'planner.notAllowed' : 'planner.saveFailed'
   // A conversation belongs to an account, so the API refuses it once the sign-in has ended.
   if (code === 403) return 'ask.signedOut'
+  if (action === 'edit' && name === 'SLOT_UNAVAILABLE') return 'ask.sessionChanged'
   if (action === 'edit' && (code === 404 || code === 409)) return 'ask.editOutdated'
   return code === 429 ? 'ask.tooFast' : 'ask.failed'
 }

@@ -1,10 +1,11 @@
 import type { ClassRequest, Experience } from '../../types'
-import type { StructuredTripRequest } from '../../api/m3m5'
+import type { SlotLock, StructuredTripRequest } from '../../api/m3m5'
+import type { TripDraft } from '../../journey'
 import { readTaste } from './tripRequest'
 
 // Planner's date/time fields always use Vietnam time, including when the API returns UTC.
 /** `concierge` keeps the whole request, so that what the form does not show (kept seats, places left out) is still asked for. */
-export function conciergeDraft(request: StructuredTripRequest, visit?: ClassRequest | null) {
+export function conciergeDraft(request: StructuredTripRequest, visit?: ClassRequest | null, chatNames: ChatNames = { places: {}, sessions: {} }) {
   const local = (iso: string) => new Date(Date.parse(iso) + 7 * 3600000).toISOString()
   const start = local(request.start_at)
   const end = local(request.end_at)
@@ -17,8 +18,75 @@ export function conciergeDraft(request: StructuredTripRequest, visit?: ClassRequ
     taste: readTaste(request.taste),
     originId: '', destinationId: '', lockedPois: request.must_visit_poi_ids ?? [],
     selected: [], demo: false, chatContext: null,
-    fixedVisit: visit ?? null, concierge: request,
+    fixedVisit: visit ?? null, concierge: request, chatNames,
   }
+}
+
+/** What the chat calls the places and sessions of a request, which holds only their ids. */
+export type ChatNames = { places: Record<string, string>; sessions: Record<string, { name: string; start_at: string }> }
+type Kept = Pick<TripDraft, 'date' | 'concierge' | 'fixedVisit' | 'chatNames'>
+
+const vietnamDay = (iso: string) => new Date(Date.parse(iso) + 7 * 3600000).toISOString().slice(0, 10)
+
+/** On another day only what is booked stays. The chat also locks the sessions of the plan that was open, which nobody asked for. */
+const locksInForce = ({ date, concierge }: Kept, booked: string[]): SlotLock[] =>
+  (concierge?.locked_slots ?? []).filter((lock) => date === vietnamDay(concierge!.start_at) || booked.includes(lock.slot_id))
+
+/** The sessions the plans must have, besides the class that was asked for. */
+export function keptSessions(draft: Kept, booked: string[]) {
+  const visit = draft.fixedVisit
+  return locksInForce(draft, booked).map((lock) => ({ slot_id: lock.slot_id, name: '', start_at: '', ...draft.chatNames?.sessions[lock.slot_id] }))
+    .filter(({ slot_id, ...session }) => !visit || !isClass(visit, session))
+}
+
+/** The trip without the class to keep. */
+export const dropClass = <T extends Kept>(draft: T): T => {
+  const { fixedVisit: visit, concierge, chatNames } = draft
+  const isKept = (id: string) => Boolean(visit && chatNames?.sessions[id] && isClass(visit, chatNames.sessions[id]))
+  return { ...draft, fixedVisit: null, concierge: concierge && { ...concierge, locked_slots: concierge.locked_slots?.filter((lock) => !isKept(lock.slot_id)) } }
+}
+
+function isClass(visit: ClassRequest, session: { name: string; start_at: string }) {
+  const words = subject(session.name)
+  return Boolean(session.start_at) && new Date(Date.parse(session.start_at) + 7 * 3600000).toISOString().slice(11, 16) === visit.start_time
+    && subject(visit.name).every((term) => words.includes(term))
+}
+
+/** The sessions to ask for. The class to keep is looked up again on another day. */
+export async function slotLocks(
+  draft: Kept, { booked, ...query }: Omit<ClassQuery, 'visit' | 'slotIds' | 'experienceIds'> & { booked: string[] },
+  load: (params: Record<string, string | number | boolean>) => Promise<Experience[]>,
+): Promise<SlotLock[]> {
+  const locks = locksInForce(draft, booked)
+  const known = draft.concierge?.locked_slots ?? []
+  const sameDay = draft.concierge && draft.date === vietnamDay(draft.concierge.start_at)
+  const lock = await resolveClassSlot({
+    ...query, visit: draft.fixedVisit,
+    slotIds: sameDay && known.length ? known.map((item) => item.slot_id) : undefined,
+    experienceIds: known.flatMap((item) => item.experience_id ?? []),
+  }, load)
+  return !lock || locks.some((item) => item.slot_id === lock.slot_id) ? locks : [...locks, lock]
+}
+
+/** What the chat was told and the planner for several days does not take. */
+export function unusedInDays(
+  { concierge, taste, lockedPois }: Pick<TripDraft, 'concierge' | 'taste' | 'lockedPois'>,
+  { t, taste: name }: { t: (key: string) => string; taste: (group: string, code: string) => string },
+): string[] {
+  if (!concierge) return []
+  const list = (label: string, group: string, codes: string[]) => codes.length ? [`${label}: ${codes.map((code) => name(group, code)).join(', ')}`] : []
+  const open = (ids: string[] = []) => ids.some((id) => !lockedPois.includes(id))
+  return [
+    ...(open(concierge.prefer_poi_ids) ? [t('ask.wanted')] : []),
+    ...(open(concierge.excluded_poi_ids) ? [t('ask.leftOut')] : []),
+    ...(taste.companions ? [name('ai', taste.companions)] : []),
+    ...list(t('planner.vibe'), 'kk', taste.vibe),
+    ...list(t('planner.avoid'), 'ngai', taste.avoid),
+    ...(taste.vegetarian ? [t('planner.vegetarian')] : []),
+    ...(taste.identity ? [name('la', taste.identity)] : []),
+    ...(taste.pace === 'vua' ? [] : [`${t('planner.pace')}: ${t(`planner.pace.${taste.pace}`)}`]),
+    ...(concierge.require_wheelchair ? [t('planner.wheelchair')] : []),
+  ]
 }
 
 type Point = { name: string; latitude: number; longitude: number }
@@ -109,13 +177,15 @@ type ClassQuery = {
   budget: number
   locale: string
   slotIds?: string[]
+  /** The class chosen before: it goes before another one of the same name. */
+  experienceIds?: string[]
   stops?: Stop[]
   pois?: Poi[]
 }
 
 // Resolve on every preview. A numbered Chat place ID is never an inventory ID.
 export async function resolveClassSlot(
-  { visit, start, end, group, budget, locale, slotIds, stops = [], pois = [] }: ClassQuery,
+  { visit, start, end, group, budget, locale, slotIds, experienceIds = [], stops = [], pois = [] }: ClassQuery,
   load: (params: Record<string, string | number | boolean>) => Promise<Experience[]>,
 ) {
   if (!visit) return null
@@ -135,7 +205,7 @@ export async function resolveClassSlot(
     ...(poi ? { poi_id: poi.ids[0] } : {}),
   })
   const terms = subject(visit.name)
-  const matches = activities.flatMap(activity => {
+  const found = activities.flatMap(activity => {
     if (poi && activity.poi_id !== poi.ids[0]) return []
     const words = subject(activity.name)
     if (!terms.length || !terms.every(term => words.includes(term))) return []
@@ -146,6 +216,8 @@ export async function resolveClassSlot(
         && ['available', 'open'].includes(slot.status) && seats != null && seats >= group
     }).map(slot => ({ slot_id: slot.id, experience_id: activity.id, poi_id: activity.poi_id }))
   })
+  const same = found.filter((item) => experienceIds.includes(item.experience_id))
+  const matches = same.length ? same : found
   if (matches.length !== 1) throw unavailable()
   return matches[0]
 }
