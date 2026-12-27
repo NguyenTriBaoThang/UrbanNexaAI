@@ -10,7 +10,7 @@ from app.services.trip.agent import (MAX_INVALID, MAX_STEPS, PLAN_TOOLS, _trip_t
                                      trip_brief)
 from app.services.trip.domain import INTENT_LABELS, WEEKDAYS, Draft, DraftDay, DraftStop, Hub, Itinerary, Place, Trip
 from app.services.trip.replan import to_draft
-from app.services.trip.rules import InvalidDraft, build_itinerary, cost_breakdown, validate_candidate, vnd
+from app.services.trip.rules import InvalidDraft, build_itinerary, cost_breakdown, missing_prices, validate_candidate, vnd
 
 ANSWER_TOOL = {"type": "function", "function": {
     "name": "answer", "description": "Trả lời người dùng, KHÔNG đổi lịch trình.",
@@ -149,8 +149,7 @@ def cost_answer(message: str, spec: dict, load_latest: Callable[[], tuple[int, I
         return None
     itin = loaded[1]
     count, budget = spec["travelers"], spec["budget"]
-    unknown = any(not stop.est_cost for day in itin.days for stop in day.stops) or (
-        len(itin.days) > 1 and not parts["cho_o"])
+    unknown = missing_prices(itin)
     labels = {"an_uong": "Food and cafés" if en else "Ăn uống và cà phê",
               "tham_quan": "Visits" if en else "Tham quan", "cho_o": "Lodging" if en else "Lưu trú",
               "di_chuyen": "Local travel" if en else "Di chuyển nội thành"}
@@ -196,9 +195,11 @@ def _cost_line(trip: Trip, itin: Itinerary, places: dict[int, Place]) -> str:
         ("di_chuyen", "di chuyển", b["di_chuyen"]),
     ) if present]
     left = trip.budget - itin.total_cost
-    return (f"Tổng chi phí {vnd(itin.total_cost)} = {' + '.join(parts)}"
-            + (f", chưa gồm {unknown} điểm chưa rõ giá" if unknown else "")
-            + f"; Budget {vnd(trip.budget)}, " + (f"còn {vnd(left)}" if left > 0 else f"vượt {vnd(-left)}" if left else "vừa hết"))
+    if unknown:
+        return (f"Tạm tính {vnd(itin.total_cost)} = {' + '.join(parts)}, chưa gồm {unknown} điểm chưa rõ giá. "
+                f"Ngân sách {vnd(trip.budget)}. Chưa thể xác định số tiền còn dư.")
+    balance = f"còn {vnd(left)}" if left > 0 else f"vượt {vnd(-left)}" if left else "vừa hết"
+    return f"Tổng chi phí {vnd(itin.total_cost)} = {' + '.join(parts)}. Ngân sách {vnd(trip.budget)}, {balance}"
 
 
 def itinerary_facts(trip: Trip, itin: Itinerary, places: dict[int, Place]) -> str:

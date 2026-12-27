@@ -246,6 +246,12 @@ def intent_retention(trip: Trip, itin: Itinerary, places: dict[int, Place]) -> t
     return hit, (round(sum(w[i] for i in w if hit[i]) / total, 2) if total else None)
 
 
+def missing_prices(itin: Itinerary) -> int:
+    """Zero denotes an unpriced stop or stay in the multi-day catalogue."""
+    stops = sum(not stop.est_cost for day in itin.days for stop in day.stops)
+    return stops + int(len(itin.days) > 1 and not (itin.cost_breakdown or {}).get("cho_o"))
+
+
 def cost_breakdown(trip: Trip, itin: Itinerary, places: dict[int, Place]) -> dict[str, int]:
     """Chia total_cost theo nhóm; di_chuyen = Leg + tiền thuê xe/gửi xe (phần còn lại)."""
     if itin.cost_breakdown is not None:

@@ -143,6 +143,7 @@ def test_facts_say_an_unknown_price_is_unknown():
     assert "[1.2] 10:00, 90 phút: P2 (place_id 2; tham-quan, chưa rõ giá, trong nhà" in facts
     assert "vé/tham quan chưa rõ giá" in facts and "chưa gồm 2 điểm chưa rõ giá" in facts
 
+    assert not re.search(r"còn [\d.]+đ", facts)
     # The place to stay counts too, as on the page.
     assert "chưa gồm 3 điểm chưa rõ giá" in itinerary_facts(TRIP, known, places | {9: P(9, "cho-o", 0, lat=11.95)})
     assert "chưa rõ giá" not in itinerary_facts(TRIP, itin(), PLACES)

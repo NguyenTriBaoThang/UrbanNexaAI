@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, ValidationError, field_validator
@@ -140,11 +142,14 @@ def get_trip(trip_id: int, version: int | None = None, db: Session = Depends(get
         if any(place_data.get(str(place_id), {}).get("rank_score") is None for place_id in required_ids):
             current_places = store.itinerary_places(db, it[1], place_data)
             if required_ids.issubset(current_places):
-                scored = itinerary_event(
-                    it[1], current_places, trip=trip,
-                    rank_query=" ".join(row.user_messages or []),
-                )
-                itinerary_data, place_data = scored["itinerary"], scored["places"]
+                # Enrich legacy versions without replacing saved prices, hours or locations
+                # with today's catalogue. Edits and restores still fetch current prices.
+                snapshot = {
+                    pid: place.model_copy(update=place_data.get(str(pid), {}))
+                    for pid, place in current_places.items()
+                }
+                scored = itinerary_event(it[1], snapshot, trip=trip, rank_query=" ".join(row.user_messages or []))
+                place_data = scored["places"]
     return {"trip_id": row.id, "trip": spec, "center": [dest.lon, dest.lat],
             "hub": hub.model_dump(mode="json") if hub else None,
             "version": it[0] if it else None, "itinerary": itinerary_data,
@@ -199,8 +204,13 @@ def restore(trip_id: int, version: int, db: Session = Depends(get_db),
     dropped = get_places(db, [p for p in row.pinned_place_ids or [] if p not in used])
     dest = next(d for d in list_destinations(db) if d["slug"] == trip.destination)
     try:
-        new = build_itinerary(trip, to_draft(itin), places, [d.rain_chance for d in itin.days],
-                              store.hub_for(dest, trip), weather_forecasts=[d.weather_forecast for d in itin.days])
+        # Forecasts are tied to calendar dates, not positions in the itinerary.
+        by_date = {d.date: d for d in itin.days if d.date}
+        weather = [by_date.get(trip.start_date + timedelta(days=i)) if trip.start_date else None
+                   for i in range(trip.days)]
+        new = build_itinerary(trip, to_draft(itin), places, [d.rain_chance if d else None for d in weather],
+                              store.hub_for(dest, trip),
+                              weather_forecasts=[d.weather_forecast if d else None for d in weather])
     except InvalidDraft as e:  # vd Place trong bản cũ đã bị xoá khỏi dữ liệu
         raise HTTPException(422, f"Không quay lại được bản {version}: {e}") from None
     ev = itinerary_event(new, places, trip=trip)

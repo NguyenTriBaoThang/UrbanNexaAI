@@ -341,6 +341,10 @@ def test_class_followup_keeps_time_and_reprices_without_losing_spec(client, db_s
     assert proposal["type"] == "confirm_replan"
     assert proposal["changes"] == {"travelers": 3}
     assert view()["trip"]["travelers"] == 2
+    inquiry = events_of(client, "/api/trips", {"trip_id": trip_id, "message": "Chi tiết chi phí?"}, h)
+    assert [ev["type"] for ev in inquiry] == ["answer", "confirm_replan"]
+    assert "2 người" in inquiry[0]["text"] and inquiry[1] == proposal
+    assert view()["versions"] == [1]
     body = {k: proposal[k] for k in ("changes", "message")}
     assert events_of(client, url + "/replan", body, h)[-1]["version"] == 2
     assert events_of(client, url + "/replan", body, h)[-1]["type"] == "error"
@@ -639,3 +643,15 @@ def test_edit_at_budget_limit_cannot_be_saved_or_previewed(
     assert events[-1]["type"] == "error" and "bằng ngân sách" in events[-1]["message"]
     assert not any(e["type"] in ("itinerary", "group_review_preview") for e in events)
     assert store.versions(db_session, trip_id) == [1]
+
+
+def test_reprice_does_not_claim_zero_cost_for_missing_prices(client, db_session, trip_places, monkeypatch):
+    trip_places["cf-1"].price = 0
+    db_session.commit()
+    h, tid, _ = trip_with_itinerary(client, db_session, monkeypatch, trip_places)
+    monkeypatch.setattr(llm, "chat_client", lambda db: None)
+    preview = events_of(client, "/api/trips", {"message": "Thêm 1 người", "trip_id": tid}, h)[-1]
+    result = events_of(client, f"/api/trips/{tid}/replan", {k: preview[k] for k in ("changes", "message")}, h)[-1]
+    assert result["type"] == "itinerary"
+    summary = result["itinerary"]["summary"]
+    assert "chưa rõ giá" in summary.lower() and " 0 ₫" not in summary

@@ -24,7 +24,7 @@ from app.services.trip.domain import FixedStop, Itinerary, Trip, TripAnswers
 from app.services.trip.replan import to_draft
 from app.services.trip.followup import InvalidEdit, changed_trip, cost_answer, followup, review_group_feedback
 from app.services.trip.places import list_destinations, search_places
-from app.services.trip.rules import InvalidDraft, budget_problem, build_itinerary, last_day_limit, validate_candidate
+from app.services.trip.rules import InvalidDraft, budget_problem, build_itinerary, last_day_limit, missing_prices, validate_candidate, vnd
 
 logger = logging.getLogger(__name__)
 VN_TZ = ZoneInfo("Asia/Ho_Chi_Minh")
@@ -159,7 +159,13 @@ def _replan(db, client, model, trip_id: int, trip: Trip, user_messages: list[str
                                        [day.rain_chance for day in itinerary.days], store.hub_for(dest, trip),
                                        weather_forecasts=[day.weather_forecast for day in itinerary.days])
         validate_candidate(recalculated, trip.budget)
-        recalculated.summary = f"Lịch cho {trip.travelers} người. Tổng chi phí dự kiến {recalculated.total_cost:,} ₫."
+        recalculated.summary = f"Lịch cho {trip.travelers} người."
+        if unknown := missing_prices(recalculated):
+            if recalculated.total_cost:
+                recalculated.summary += f" Tạm tính {vnd(recalculated.total_cost)}."
+            recalculated.summary += f" Có {unknown} khoản chưa rõ giá, chưa thể xác định tổng chi phí."
+        else:
+            recalculated.summary += f" Tổng chi phí dự kiến {vnd(recalculated.total_cost)}."
         if trip.fixed_visit:
             recalculated.summary += f" Giữ {trip.fixed_visit.name} lúc {trip.fixed_visit.start_time}, chưa đặt chỗ."
         option, client = (recalculated, places), None
@@ -283,10 +289,15 @@ def _message(db: Session, user: User, message: str, trip_id: int | None, provide
             yield from _replan_job(db, user, prev.id, pending["changes"], pending["message"])
             return
         # Read-only questions must not consume a pending confirmation or change the active version.
-        if not pending and (reply := cost_answer(message, prev.spec, lambda: store.latest_itinerary(db, prev.id))):
+        if reply := cost_answer(message, prev.spec, lambda: store.latest_itinerary(db, prev.id)):
             store.log_message(db, prev.id, "user", message, commit=False)
             store.log_message(db, prev.id, "ai", reply)
             yield sse({"type": "answer", "text": reply})
+            # An answer clears the confirmation card in the client. Redisplay the same
+            # proposal only if the user is still looking at its base itinerary.
+            if pending and (not pending.get("version") or pending["version"] == store.versions(db, prev.id)[-1]):
+                yield sse({"type": "confirm_replan", "trip_id": prev.id, "changes": pending["changes"],
+                           "message": pending["message"], "text": pending["text"]})
             return
         if edit.simple and (latest := store.latest_itinerary(db, prev.id)):
             store.log_message(db, prev.id, "user", message)
