@@ -4,6 +4,7 @@ import { intentChips, mealOf, rainable, viewingOld, type Day, type DisruptionReq
 import { useTranslation } from '../../i18n'
 import type { Selected } from './place'
 import PlaceThumb from './PlaceThumb'
+import DayTransfers from './DayTransfers'
 import { leftOutText, moneyText, multiDayTotal, referenceHeading, referencePrice, totalText } from './stopFacts'
 
 function FloodRouteNotice({ day, places }: { day: Day; places: Record<string, Place> }) {
@@ -60,10 +61,10 @@ function FloodRouteNotice({ day, places }: { day: Day; places: Record<string, Pl
   )
 }
 
-export default function Timeline({ itinerary, places, budget, busy = false, changed = [], onDisrupt,
+export default function Timeline({ itinerary, places, budget, travelers, busy = false, changed = [], onDisrupt,
   versions = [], version = null, latest = null, pins = [], onView, onRestore, onPin, onExportPdf, onReplanUnderBudget,
   onOpenPlanner, selected = null, onSelect, children }: {
-  itinerary: Itinerary | null; places: Record<string, Place>; budget: number | null; changed?: [number, number][]
+  itinerary: Itinerary | null; places: Record<string, Place>; budget: number | null; travelers?: number; changed?: [number, number][]
   busy?: boolean; onDisrupt?: (d: DisruptionReq) => void
   versions?: number[]; version?: number | null; latest?: number | null; pins?: number[]
   onView?: (v: number) => void; onRestore?: () => void; onPin?: (placeId: number, pinned: boolean) => void
@@ -82,6 +83,14 @@ export default function Timeline({ itinerary, places, budget, busy = false, chan
   const stay = itinerary.stay_place_id != null ? places[itinerary.stay_place_id] : undefined
   const old = viewingOld(version, latest)
   const total = multiDayTotal(itinerary, places)
+  const parts = itinerary.cost_breakdown
+  const en = locale === 'en'
+  const labels = {
+    an_uong: en ? 'Food and cafés' : 'Ăn uống và cà phê',
+    tham_quan: en ? 'Visits and activities' : 'Tham quan và trải nghiệm',
+    cho_o: en ? 'Accommodation' : 'Lưu trú',
+    di_chuyen: en ? 'Local travel' : 'Di chuyển nội thành',
+  }
   // With no known cost at all there is nothing to set against the budget.
   const remaining = budget == null || !total.vnd ? null : budget - total.vnd
   // Historical versions may contain an outdated budget warning.
@@ -97,8 +106,10 @@ export default function Timeline({ itinerary, places, budget, busy = false, chan
   // Walking costs nothing: leave the money out rather than print 0.
   const travelSummary = (day: Day) => {
     const dist = `${day.legs.reduce((a, l) => a + l.distance_km, 0).toFixed(1)} km`
+    const minutes = day.legs.reduce((a, leg) => a + leg.duration_min, 0)
     const cost = day.legs.reduce((a, l) => a + l.cost, 0)
-    return cost ? t('tripChat.travelSummary', { dist, cost: moneyText(cost, locale) }) : t('tripChat.travelDistance', { dist })
+    const base = cost ? t('tripChat.travelSummary', { dist, cost: moneyText(cost, locale) }) : t('tripChat.travelDistance', { dist })
+    return minutes ? `${base} · ${minutes} ${en ? 'min' : 'phút'}` : base
   }
 
   return (
@@ -151,10 +162,38 @@ export default function Timeline({ itinerary, places, budget, busy = false, chan
             aria-label={locale === 'en' ? 'Estimated group cost' : 'Chi phí dự kiến của nhóm'}
             aria-valuetext={totalText(total, locale)} data-within={itinerary.total_cost < budget} />
         )}
-        {remaining != null && (remaining > 0 ? (
-          <p className="mt-1 text-sm font-medium text-emerald-700">
+        {parts && total.vnd > 0 && (
+          <details className="my-2 border-y border-[var(--border)] text-sm">
+            <summary className="cursor-pointer py-2 font-medium focus-visible:outline-offset-2">
+              {en ? 'Cost breakdown' : 'Chi tiết chi phí'}
+              {travelers != null && ` · ${travelers} ${en ? (travelers === 1 ? 'traveler' : 'travelers') : 'người'}`}
+            </summary>
+            <dl className="mb-2 space-y-1.5 pt-2 text-xs">
+              {(Object.keys(labels) as (keyof typeof labels)[]).map((key) => parts[key] > 0 && (
+                <div key={key} className="flex justify-between gap-2">
+                  <dt>{labels[key]}</dt>
+                  <dd className="shrink-0 font-medium tabular-nums">{moneyText(parts[key], locale)}</dd>
+                </div>
+              ))}
+              {travelers != null && travelers > 1 && !total.unknown && (
+                <div className="flex justify-between gap-2 border-t border-[var(--border)] pt-2">
+                  <dt>{en ? 'Average per traveler' : 'Bình quân mỗi người'}</dt>
+                  <dd className="shrink-0 font-semibold tabular-nums">{moneyText(Math.round(total.vnd / travelers), locale)}</dd>
+                </div>
+              )}
+            </dl>
+            {parts.di_chuyen > 0 && <p className="mb-2 text-xs text-[var(--text-muted)]">
+              {en ? 'Local travel includes rental or parking where applicable.' : 'Di chuyển đã gồm tiền thuê hoặc gửi xe nếu có.'}
+            </p>}
+          </details>
+        )}
+        {remaining != null && (remaining > 0 && total.unknown > 0 ? (
+          <p className="mt-1 text-sm text-[var(--text-muted)]" role="status">
+            {en ? 'Some prices are missing. The final balance is unknown.' : 'Còn khoản chưa rõ giá nên chưa thể xác định số tiền còn dư.'}
+          </p>
+        ) : remaining > 0 ? (
+          <p className="mt-1 text-sm font-medium text-[var(--text-main)]">
             {t('tripChat.budgetLeft', { amount: moneyText(remaining, locale) })}
-            {total.unknown > 0 && `, ${leftOutText(total.unknown, locale)}`}
           </p>
         ) : (
           <div role="status" className="mt-2 rounded-lg bg-amber-50 p-2 text-sm text-amber-950">
@@ -173,9 +212,9 @@ export default function Timeline({ itinerary, places, budget, busy = false, chan
             {t('tripChat.accommodation', { name: stay.name })}
           </button>
         )}
-        {intentChips(itinerary).length > 0 && (
+        {intentChips(itinerary, locale).length > 0 && (
           <div className="mt-2 flex flex-wrap items-center gap-1 text-xs">
-            {intentChips(itinerary).map((c) => (
+            {intentChips(itinerary, locale).map((c) => (
               <span key={c.label}
                 className={`rounded-md px-2 py-0.5 ${c.ok ? 'bg-emerald-100 text-emerald-800' : 'bg-stone-200 text-[var(--text-muted)]'}`}>
                 {c.ok ? c.label : (locale === 'en' ? `Missing: ${c.label}` : `Chưa có: ${c.label}`)}
@@ -241,7 +280,7 @@ export default function Timeline({ itinerary, places, budget, busy = false, chan
           <ol className="space-y-2">
             {day.stops.map((s, j) => {
               const p = places[s.place_id]
-              const meal = mealOf(p?.kind, s.start_time)
+              const meal = mealOf(p?.kind, s.start_time, locale)
               const pinned = pins.includes(s.place_id)
               const on = selected !== null && selected !== 'stay' && selected.day === i && selected.stop === j
               return (
@@ -253,10 +292,10 @@ export default function Timeline({ itinerary, places, budget, busy = false, chan
                 <PlaceThumb kind={p?.kind ?? ''} photo={p?.photo_url} />
                 <div className="min-w-0 flex-1">
                   {meal && <div className="mb-0.5 inline-flex items-center gap-1.5 text-xs font-medium text-amber-700"><Utensils size={13} aria-hidden="true" /> {meal}</div>}
-                  <div className="flex justify-between gap-2">
-                    <button type="button" className="min-w-0 truncate text-left font-semibold"
+                  <div className="flex flex-wrap justify-between gap-x-2 gap-y-1">
+                    <button type="button" className="min-w-0 break-words text-left font-semibold"
                       onClick={(e) => { e.stopPropagation(); onSelect?.({ day: i, stop: j }) }}>
-                      <span className="tabular-nums">{s.start_time}</span> {p?.name}
+                      <span className="tabular-nums">{s.start_time} · {s.duration_min} {en ? 'min' : 'phút'}</span><br />{p?.name}
                     </button>
                     <span className="shrink-0 tabular-nums">{referencePrice(s.est_cost, p?.kind ?? '', locale, false)}</span>
                   </div>
@@ -302,9 +341,12 @@ export default function Timeline({ itinerary, places, budget, busy = false, chan
               )
             })}
           </ol>
-          <p className="mt-1 text-xs text-[var(--text-muted)]">
-            {travelSummary(day)}
-          </p>
+          {day.legs.length > 0 && (
+            <details className="mt-2 text-sm">
+              <summary className="cursor-pointer py-2 font-medium">{travelSummary(day)}</summary>
+              <DayTransfers day={day} places={places} />
+            </details>
+          )}
         </section>
       ))}
     </div>
