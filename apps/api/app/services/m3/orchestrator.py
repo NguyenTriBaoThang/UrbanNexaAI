@@ -59,7 +59,7 @@ from app.services.m3.session_store import (
 )
 from app.services.m3.telemetry import m3_telemetry
 from app.services.m3.vn_nlu import (
-    extract_vietnamese_slots, names_a_start, read_short_answer, shares_the_time, MODE_WORDS, REMOVES_FILLER, REMOVES_VERB, WHY, _TASTE_WORDS,
+    extract_vietnamese_slots, names_a_start, read_short_answer, shares_the_time, MODE_WORDS, REMOVES_FILLER, REMOVES_VERB, WHY, _TASTE_WORDS, _without_landmarks,
 )
 from app.services.m5.optimizer import optimize_top5_from_db
 from app.services.m5.service import evaluate_departure_grid, select_and_hold_plan
@@ -167,7 +167,35 @@ _AND_NOTHING = re.compile(r"(?:(?:di|no|it|them|luon|nhe|nha|a|thoi|giup|please)
 _ASKS_ABOUT = re.compile(r"\bco\b(?! the\b).*\b(?:khong|ko|chua)\b\W*$|\b(?:la|co phai)\b.*\b(?:khong|ko)\b\W*$|\b(?:the nao|ra sao)\b|^\W*(?:is(?! it possible\b)|are|does|do|was)\b")
 # "Đổi sang ngày 28/12 Chợ Bến Thành" moves the trip; "Bảo tàng ngày 28/12 có mở cửa không?" asks. "Chuyến đi" is no change.
 _CHANGES_WHEN = re.compile(r"\b(?:đổi|dời|chuyển|(?:doi|chuyen)(?!\s+di\b)|change|move|switch|reschedule|postpone)\b")
-_ASKS_OR_REFUSES = re.compile(r"\?|\b(?:khong|ko|chua|bao nhieu|may gio|gia ve|goi y|thong tin|recommend|suggest|what|how|when|is|are|does|not|never|can|don['’]?t)\b")
+# The words of "28/12 mình cần ghé A nhé" and of when, how many and how much. Any other word makes it a question or a remark.
+_GOING_WORDS = set((
+    "di den toi ghe qua vao tham choi muon phai se dinh nhat dinh nhe nha nhen minh tui em anh chung ta bon nhom cho o tai thi la va voi cung luon hay vay ok oi "
+    "ngay hom nay mai mot kia sang trua chieu dem khuya buoi luc tu truoc sau khoang thu hai ba nam sau bay chu nhat cuoi tuan thang gio h ruoi phut p chuyen lich trinh "
+    "nguoi khach k tr trieu ngan nghin sach vnd "
+    "go going visit let s us lets we i d ll would like want wanna to on at in the a an my our trip and with please then from until till before after by for "
+    "today tonight tomorrow morning noon afternoon evening night am pm next this weekend monday tuesday wednesday thursday friday saturday sunday "
+    "people persons pax adults"
+).split())
+# Two words in one spelling: "về trước 21h" and "vé", "cần ghé" and "can we", "ạ" and "à", "thích ghé" and "thích".
+_GOING_PHRASES = re.compile(
+    r"\bve (?=truoc|luc|\d)|\b(?:can|thich|nen)(?= (?:phai |se )?(?:di|ghe|den|toi|qua|vao|tham)\b)|(?<=want )to see\b|(?<=like )to see\b"
+)
+
+
+def _only_says_to_go(message: str) -> bool:
+    """Whether a message, without the names of its places, says no more than when to go, with whom, for what and for how much."""
+    text = unicodedata.normalize("NFC", message).lower()
+    if "?" in text:
+        return False
+    text = _without_landmarks(re.sub(r"\bạ\b", " ", text)).replace(_A_NAME.lower(), " ")
+    for code, words in _TASTE_WORDS.items():
+        if code.startswith(("gu:", "ai:")):
+            text = words.sub(" ", text)
+    text = _GOING_PHRASES.sub(" ", " ".join(fold_vn(text).split()))
+    text = re.sub(rf"\b(?:{'|'.join(word for words in MODE_WORDS.values() for word in words)})\b", " ", text)
+    return _GOING_WORDS.issuperset(re.findall(r"[^\W\d_]+", text))
+
+
 _KEEP_AS_IS = re.compile(
     r"\W*(?:(?:thoi|khong|a|u|uh|ok|okay|oh|well|no|actually|vay)\W+)*"
     r"(?:thoi|(?:huy|bo)(?: (?:di|bo|viec|cac|moi))*(?: (?:thay doi|sua doi|chinh sua|yeu cau))|huy(?: (?:di|bo|no))?|(?:giu|de|cu giu|cu de)(?: (?:lich|lich trinh|ke hoach))?(?: (?:nguyen|y nguyen|nhu cu|nhu vay|cu))+(?: lich(?: cu| trinh)?)?"
@@ -419,6 +447,8 @@ _TRIP_FACTS = (
     "trip_date", "start_time", "end_time", "group_size", "budget_vnd", "budget_per_person_ambiguous", "budget_per_person_value", "travel_mode",
     "travel_mode_confirmed", "slot_lock_hints", "buffer_min", "delay_min", "query_time", "contradictions", "missing_required",
 )
+
+_WHEN = ("trip_date", "start_time", "end_time", "contradictions", "missing_required")
 
 _NOTHING_SAID = extract_vietnamese_slots("")
 
@@ -773,19 +803,20 @@ def handle_concierge_turn(
         and not back & {*draft_req.excluded_poi_ids}
     )
     moves_day = False
-    if has_plan and said_when:
+    if said_when:
         lower = unicodedata.normalize("NFC", clean_msg).lower()
         if moved := _CHANGES_WHEN.search(lower):
             moves_day = not _KEEPS.search(lower, 0, moved.start()) and not _ASKS_ABOUT.search(re.sub(r"\bco duoc khong\b", "", folded))
         else:
-            moves_day = not _ASKS_OR_REFUSES.search(folded)
+            moves_day = _only_says_to_go(_without_names(request_msg, names, written, short=True))
+    remarks = bool(has_plan and said_when and asked and not moves_day and change is None)  # it names a place and does not say to go there then
     intent = classify_multi_intent(
         "" if given_up or only_kept else trip_msg if asks_about else request_msg if asked_about else clean_msg,
         has_active_plan=has_active_plan,
-        is_outing=(said_when and said.taste is not None) or moves_day or (under_way and likes_lost and not asks_about),
-        updates_trip=not (asks_about or given_up or only_kept) and (said.taste is not None or (under_way and (other_change or taste_changed))),
+        is_outing=(said_when and said.taste is not None and not remarks) or (has_plan and moves_day) or (under_way and likes_lost and not asks_about),
+        updates_trip=not (asks_about or remarks or given_up or only_kept) and (said.taste is not None or (under_way and (other_change or taste_changed))),
         changes_places=change is not None and has_plan and not only_kept,
-        asks_about_place=asks_about,
+        asks_about_place=asks_about or remarks,
     )
     if change:
         if standing_req and has_plan:  # a required place that is kept after all is required again
@@ -802,6 +833,8 @@ def handle_concierge_turn(
     wants_plan = "optimize_top5_plans" in intent.actions
     wants_edit = "edit_itinerary_preview" in intent.actions or "replan_after_delay" in intent.actions
     editing = has_plan and (wants_edit or (pending is not None and wants_plan))
+    if draft_slots and not (wants_plan or wants_edit) and (has_plan or (draft_slots.trip_date and not moves_day)):  # the day of a question or a remark is not the day of the trip
+        slots = slots.model_copy(update={key: getattr(draft_slots, key) for key in _WHEN})
     if not editing and pending:  # the rest of the answer is about the trip as it stands
         slots = draft_slots = prior_slots or ExtractedSlots()
 
@@ -883,7 +916,7 @@ def handle_concierge_turn(
         tools_invoked.append("weather_forecast")
         lat = payload.origin_latitude if payload.origin_latitude is not None else DEFAULT_CENTER[0]
         lon = payload.origin_longitude if payload.origin_longitude is not None else DEFAULT_CENTER[1]
-        target_date = slots.trip_date or now.date()
+        target_date = said.trip_date or slots.trip_date or now.date()
         try:
             fc = daily_forecast(lat, lon, target_date, payload.origin_label or "TP. Hồ Chí Minh")
             reply_parts.append(

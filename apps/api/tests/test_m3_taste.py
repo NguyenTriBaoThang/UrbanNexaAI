@@ -1784,6 +1784,65 @@ def test_a_question_with_a_day_does_not_move_the_plan(db_session, ask, cafes, en
     assert _conv(db_session, r).structured_request == before
 
 
+@pytest.mark.parametrize("text", [
+    "tell me about Dinh Độc Lập on 28/12", "show me Dinh Độc Lập on 28/12", "Dinh Độc Lập closed on 28/12 right", "Dinh Độc Lập đóng cửa ngày 28/12 à",
+    "Chợ Bến Thành ngày 28/12 đông lắm hả", "đường tới Chợ Bến Thành ngày 28/12", "cho mình xem Dinh Độc Lập ngày 28/12", "Chợ Bến Thành buổi sáng vui lắm",
+    "Chợ Bến Thành mở 8h sáng à", "xem thêm về Chợ Bến Thành buổi tối", "can we go to Dinh Độc Lập on 28/12", "vé Dinh Độc Lập ngày 28/12",
+    "Tiệm Lá Phong Đỏ đóng cửa ngày 28/12 à", "Tiệm Lá Phong Đỏ ngày 28/12 đông lắm", "đổi sang 28/12 Tiệm Lá Phong Đỏ có đông không?",
+])
+@pytest.mark.parametrize("in_catalog", [True, False])
+def test_a_remark_with_a_day_leaves_the_trip_alone(db_session, ask, cafes, engine_runs, text, in_catalog):
+    for name, category in [*(LANDMARKS if in_catalog else []), ("Tiệm Lá Phong Đỏ", "coffee")]:
+        _place(db_session, name, category)
+    first = ask("Tối mai đi cà phê với người yêu")
+    before = _conv(db_session, first).structured_request
+    engine_runs.clear()
+    r = ask(text, after=first)
+    slots = r.extracted_slots
+    assert not engine_runs and r.plan_previews == first.plan_previews and _conv(db_session, r).structured_request == before
+    assert (slots.trip_date, slots.start_time, slots.end_time) == (date(2026, 12, 27), "18:00", "22:00")
+
+
+@pytest.mark.parametrize("name, category", [*LANDMARKS, ("Tiệm Lá Phong Đỏ", "coffee")])
+@pytest.mark.parametrize("text", [
+    "28/12 đi {} nhé", "28/12 mình cần ghé {}", "28/12 minh can ghe {}", "28/12 đi {} ạ", "28/12 đi {} với người yêu", "28/12 đi {}, 2 người, về trước 21h",
+    "let's go to {} on 28/12", "I want to visit {} on 28/12 please",
+])
+def test_a_day_to_go_to_a_place_moves_the_plan(db_session, ask, cafes, name, category, text):
+    _place(db_session, name, category)
+    r = ask(text.format(name), after=ask("Tối mai đi cà phê với người yêu"))
+    assert r.plan_previews and _conv(db_session, r).structured_request["start_at"][:10] == "2026-12-28"
+
+
+@pytest.mark.parametrize("text", ["Chợ Bến Thành ngày 28/12 có mở cửa không?", "Chợ Bến Thành 28/12 từ 8h đến 11h đông lắm hả", "ngày 28/12 quán nào mở cửa?"])
+def test_the_day_of_a_question_is_not_the_day_of_the_trip(db_session, ask, cafes, text):
+    _place(db_session, "Chợ Bến Thành", "shopping")
+    asked = ask(text, after=ask("Tối mai đi cà phê với người yêu"))
+    assert asked.poi_cards
+    r = ask("4 người nhé", after=asked)
+    start = r.structured_request.start_at.astimezone(VN)
+    assert r.plan_previews and (start.date(), start.hour, r.structured_request.group_size) == (date(2026, 12, 27), 18, 4)
+
+
+def test_the_day_of_a_question_before_there_is_a_plan(db_session, ask, cafes):
+    _place(db_session, "Chợ Bến Thành", "shopping")
+    asked = ask("Chợ Bến Thành ngày 28/12 đông lắm hả", after=ask("Tối mai đi cà phê"))
+    assert ask("4 người", after=asked).structured_request.start_at.astimezone(VN).date() == date(2026, 12, 27)
+    moved = ask("đổi sang ngày 28/12 Chợ Bến Thành nhé", after=ask("Tối mai đi cà phê"))
+    assert ask("4 người", after=moved).structured_request.start_at.astimezone(VN).date() == date(2026, 12, 28)
+
+
+def test_the_weather_of_another_day_is_told_and_not_kept(ask, cafes, monkeypatch):
+    days = []
+
+    def forecast(_lat, _lon, day, _label):
+        days.append(day)
+        return {"precipitation_probability_pct": 10, "precipitation_sum_mm": 0, "source": "test"}
+    monkeypatch.setattr(orchestrator, "daily_forecast", forecast)
+    r = ask("thời tiết ngày 28/12 thế nào", after=ask("Tối mai đi cà phê với người yêu"))
+    assert days == [date(2026, 12, 28)] and r.extracted_slots.trip_date == date(2026, 12, 27)
+
+
 @pytest.mark.parametrize("plain, accented", [
     ("mai 2 nguoi di ca phe, khong di toi khuya", "mai 2 người đi cà phê, không đi tối khuya"),
     ("mai 2 nguoi di ca phe, dung di chieu toi", "mai 2 người đi cà phê, đừng đi chiều tối"),
