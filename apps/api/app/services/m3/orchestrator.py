@@ -152,8 +152,14 @@ _AT_A_TIME = re.compile(
     r"|(?:qua|too)\s+(?:tre|muon|som|lau|late|early|soon|long|(?:(?:\d+|mot|hai|nua)\s*)?(?:h|gio|tieng|phut|dem|buoi|trua)|\d+\s*(?:h|:)\s*\d+)"
     rf"|by\s+(?:{'|'.join(word for words in MODE_WORDS.values() for word in words)}|grab|bike|bicycle|scooter|train|boat|foot)(?!\s+(?:stop|station|park)))\b"
 )
+# "Thích A, không B", "A chứ không B", "A, not B" and "without B" refuse B. "A không?" asks and "không chỉ B" wants it.
+_REFUSES = (
+    r"(?P<refuses>(?:^|[,.;!?\n]|\b(?:chứ|chu|mà|ma|nhưng|nhung|và|va)\b)\s*(?:không|khong|ko)\s+(?:(?:phải|phai)\s+)?"
+    r"|(?<!if )\bnot\s+(?:to\s+)?|(?P<without>\bwithout\s+))"
+)
+_NEVER_WITHOUT = re.compile(r"(?:\b(?:not|never|no|cannot)\b|n['’]?t\b|\bshould (?:i|we)\b)[^,.;!?]*$")
 # "Tránh A" leaves A out; "không cần tránh A", "có nên tránh A không" and "bỏ hết trừ A" do not, and "tránh A giờ cao điểm" is about when.
-_AVOIDS = re.compile(r"\b(?:tránh|(?P<all_but>trừ)|avoid)\s+")
+_AVOIDS = re.compile(rf"\b(?:tránh|(?P<all_but>trừ)|avoid)\s+|{_REFUSES}")
 _NOT_AVOIDED = re.compile(r"\b(?:(?:không|khong|ko) (?:thể|the)|can['’]?t|cannot|(?:có|co)(?: (?:nên|nen|cần|can|phải|phai))?|should (?:i|we))\s+$")
 _NONE = re.compile(r"\b(?:không|khong|ko|chẳng|đừng|no|not|never|don['’]?t)\b[^.;!?]*\b(?:nào|đâu|gì|any\w*)\b")
 _AVOIDED_WHEN = re.compile(r"\s+(?:gio|buoi|cuoi tuan|ngay|during|in the|on)\b")
@@ -172,7 +178,7 @@ _AND_NOTHING = re.compile(r"(?:(?:di|no|it|them|luon|nhe|nha|a|thoi|giup|please)
 # "quán đó có ồn không?", "is it loud there?"
 _ASKS_ABOUT = re.compile(r"\bco\b(?! the\b).*\b(?:khong|ko|chua)\b\W*$|\b(?:la|co phai)\b.*\b(?:khong|ko)\b\W*$|\b(?:the nao|ra sao)\b|^\W*(?:is(?! it possible\b)|are|does|do|was)\b")
 # "Đổi sang ngày 28/12 Chợ Bến Thành" moves the trip; "Bảo tàng ngày 28/12 có mở cửa không?" asks. "Chuyến đi" is no change.
-_CHANGES_WHEN = re.compile(r"\b(?:đổi|dời|chuyển|(?:doi|chuyen)(?!\s+di\b)|change|move|switch|reschedule|postpone)\b")
+_CHANGES_WHEN = re.compile(r"\b(?:đổi|dời|chuyển|(?:doi|chuyen)(?!\s+di\b)|change|move|switch|reschedule|postpone|make it(?=\s+(?:on\s+)?(?:\d|tomorrow|\w+day\b)))\b")
 # The words of "28/12 mình cần ghé A nhé" and of when, how many and how much. Any other word makes it a question or a remark.
 _GOING_WORDS = set((
     "di den toi ghe qua vao tham choi muon phai se dinh nhat dinh nhe nha nhen minh tui em anh chung ta bon nhom cho o tai thi la va voi cung luon hay vay ok oi "
@@ -365,6 +371,8 @@ def _read_change(message: str, names: dict[str, list[str]], plan: M5PlanCandidat
         if (
             found is None or _AT_A_TIME.match(plain, found.end()) or _AVOIDED_WHEN.match(plain, found.end())
             or any(pattern.search(lower, 0, verb.start()) for pattern in (_KEEPS, _NOT_AVOIDED, WHY))
+            or (verb["refuses"] and re.compile(r"\s+(?:thi|then)\b").match(plain, found.end()))
+            or (verb["without"] and _NEVER_WITHOUT.search(lower, 0, verb.start()))
             or (verb["all_but"] and (_REMOVES.search(lower, sentence, verb.start()) or _NONE.search(lower, sentence, verb.start())))
         ):
             continue

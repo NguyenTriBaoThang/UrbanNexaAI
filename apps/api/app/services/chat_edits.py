@@ -11,6 +11,20 @@ def fold(text: str) -> str:
                    if not unicodedata.combining(c))
 
 
+# "28/12", "28.12", "28-12-2026", "28 tháng 12". "2-3 người" is a range, so two rising numbers with a dash need "ngày" or a year.
+_DATE = re.compile(
+    r"(?<![\d:/.-])(?:\d{1,2}([/.-])\d{1,2}\1(?:20)?\d{2}|\d{1,2}[/.]\d{1,2}|(?P<day>\d{1,2})-(?P<month>\d{1,2})|\d{1,2}\s+thang\s+\d{1,2})(?![\d/:])"
+)
+
+
+def blank_dates(text: str) -> str:
+    """Folded text of the same length without its dates, so that "28/12 bạn nhé" is not twelve people."""
+    def blank(date: re.Match[str]) -> str:
+        range_ = date["day"] and int(date["day"]) <= int(date["month"]) and not re.search(r"\bngay\s+$", text[:date.start()])
+        return date[0] if range_ else "#" * len(date[0])
+    return _DATE.sub(blank, text)
+
+
 NUMBER_WORDS = {
     "mot": 1, "hai": 2, "ba": 3, "bon": 4, "tu": 4,
     "nam": 5, "sau": 6, "bay": 7, "tam": 8, "chin": 9, "muoi": 10,

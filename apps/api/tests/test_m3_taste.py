@@ -1966,3 +1966,52 @@ def test_the_part_of_the_day_of_a_class_is_read_with_its_accents(text, hour):
 @pytest.mark.parametrize("text", ["Budget 3 million VND", "2 people, 3 million VND, coffee", "3 million dong", "about 3 million"])
 def test_an_english_budget_in_millions(text):
     assert read(text).budget_vnd == 3_000_000
+
+
+# --- a date beside people, a place that is refused --------------------------
+
+@pytest.mark.parametrize("text, day", [
+    ("đổi sang 28/12 bạn nhé", 28), ("đổi qua ngày 28/12 bạn ơi", 28), ("doi sang 28/12 ban nhe", 28), ("đổi sang 28-12 bạn nhé", 28), ("đổi sang 28/12/2026 bạn nhé", 28),
+    ("đổi sang 28-12-26 bạn nhé", 28), ("đổi sang 28 tháng 12 bạn nhé", 28), ("make it 28/12", 28), ("can we make it 28/12?", 28),
+    ("28/12 người nhà mình bận", 27), ("ngày 5/1 người nhà mình về", 27),
+])
+def test_the_month_of_a_date_is_no_number_of_people(db_session, ask, cafes, engine_runs, text, day):
+    first = ask("Tối mai đi cà phê 4 người")
+    engine_runs.clear()
+    r = ask(text, after=first)
+    stored = _conv(db_session, r).structured_request
+    assert (stored["start_at"][:10], stored["group_size"], bool(engine_runs)) == (f"2026-12-{day}", 4, day == 28) and not r.requires_edit_confirmation
+
+
+@pytest.mark.parametrize("text, size", [
+    ("Tối 28/12 bạn gợi ý quán cà phê cho 2 người", 2), ("tối 28.12 bạn gợi ý quán cà phê", None), ("28.12.2026 bạn nhé", None), ("28/12/26 bạn nhé", None), ("nhóm 28/12 bạn nhé", None),
+    ("ngày 5-12 bạn nhé", None), ("28/12 4 người", 4), ("28-12 4 người", 4), ("2-3 người", 3), ("10-12 bạn", 12), ("4 người ngày 28/12", 4), ("28/12 đi 12 người", 12),
+])
+def test_people_are_counted_beside_a_date(text, size):
+    assert read(text).group_size == size
+
+
+REFUSED = ["prefer Quán yên tĩnh, not Quán góc phố", "Quán yên tĩnh, not Quán góc phố", "Quán yên tĩnh but not Quán góc phố", "Quán yên tĩnh without Quán góc phố", "without Quán góc phố",
+           "thích Quán yên tĩnh, không Quán góc phố", "Quán yên tĩnh chứ không Quán góc phố", "Quán yên tĩnh chứ không phải Quán góc phố", "thich quan yen tinh, khong quan goc pho"]
+
+
+@pytest.mark.parametrize("wish", REFUSED)
+def test_a_place_refused_beside_a_wanted_one_is_left_out(ask, cafes, trip, wish):
+    r = ask(f"Tối nay đi cà phê với người yêu, {wish}")
+    assert r.plan_previews and r.structured_request.excluded_poi_ids == [cafes[0].id] and cafes[0].id not in _shown(r)
+    assert cafes[0].id not in [*r.extracted_slots.prefer_poi_ids, *r.extracted_slots.must_visit_poi_ids]
+    if "yên" in wish or "yen" in wish:
+        assert cafes[1].id in [*r.extracted_slots.prefer_poi_ids, *r.extracted_slots.must_visit_poi_ids]
+    r = ask(wish, after=trip)
+    assert r.requires_edit_confirmation and r.structured_request.excluded_poi_ids == [cafes[0].id] and cafes[0].id not in _shown(r)
+
+
+@pytest.mark.parametrize("wish", [
+    "Quán góc phố không?", "đi Quán góc phố không", "Quán góc phố có đông không", "Quán yên tĩnh có đông không Quán góc phố có đông không", "why not Quán góc phố", "why not Quán góc phố?",
+    "not only Quán góc phố but also Quán yên tĩnh", "không chỉ Quán góc phố mà còn Quán yên tĩnh", "không thể không ghé Quán góc phố", "không thể không Quán góc phố",
+    "can't go without Quán góc phố", "not without Quán góc phố", "should I go without Quán góc phố?", "không, Quán góc phố", "không Quán góc phố thì Quán yên tĩnh", "if not Quán góc phố then Quán yên tĩnh",
+    "not Quán góc phố at 7pm",
+])
+def test_a_place_that_is_not_refused_stays(ask, cafes, trip, wish):
+    for r in (ask(f"Tối nay từ 18h đến 22h đi cà phê với người yêu, {wish}"), ask(wish, after=trip)):
+        assert "để ngoài" not in r.reply and "left out" not in r.reply and not (r.structured_request and r.structured_request.excluded_poi_ids)

@@ -6,6 +6,7 @@ import re
 import unicodedata
 
 from app.schemas.m3_chat import IntentDecomposition, M3IntentType
+from app.services.chat_edits import blank_dates
 
 
 def fold_vn(text: str) -> str:
@@ -174,7 +175,7 @@ def classify_multi_intent(
     `asks_about_place`: it asks what a place is like, which changes nothing.
     `changes_nothing`: it is a remark or a question, so a day or a group in it asks for no plan.
     """
-    folded = fold_vn(message).strip()
+    folded = blank_dates(fold_vn(message).strip())
     matched: list[M3IntentType] = []
     actions: list[str] = []
     topic: str | None = None

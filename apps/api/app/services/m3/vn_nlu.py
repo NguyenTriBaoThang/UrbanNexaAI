@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 from app.schemas.m3_chat import ExtractedSlots
 from app.schemas.m5_planner import TripTaste
 from app.services.m3.intents import fold_vn
-from app.services.chat_edits import ENGLISH_NUMBERS as _ENGLISH_NUMBERS, NUMBER_WORDS as _NUMBER_WORDS, names_class, parse_edit, without_class
+from app.services.chat_edits import ENGLISH_NUMBERS as _ENGLISH_NUMBERS, NUMBER_WORDS as _NUMBER_WORDS, blank_dates, names_class, parse_edit, without_class
 
 VN_TZ = ZoneInfo("Asia/Ho_Chi_Minh")
 
@@ -370,7 +370,8 @@ def _extract_group_size(folded: str, spoken: str) -> tuple[int | None, int | Non
     """The number of people in all, or else how many join ("thêm 1 người bạn") or leave ("bớt 1 người"): 0 when they only come along ("với 3 người bạn")."""
     if (leaving := parse_edit(spoken).delta) < 0:
         return None, leaving
-    text = spoken if len(spoken) == len(folded) else folded
+    folded = blank_dates(folded)
+    text = "".join(plain if plain == "#" else ch for ch, plain in zip(spoken, folded)) if len(spoken) == len(folded) else folded
     vi, en = r"(\d{1,2}|mot|hai|ba(?! m[ea]\b)|bon|tu|nam|sau|bay|tam|chin|muoi)", rf"(\d{{1,2}}|{'|'.join(_ENGLISH_NUMBERS)})"
     people = r"(?:nguoi(?: lon| gia)?|khach|ban|thanh vien|pax|people|persons)"
     children = r"(?:tre|be|em be|dua|con|nhoc|chau|kids?|children|child)"

@@ -10,6 +10,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from app.adapters.llm.provider import LLMNotConfigured, LLMProviderError
+from app.services.chat_edits import blank_dates
 from app.services.prompt_service import InvalidStructuredOutput, PromptRunner
 
 Segment = Literal["family", "corporate", "school"]
@@ -86,7 +87,7 @@ def _date(text: str, today: date) -> date | None:
 def parse_offline(message: str, today: date) -> QuoteRequest:
     t = _fold(message)
     out: dict = {}
-    if m := re.search(r"\b(\d{1,3})\s*(?:nguoi|khach|pax|hoc sinh|sinh vien|nhan vien)\b", t):
+    if m := re.search(r"\b(\d{1,3})\s*(?:nguoi|khach|pax|hoc sinh|sinh vien|nhan vien)\b", blank_dates(t)):
         out["pax"] = int(m[1])
     if m := re.search(r"\b(\d)\s*ngay\s*\d\s*dem\b", t) or re.search(r"\b(\d)\s*ngay\b", t):
         out["days"] = int(m[1])

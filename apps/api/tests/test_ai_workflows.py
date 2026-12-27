@@ -258,6 +258,11 @@ def test_chat_falls_back_on_external_provider_errors(client):
     assert body["structured_constraints"]["intent_weights"]["văn_hóa"] == 1.0
 
 
+def test_the_month_of_a_date_is_no_group_size_offline():
+    size = lambda text: build_offline_constraints(text, "llm_unavailable")[0].group_size  # noqa: E731
+    assert size("Ngày 28/12 người nhà mình bận") is None and size("Ngày 28/12 đi 3 người") == 3 and size("2-3 người") == 3
+
+
 def test_offline_parser_does_not_mistake_per_person_price_for_group_budget():
     constraints, _ = build_offline_constraints(
         "Hai người, bắt đầu 9 giờ, về trước 16 giờ, ngân sách 500 nghìn mỗi người.",
