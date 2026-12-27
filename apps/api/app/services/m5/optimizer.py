@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.adapters.routing.provider import MockRoutingProvider
 from app.schemas.m5_planner import LocalText, M5Top5Response, StructuredTripRequest
-from app.services.m5.candidates import generate_m5_candidates
+from app.services.m5.candidates import activity_notices, generate_m5_candidates
 from app.services.m5.ranking import select_diverse_top_k
 from app.services.m5.scoring import DEFAULT_UTILITY_WEIGHTS, UtilityWeights
 from app.services.m5.cost import StopPricing
@@ -87,6 +87,8 @@ def optimize_top5_from_candidates(
     if request.taste is not None:
         must_count = len({n.poi_id for n in candidates if _node_is_must(n, *_required_targets(request))})
         pace_min, pace_max = pace_stops(request.taste.pace, request.horizon_sec() / 3600, must_count)
+        # Leave room for an explicit meal and gallery alongside a locked workshop.
+        pace_max = max(pace_max, min(6, must_count + len(set(request.activity_roles))))
         request = request.model_copy(update={"min_stops": pace_min, "max_stops": pace_max})
     routes = FinalRouteLookup(db, request, candidates, matrix) if db is not None and request.verify_final_routes else None
 
@@ -137,6 +139,7 @@ def optimize_top5_from_candidates(
     if routes is not None and routes.network_version != "v1":
         network_version = routes.network_version
     notices = list(notices or [])
+    notices.extend(activity_notices(request, candidates, plans))
     if any(len(plan.stops) < pace_min for plan in plans):
         notices.append(_FEWER_STOPS_THAN_PACE)
     if any(leg.status != "ok" for plan in plans for leg in plan.legs):

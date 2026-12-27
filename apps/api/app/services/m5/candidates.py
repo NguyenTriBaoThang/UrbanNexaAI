@@ -14,7 +14,7 @@ from app.db.spatial import geodesic_distance_meters
 from app.models.entities import Evidence, Experience, ExperienceSlot, POI
 from app.models.insight_entities import PlaceInsight
 from app.repositories.experience_repository import ExperienceRepository
-from app.schemas.m5_planner import CandidateDiagnostic, LocalText, StructuredTripRequest
+from app.schemas.m5_planner import CandidateDiagnostic, LocalText, M5PlanCandidate, StructuredTripRequest
 from app.services.catalog_h3_geometry import cells_covering_radius, lat_lon_to_cell
 from app.services.catalog_hours import evaluate_poi_hours, has_known_hours, parse_opening_hours_text
 from app.services.m5.cost import StopPricing, compute_stop_cost, reaches_budget
@@ -161,11 +161,57 @@ def _fit_fields(
         tags = [*(poi.tags or []), *extra_tags]
         return {"group_fits": catalog_fits(category=poi.category, tags=tags, interests=interests, quality_score=quality)}
     reasons, caution = taste_reasons(poi, insight, request.taste, extra_tags=extra_tags)
+    fits = taste_fits(poi, insight, request.taste, quality, interests=interests, extra_tags=extra_tags)
+    if "trien_lam" in request.activity_roles and "nghe_thuat" in fits:
+        # A theatre can still be visited, but is not evidence of an exhibition.
+        gallery = "tourism:gallery" in (poi.tags or []) or (insight and "trien_lam" in insight.roles)
+        if not gallery and "trien_lam" not in extra_tags:
+            fits["nghe_thuat"] = 0.0
     return {
-        "group_fits": taste_fits(poi, insight, request.taste, quality, interests=interests, extra_tags=extra_tags),
+        "group_fits": fits,
         "taste_reasons": tuple(reasons),
         "taste_caution": caution,
     }
+
+
+_ACTIVITY_NAMES = {
+    "an_sang": ("bữa sáng", "breakfast"),
+    "an_trua": ("bữa trưa", "lunch"),
+    "an_toi": ("bữa tối", "dinner"),
+    "trien_lam": ("điểm xem triển lãm", "a gallery visit"),
+}
+
+
+def activity_notices(
+    request: StructuredTripRequest, candidates: list[CandidateNode], plans: list[M5PlanCandidate],
+) -> list[LocalText]:
+    """A partial preview must say which requested activities were left out."""
+    if not request.activity_roles or not plans:
+        return []
+    by_stop = {(node.poi_id, node.slot_id): node for node in candidates}
+    notices = []
+    for role in dict.fromkeys(request.activity_roles):
+        window = _suggested_intervals([role], {}, request.start_at)[0]
+        missing = []
+        for plan in plans:
+            for stop in plan.stops:
+                node = by_stop[stop.poi_id, stop.slot_id]
+                if role == "trien_lam":
+                    if node.group_fits.get("nghe_thuat", 0) > 0:
+                        break
+                elif node.is_main_meal and window.start_at <= stop.service_start_at and stop.departure_at <= window.end_at:
+                    break
+            else:
+                missing.append(f"#{plan.rank}")
+        if missing:
+            vi, en = _ACTIVITY_NAMES[role]
+            ranks = ", ".join(missing)
+            notices.append(LocalText(
+                code=f"ACTIVITY_MISSING_{role.upper()}",
+                vi=f"Phương án {ranks} chưa có {vi}.",
+                en=f"{'Plan' if len(missing) == 1 else 'Plans'} {ranks} · missing {en}.",
+            ))
+    return notices
 
 
 def generate_m5_candidates(
@@ -193,6 +239,8 @@ def generate_m5_candidates(
     excl_poi_set = set(request.excluded_poi_ids)
     excl_exp_set = set(request.excluded_experience_ids)
     vegetarian = request.taste is not None and request.taste.vegetarian
+    meals_requested = MAIN_MEAL_ROLES.intersection(request.activity_roles)
+    meal_windows = _suggested_intervals(sorted(meals_requested), {}, request.start_at) if meals_requested else ()
 
     # Load the POIs a plan may use, with experiences, slots, entrances
     pois = db.scalars(
@@ -326,6 +374,7 @@ def generate_m5_candidates(
         source_url = (valid_ev.source_uri if valid_ev else None) or poi.source_url
         quality = float(poi.quality_score) if poi.quality_score is not None else (0.85 if poi.verification_status == "verified" else 0.65)
 
+        meal = is_main_meal(poi, insight)
         exps = [e for e in (poi.experiences or []) if e.id not in excl_exp_set or e.id in must_exp_set]
         booked_added_for_poi = False
 
@@ -375,6 +424,9 @@ def generate_m5_candidates(
                     if s_end <= as_aware(request.start_at) or s_start >= as_aware(request.end_at):
                         if slot.id not in locked_slot_set:
                             continue
+                    if meal and meal_windows and slot.id not in locked_slot_set and slot.id not in booked_slot_ids:
+                        if not any(window.start_at <= s_start and s_end <= window.end_at for window in meal_windows):
+                            continue
                     inv = slot_snapshot.get(slot.id)
                     if inv is not None:
                         ok_inv, inv_reason = inv.can_accommodate(request.group_size)
@@ -412,7 +464,7 @@ def generate_m5_candidates(
                             slot_start_at=s_start,
                             slot_end_at=s_end,
                             slot_inventory=inv,
-                            is_main_meal=is_main_meal(poi, insight),
+                            is_main_meal=meal,
                             is_indoor=bool(exp.is_indoor),
                             quality_score=quality,
                             verification_status=exp.verification_status,
@@ -444,6 +496,16 @@ def generate_m5_candidates(
             # A guess must not refuse a place the traveler chose.
             if not hours_known and is_must_poi and not _fits_trip(intervals, request, dur_min):
                 intervals = (TimeInterval(as_aware(request.start_at), as_aware(request.end_at)),)
+            if meal and meal_windows:
+                # A lunch request narrows possible visit times, never extends opening hours.
+                intervals = tuple(
+                    TimeInterval(max(opening.start_at, window.start_at), min(opening.end_at, window.end_at))
+                    for opening in intervals for window in meal_windows
+                    if max(opening.start_at, window.start_at) < min(opening.end_at, window.end_at)
+                )
+                if not _fits_trip(intervals, request, dur_min):
+                    diagnostics.append(CandidateDiagnostic(poi_id=poi.id, reason_code="MEAL_WINDOW_CONFLICT", detail=poi.name))
+                    continue
             price = place_price(poi, insight, ev_list, check_now)
             candidates.append(
                 CandidateNode(
@@ -464,7 +526,7 @@ def generate_m5_candidates(
                     allowed_modes=allowed_modes,
                     opening_intervals=intervals,
                     hours_known=hours_known,
-                    is_main_meal=is_main_meal(poi, insight),
+                    is_main_meal=meal,
                     is_indoor=is_free_indoor,
                     quality_score=quality,
                     verification_status=poi.verification_status,

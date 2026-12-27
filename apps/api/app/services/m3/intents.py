@@ -109,6 +109,7 @@ _INTENT_PATTERNS: list[tuple[M3IntentType, tuple[str, ...], str]] = [
         "plan",
         (
             r"\blap lich\b",
+            r"\b(?:phai )?(?:quay lai|tro ve|quay ve) truoc \d{1,2}\s*(?:gio|h|:)",
             r"\blich trinh\b",
             r"\bgoi y lich\b",
             r"\blen ke hoach\b",
@@ -149,6 +150,7 @@ _INTENT_PATTERNS: list[tuple[M3IntentType, tuple[str, ...], str]] = [
     ),
 ]
 
+CONDITIONAL_RAIN = re.compile(r"\b(?:neu (?:troi |co )?mua|if it rains)\b")
 _WEATHER_RE = re.compile(r"\b(?:thoi tiet|troi mua|co mua|du bao mua|weather|rain|nhiet do)\b")
 _ASKS_PLACE_RE = re.compile(r"\b(?:tim|find|nao|dau|which|where|mo cua|open)\b")
 _OUT_OF_SCOPE_RE = re.compile(
@@ -197,7 +199,7 @@ def classify_multi_intent(
     if asks_about_place and not matched:
         matched.append("discovery")
 
-    if topic != "weather" and not _OUT_OF_SCOPE_RE.search(folded) and (
+    if (topic != "weather" or (is_outing and CONDITIONAL_RAIN.search(folded))) and not _OUT_OF_SCOPE_RE.search(folded) and (
         (not matched and updates_trip) or (matched == ["discovery"] and is_outing and not _ASKS_PLACE_RE.search(folded))
     ):
         matched.append("plan")

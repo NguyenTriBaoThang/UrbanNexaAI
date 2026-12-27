@@ -59,6 +59,7 @@ def compute_coverage_fit(
     prefer_experience_ids: set[str] | None = None,
     quality_blend: float = 0.0,
     every_stop: bool = False,
+    prefer_indoor: bool = False,
 ) -> tuple[float, dict[str, float]]:
     """Compute F(P) = sum_k w_k * max_{i in P} f_{i,k} with w_k >= 0, sum w_k = 1, f_{i,k} in [0, 1].
 
@@ -91,13 +92,14 @@ def compute_coverage_fit(
     if quality_blend > 0.0 and nodes:
         avg_quality = sum(max(0.0, min(1.0, n.quality_score)) for n in nodes) / len(nodes)
         fit = (1.0 - quality_blend) * fit + quality_blend * avg_quality
-    if prefer_poi_ids or prefer_experience_ids:
+    if prefer_poi_ids or prefer_experience_ids or prefer_indoor:
         pref_pois = prefer_poi_ids or set()
         pref_exps = prefer_experience_ids or set()
         hits = sum(
             1
             for n in nodes
-            if (n.poi_id in pref_pois or (n.experience_id is not None and n.experience_id in pref_exps))
+            if (n.poi_id in pref_pois or (n.experience_id is not None and n.experience_id in pref_exps)
+                or (prefer_indoor and n.is_indoor))
         )
         if hits > 0:
             fit = min(1.0, fit + min(0.03, 0.015 * hits))
@@ -127,6 +129,7 @@ def compute_utility(
         prefer_experience_ids=set(request.prefer_experience_ids),
         quality_blend=quality_blend,
         every_stop=request.has_taste(),
+        prefer_indoor=request.prefer_indoor,
     )
     cost = sim.total_cost_vnd + (unknown_price_reserve(nodes, request.group_size) if request.has_taste() else 0)
 
