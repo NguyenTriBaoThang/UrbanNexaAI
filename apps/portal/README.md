@@ -8,6 +8,8 @@
 
 ## 1. Admin POI Management & H3 Spatial QA Pipeline
 
+The [H3 cell manager](../../docs/product/h3-poi-workspace.md) at `/admin/h3-pois` compares the live catalog with the District 1 reference layer. It uses standard H3 indexes from coordinates at resolutions 7–11. Run `npm run test:h3` on Node 22.6+ to verify grouping, deduplication and road intersections.
+
 `apps/portal` isolates operational, partner, and administrative workflows from the public traveler web app (`apps/web`), enforcing role-based and permission-based guards (`provider`, `operator`, `admin`) plus TOTP MFA when required.
 
 <p align="center">

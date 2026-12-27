@@ -11,7 +11,7 @@ RUN pip install --no-cache-dir -r requirements.txt \
     && if [ "$INSTALL_E5" = "true" ]; then pip install --no-cache-dir -r requirements-e5.txt; fi
 RUN if [ "$INSTALL_ML" = "true" ]; then pip install --no-cache-dir -r requirements-ml.txt; fi
 COPY app/ ./app/
-COPY data/vn_34_provinces_2025.geojson ./data/
+COPY data/vn_34_provinces_2025.geojson data/h3_q1.json ./data/
 COPY scripts/ ./scripts/
 COPY migrations/ ./migrations/
 COPY alembic.ini ./

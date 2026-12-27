@@ -36,6 +36,7 @@ const AdminIntegrationsPage = lazy(() => import('./pages/admin/AdminIntegrations
 const AdminOperationsPage = lazy(() => import('./pages/admin/AdminOperationsPage').then(m => ({ default: m.AdminOperationsPage })))
 const AdminAiToolsPage = lazy(() => import('./pages/admin/AdminAiToolsPage').then(m => ({ default: m.AdminAiToolsPage })))
 const AdminFloodRiskPage = lazy(() => import('./pages/admin/AdminFloodRiskPage').then(m => ({ default: m.AdminFloodRiskPage })))
+const H3Workspace = lazy(() => import('./pages/admin/h3/H3Workspace'))
 const AdminGeoCatalogPage = lazy(() => import('./pages/admin/AdminGeoCatalogPage').then(m => ({ default: m.AdminGeoCatalogPage })))
 const AdminDigitalTwinPage = lazy(() => import('./pages/admin/AdminDigitalTwinPage').then(m => ({ default: m.AdminDigitalTwinPage })))
 const AccountPage = lazy(() => import('./pages/AccountPage').then(m => ({ default: m.AccountPage })))
@@ -169,6 +170,7 @@ export function App() {
                   <Route element={<RequirePermission permission="admin:places" />}>
                     <Route path="places" element={<AdminPlacesPage />} />
                     <Route path="geo-catalog" element={<AdminGeoCatalogPage />} />
+                    <Route path="h3-pois" element={<H3Workspace />} />
                   </Route>
                   <Route element={<RequirePermission permission="admin:places" />}>
                     <Route path="places/:placeId" element={<AdminPlaceEditorPage />} />

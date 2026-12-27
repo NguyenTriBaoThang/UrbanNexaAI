@@ -336,7 +336,8 @@ export const adminGeoCatalogApi = {
     poi_id?: string | null
     expected_revision?: number | null
     name: string
-    aliases: string[]
+    aliases?: string[]
+    source_attribution?: string
     category: string
     latitude: number
     longitude: number

@@ -68,15 +68,22 @@ export function GoongTileLayer({
     const initialCenter = map.getCenter()
     const initialZoom = Math.max(0, map.getZoom() - 1)
 
-    const glMap = new goongjs.Map({
-      container,
-      style: resolvedStyle,
-      center: [initialCenter.lng, initialCenter.lat],
-      zoom: initialZoom,
-      interactive: false,
-      attributionControl: false,
-      fadeDuration: 0,
-    })
+    let glMap: InstanceType<typeof goongjs.Map>
+    try {
+      glMap = new goongjs.Map({
+        container,
+        style: resolvedStyle,
+        center: [initialCenter.lng, initialCenter.lat],
+        zoom: initialZoom,
+        interactive: false,
+        attributionControl: false,
+        fadeDuration: 0,
+      })
+    } catch {
+      // Browsers without WebGL can still use Leaflet overlays and POI editing.
+      container.remove()
+      return
+    }
     glMapRef.current = glMap
 
     const attribution = '&copy; <a href="https://goong.io" target="_blank" rel="noreferrer">Goong Maps</a>'

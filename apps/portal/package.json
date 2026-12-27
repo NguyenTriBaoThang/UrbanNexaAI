@@ -11,11 +11,13 @@
     "dev": "vite --host 0.0.0.0",
     "build": "tsc -b && vite build",
     "preview": "vite preview --host 0.0.0.0",
-    "lint": "tsc -b --pretty"
+    "lint": "tsc -b --pretty",
+    "test:h3": "node --experimental-strip-types --test scripts/test-h3.mjs"
   },
   "dependencies": {
     "@goongmaps/goong-js": "^1.0.9",
     "axios": "^1.22.0",
+    "h3-js": "^4.5.0",
     "leaflet": "^1.9.4",
     "lucide-react": "^1.95.0",
     "react": "^19.3.1",

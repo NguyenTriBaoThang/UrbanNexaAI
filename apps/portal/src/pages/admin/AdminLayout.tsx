@@ -55,6 +55,7 @@ export function AdminLayout() {
             { to: '/admin/digital-twin', hue: 'cobalt', label: 'Bản sao Số 3D & Hiệu chỉnh', icon: Box, perm: 'admin:models_3d' },
             { to: '/admin/meshy', hue: 'plum', label: 'Tạo mô hình 3D', icon: Bot, perm: 'admin:models_3d' },
             { to: '/admin/places', hue: 'pink', label: 'Địa điểm & Danh thắng', icon: MapPinned, perm: 'admin:places' },
+            { to: '/admin/h3-pois', hue: 'teal', label: 'Quản lý POI theo ô H3', icon: Layers, perm: 'admin:places' },
             { to: '/admin/geo-catalog', hue: 'green', label: 'Bản đồ H3 & Địa giới', icon: Hexagon, perm: 'admin:places' },
             { to: '/admin/landmark-stories', hue: 'orange', label: 'Câu chuyện địa danh 3D', icon: History, perm: 'admin:content' },
             { to: '/admin/reviews', hue: 'gold', label: 'Đánh giá', icon: MessageSquare, perm: 'admin:reviews' },

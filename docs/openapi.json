@@ -15403,6 +15403,47 @@
           }
         }
       }
+    },
+    "/api/admin/geo-catalog/h3/points": {
+      "get": {
+        "tags": [
+          "admin-geo-catalog"
+        ],
+        "summary": "H3 Catalog Points",
+        "description": "One lightweight row per catalog point, including new drafts. No truncation to search page size.",
+        "operationId": "h3_catalog_points_api_admin_geo_catalog_h3_points_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/H3CatalogPoint"
+                  },
+                  "type": "array",
+                  "title": "Response H3 Catalog Points Api Admin Geo Catalog H3 Points Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/geo-catalog/h3/reference": {
+      "get": {
+        "tags": [
+          "admin-geo-catalog"
+        ],
+        "summary": "H3 District Reference",
+        "description": "Sanitized ODbL comparison layer, never used as a route graph or live inventory.",
+        "operationId": "h3_district_reference_api_admin_geo_catalog_h3_reference_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -33456,6 +33497,103 @@
           "destination"
         ],
         "title": "CorridorSearchRequest"
+      },
+      "H3CatalogPoint": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "lat": {
+            "type": "number",
+            "title": "Lat"
+          },
+          "lon": {
+            "type": "number",
+            "title": "Lon"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "hours": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hours"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "verification": {
+            "type": "string",
+            "title": "Verification"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "internal_cell": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Internal Cell"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "lat",
+          "lon",
+          "category",
+          "address",
+          "hours",
+          "status",
+          "verification",
+          "revision",
+          "internal_cell",
+          "source_url"
+        ],
+        "title": "H3CatalogPoint",
+        "description": "Coordinates and editor fields, without personal contact tags or operating data."
       }
     }
   }

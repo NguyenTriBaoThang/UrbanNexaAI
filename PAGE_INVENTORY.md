@@ -84,7 +84,8 @@ Nguồn [App.tsx](apps/portal/src/App.tsx). Các trang trong PortalShell dùng t
 | `/admin/users` | AdminUsersPage | Admin và quyền tương ứng |
 | `/admin/rbac` | AdminRbacPage | Admin và quyền tương ứng |
 | `/admin/places` | AdminPlacesPage | Admin và quyền tương ứng |
-| `/admin/geo-catalog` | AdminGeoCatalogPage | Admin và quyền tương ứng |
+| `/admin/h3-pois` | H3Workspace, POI và đường theo ô H3 chuẩn | Admin có `admin:places` |
+| `/admin/geo-catalog` | AdminGeoCatalogPage, mở bản nháp bằng `?poi=…&version=…` | Admin có `admin:places` |
 | `/admin/places/:placeId` | AdminPlaceEditorPage | Admin và quyền tương ứng |
 | `/admin/reviews` | AdminReviewsPage | Admin và quyền tương ứng |
 | `/admin/content` | AdminContentPage | Admin và quyền tương ứng |

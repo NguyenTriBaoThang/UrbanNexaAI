@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { CircleMarker, MapContainer, Polygon, Popup, useMapEvents } from 'react-leaflet'
 import { GoongTileLayer } from '../../components/GoongTileLayer'
 import 'leaflet/dist/leaflet.css'
@@ -102,7 +103,11 @@ const CLASSIFICATION_LABELS: Record<DuplicateCandidateItem['classification'], [s
 
 export function AdminGeoCatalogPage() {
   const toast = useToast()
-  const [tab, setTab] = useState<WorkspaceTab>('map')
+  const [searchParams] = useSearchParams()
+  const requestedPoi = searchParams.get('poi')
+  const requestedVersion = Number(searchParams.get('version'))
+  const [reviewVersion, setReviewVersion] = useState<number>()
+  const [tab, setTab] = useState<WorkspaceTab>(requestedPoi ? 'editor' : 'map')
   const [loading, setLoading] = useState(true)
   const [busyAction, setBusyAction] = useState<string | null>(null)
 
@@ -259,7 +264,8 @@ export function AdminGeoCatalogPage() {
     }
   }
 
-  const startEditingPoi = async (poi: GeoCatalogPOI | null) => {
+  const startEditingPoi = async (poi: GeoCatalogPOI | null, version?: number) => {
+    setReviewVersion(version)
     setSelectedCell(null)
     setDraftPreview(null)
     setImpactPreview(null)
@@ -296,6 +302,32 @@ export function AdminGeoCatalogPage() {
       setVersions([])
     }
   }
+
+  useEffect(() => {
+    if (!requestedPoi) return
+    let live = true
+    adminGeoCatalogApi.searchPois({ id: requestedPoi }).then(async ({ items }) => {
+      if (!live) return
+      if (!items[0]) return toast.error('Không tìm thấy POI.')
+      const poi = items[0]
+      if (!requestedVersion) return startEditingPoi(poi)
+      const { versions } = await adminGeoCatalogApi.listVersions(poi.id)
+      if (!live) return
+      const draft = versions.find(v => v.version_number === requestedVersion && v.status === 'draft')
+      if (!draft) return toast.error('Phiên bản này không còn ở trạng thái nháp.')
+      const fields = draft.snapshot
+      await startEditingPoi({
+        ...poi,
+        name: String(fields.name ?? poi.name),
+        latitude: Number(fields.latitude ?? poi.latitude),
+        longitude: Number(fields.longitude ?? poi.longitude),
+        category: String(fields.category ?? poi.category),
+        address: String(fields.address ?? poi.address),
+        opening_hours: 'opening_hours' in fields ? String(fields.opening_hours ?? '') : poi.opening_hours,
+      }, draft.version_number)
+    }).catch(error => { if (live) toast.error(errorMessage(error)) })
+    return () => { live = false }
+  }, [requestedPoi, requestedVersion, toast])
 
   const handleRebuildBoundaries = async () => {
     setBusyAction('rebuild')
@@ -352,6 +384,7 @@ export function AdminGeoCatalogPage() {
         reason: formReason.trim() || 'Cập nhật bản nháp',
       })
       setDraftPreview(res.preview as Record<string, unknown>)
+      if (editingPoi) setReviewVersion(res.draft_version_number)
       toast.success(`Đã lưu bản nháp v${res.draft_version_number} (chưa ảnh hưởng dữ liệu công khai).`)
       if (editingPoi) {
         const verData = await adminGeoCatalogApi.listVersions(editingPoi.id)
@@ -387,6 +420,7 @@ export function AdminGeoCatalogPage() {
     try {
       const res = await adminGeoCatalogApi.publishPoi(editingPoi.id, {
         expected_revision: editingPoi.data_revision,
+        version_number: reviewVersion,
         reason: formReason.trim() || 'Duyệt phát hành chính thức',
       })
       toast.success(`Đã phát hành phiên bản v${res.published_version} (${res.catalog_version}).`)
@@ -637,6 +671,9 @@ export function AdminGeoCatalogPage() {
             >
               Phát tán thay đổi ({dashboard?.queues.pending_outbox_events ?? 0})
             </Button>
+            <Link className="inline-flex items-center gap-2 font-semibold underline" to="/admin/h3-pois">
+              <Hexagon size={16} /> Quản lý POI theo ô H3
+            </Link>
             <Button icon={Download} loading={busyAction === 'csv'} onClick={handleExportCsv}>
               Xuất CSV
             </Button>
@@ -913,7 +950,7 @@ export function AdminGeoCatalogPage() {
           <div className="space-y-6 lg:col-span-8">
             <Card>
               <CardHeader
-                title={editingPoi ? `Biên tập: ${editingPoi.name}` : 'Khởi tạo bản nháp POI mới'}
+                title={editingPoi ? (reviewVersion ? `Duyệt bản nháp v${reviewVersion} · ` : 'Biên tập · ') + editingPoi.name : 'Khởi tạo bản nháp POI mới'}
                 description={
                   editingPoi
                     ? `Mã ổn định: ${editingPoi.stable_key || editingPoi.id}, phiên bản ${editingPoi.data_revision}, ô H3: ${editingPoi.h3_r9}`

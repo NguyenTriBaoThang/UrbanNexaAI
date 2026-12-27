@@ -228,6 +228,23 @@ class HistoricalRemapRequest(BaseModel):
     mappings: list[HistoricalMappingItem] = Field(default_factory=list)
 
 
+class H3CatalogPoint(BaseModel):
+    """Coordinates and editor fields, without personal contact tags or operating data."""
+
+    id: str
+    name: str
+    lat: float
+    lon: float
+    category: str
+    address: str | None
+    hours: str | None
+    status: str
+    verification: str
+    revision: int
+    internal_cell: str | None
+    source_url: str | None
+
+
 class POIDraftCreateOrEditRequest(BaseModel):
     poi_id: str | None = None
     expected_revision: int | None = None

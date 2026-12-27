@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { matchPath, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { Globe, Menu, Moon, Sun, X, type LucideIcon } from 'lucide-react'
 import { BrandLogo } from './Brand'
@@ -34,6 +34,7 @@ const english: Record<string, string> = {
   'Bản sao Số 3D & Hiệu chỉnh': 'Digital twin calibration',
   'Tạo mô hình 3D': 'Generate 3D models',
   'Địa điểm & Danh thắng': 'Places & landmarks',
+  'Quản lý POI theo ô H3': 'H3 cell manager',
   'Bản đồ H3 & Địa giới': 'H3 & boundaries',
   'Câu chuyện địa danh 3D': 'Landmark stories',
   'Nội dung website': 'Site content',
@@ -52,6 +53,12 @@ const english: Record<string, string> = {
   'ROI': 'ROI',
   'Cài đặt': 'Settings',
   'Portal Điều hành tour': 'Tour operations'
+}
+
+const PortalDisplay = createContext<{ locale: 'vi' | 'en'; night: boolean }>({ locale: 'vi', night: false })
+
+export function usePortalDisplay() {
+  return useContext(PortalDisplay)
 }
 
 function usePortalLocale() {
@@ -148,7 +155,7 @@ export function PortalShell({ area, nav, sidebarFooter, banner }: { area: string
         </button>
         <UserMenu />
       </header>
-      <main id="portal-main" tabIndex={-1}>{banner && <div className="mb-5">{banner}</div>}<Outlet /></main>
+      <main id="portal-main" tabIndex={-1}>{banner && <div className="mb-5">{banner}</div>}<PortalDisplay.Provider value={{ locale, night }}><Outlet /></PortalDisplay.Provider></main>
     </div>
   )
 }
