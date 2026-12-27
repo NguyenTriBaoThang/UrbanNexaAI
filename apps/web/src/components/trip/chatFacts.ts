@@ -69,7 +69,7 @@ export function liveCards(turns: CardTurn[], edits: Record<string, EditOutcome>)
   const answered = turns.flatMap((turn, at) => turn.response ? [{ id: turn.id, at, response: turn.response }] : [])
   const change = answered.filter(({ response }) => response.requires_edit_confirmation).pop()
   // The API raises the revision when a waiting change is dropped or replaced.
-  const waits = change && !edits[change.id]?.done && answered[answered.length - 1].response.request_revision === change.response.request_revision
+  const waits = change && !edits[change.id]?.done && edits[change.id]?.error !== 'ask.sessionChanged' && answered[answered.length - 1].response.request_revision === change.response.request_revision
   const settled = answered
     .filter(({ id, response }) => response.plan_previews.length > 0 && !isPreview(response, edits[id]?.done))
     .map(({ id, at, response }) => ({ id, savable: Boolean(response.structured_request), at: edits[id]?.after ? turns.findIndex((turn) => turn.id === edits[id].after) + 0.5 : at }))

@@ -317,7 +317,8 @@ export function M3ConciergeDrawer({ onOpenItinerary, onOpenPlanner, initialInput
                       <p ref={focusWhenShown} tabIndex={-1}><strong>{edits[turn.id].done === 'applied'
                         ? (en ? 'Applied.' : 'Đã áp dụng.')
                         : (en ? 'Cancelled.' : 'Đã hủy.')}</strong></p>
-                    ) : live.edit !== turn.id ? <p>{t('ask.editOutdated')}</p> : (
+                    ) : edits[turn.id]?.error === 'ask.sessionChanged' ? <p ref={focusWhenShown} tabIndex={-1} role="alert" className="ask-note is-bad">{t('ask.sessionChanged')}</p>
+                      : live.edit !== turn.id ? <p>{t('ask.editOutdated')}</p> : (
                       <>
                         <p>{t('ask.previewPlans')}</p>
                         <div className="set-buttons">

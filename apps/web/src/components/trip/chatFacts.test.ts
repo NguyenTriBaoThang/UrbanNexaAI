@@ -69,6 +69,8 @@ test('only the change that waits can be answered', () => {
   assert.equal(liveCards([plans('1'), change('2', 1), talk('3', 2)], {}).edit, undefined) // "giữ như cũ" was typed
   assert.equal(liveCards([plans('1'), change('2', 1), talk('3', 2), change('4', 2)], {}).edit, '4')
   assert.equal(liveCards([plans('1'), change('2', 1)], { 2: { done: 'cancelled' } }).edit, undefined)
+  assert.equal(liveCards([plans('1'), change('2', 1)], { 2: { error: 'ask.sessionChanged' } }).edit, undefined) // the API has dropped it
+  assert.equal(liveCards([plans('1'), change('2', 1)], { 2: { error: 'ask.failed' } }).edit, '2')
   assert.equal(liveCards([plans('1'), change('2', 1), { id: '3' }], {}).edit, '2') // no answer yet, or a failed one
 })
 
