@@ -7,8 +7,9 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.core.enums import CostBasis, PriceLevel, Trust
 from app.schemas.ai import FixedVisit
-from app.schemas.m5_planner import M5PlanCandidate, M5ReplanDiff, StructuredTripRequest
+from app.schemas.m5_planner import LocalText, M5PlanCandidate, M5ReplanDiff, StopReason, StructuredTripRequest, TripTaste
 from app.schemas.routing import TravelMode
 
 M3IntentType = Literal[
@@ -45,6 +46,7 @@ class ExtractedSlots(BaseModel):
     travel_mode: TravelMode | None = None
     travel_mode_confirmed: bool = False
     intent_weights: dict[str, float] = Field(default_factory=dict)
+    taste: TripTaste | None = None  # None until the visitor says something about it
     must_visit_names: list[str] = Field(default_factory=list)
     prefer_names: list[str] = Field(default_factory=list)
     must_visit_poi_ids: list[str] = Field(default_factory=list)
@@ -58,7 +60,6 @@ class ExtractedSlots(BaseModel):
     query_time: str | None = None
     origin_text: str | None = None
     destination_text: str | None = None
-    category_filter: str | None = None
     contradictions: list[str] = Field(default_factory=list)
     missing_required: list[str] = Field(default_factory=list)
 
@@ -85,12 +86,19 @@ class POIEvidenceCard(BaseModel):
     entrance_label: str | None = None
     price_vnd: int | None = None
     price_unknown: bool = False
+    cost_basis: CostBasis = "unknown"
+    price_level: PriceLevel | None = None  # all that is known when the basis is "level"; `price_vnd` stays None
     opening_hours: str | None = None
     open_state: str = "unknown"
     verified_at: datetime | None = None
     source_url: str | None = None
     confidence: Literal["high", "medium", "low"] = "medium"
     verification_status: str = "verified"
+    trust: Trust = "recheck"
+    people_count: int | None = None  # visitors who told us about the place
+    taste_reasons: list[StopReason] = Field(default_factory=list, max_length=2)
+    taste_caution: StopReason | None = None
+    diet_note: str | None = None
     unknown_flags: list[str] = Field(default_factory=list)
     rank_score: float = 0.0
     rank_reasons: list[str] = Field(default_factory=list)
@@ -175,12 +183,14 @@ class M3ConciergeResponse(BaseModel):
     reply: str
     extracted_slots: ExtractedSlots
     structured_request: StructuredTripRequest | None = None
+    assumptions: list[LocalText] = Field(default_factory=list)  # what `structured_request` holds that the visitor never said
     clarification_question: str | None = None
     clarification_chips: list[ClarificationChip] = Field(default_factory=list)
     poi_cards: list[POIEvidenceCard] = Field(default_factory=list)
     route_card: M3RouteCard | None = None
     plan_previews: list[M5PlanCandidate] = Field(default_factory=list)
     fewer_than_five_reason: str | None = None
+    notices: list[LocalText] = Field(default_factory=list)  # what the planner says about the plans as a whole
     edit_diff_preview: M5ReplanDiff | None = None
     requires_edit_confirmation: bool = False
     time_position_card: M3TimePositionCard | None = None
@@ -223,6 +233,7 @@ class M3RetrievalSearchRequest(BaseModel):
     query: str = Field(min_length=1, max_length=300)
     mode: Literal["lexical", "semantic", "hybrid"] = "hybrid"
     category: str | None = None
+    taste: TripTaste | None = None  # ranks the places; `likes` also leaves out those that serve none of them
     latitude: float | None = Field(default=None, ge=-90.0, le=90.0)
     longitude: float | None = Field(default=None, ge=-180.0, le=180.0)
     radius_m: int = Field(default=5000, ge=200, le=30000)

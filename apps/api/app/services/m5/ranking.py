@@ -37,38 +37,40 @@ def deduplicate_scored(candidates: list[ScoredCandidate]) -> list[ScoredCandidat
     return list(best_by_sig.values())
 
 
+def _unknown_price_pois(cand: ScoredCandidate) -> set[str]:
+    return {stop.poi_id for stop in cand.sim.stops if stop.cost_basis == "unknown"}
+
+
+def _pareto_axes(cand: ScoredCandidate) -> tuple[tuple[float, int, int, int], set[str]]:
+    """(fit↑, -cost↑, -travel↑, -wait↑) and the stops the cost leaves out."""
+    sim = cand.sim
+    return (cand.utility.fit_score, -sim.total_cost_vnd, -sim.total_travel_sec, -sim.total_wait_sec), _unknown_price_pois(cand)
+
+
+def _beats(a: tuple, b: tuple) -> bool:
+    """True iff `a` is >= `b` on every axis and strictly better on >= 1."""
+    (va, unknown_a), (vb, unknown_b) = a, b
+    # The total leaves unknown prices out, so `a` is only known to cost no more when `b` leaves out the same stops.
+    return (
+        unknown_a <= unknown_b and va != vb
+        and va[0] >= vb[0] and va[1] >= vb[1] and va[2] >= vb[2] and va[3] >= vb[3]
+    )
+
+
 def _dominates(a: ScoredCandidate, b: ScoredCandidate) -> bool:
-    """True iff `a` is >= `b` on (fit↑, -cost↑, -travel↑, -wait↑) and strictly better on >= 1 axis."""
-    va = (a.utility.fit_score, -a.sim.total_cost_vnd, -a.sim.total_travel_sec, -a.sim.total_wait_sec)
-    vb = (b.utility.fit_score, -b.sim.total_cost_vnd, -b.sim.total_travel_sec, -b.sim.total_wait_sec)
-    ge_all = all(x >= y - _EPS for x, y in zip(va, vb))
-    gt_any = any(x > y + _EPS for x, y in zip(va, vb))
-    return ge_all and gt_any
+    return _beats(_pareto_axes(a), _pareto_axes(b))
 
 
 def filter_pareto_nondominated(candidates: list[ScoredCandidate]) -> tuple[list[ScoredCandidate], int]:
     """Filter dominated plans on (fit↑, cost↓, travel↓, wait↓), preserving exact ties."""
-    if len(candidates) <= 1:
-        for c in candidates:
-            c.pareto_nondominated = True
-        return list(candidates), 0
-
-    nondominated: list[ScoredCandidate] = []
-    dominated_count = 0
-    for idx, cand in enumerate(candidates):
-        is_dom = False
-        for jdx, other in enumerate(candidates):
-            if idx == jdx:
-                continue
-            if _dominates(other, cand):
-                is_dom = True
-                break
-        cand.pareto_nondominated = not is_dom
-        if is_dom:
-            dominated_count += 1
-        else:
-            nondominated.append(cand)
-    return nondominated, dominated_count
+    front: list[tuple] = []
+    # Best first: whatever beats a plan comes before it, so comparing with the front so far is enough.
+    for axes, cand in sorted(((_pareto_axes(c), c) for c in candidates), key=lambda item: item[0][0], reverse=True):
+        cand.pareto_nondominated = not any(_beats(other, axes) for other in front)
+        if cand.pareto_nondominated:
+            front.append(axes)
+    nondominated = [c for c in candidates if c.pareto_nondominated]
+    return nondominated, len(candidates) - len(nondominated)
 
 
 def optional_poi_set(cand: ScoredCandidate, must_poi_ids: set[str], must_exp_ids: set[str], locked_slot_ids: set[str]) -> set[str]:
@@ -100,17 +102,25 @@ def _describe_strengths_and_tradeoffs(
     strengths: list[str] = []
     trade_offs: list[str] = []
 
-    min_cost = min(c.sim.total_cost_vnd for c in pool)
+    any_unknown = bool(_unknown_price_pois(cand))
+    # A plan with an unknown price is never the cheapest one, nor the one others are measured against.
+    cheapest = None if any_unknown else min(
+        (c for c in pool if not _unknown_price_pois(c)), key=lambda c: c.sim.total_cost_vnd,
+    )
+    any_level = any(s.cost_basis == "level" for s in cand.sim.stops)
     min_travel = min(c.sim.total_travel_sec for c in pool)
     max_fit = max(c.utility.fit_score for c in pool)
     min_wait = min(c.sim.total_wait_sec for c in pool)
 
     if cand.utility.fit_score >= max_fit - 0.005:
         strengths.append(f"Độ phù hợp sở thích cao nhất ({cand.utility.fit_score:.2f})")
-    if cand.sim.total_cost_vnd <= min_cost:
-        strengths.append(f"Tiết kiệm chi phí nhất ({cand.sim.total_cost_vnd:,} ₫)")
-    elif cand.sim.total_cost_vnd > min_cost:
-        trade_offs.append(f"Chi phí cao hơn phương án rẻ nhất {cand.sim.total_cost_vnd - min_cost:,} ₫")
+    if cheapest is not None:
+        extra = cand.sim.total_cost_vnd - cheapest.sim.total_cost_vnd
+        if extra <= 0:
+            strengths.append(f"Tiết kiệm chi phí nhất ({'ước tính ' if any_level else ''}{cand.sim.total_cost_vnd:,} ₫)")
+        else:
+            estimated = any_level or any(s.cost_basis == "level" for s in cheapest.sim.stops)
+            trade_offs.append(f"Chi phí cao hơn phương án rẻ nhất {'ước tính ' if estimated else ''}{extra:,} ₫")
     if cand.sim.total_travel_sec <= min_travel:
         strengths.append(f"Thời gian di chuyển ngắn nhất ({round(cand.sim.total_travel_sec / 60)} phút)")
     elif cand.sim.total_travel_sec - min_travel >= 120:
@@ -125,9 +135,8 @@ def _describe_strengths_and_tradeoffs(
     if not strengths:
         strengths.append(f"Cân bằng tốt giữa sở thích ({cand.utility.fit_score:.2f}) và lịch trình")
 
-    all_verified = all(s.verification_status == "verified" for s in cand.sim.stops)
-    any_unknown = any(s.cost_unknown for s in cand.sim.stops)
-    if all_verified and not any_unknown:
+    all_verified = all(s.trust == "verified" for s in cand.sim.stops)
+    if all_verified and not any_unknown and not any_level:
         confidence = "high"
     elif any_unknown:
         confidence = "low"
@@ -136,6 +145,31 @@ def _describe_strengths_and_tradeoffs(
         confidence = "medium"
 
     return strengths, trade_offs, confidence
+
+
+def build_plan(
+    cand: ScoredCandidate, pool: list[ScoredCandidate], request: StructuredTripRequest, **fields
+) -> M5PlanCandidate:
+    """The plan shown to the traveler, described against the plans in `pool`."""
+    strengths, trade_offs, confidence = _describe_strengths_and_tradeoffs(cand, pool, request)
+    return M5PlanCandidate(
+        version=1,
+        canonical_signature=cand.canonical_signature,
+        stops=cand.sim.stops,
+        legs=cand.sim.legs,
+        total_cost_vnd=cand.sim.total_cost_vnd,
+        total_travel_sec=cand.sim.total_travel_sec,
+        total_wait_sec=cand.sim.total_wait_sec,
+        total_service_sec=cand.sim.total_service_sec,
+        estimated_return_at=cand.sim.estimated_return_at or request.end_at,
+        buffer_min=request.buffer_min,
+        utility=cand.utility,
+        pareto_nondominated=cand.pareto_nondominated,
+        strengths=strengths,
+        trade_offs=trade_offs,
+        confidence_level=confidence,  # type: ignore[arg-type]
+        **fields,
+    )
 
 
 def select_diverse_top_k(
@@ -168,7 +202,7 @@ def select_diverse_top_k(
 
     # Quality band: keep candidates with U_best - U <= quality_delta
     in_band = [c for c in working if (best_u - c.utility.total_utility) <= request.quality_delta + _EPS]
-    out_of_band = [c for c in working if c not in in_band]
+    out_of_band = working[len(in_band):]  # sorted by utility, so the band is its head
 
     must_pois = set(request.must_visit_poi_ids)
     must_exps = set(request.must_visit_experience_ids)
@@ -220,28 +254,13 @@ def select_diverse_top_k(
 
     plans: list[M5PlanCandidate] = []
     for rank_idx, (cand, mmr_val, max_j) in enumerate(selected_scored, start=1):
-        strengths, trade_offs, confidence = _describe_strengths_and_tradeoffs(cand, working, request)
         plans.append(
-            M5PlanCandidate(
+            build_plan(
+                cand, working, request,
                 plan_id=f"plan-{uuid4().hex[:12]}",
-                version=1,
                 rank=rank_idx,
-                canonical_signature=cand.canonical_signature,
-                stops=cand.sim.stops,
-                legs=cand.sim.legs,
-                total_cost_vnd=cand.sim.total_cost_vnd,
-                total_travel_sec=cand.sim.total_travel_sec,
-                total_wait_sec=cand.sim.total_wait_sec,
-                total_service_sec=cand.sim.total_service_sec,
-                estimated_return_at=cand.sim.estimated_return_at or request.end_at,
-                buffer_min=request.buffer_min,
-                utility=cand.utility,
                 mmr_score=mmr_val,
                 max_jaccard_to_prior=max_j,
-                pareto_nondominated=cand.pareto_nondominated,
-                strengths=strengths,
-                trade_offs=trade_offs,
-                confidence_level=confidence,  # type: ignore[arg-type]
                 data_version=data_version,
                 network_version=network_version,
             )

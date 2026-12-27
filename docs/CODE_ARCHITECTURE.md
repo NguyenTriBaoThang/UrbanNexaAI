@@ -14,7 +14,7 @@
 | `apps/portal/` | Partner, Operator & Admin Portal (`:8081`) | `M0` shell + `M1`, `M5` | Self-contained `package.json` for `apps/portal/Dockerfile` |
 | `docs-site/` | Static technical docs site (GitHub Pages) | `M0` | Independent Vite build (`base: './'`) |
 | `packages/shared/` | `@urbannexa/shared-contracts` (`contracts.ts`) | `M0` | Framework-free shared TS contracts synchronized into frontends (`M0-24`) |
-| `models_3d/` | Canonical 3D landmark calibration (`calibration.json`) | `M4` | Canonical source (legacy `apps/models_3d/calibration.json` retained only as fallback) |
+| `models_3d/` | Canonical 3D landmark calibration (`calibration.json`) | `M4` | Canonical source |
 
 ---
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 import unicodedata
 from datetime import date, datetime, timedelta
@@ -28,9 +29,12 @@ from app.schemas.ai import (
     StructuredConstraints,
     TravelQuestionAnswer,
 )
+from app.services.m3.grounding import claims_unverified_place
 from app.services.offline_chat_fallback import build_offline_constraints
 from app.services.chat_edits import parse_edit
 from app.services.open_meteo_service import OpenMeteoUnavailable, daily_forecast
+from app.services.place_facts import trust_label
+from app.services.place_insights import bookable_statuses
 from app.services.prompt_service import InvalidStructuredOutput, PromptRunner
 
 
@@ -211,10 +215,16 @@ def _weather_reply(payload: ChatMessage, provider: StructuredOutputProvider, db:
     return _reply(payload, "travel_information", text, provider=provider, reason=reason, forecast=forecast)
 
 
+def _trust_label(repository: ExperienceRepository, poi: POI, *, en: bool) -> str:
+    insight = repository.insight(poi.id)
+    return trust_label(repository.trust(poi), insight.people_count if insight else None, en=en)
+
+
 def _catalog_context(message: str, db: Session) -> tuple[list[POI], str]:
     folded = _fold(message)
-    # Giai đoạn 2 mới dùng điểm community: hiện thiếu giá vé bị tính là 0đ và chat gọi mọi thẻ là "xác minh".
-    pois = [poi for poi in ExperienceRepository(db).list_pois() if poi.verification_status != "community"]
+    # A place whose source lapsed waits for a new check.
+    repository = ExperienceRepository(db)
+    pois = [poi for poi in repository.list_pois() if repository.trust(poi) != "recheck"]
     named = [poi for poi in pois if len(_fold(poi.name)) >= 3 and _fold(poi.name) in folded]
     if named:
         selected = sorted(named, key=lambda poi: len(_fold(poi.name)), reverse=True)[:5]
@@ -237,7 +247,7 @@ def _catalog_context(message: str, db: Session) -> tuple[list[POI], str]:
     ).unique().all()
     experience_by_poi: dict[str, list[Experience]] = {}
     for experience in experiences:
-        if settings.real_data_only and (experience.verification_status != "verified" or experience.poi.verification_status != "verified"):
+        if experience.verification_status not in bookable_statuses():
             continue
         experience_by_poi.setdefault(experience.poi_id, []).append(experience)
 
@@ -249,10 +259,11 @@ def _catalog_context(message: str, db: Session) -> tuple[list[POI], str]:
             "district": poi.district,
             "address": poi.address,
             "description": poi.description,
-            "opening_hours_catalog": poi.opening_hours,
-            "ticket_info_catalog": poi.ticket_info,
+            "opening_hours_catalog": None if repository.hours_expired(poi) else poi.opening_hours,
+            "ticket_info_catalog": poi.ticket_info if poi.ticket_price_vnd is None else None,
+            "ticket_price_vnd_per_person": repository.ticket_price(poi),
             "source_attribution": poi.source_attribution,
-            "verification_status": poi.verification_status,
+            "trust": _trust_label(repository, poi, en=True),
             "experiences": [
                 {
                     "name": item.name,
@@ -261,17 +272,16 @@ def _catalog_context(message: str, db: Session) -> tuple[list[POI], str]:
                     "price_basis": item.price_basis,
                     "duration_min": item.duration_min,
                     "intent_tags": item.intent_tags or [],
-                    "verification_status": item.verification_status,
+                    "trust": trust_label(repository.experience_trust(item), None, en=True),
                 }
                 for item in experience_by_poi.get(poi.id, [])[:4]
             ],
         }
         records.append(record)
-    import json
     return selected, json.dumps(records, ensure_ascii=False)
 
 
-def _catalog_fallback_reply(message: str, pois: list[POI], language: str) -> str:
+def _catalog_fallback_reply(pois: list[POI], language: str, db: Session) -> str:
     is_english = _language_is_english(language)
     if not pois:
         return (
@@ -280,10 +290,16 @@ def _catalog_fallback_reply(message: str, pois: list[POI], language: str) -> str
             else "I could not find a matching place in the current catalog. Tell me the district or type of experience you want."
         )
     rows = []
+    repository = ExperienceRepository(db)
     for poi in pois[:3]:
         detail = poi.description or poi.address
-        hours = f" Giờ trong danh mục: {poi.opening_hours}." if poi.opening_hours else ""
-        rows.append(f"• {poi.name} ({poi.district or poi.category}) — {detail}{hours}")
+        if claims_unverified_place(detail, [(poi.name, repository.trust(poi) == "verified")]):
+            detail = poi.address
+        hours = ""
+        if poi.opening_hours and not repository.hours_expired(poi):
+            hours = f" {'Catalog hours' if is_english else 'Giờ trong danh mục'}: {poi.opening_hours}."
+        label = _trust_label(repository, poi, en=is_english)
+        rows.append(f"• {poi.name} ({poi.district or poi.category}) — {label}. {detail}{hours}")
     heading = "Mình tìm thấy một số địa điểm trong danh mục:" if not is_english else "I found these places in the catalog:"
     note = " Thông tin giờ mở cửa là dữ liệu danh mục, bạn nên xác nhận trước khi đi." if not is_english else " Catalog hours can change, so confirm them before visiting."
     return heading + "\n" + "\n".join(rows) + note
@@ -367,6 +383,10 @@ def route_chat_message(payload: ChatMessage, provider: StructuredOutputProvider,
                 },
                 StructuredConstraints,
             )
+            if claims_unverified_place(constraints.clarification_question_vi or "", []):  # it asks, so it has no places to vouch for
+                constraints = constraints.model_copy(
+                    update={"clarification_question_vi": "Bạn cho mình biết thêm ngày, giờ, số người và ngân sách nhé?"}
+                )
             # A class time must be grounded in the user's words, never a model-generated slot.
             constraints.fixed_visit = edit.visit or (prior.fixed_visit if prior else None)
             if prior and edit.delta and prior.group_size and 1 <= prior.group_size + edit.delta <= 50:
@@ -408,7 +428,7 @@ def route_chat_message(payload: ChatMessage, provider: StructuredOutputProvider,
         return _reply(payload, "travel_information", unavailable, provider=provider, reason=reason or "llm_unavailable")
 
     if reason is not None:  # the LLM router already failed: skip the answer call too
-        return _reply(payload, "travel_information", _catalog_fallback_reply(payload.message, catalog_pois, payload.language), provider=provider, reason=reason)
+        return _reply(payload, "travel_information", _catalog_fallback_reply(catalog_pois, payload.language, db), provider=provider, reason=reason)
     try:
         answer = runner.run(
             "TRAVEL_ASSISTANT",
@@ -422,7 +442,13 @@ def route_chat_message(payload: ChatMessage, provider: StructuredOutputProvider,
             },
             TravelQuestionAnswer,
         )
+        repository = ExperienceRepository(db)
+        if claims_unverified_place(answer.reply, [(poi.name, repository.trust(poi) == "verified") for poi in catalog_pois]):
+            return _reply(
+                payload, "travel_information", _catalog_fallback_reply(catalog_pois, payload.language, db),
+                provider=provider, reason="invalid_model_output",
+            )
         return _reply(payload, "travel_information", answer.reply, provider=provider, prompt_version=catalog.version)
     except (LLMNotConfigured, LLMProviderError, InvalidStructuredOutput) as error:
         fallback_reason = "llm_not_configured" if isinstance(error, LLMNotConfigured) else "invalid_model_output" if isinstance(error, InvalidStructuredOutput) else "llm_unavailable"
-        return _reply(payload, "travel_information", _catalog_fallback_reply(payload.message, catalog_pois, payload.language), provider=provider, reason=fallback_reason)
+        return _reply(payload, "travel_information", _catalog_fallback_reply(catalog_pois, payload.language, db), provider=provider, reason=fallback_reason)

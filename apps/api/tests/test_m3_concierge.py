@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import date, datetime, timezone
 from uuid import uuid4
 
+import pytest
 from geoalchemy2.elements import WKTElement
 
 from app.core.config import settings
@@ -12,7 +13,7 @@ from app.models.entities import POI, POIEntrance, User
 from app.services.m3.intents import classify_multi_intent
 from app.services.m3.security import chat_rate_limiter
 from app.services.m3.vn_nlu import extract_vietnamese_slots
-from tests.conftest import add_slot
+from tests.conftest import add_evidence, add_slot
 from tests.helpers import sign_in
 
 
@@ -40,6 +41,8 @@ def _seed_m3_pois(db_session, sample_experience):
     base_poi.data_version = "2026.12.20-m3"
     sample_experience.verification_status = "verified"
     slot = add_slot(db_session, sample_experience, start="2030-12-21T03:00:00+00:00", available=5, status="open")
+    for target in (base_poi, sample_experience):  # a session is offered only while both have an approved source
+        add_evidence(db_session, target)
 
     # Add two same-name branches to test branch disambiguation (M3-11) + one far must-visit POI (M3-10)
     p1 = POI(
@@ -103,9 +106,10 @@ def test_m3_02_and_m3_04_multi_intent_and_vietnamese_nlu():
     assert "discovery" in dec.intents and "plan" in dec.intents
     assert dec.primary_intent == "plan"
 
+    wednesday = datetime(2030, 12, 18, 1, tzinfo=timezone.utc)
     slots = extract_vietnamese_slots(
         "Cuoi tuan nay nhom 3 nguoi di xe may tu 9h30 den 16h, ngan sach 1tr5, bat buoc ghe dinh doc lap, du phong 15 phut, can xe lan",
-        today=date(2030, 12, 18),  # Wednesday
+        now=wednesday,
     )
     assert slots.trip_date == date(2030, 12, 21)  # Saturday
     assert slots.group_size == 3
@@ -118,12 +122,12 @@ def test_m3_02_and_m3_04_multi_intent_and_vietnamese_nlu():
     assert not slots.contradictions
 
     # Per-person money must NOT be guessed as total group budget
-    ambig = extract_vietnamese_slots("2 người ngân sách 300k/người ngày mai 9h-15h", today=date(2030, 12, 18))
+    ambig = extract_vietnamese_slots("2 người ngân sách 300k/người ngày mai 9h-15h", now=wednesday)
     assert ambig.budget_per_person_ambiguous is True
     assert "BUDGET_PER_PERSON_NEEDS_GROUP_CONFIRMATION" in ambig.contradictions
 
     # End time before start time triggers contradiction
-    bad_t = extract_vietnamese_slots("2 người ngày mai 16h đến 9h ngân sách 500k", today=date(2030, 12, 18))
+    bad_t = extract_vietnamese_slots("2 người ngày mai 16h đến 9h ngân sách 500k", now=wednesday)
     assert "END_TIME_NOT_AFTER_START_TIME" in bad_t.contradictions
 
 
@@ -209,6 +213,25 @@ def test_m3_09_to_16_unified_retrieval_typo_branches_must_preserve_and_preferenc
     assert ok_pref.status_code == 200
     assert ok_pref.json()["require_wheelchair"] is True
     assert client.delete("/api/chat/preferences", headers=h).status_code == 204
+
+
+@pytest.mark.parametrize("priced", [True, False])
+def test_edit_preview_gives_a_cost_difference_only_when_every_price_is_known(client, db_session, sample_experience, monkeypatch, priced):
+    chat_rate_limiter.reset()
+    monkeypatch.setattr(settings, "routing_provider", "mock")
+    _seed_m3_pois(db_session, sample_experience)
+    if priced:  # only the experience, with its listed price, is left
+        db_session.query(POI).filter(POI.id != sample_experience.poi_id).update({"verification_status": "hidden"})
+        db_session.commit()
+    headers = _traveler_headers(client, db_session, "edit-cost@example.com")
+    first = client.post("/api/chat/concierge", headers=headers, json={
+        "message": "Lập lịch 2 người ngày 21/12/2030 từ 9h đến 15h ngân sách 600k thích cafe và văn hóa"}).json()
+    edit = client.post("/api/chat/concierge", headers=headers, json={
+        "conversation_id": first["conversation_id"], "message": "Đổi ngân sách thành 400k"}).json()
+    assert edit["requires_edit_confirmation"] is True
+    delta = edit["edit_diff_preview"]["cost_delta_vnd"]
+    assert (delta is not None) == priced
+    assert ("chênh lệch chi phí" in edit["reply"]) == priced
 
 
 def test_m3_21_unconfirmed_edit_does_not_overwrite_committed_session_revision(

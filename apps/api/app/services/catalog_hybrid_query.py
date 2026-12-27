@@ -45,7 +45,8 @@ from app.services.catalog_h3_geometry import (
     point_to_polyline_distance_meters,
 )
 from app.services.catalog_hours import evaluate_poi_hours, has_known_hours
-from app.services.evidence_service import is_current_and_unexpired
+from app.services.evidence_service import OPTIONAL_FIELDS, REQUIRED_FIELDS, is_current_and_unexpired, proven_fields
+from app.services.place_facts import hours_expired
 from app.services.place_insights import in_public_geo_catalog
 
 
@@ -62,11 +63,16 @@ def _listed(include_hidden: bool) -> ColumnElement[bool]:
 
 
 def _poi_evidence_state(poi: POI, evidence_by_poi: dict[str, list[Evidence]], now: datetime) -> str:
-    items = evidence_by_poi.get(poi.id) or []
+    # What a source proposes stays out of the public catalog until a person approves it.
+    # A source for the price or the hours alone says nothing about the place itself.
+    items = [
+        e for e in evidence_by_poi.get(poi.id) or []
+        if not e.proposed_values or e.verification_status == "verified" and set(e.fields_covered or []) - OPTIONAL_FIELDS["poi"]
+    ]
     if not items:
         return "verified" if poi.verification_status == "verified" and poi.source_url else "missing_evidence"
-    has_valid = any(e.verification_status == "verified" and is_current_and_unexpired(e, now) for e in items)
-    if has_valid:
+    current = [e for e in items if e.verification_status == "verified" and is_current_and_unexpired(e, now)]
+    if REQUIRED_FIELDS["poi"] <= proven_fields(poi, current):
         return "verified"
     has_expired = any(
         e.expires_at is not None
@@ -129,9 +135,14 @@ def serialize_catalog_poi(
     distance_m: float | None = None,
     resolved_from_alias: str | None = None,
     now: datetime | None = None,
+    keep_expired_hours: bool = False,
 ) -> CatalogPOIItem:
+    """`keep_expired_hours` is for the admin page, which saves back the hours it was given."""
     eval_now = now or datetime.now(timezone.utc)
-    hours_eval = evaluate_poi_hours(poi.structured_hours, poi.opening_hours, when)
+    structured_hours, opening_hours = (
+        (poi.structured_hours, poi.opening_hours) if keep_expired_hours else _hours(poi, evidence_by_poi, eval_now)
+    )
+    hours_eval = evaluate_poi_hours(structured_hours, opening_hours, when)
     visit_mode, min_price = _poi_visit_mode_and_price(poi, slotted_exp_ids=slotted_exp_ids)
     active_entrances = [
         EntranceView(
@@ -177,7 +188,7 @@ def serialize_catalog_poi(
         published_version=poi.published_version,
         data_revision=poi.data_revision,
         data_version=poi.data_version,
-        opening_hours=poi.opening_hours,
+        opening_hours=opening_hours,
         open_state=hours_eval.state,  # type: ignore[arg-type]
         visit_mode=visit_mode,  # type: ignore[arg-type]
         min_price_vnd=min_price,
@@ -189,6 +200,12 @@ def serialize_catalog_poi(
         entrances=active_entrances,
         updated_at=poi.updated_at,
     )
+
+
+def _hours(poi: POI, evidence_by_poi: dict[str, list[Evidence]], now: datetime) -> tuple[dict | None, str | None]:
+    """The structured and written hours of a place, both unknown once their source has lapsed."""
+    lapsed = hours_expired(poi, evidence_by_poi.get(poi.id) or [], now)
+    return (None, None) if lapsed else (poi.structured_hours, poi.opening_hours)
 
 
 def _load_evidence_map(db: Session, poi_ids: list[str]) -> dict[str, list[Evidence]]:
@@ -420,6 +437,7 @@ def search_catalog_pois(
                     when=open_at,
                     resolved_from_alias=resolved_alias_from,
                     now=eval_now,
+                    keep_expired_hours=include_hidden,
                 )
             ],
             total=1,
@@ -478,6 +496,7 @@ def search_catalog_pois(
 
     candidates = db.scalars(stmt.order_by(POI.name.asc())).all()
     q_norm = normalize_vn_name(q) if q else ""
+    hours_ev = _load_evidence_map(db, [p.id for p in candidates]) if open_at is not None else {}
 
     filtered: list[tuple[POI, float | None]] = []
     for poi in candidates:
@@ -501,7 +520,7 @@ def search_catalog_pois(
                 continue
 
         if open_at is not None and not is_mandatory:
-            h_eval = evaluate_poi_hours(poi.structured_hours, poi.opening_hours, open_at)
+            h_eval = evaluate_poi_hours(*_hours(poi, hours_ev, eval_now), open_at)
             if h_eval.state != "open":
                 continue
 
@@ -544,6 +563,7 @@ def search_catalog_pois(
             when=open_at,
             distance_m=d,
             now=eval_now,
+            keep_expired_hours=include_hidden,
         )
         for p, d in page_slice
     ]
@@ -581,6 +601,7 @@ def search_corridor_pois(db: Session, req: CorridorSearchRequest) -> CatalogSear
         stmt = stmt.where(or_(POI.category.ilike(req.category.strip()), POI.id.in_(list(mandatory_set))))
 
     candidates = db.scalars(stmt).all()
+    hours_ev = _load_evidence_map(db, [p.id for p in candidates]) if req.open_at is not None else {}
     matched: list[tuple[POI, float]] = []
     for poi in candidates:
         dist_m = point_to_polyline_distance_meters(poi.latitude, poi.longitude, polyline)
@@ -588,7 +609,7 @@ def search_corridor_pois(db: Session, req: CorridorSearchRequest) -> CatalogSear
         if dist_m > req.buffer_m and not is_mandatory:
             continue
         if req.open_at is not None and not is_mandatory:
-            if evaluate_poi_hours(poi.structured_hours, poi.opening_hours, req.open_at).state != "open":
+            if evaluate_poi_hours(*_hours(poi, hours_ev, eval_now), req.open_at).state != "open":
                 continue
         if req.party_size is not None and not is_mandatory:
             if not _poi_meets_party_capacity(poi, req.party_size, req.open_at):
@@ -654,6 +675,7 @@ def summarize_h3_cells(
         stmt = stmt.where(POI.id.in_(list(allowed_ids))) if allowed_ids else stmt.where(POI.id == "__none__")
 
     pois = db.scalars(stmt).all()
+    ev_map = _load_evidence_map(db, [p.id for p in pois])
     pois_by_cell: dict[str, list[POI]] = {}
     for poi in pois:
         r9 = poi.h3_r9 or lat_lon_to_cell(poi.latitude, poi.longitude, 9)
@@ -719,14 +741,14 @@ def summarize_h3_cells(
         else:
             rel_type = "core"
 
-        missing_hours = sum(1 for p in cell_pois if not has_known_hours(p.structured_hours, p.opening_hours))
+        missing_hours = sum(1 for p in cell_pois if not has_known_hours(*_hours(p, ev_map, eval_now)))
         missing_ent = sum(
             1 for p in cell_pois if not any(e.active and e.deleted_at is None for e in (p.entrances or []))
         )
         verified_cnt = sum(1 for p in cell_pois if p.verification_status == "verified")
         open_cnt = (
             sum(
-                1 for p in cell_pois if evaluate_poi_hours(p.structured_hours, p.opening_hours, open_at).state == "open"
+                1 for p in cell_pois if evaluate_poi_hours(*_hours(p, ev_map, eval_now), open_at).state == "open"
             )
             if open_at is not None
             else None
@@ -849,7 +871,7 @@ def get_h3_cell_detail(
             sum(
                 1
                 for p in matched_pois
-                if evaluate_poi_hours(p.structured_hours, p.opening_hours, open_at).state == "open"
+                if evaluate_poi_hours(*_hours(p, ev_map, eval_now), open_at).state == "open"
             )
             if open_at is not None
             else None
@@ -859,7 +881,7 @@ def get_h3_cell_detail(
             if party_size is not None
             else None
         ),
-        missing_hours_count=sum(1 for p in matched_pois if not has_known_hours(p.structured_hours, p.opening_hours)),
+        missing_hours_count=sum(1 for p in matched_pois if not has_known_hours(*_hours(p, ev_map, eval_now))),
         missing_entrance_count=sum(
             1 for p in matched_pois if not any(e.active and e.deleted_at is None for e in (p.entrances or []))
         ),

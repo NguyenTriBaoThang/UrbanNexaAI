@@ -5,9 +5,11 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, computed_field, field_validator, model_validator
 
+from app.core.enums import CostBasis, PriceLevel, Trust
 from app.schemas.routing import TravelMode
+from app.services.place_insights import LABELS
 
 
 StopKind = Literal["FREE_VISIT", "BOOKED_SLOT"]
@@ -35,6 +37,41 @@ class SlotLock(BaseModel):
     slot_id: str = Field(min_length=1, max_length=120)
 
 
+# Interests offered beside the "gu" labels; no visitor story carries them.
+EXTRA_LIKES = {"handicraft", "relaxation"}
+_TASTE_CODES = {
+    group: {code.split(":")[1] for code in LABELS if code.startswith(f"{group}:")} | (EXTRA_LIKES if group == "gu" else set())
+    for group in ("ai", "gu", "la", "kk", "ngai")
+}
+
+
+class TripTaste(BaseModel):
+    """What the visitor told us about themselves. Every field is optional and holds label ids without their group."""
+
+    companions: str | None = None
+    likes: list[str] = Field(default_factory=list, max_length=len(_TASTE_CODES["gu"]))
+    identity: str | None = None
+    vibe: list[str] = Field(default_factory=list, max_length=len(_TASTE_CODES["kk"]))
+    avoid: list[str] = Field(default_factory=list, max_length=len(_TASTE_CODES["ngai"]))
+    vegetarian: bool = False
+    pace: Literal["thong_tha", "vua", "day"] = "vua"
+
+    @model_validator(mode="after")
+    def known_codes(self):
+        for group, codes in {
+            "ai": [self.companions], "gu": self.likes, "la": [self.identity], "kk": self.vibe, "ngai": self.avoid,
+        }.items():
+            for code in codes:
+                if code is not None and code not in _TASTE_CODES[group]:
+                    raise ValueError(f"Unknown taste code: {group}:{code}")
+        self.likes, self.vibe, self.avoid = (list(dict.fromkeys(codes)) for codes in (self.likes, self.vibe, self.avoid))
+        return self
+
+    def is_set(self) -> bool:
+        """True once anything besides the pace was answered."""
+        return any((self.companions, self.likes, self.identity, self.vibe, self.avoid, self.vegetarian))
+
+
 class StructuredTripRequest(BaseModel):
     """Canonical trip request shared by M3 AI Chat, Planner Form, and M5 Top-5 Optimizer."""
 
@@ -47,7 +84,8 @@ class StructuredTripRequest(BaseModel):
     group_size: int = Field(ge=1, le=50)
     budget_vnd: int = Field(ge=0)
     travel_mode: TravelMode = "motorcycle"
-    intent_weights: dict[str, float] = Field(default_factory=dict)
+    intent_weights: dict[str, float] = Field(default_factory=dict, max_length=20)
+    taste: TripTaste | None = None
     must_visit_poi_ids: list[str] = Field(default_factory=list, max_length=12)
     must_visit_experience_ids: list[str] = Field(default_factory=list, max_length=12)
     prefer_poi_ids: list[str] = Field(default_factory=list, max_length=20)
@@ -71,6 +109,8 @@ class StructuredTripRequest(BaseModel):
     seed: int = Field(default=42)
     verify_final_routes: bool = True
     request_revision: int = Field(default=1, ge=1)
+    # When the last main meal before this trip ended, and whether it must stay in the plan. Set by a replan, never sent or stored.
+    _last_meal: tuple[datetime | None, bool] = PrivateAttr(default=(None, False))
 
     @field_validator("start_at", "end_at")
     @classmethod
@@ -97,7 +137,22 @@ class StructuredTripRequest(BaseModel):
                 raise ValueError(f"intent_weights[{key!r}] must be non-negative")
         return self
 
+    @property
+    def last_meal(self) -> tuple[datetime | None, bool]:
+        return self._last_meal
+
+    def after_meal(self, end_at: datetime) -> StructuredTripRequest:
+        """The same request for a traveler who left a main meal at `end_at`. That meal can no longer be dropped."""
+        request = self.model_copy()
+        request._last_meal = (end_at, True)
+        return request
+
+    def has_taste(self) -> bool:
+        return self.taste is not None and self.taste.is_set()
+
     def normalized_intent_weights(self) -> dict[str, float]:
+        if self.taste and self.taste.likes:
+            return dict.fromkeys(self.taste.likes, 1.0 / len(self.taste.likes))
         positive = {k: float(v) for k, v in self.intent_weights.items() if float(v) > 0}
         if not positive:
             return {"general": 1.0}
@@ -106,6 +161,16 @@ class StructuredTripRequest(BaseModel):
 
     def horizon_sec(self) -> int:
         return max(1, int(round((self.end_at - self.start_at).total_seconds())))
+
+
+class LocalText(BaseModel):
+    code: str
+    vi: str
+    en: str
+
+
+class StopReason(LocalText):
+    source: Literal["ke", "suy", "catalog"]  # said by visitors, inferred from their stories, or known from the catalog
 
 
 class M5Stop(BaseModel):
@@ -129,8 +194,10 @@ class M5Stop(BaseModel):
     travel_sec_from_prev: int = Field(ge=0)
     wait_sec: int = Field(ge=0)
     service_duration_sec: int = Field(ge=0)
-    cost_vnd: int = Field(ge=0)
+    cost_vnd: int | None = Field(default=None, ge=0)  # whole group; None when the price is unknown
     cost_unknown: bool = False
+    cost_basis: CostBasis = "unknown"
+    price_level: PriceLevel | None = None
     is_must: bool = False
     is_locked_slot: bool = False
     is_indoor: bool = True
@@ -138,6 +205,12 @@ class M5Stop(BaseModel):
     remaining_seats: int | None = None
     data_version: str = "v1"
     verification_status: str = "verified"
+    trust: Trust = "recheck"
+    people_count: int | None = None  # visitors who told us about the place
+    hours_known: bool = False
+    taste_reasons: list[StopReason] = Field(default_factory=list, max_length=2)
+    taste_caution: StopReason | None = None  # something the visitor asked to avoid
+    diet_note: str | None = None
     reasons: list[str] = Field(default_factory=list)
     source_url: str | None = None
     verified_at: datetime | None = None
@@ -209,6 +282,18 @@ class M5PlanCandidate(BaseModel):
     network_version: str = "v1"
     confirmation_token: str | None = None
 
+    @computed_field
+    @property
+    def cost_estimated(self) -> bool:
+        """The total holds a reserve guessed from a price level."""
+        return any(stop.cost_basis == "level" for stop in self.stops)
+
+    @computed_field
+    @property
+    def unknown_price_count(self) -> int:
+        """Stops the total leaves out because nobody knows their price."""
+        return sum(stop.cost_basis == "unknown" for stop in self.stops)
+
 
 class CandidateDiagnostic(BaseModel):
     poi_id: str
@@ -227,6 +312,7 @@ class M5Top5Response(BaseModel):
     returned_count: int = Field(ge=0, le=5)
     fewer_than_five_reason: str | None = None
     plans: list[M5PlanCandidate] = Field(default_factory=list)
+    notices: list[LocalText] = Field(default_factory=list)
     infeasibility_reasons: list[str] = Field(default_factory=list)
     candidate_diagnostics: list[CandidateDiagnostic] = Field(default_factory=list)
     evaluated_candidates_count: int = 0
@@ -298,7 +384,7 @@ class M5ReplanDiff(BaseModel):
     added_poi_ids: list[str] = Field(default_factory=list)
     removed_poi_ids: list[str] = Field(default_factory=list)
     retimed_stop_ids: list[str] = Field(default_factory=list)
-    cost_delta_vnd: int = 0
+    cost_delta_vnd: int | None = 0  # None: a price in either plan is unknown or only estimated
     travel_delta_sec: int = 0
     return_time_delta_min: int = 0
     reasons: list[str] = Field(default_factory=list)
@@ -313,6 +399,7 @@ class M5ReplanResponse(BaseModel):
     preview_plan: M5PlanCandidate | None = None
     diff: M5ReplanDiff
     infeasibility_reasons: list[str] = Field(default_factory=list)
+    notices: list[LocalText] = Field(default_factory=list)
 
 
 class M5DepartureGridRequest(BaseModel):

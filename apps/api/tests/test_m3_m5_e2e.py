@@ -3,15 +3,17 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 from uuid import uuid4
 
+import pytest
 from geoalchemy2.elements import WKTElement
+from sqlalchemy import select
 
 from app.core.config import settings
-from app.models.entities import Evidence, POI, POIEntrance, User
-from app.services.evidence_service import REQUIRED_FIELDS
+from app.models.entities import POI, Booking, POIEntrance, User
 from app.services.m3.security import chat_rate_limiter
-from tests.conftest import add_slot
+from tests.conftest import add_evidence, add_slot
 from tests.helpers import sign_in
 
 
@@ -41,19 +43,11 @@ def _seed_concierge(client, db_session, sample_experience, monkeypatch):
         )
     )
     slot = add_slot(db_session, sample_experience, start="2030-12-21T03:00:00+00:00", available=4, status="open")
-    # Exercise the same freshness and field-coverage checks as the public catalog.
-    now = datetime.now(timezone.utc)
-    slot.confirmed_at, slot.expires_at = now, now + timedelta(days=1)
-    for kind, item, revision in [
-        ("poi", poi, poi.data_revision), ("experience", sample_experience, sample_experience.data_revision),
-        ("slot", slot, slot.version),
-    ]:
-        db_session.add(Evidence(
-            id=str(uuid4()), source_uri="https://example.org/fixture", source_type="provider_confirmation",
-            source_label="Test catalog", target_type=kind, target_id=item.id, target_revision=revision,
-            fields_covered=sorted(REQUIRED_FIELDS[kind]), observed_at=now, expires_at=slot.expires_at,
-            verification_status="verified", verified_at=now,
-        ))
+    # Exercise the same freshness and field-coverage checks as the public catalog. The plan the visitor books holds this slot.
+    slot.confirmed_at = datetime.now(timezone.utc) - timedelta(hours=1)
+    slot.expires_at = datetime.now(timezone.utc) + timedelta(hours=1)
+    for target in (poi, sample_experience, slot):
+        add_evidence(db_session, target)
     cafe = POI(
         id="poi-e2e-cafe",
         name="Bưu điện Trung tâm Sài Gòn",
@@ -148,6 +142,148 @@ def test_followup_keeps_class_deadline_budget_and_explicit_confirmation(client, 
     assert current() == before
 
 
+def test_more_people_keeps_the_taste_and_a_left_out_place_keeps_the_class(client, db_session, sample_experience, monkeypatch):
+    sample_experience.name = "Lớp làm gốm"
+    headers, slot = _seed_concierge(client, db_session, sample_experience, monkeypatch)
+    context = {}
+
+    def send(message):
+        response = client.post("/api/chat/concierge", json={**context, "message": message}, headers=headers)
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    first = send("Lập lịch cho cặp đôi 2 người thích lịch sử ngày 21/12/2030 từ 9h đến 15h ngân sách 3 triệu đi xe máy, giữ lớp gốm lúc 10 giờ")
+    context["conversation_id"] = first["conversation_id"]
+    url = f"/api/chat/conversations/{first['conversation_id']}"
+    original = first["structured_request"]
+    assert original["taste"]["likes"] == ["lich_su", "handicraft"] and original["taste"]["companions"] == "cap_doi"
+
+    without = send("Bỏ Bưu điện Trung tâm Sài Gòn, giữ lớp gốm lúc 10 giờ")
+    assert without["requires_edit_confirmation"], without["reply"]
+    applied = client.post(f"{url}/confirm-edit", headers=headers, json={"expected_revision": without["request_revision"], "confirm": True})
+    assert applied.json()["applied"], applied.text
+    left_out = client.get(url, headers=headers).json()["structured_request"]
+    assert left_out["excluded_poi_ids"] == ["poi-e2e-cafe"]
+    assert left_out["locked_slots"] == original["locked_slots"] and left_out["start_at"] == original["start_at"]
+
+    more = send("thêm 2 người")
+    assert more["requires_edit_confirmation"] and more["plan_previews"], more["reply"]
+    # Likes stay, only "a couple" goes: it is no longer the whole group.
+    revision = more["structured_request"]["request_revision"]
+    assert more["structured_request"] == {
+        **left_out, "group_size": 4, "taste": {**left_out["taste"], "companions": None}, "request_revision": revision,
+    }
+    assert client.get(url, headers=headers).json()["structured_request"] == left_out
+    for plan in more["plan_previews"]:
+        assert "poi-e2e-cafe" not in [stop["poi_id"] for stop in plan["stops"]]
+        assert slot.id in [stop["slot_id"] for stop in plan["stops"]]
+
+    # A question about the class changes nothing.
+    asked = send("Lớp gốm lúc 10 giờ còn chỗ không?")
+    assert not asked["requires_edit_confirmation"]
+    assert client.get(url, headers=headers).json()["structured_request"] == left_out
+
+
+@pytest.fixture
+def chat(client, db_session, sample_experience, monkeypatch):
+    """One conversation about a class at 10:00 on 21/12/2030: `send` a message, `apply` the change it shows, read what is `stored`."""
+    sample_experience.name = "Lớp làm gốm"
+    headers, slot = _seed_concierge(client, db_session, sample_experience, monkeypatch)
+    context = {}
+
+    def send(message, **fields):
+        response = client.post("/api/chat/concierge", json={**context, **fields, "message": message}, headers=headers)
+        assert response.status_code == 200, response.text
+        context["conversation_id"] = response.json()["conversation_id"]
+        return response.json()
+
+    def apply(preview):
+        assert preview["requires_edit_confirmation"], preview["reply"]
+        return client.post(f"/api/chat/conversations/{context['conversation_id']}/confirm-edit", headers=headers,
+                           json={"expected_revision": preview["request_revision"], "confirm": True})
+
+    def stored():
+        return client.get(f"/api/chat/conversations/{context['conversation_id']}", headers=headers).json()["structured_request"]
+
+    return SimpleNamespace(send=send, apply=apply, stored=stored, slot=slot)
+
+
+TRIP = "Lập lịch 2 người ngày 21/12/2030 từ 9h đến 15h ngân sách 3 triệu đi xe máy"
+
+
+def _slots(response):
+    return {stop["slot_id"] for plan in response["plan_previews"] for stop in plan["stops"] if stop["slot_id"]}
+
+
+@pytest.mark.parametrize("text", ["bỏ lớp gốm", "không giữ lớp gốm nữa", "Bỏ Lớp Gốm lúc 10 giờ nhé", "drop the pottery class", "bo lop gom", "không cần lớp gốm"])
+def test_a_kept_class_can_be_dropped(chat, sample_experience, text):
+    chat.send(TRIP + ", giữ lớp gốm lúc 10 giờ")
+    before = chat.stored()
+    assert before["locked_slots"]
+    preview = chat.send(text)
+    assert preview["extracted_slots"]["fixed_visit"] is None and preview["plan_previews"] and chat.slot.id not in _slots(preview)
+    assert chat.stored() == before  # a preview until it is confirmed
+    assert chat.apply(preview).json()["applied"]
+    after = chat.stored()
+    assert after["locked_slots"] == [] and after["start_at"] == before["start_at"]
+    # Later changes do not bring it back, and it can be asked for again.
+    assert chat.slot.id not in _slots(chat.send("thêm 1 người"))
+    again = chat.send("giữ lớp gốm lúc 10 giờ")
+    assert [lock["slot_id"] for lock in again["structured_request"]["locked_slots"]] == [chat.slot.id] and chat.slot.id in _slots(again)
+
+
+@pytest.mark.parametrize("text", ["đừng bỏ lớp gốm", "bỏ lớp gốm có tiếc không?", "bỏ lớp nấu ăn"])
+def test_a_class_that_is_not_dropped_stays(chat, text):
+    chat.send(TRIP + ", giữ lớp gốm lúc 10 giờ")
+    locks = chat.stored()["locked_slots"]
+    answer = chat.send(text)
+    assert answer["structured_request"]["locked_slots"] == locks and answer["extracted_slots"]["fixed_visit"]
+
+
+def test_a_class_that_does_not_exist_does_not_end_the_chat(chat):
+    first = chat.send(TRIP + ", giữ lớp nấu ăn lúc 10 giờ")
+    assert first["clarification_question"] and not first["plan_previews"] and first["extracted_slots"]["fixed_visit"] is None
+    chip = next(chip["value"] for chip in first["clarification_chips"])
+    assert chat.send(chip)["plan_previews"]
+
+
+def test_a_dropped_class_before_there_is_a_plan(chat):
+    chat.send("Lập lịch 2 người từ 9h đến 15h, giữ lớp gốm lúc 10 giờ")
+    assert chat.send("bỏ lớp gốm")["extracted_slots"]["fixed_visit"] is None
+    assert chat.send("ngày 21/12/2030")["structured_request"]["locked_slots"] == []
+
+
+def test_another_day_keeps_only_what_was_asked_for_or_booked(chat, db_session, sample_experience):
+    first = chat.send(TRIP)
+    assert chat.slot.id in _slots(first) and not first["extracted_slots"]["fixed_visit"]
+    opened = next(plan["plan_id"] for plan in first["plan_previews"] if any(stop["slot_id"] for stop in plan["stops"]))
+    more = chat.send("thêm 1 người", selected_plan_id=opened)
+    assert more["structured_request"]["locked_slots"]
+    chat.apply(more)
+    # Another day in an edit that also takes a place out: nobody asked for the session of the old day.
+    moved = chat.send("đổi sang ngày 22/12/2030, bỏ Bưu điện Trung tâm Sài Gòn")
+    assert moved["structured_request"]["start_at"][:10] == "2030-12-22" and moved["structured_request"]["locked_slots"] == []
+    assert moved["plan_previews"]
+
+    booking = Booking(user_id=db_session.scalar(select(User.id).where(User.email == "e2e-m3-m5@example.com")), provider_id=sample_experience.provider_id,
+                      experience_id=sample_experience.id, slot_id=chat.slot.id, quantity=2, amount_vnd=0, status="confirmed")
+    db_session.add(booking)
+    db_session.commit()
+    booked = chat.send("đổi sang ngày 22/12/2030, bỏ Bưu điện Trung tâm Sài Gòn")
+    assert booked["structured_request"]["locked_slots"] == chat.stored()["locked_slots"] and chat.stored()["locked_slots"]
+
+
+def test_a_kept_class_is_looked_up_again_for_another_day(chat, db_session, sample_experience):
+    chat.send(TRIP + ", giữ lớp gốm lúc 10 giờ")
+    other = add_slot(db_session, sample_experience, start="2030-12-22T03:00:00+00:00", available=4, status="open")
+    other.confirmed_at, other.expires_at = datetime.now(timezone.utc) - timedelta(hours=1), datetime.now(timezone.utc) + timedelta(hours=1)
+    add_evidence(db_session, other)
+    db_session.commit()
+    moved = chat.send("đổi sang ngày 22/12/2030, bỏ Bưu điện Trung tâm Sài Gòn")
+    assert moved["requires_edit_confirmation"], moved["reply"]
+    assert [lock["slot_id"] for lock in moved["structured_request"]["locked_slots"]] == [other.id]
+
+
 def test_m3_m5_full_cross_module_e2e_with_request_id_and_stale_conflict(client, db_session, sample_experience, monkeypatch):
     headers, slot = _seed_concierge(client, db_session, sample_experience, monkeypatch)
 
@@ -225,6 +361,7 @@ def test_m3_m5_full_cross_module_e2e_with_request_id_and_stale_conflict(client, 
     # Simulate Admin changing slot version before user clicks confirm -> MUST return 409 SLOT_VERSION_CONFLICT!
     slot.version = 5
     db_session.commit()
+    add_evidence(db_session, slot)  # the changed slot is checked again
     r_stale = client.post(
         f"/api/chat/conversations/{conv_id}/confirm-booking",
         json={

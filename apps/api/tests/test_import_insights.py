@@ -628,7 +628,7 @@ def test_command_refuses_an_older_bundle(db_session, command):
 
 
 def test_command_rolls_back_on_failure_midway(db_session, command, monkeypatch):
-    real, calls = import_insights.lat_lon_to_cell, []
+    real, calls = import_insights.spatial_columns, []
 
     def failing(*args):
         calls.append(args)
@@ -636,7 +636,7 @@ def test_command_rolls_back_on_failure_midway(db_session, command, monkeypatch):
             raise RuntimeError("hỏng giữa chừng")
         return real(*args)
 
-    monkeypatch.setattr(import_insights, "lat_lon_to_cell", failing)
+    monkeypatch.setattr(import_insights, "spatial_columns", failing)
     with pytest.raises(RuntimeError):
         command(raw(far(1), far(2)))
     assert (total(db_session, POI), total(db_session, PlaceInsight)) == (0, 0)

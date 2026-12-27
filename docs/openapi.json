@@ -19571,6 +19571,16 @@
             "type": "object",
             "title": "Intent Weights"
           },
+          "taste": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TripTaste"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "must_visit_names": {
             "items": {
               "type": "string"
@@ -19693,17 +19703,6 @@
               }
             ],
             "title": "Destination Text"
-          },
-          "category_filter": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Category Filter"
           },
           "contradictions": {
             "items": {
@@ -21720,12 +21719,35 @@
             "type": "string",
             "title": "Id"
           },
-          "experience_id": {
+          "stop_kind": {
             "type": "string",
+            "enum": [
+              "FREE_VISIT",
+              "BOOKED_SLOT"
+            ],
+            "title": "Stop Kind",
+            "default": "BOOKED_SLOT"
+          },
+          "experience_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Experience Id"
           },
           "slot_id": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Slot Id"
           },
           "position": {
@@ -21760,8 +21782,94 @@
             "title": "Duration Min"
           },
           "cost_vnd": {
-            "type": "integer",
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Cost Vnd"
+          },
+          "cost_basis": {
+            "type": "string",
+            "enum": [
+              "listed",
+              "free",
+              "level",
+              "unknown"
+            ],
+            "title": "Cost Basis"
+          },
+          "price_level": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "binh_dan",
+                  "vua",
+                  "thoai_mai"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Level"
+          },
+          "trust": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "recheck",
+              "community",
+              "simulated"
+            ],
+            "title": "Trust"
+          },
+          "people_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "People Count"
+          },
+          "hours_known": {
+            "type": "boolean",
+            "title": "Hours Known"
+          },
+          "taste_reasons": {
+            "items": {
+              "$ref": "#/components/schemas/StopReason"
+            },
+            "type": "array",
+            "title": "Taste Reasons"
+          },
+          "taste_caution": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StopReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "diet_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diet Note"
           },
           "locked": {
             "type": "boolean",
@@ -21785,6 +21893,11 @@
             ],
             "title": "Data Status",
             "default": "simulated"
+          },
+          "bookable": {
+            "type": "boolean",
+            "title": "Bookable",
+            "default": false
           },
           "slot_confirmed_at": {
             "anyOf": [
@@ -21849,8 +21962,6 @@
         "type": "object",
         "required": [
           "id",
-          "experience_id",
-          "slot_id",
           "position",
           "name",
           "category",
@@ -21858,7 +21969,9 @@
           "start_at",
           "end_at",
           "duration_min",
-          "cost_vnd",
+          "cost_basis",
+          "trust",
+          "hours_known",
           "locked",
           "availability_status",
           "availability_known",
@@ -22244,6 +22357,29 @@
         ],
         "title": "LinesBody"
       },
+      "LocalText": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "vi": {
+            "type": "string",
+            "title": "Vi"
+          },
+          "en": {
+            "type": "string",
+            "title": "En"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "vi",
+          "en"
+        ],
+        "title": "LocalText"
+      },
       "LoginRequest": {
         "properties": {
           "email": {
@@ -22527,6 +22663,13 @@
               }
             ]
           },
+          "assumptions": {
+            "items": {
+              "$ref": "#/components/schemas/LocalText"
+            },
+            "type": "array",
+            "title": "Assumptions"
+          },
           "clarification_question": {
             "anyOf": [
               {
@@ -22564,7 +22707,7 @@
           },
           "plan_previews": {
             "items": {
-              "$ref": "#/components/schemas/M5PlanCandidate"
+              "$ref": "#/components/schemas/M5PlanCandidate-Output"
             },
             "type": "array",
             "title": "Plan Previews"
@@ -22579,6 +22722,13 @@
               }
             ],
             "title": "Fewer Than Five Reason"
+          },
+          "notices": {
+            "items": {
+              "$ref": "#/components/schemas/LocalText"
+            },
+            "type": "array",
+            "title": "Notices"
           },
           "edit_diff_preview": {
             "anyOf": [
@@ -22844,6 +22994,16 @@
               }
             ],
             "title": "Category"
+          },
+          "taste": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TripTaste"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "latitude": {
             "anyOf": [
@@ -23403,7 +23563,7 @@
       "M5EtaUncertaintyRequest": {
         "properties": {
           "plan": {
-            "$ref": "#/components/schemas/M5PlanCandidate"
+            "$ref": "#/components/schemas/M5PlanCandidate-Input"
           },
           "trip_request": {
             "$ref": "#/components/schemas/StructuredTripRequest"
@@ -23902,7 +24062,7 @@
         ],
         "title": "M5Leg"
       },
-      "M5PlanCandidate": {
+      "M5PlanCandidate-Input": {
         "properties": {
           "plan_id": {
             "type": "string",
@@ -24070,6 +24230,188 @@
         ],
         "title": "M5PlanCandidate"
       },
+      "M5PlanCandidate-Output": {
+        "properties": {
+          "plan_id": {
+            "type": "string",
+            "title": "Plan Id"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version",
+            "default": 1
+          },
+          "rank": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Rank"
+          },
+          "canonical_signature": {
+            "type": "string",
+            "title": "Canonical Signature"
+          },
+          "stops": {
+            "items": {
+              "$ref": "#/components/schemas/M5Stop"
+            },
+            "type": "array",
+            "title": "Stops"
+          },
+          "legs": {
+            "items": {
+              "$ref": "#/components/schemas/M5Leg"
+            },
+            "type": "array",
+            "title": "Legs"
+          },
+          "total_cost_vnd": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total Cost Vnd"
+          },
+          "total_travel_sec": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total Travel Sec"
+          },
+          "total_wait_sec": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total Wait Sec"
+          },
+          "total_service_sec": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total Service Sec"
+          },
+          "estimated_return_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Estimated Return At"
+          },
+          "buffer_min": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Buffer Min",
+            "default": 0
+          },
+          "utility": {
+            "$ref": "#/components/schemas/UtilityBreakdown"
+          },
+          "mmr_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mmr Score"
+          },
+          "max_jaccard_to_prior": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Max Jaccard To Prior",
+            "default": 0.0
+          },
+          "pareto_nondominated": {
+            "type": "boolean",
+            "title": "Pareto Nondominated",
+            "default": true
+          },
+          "strengths": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Strengths"
+          },
+          "trade_offs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Trade Offs"
+          },
+          "confidence_level": {
+            "type": "string",
+            "enum": [
+              "high",
+              "medium",
+              "low"
+            ],
+            "title": "Confidence Level",
+            "default": "medium"
+          },
+          "preview_disclaimer": {
+            "type": "string",
+            "title": "Preview Disclaimer",
+            "default": "Đây là phương án dự kiến (preview), chưa giữ chỗ và không cam kết còn chỗ cho đến khi xác nhận giữ ca."
+          },
+          "is_booking_confirmed": {
+            "type": "boolean",
+            "title": "Is Booking Confirmed",
+            "default": false
+          },
+          "route_verified": {
+            "type": "boolean",
+            "title": "Route Verified",
+            "default": false
+          },
+          "data_version": {
+            "type": "string",
+            "title": "Data Version",
+            "default": "v1"
+          },
+          "network_version": {
+            "type": "string",
+            "title": "Network Version",
+            "default": "v1"
+          },
+          "confirmation_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmation Token"
+          },
+          "cost_estimated": {
+            "type": "boolean",
+            "title": "Cost Estimated",
+            "description": "The total holds a reserve guessed from a price level.",
+            "readOnly": true
+          },
+          "unknown_price_count": {
+            "type": "integer",
+            "title": "Unknown Price Count",
+            "description": "Stops the total leaves out because nobody knows their price.",
+            "readOnly": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "plan_id",
+          "rank",
+          "canonical_signature",
+          "stops",
+          "legs",
+          "total_cost_vnd",
+          "total_travel_sec",
+          "total_wait_sec",
+          "total_service_sec",
+          "estimated_return_at",
+          "utility",
+          "cost_estimated",
+          "unknown_price_count"
+        ],
+        "title": "M5PlanCandidate"
+      },
       "M5ReplanDiff": {
         "properties": {
           "preserved_completed_stop_ids": {
@@ -24108,7 +24450,14 @@
             "title": "Retimed Stop Ids"
           },
           "cost_delta_vnd": {
-            "type": "integer",
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Cost Delta Vnd",
             "default": 0
           },
@@ -24275,7 +24624,7 @@
           "preview_plan": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/M5PlanCandidate"
+                "$ref": "#/components/schemas/M5PlanCandidate-Output"
               },
               {
                 "type": "null"
@@ -24291,6 +24640,13 @@
             },
             "type": "array",
             "title": "Infeasibility Reasons"
+          },
+          "notices": {
+            "items": {
+              "$ref": "#/components/schemas/LocalText"
+            },
+            "type": "array",
+            "title": "Notices"
           }
         },
         "type": "object",
@@ -24464,7 +24820,7 @@
       "M5SelectHoldRequest": {
         "properties": {
           "plan": {
-            "$ref": "#/components/schemas/M5PlanCandidate"
+            "$ref": "#/components/schemas/M5PlanCandidate-Input"
           },
           "trip_request": {
             "$ref": "#/components/schemas/StructuredTripRequest"
@@ -24700,14 +25056,48 @@
             "title": "Service Duration Sec"
           },
           "cost_vnd": {
-            "type": "integer",
-            "minimum": 0.0,
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Cost Vnd"
           },
           "cost_unknown": {
             "type": "boolean",
             "title": "Cost Unknown",
             "default": false
+          },
+          "cost_basis": {
+            "type": "string",
+            "enum": [
+              "listed",
+              "free",
+              "level",
+              "unknown"
+            ],
+            "title": "Cost Basis",
+            "default": "unknown"
+          },
+          "price_level": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "binh_dan",
+                  "vua",
+                  "thoai_mai"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Level"
           },
           "is_must": {
             "type": "boolean",
@@ -24749,6 +25139,62 @@
             "type": "string",
             "title": "Verification Status",
             "default": "verified"
+          },
+          "trust": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "recheck",
+              "community",
+              "simulated"
+            ],
+            "title": "Trust",
+            "default": "recheck"
+          },
+          "people_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "People Count"
+          },
+          "hours_known": {
+            "type": "boolean",
+            "title": "Hours Known",
+            "default": false
+          },
+          "taste_reasons": {
+            "items": {
+              "$ref": "#/components/schemas/StopReason"
+            },
+            "type": "array",
+            "maxItems": 2,
+            "title": "Taste Reasons"
+          },
+          "taste_caution": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StopReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "diet_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diet Note"
           },
           "reasons": {
             "items": {
@@ -24795,8 +25241,7 @@
           "departure_at",
           "travel_sec_from_prev",
           "wait_sec",
-          "service_duration_sec",
-          "cost_vnd"
+          "service_duration_sec"
         ],
         "title": "M5Stop"
       },
@@ -24856,10 +25301,17 @@
           },
           "plans": {
             "items": {
-              "$ref": "#/components/schemas/M5PlanCandidate"
+              "$ref": "#/components/schemas/M5PlanCandidate-Output"
             },
             "type": "array",
             "title": "Plans"
+          },
+          "notices": {
+            "items": {
+              "$ref": "#/components/schemas/LocalText"
+            },
+            "type": "array",
+            "title": "Notices"
           },
           "infeasibility_reasons": {
             "items": {
@@ -25812,6 +26264,17 @@
             ],
             "title": "Ticket Info"
           },
+          "ticket_price_vnd": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ticket Price Vnd"
+          },
           "source_url": {
             "anyOf": [
               {
@@ -25859,6 +26322,16 @@
           "verification_status": {
             "type": "string",
             "title": "Verification Status"
+          },
+          "trust": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "recheck",
+              "community",
+              "simulated"
+            ],
+            "title": "Trust"
           },
           "source_evidence": {
             "items": {
@@ -25920,7 +26393,8 @@
           "longitude",
           "category",
           "address",
-          "verification_status"
+          "verification_status",
+          "trust"
         ],
         "title": "POIDetailRead"
       },
@@ -26256,6 +26730,33 @@
             "title": "Price Unknown",
             "default": false
           },
+          "cost_basis": {
+            "type": "string",
+            "enum": [
+              "listed",
+              "free",
+              "level",
+              "unknown"
+            ],
+            "title": "Cost Basis",
+            "default": "unknown"
+          },
+          "price_level": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "binh_dan",
+                  "vua",
+                  "thoai_mai"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Level"
+          },
           "opening_hours": {
             "anyOf": [
               {
@@ -26309,6 +26810,57 @@
             "type": "string",
             "title": "Verification Status",
             "default": "verified"
+          },
+          "trust": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "recheck",
+              "community",
+              "simulated"
+            ],
+            "title": "Trust",
+            "default": "recheck"
+          },
+          "people_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "People Count"
+          },
+          "taste_reasons": {
+            "items": {
+              "$ref": "#/components/schemas/StopReason"
+            },
+            "type": "array",
+            "maxItems": 2,
+            "title": "Taste Reasons"
+          },
+          "taste_caution": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StopReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "diet_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diet Note"
           },
           "unknown_flags": {
             "items": {
@@ -26526,6 +27078,17 @@
             ],
             "title": "Ticket Info"
           },
+          "ticket_price_vnd": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ticket Price Vnd"
+          },
           "source_url": {
             "anyOf": [
               {
@@ -26573,6 +27136,16 @@
           "verification_status": {
             "type": "string",
             "title": "Verification Status"
+          },
+          "trust": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "recheck",
+              "community",
+              "simulated"
+            ],
+            "title": "Trust"
           },
           "source_evidence": {
             "items": {
@@ -26627,7 +27200,8 @@
           "longitude",
           "category",
           "address",
-          "verification_status"
+          "verification_status",
+          "trust"
         ],
         "title": "POIRead"
       },
@@ -27592,6 +28166,16 @@
             "type": "integer",
             "title": "Estimated Cost Vnd"
           },
+          "cost_estimated": {
+            "type": "boolean",
+            "title": "Cost Estimated",
+            "default": false
+          },
+          "unknown_price_count": {
+            "type": "integer",
+            "title": "Unknown Price Count",
+            "default": 0
+          },
           "total_travel_min": {
             "type": "integer",
             "title": "Total Travel Min"
@@ -27832,6 +28416,7 @@
               "type": "number"
             },
             "type": "object",
+            "maxProperties": 20,
             "title": "Intent Weights"
           },
           "locked_experience_ids": {
@@ -27961,6 +28546,16 @@
           "estimated_cost_vnd": {
             "type": "integer",
             "title": "Estimated Cost Vnd"
+          },
+          "cost_estimated": {
+            "type": "boolean",
+            "title": "Cost Estimated",
+            "default": false
+          },
+          "unknown_price_count": {
+            "type": "integer",
+            "title": "Unknown Price Count",
+            "default": 0
           },
           "total_travel_min": {
             "type": "integer",
@@ -29502,6 +30097,28 @@
               }
             ],
             "title": "To Experience Id"
+          },
+          "from_stop_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Stop Id"
+          },
+          "to_stop_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Stop Id"
           },
           "from_label": {
             "anyOf": [
@@ -31117,6 +31734,39 @@
         ],
         "title": "Stop"
       },
+      "StopReason": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "vi": {
+            "type": "string",
+            "title": "Vi"
+          },
+          "en": {
+            "type": "string",
+            "title": "En"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "ke",
+              "suy",
+              "catalog"
+            ],
+            "title": "Source"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "vi",
+          "en",
+          "source"
+        ],
+        "title": "StopReason"
+      },
       "StoryAction": {
         "properties": {
           "revision": {
@@ -31444,7 +32094,18 @@
               "type": "number"
             },
             "type": "object",
+            "maxProperties": 20,
             "title": "Intent Weights"
+          },
+          "taste": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TripTaste"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "must_visit_poi_ids": {
             "items": {
@@ -32104,6 +32765,74 @@
         "type": "object",
         "title": "TripAnswers",
         "description": "Câu trả lời cho event clarify; trường bỏ trống = người dùng không trả lời."
+      },
+      "TripTaste": {
+        "properties": {
+          "companions": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Companions"
+          },
+          "likes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 14,
+            "title": "Likes"
+          },
+          "identity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Identity"
+          },
+          "vibe": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 2,
+            "title": "Vibe"
+          },
+          "avoid": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 6,
+            "title": "Avoid"
+          },
+          "vegetarian": {
+            "type": "boolean",
+            "title": "Vegetarian",
+            "default": false
+          },
+          "pace": {
+            "type": "string",
+            "enum": [
+              "thong_tha",
+              "vua",
+              "day"
+            ],
+            "title": "Pace",
+            "default": "vua"
+          }
+        },
+        "type": "object",
+        "title": "TripTaste",
+        "description": "What the visitor told us about themselves. Every field is optional and holds label ids without their group."
       },
       "UploadBody": {
         "properties": {

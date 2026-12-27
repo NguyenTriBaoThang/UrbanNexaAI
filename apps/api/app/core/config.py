@@ -47,7 +47,7 @@ class Settings(BaseSettings):
     rate_limit_general_per_minute: int = Field(default=120, ge=1, le=10000)
     rate_limit_auth_per_minute: int = Field(default=10, ge=1, le=10000)
     rate_limit_chat_per_minute: int = Field(default=20, ge=1, le=10000)
-    rate_limit_costly_per_minute: int = Field(default=30, ge=1, le=10000)  # geocoding and local ML inference
+    rate_limit_costly_per_minute: int = Field(default=30, ge=1, le=10000)  # geocoding, local ML inference and planning
     rate_limit_prefix: str = "urbannexa:rl"
     trusted_proxy_ips: str = ""
     telegram_bot_token: str = ""

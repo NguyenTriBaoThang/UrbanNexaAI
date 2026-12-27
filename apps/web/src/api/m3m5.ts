@@ -1,5 +1,9 @@
 /** Typed API client for M5 Top-5 Multi-Objective Optimizer and M3 Context-Aware AI Concierge. */
 
+import type { StopFacts } from '../components/trip/stopFacts'
+import type { StopReason } from '../types'
+import { api } from './client'
+
 export type TravelMode = 'walking' | 'motorcycle' | 'car' | 'driving' | 'transit'
 export type StopKind = 'FREE_VISIT' | 'BOOKED_SLOT'
 
@@ -17,6 +21,23 @@ export interface SlotLock {
   slot_id: string
 }
 
+/** Label ids without their group ("cap_doi", not "ai:cap_doi"). The allowed ones are in components/trip/tripRequest.ts. */
+export interface TripTaste {
+  companions: string | null
+  likes: string[]
+  identity: string | null
+  vibe: string[]
+  avoid: string[]
+  vegetarian: boolean
+  pace: 'thong_tha' | 'vua' | 'day'
+}
+
+export interface LocalText {
+  code: string
+  vi: string
+  en: string
+}
+
 export interface StructuredTripRequest {
   origin: GeoPoint
   destination: GeoPoint
@@ -25,10 +46,14 @@ export interface StructuredTripRequest {
   group_size: number
   budget_vnd: number
   travel_mode: TravelMode
-  intent_weights: Record<string, number>
+  /** Left out when there is a taste: its likes decide. */
+  intent_weights?: Record<string, number>
+  taste?: TripTaste | null
   must_visit_poi_ids?: string[]
   must_visit_experience_ids?: string[]
   prefer_poi_ids?: string[]
+  /** Set by the chat, for places the visitor turned down. */
+  excluded_poi_ids?: string[]
   locked_slots?: SlotLock[]
   buffer_min?: number
   require_wheelchair?: boolean
@@ -38,7 +63,7 @@ export interface StructuredTripRequest {
   request_revision?: number
 }
 
-export interface M5Stop {
+export interface M5Stop extends StopFacts {
   stop_id: string
   order: number
   stop_kind: StopKind
@@ -59,8 +84,11 @@ export interface M5Stop {
   travel_sec_from_prev: number
   wait_sec: number
   service_duration_sec: number
-  cost_vnd: number
   cost_unknown: boolean
+  hours_known: boolean
+  taste_reasons: StopReason[]
+  taste_caution?: StopReason | null
+  diet_note?: string | null
   is_must: boolean
   is_locked_slot: boolean
   availability_status: string
@@ -105,6 +133,8 @@ export interface M5PlanCandidate {
   stops: M5Stop[]
   legs: M5Leg[]
   total_cost_vnd: number
+  cost_estimated: boolean
+  unknown_price_count: number
   total_travel_sec: number
   total_wait_sec: number
   total_service_sec: number
@@ -133,6 +163,7 @@ export interface M5Top5Response {
   returned_count: number
   fewer_than_five_reason?: string | null
   plans: M5PlanCandidate[]
+  notices: LocalText[]
   infeasibility_reasons: string[]
   evaluated_candidates_count: number
   feasible_pool_count: number
@@ -165,12 +196,19 @@ export interface POIEvidenceCard {
   entrance_label?: string | null
   price_vnd?: number | null
   price_unknown: boolean
+  cost_basis: StopFacts['cost_basis']
+  price_level?: string | null
   opening_hours?: string | null
   open_state: string
   verified_at?: string | null
   source_url?: string | null
   confidence: 'high' | 'medium' | 'low'
   verification_status: string
+  trust: StopFacts['trust']
+  people_count?: number | null
+  taste_reasons?: StopReason[]
+  taste_caution?: StopReason | null
+  diet_note?: string | null
   unknown_flags: string[]
   rank_score: number
   rank_reasons: string[]
@@ -227,14 +265,17 @@ export interface M3ConciergeResponse {
   }
   reply: string
   structured_request?: StructuredTripRequest | null
+  /** What the request holds that the visitor never said. */
+  assumptions?: LocalText[]
   clarification_question?: string | null
   clarification_chips: ClarificationChip[]
   poi_cards: POIEvidenceCard[]
   route_card?: M3RouteCard | null
   plan_previews: M5PlanCandidate[]
+  notices?: LocalText[]
   fewer_than_five_reason?: string | null
   edit_diff_preview?: {
-    cost_delta_vnd: number
+    cost_delta_vnd: number | null
     travel_delta_sec: number
     added_poi_ids: string[]
     removed_poi_ids: string[]
@@ -310,36 +351,22 @@ async function apiJson<T>(url: string, init?: RequestInit): Promise<T> {
   return data as unknown as T
 }
 
-export function fetchM5Top5(payload: StructuredTripRequest, signal?: AbortSignal): Promise<M5Top5Response> {
-  return apiJson<M5Top5Response>('/api/itineraries/top5', {
-    method: 'POST',
-    body: JSON.stringify(payload),
-    signal,
-  })
+export async function fetchM5Top5(payload: StructuredTripRequest): Promise<M5Top5Response> {
+  return (await api.post<M5Top5Response>('/itineraries/top5', payload, { timeout: 60000 })).data
 }
 
-export function selectAndHoldM5Plan(
-  plan: M5PlanCandidate,
-  tripRequest: StructuredTripRequest,
-  idempotencyKey: string,
-): Promise<{ itinerary_id: string; itinerary_version: number; holds: Array<{ booking_id: string; slot_id: string }> }> {
-  const expectedSlotVersions: Record<string, number> = {}
-  for (const stop of plan.stops) {
-    if (stop.slot_id && stop.slot_version != null) {
-      expectedSlotVersions[stop.slot_id] = stop.slot_version
-    }
-  }
-  return apiJson('/api/itineraries/top5/select-and-hold', {
-    method: 'POST',
-    body: JSON.stringify({
-      plan,
-      trip_request: tripRequest,
-      idempotency_key: idempotencyKey,
-      expected_data_version: plan.data_version,
-      expected_slot_versions: expectedSlotVersions,
-      confirm_hold: true,
-    }),
-  })
+/** Saves the plan as a trip and holds no seats: the traveller books each stop from the trip page. */
+export async function saveM5Plan(plan: M5PlanCandidate, tripRequest: StructuredTripRequest): Promise<{ itinerary_id: string }> {
+  return (await api.post<{ itinerary_id: string }>('/itineraries/top5/select-and-hold', {
+    plan,
+    trip_request: tripRequest,
+    // The same plan saved twice is one trip.
+    idempotency_key: `planner-save-${plan.plan_id}`,
+    expected_data_version: plan.data_version,
+    expected_slot_versions: Object.fromEntries(plan.stops.flatMap((stop) =>
+      stop.slot_id && stop.slot_version != null ? [[stop.slot_id, stop.slot_version]] : [])),
+    confirm_hold: false,
+  }, { timeout: 60000 })).data
 }
 
 export function sendM3ConciergeMessage(
@@ -347,6 +374,7 @@ export function sendM3ConciergeMessage(
     message: string
     conversation_id?: string | null
     language?: 'vi' | 'en'
+    selected_poi_id?: string | null
     selected_plan_id?: string | null
     selected_plan_version?: number | null
   },
@@ -363,22 +391,5 @@ export function confirmM3Edit(conversationId: string, expectedRevision: number, 
   return apiJson(`/api/chat/conversations/${encodeURIComponent(conversationId)}/confirm-edit`, {
     method: 'POST',
     body: JSON.stringify({ expected_revision: expectedRevision, confirm }),
-  })
-}
-
-export function confirmM3Booking(
-  conversationId: string,
-  planId: string,
-  idempotencyKey: string,
-  expectedSlotVersions: Record<string, number>,
-): Promise<{ itinerary_id: string; holds: Array<{ booking_id: string; slot_id: string }> }> {
-  return apiJson(`/api/chat/conversations/${encodeURIComponent(conversationId)}/confirm-booking`, {
-    method: 'POST',
-    body: JSON.stringify({
-      plan_id: planId,
-      idempotency_key: idempotencyKey,
-      confirm_hold: true,
-      expected_slot_versions: expectedSlotVersions,
-    }),
   })
 }

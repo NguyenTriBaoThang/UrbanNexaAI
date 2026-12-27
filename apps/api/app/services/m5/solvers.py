@@ -11,7 +11,9 @@ from typing import Callable
 
 from app.schemas.m5_planner import SearchStatus, StructuredTripRequest
 from app.services.m5.ranking import ScoredCandidate, build_canonical_signature
-from app.services.m5.scoring import DEFAULT_UTILITY_WEIGHTS, UtilityWeights, compute_utility
+from app.services.m5.scoring import (
+    DEFAULT_UTILITY_WEIGHTS, UtilityWeights, blend_stop_fit, compute_utility, unknown_price_reserve,
+)
 from app.services.m5.simulator import (
     DESTINATION_NODE_ID,
     ORIGIN_NODE_ID,
@@ -155,8 +157,14 @@ def greedy_insertion_solve(
         best_pos_u = -1.0
         for pos in range(len(seq) + 1):
             trial = seq[:pos] + [req_node] + seq[pos:]
-            # Relax must-check while still inserting musts one by one
-            trial_req = request.model_copy(update={"must_visit_poi_ids": [], "must_visit_experience_ids": [], "locked_slots": []})
+            # Relax must-check while still inserting musts one by one; those in the trial stay required
+            trial_req = request.model_copy(update={
+                "must_visit_poi_ids": [p for p in request.must_visit_poi_ids if p in {n.poi_id for n in trial}],
+                "must_visit_experience_ids": [
+                    e for e in request.must_visit_experience_ids if e in {n.experience_id for n in trial}
+                ],
+                "locked_slots": [lock for lock in request.locked_slots if lock.slot_id in {n.slot_id for n in trial}],
+            })
             sim = simulate_sequence(
                 trial, trial_req, matrix,
                 allow_unknown_price=allow_unknown_price,
@@ -200,7 +208,8 @@ def greedy_insertion_solve(
                     utility=ub,
                     canonical_signature=build_canonical_signature(trial),
                 )
-                plans.append(sc)
+                if len(trial) >= request.min_stops:
+                    plans.append(sc)
                 if best_next is None or sc.utility.total_utility > best_next.utility.total_utility:
                     best_next = sc
         if best_next is None:
@@ -285,6 +294,8 @@ def exhaustive_solve(
         curr_time: datetime,
         curr_cost: int,
         allocated_slots: dict[str, int],
+        last_meal_end_at: datetime | None,
+        last_meal_required: bool,
     ) -> None:
         nonlocal expanded, timed_out
         if timed_out:
@@ -337,6 +348,8 @@ def exhaustive_solve(
                 matrix=matrix,
                 allow_unknown_price=allow_unknown_price,
                 allow_unknown_hours=allow_unknown_hours,
+                last_meal_end_at=last_meal_end_at,
+                last_meal_required=last_meal_required,
             )
             if not step.feasible:
                 if step.reason_code:
@@ -355,6 +368,8 @@ def exhaustive_solve(
                 step.departure_at,
                 curr_cost + step.stop_cost_vnd + step.transport_cost_vnd,
                 next_alloc,
+                step.last_meal_end_at,
+                step.last_meal_required,
             )
 
     dfs(
@@ -366,6 +381,7 @@ def exhaustive_solve(
         as_aware(request.start_at),
         0,
         {},
+        *request.last_meal,
     )
 
     elapsed = (time.perf_counter() - t0) * 1000.0
@@ -404,9 +420,12 @@ class _BeamState:
     heuristic_score: float
     signature: str
     primary_group: str
+    last_meal_end_at: datetime | None = None
+    last_meal_required: bool = False
 
 
 def _beam_heuristic(
+    nodes: list[CandidateNode],
     coverage: dict[str, float],
     intent_weights: dict[str, float],
     total_travel_sec: int,
@@ -418,6 +437,9 @@ def _beam_heuristic(
 ) -> float:
     horizon = float(request.horizon_sec())
     fit = sum(intent_weights[k] * coverage.get(k, 0.0) for k in intent_weights)
+    if request.has_taste():
+        fit = blend_stop_fit(fit, nodes)
+        curr_cost += unknown_price_reserve(nodes, request.group_size)
     travel_eff = max(0.0, 1.0 - total_travel_sec / horizon)
     wait_eff = max(0.0, 1.0 - total_wait_sec / horizon)
     eff = weights.effective_for_budget(request.budget_vnd)
@@ -450,6 +472,7 @@ def _run_beam_pass(
     ordered_cands = sorted(candidates, key=lambda n: n.node_id)
     effective_deadline = as_aware(request.end_at) - timedelta(minutes=request.buffer_min)
 
+    last_meal_end_at, last_meal_required = request.last_meal
     initial_rem_must = len(must_pois) + len(must_exps) + len(locked_slots)
     beam: list[_BeamState] = [
         _BeamState(
@@ -468,6 +491,8 @@ def _run_beam_pass(
             heuristic_score=0.0,
             signature="",
             primary_group="root",
+            last_meal_end_at=last_meal_end_at,
+            last_meal_required=last_meal_required,
         )
     ]
 
@@ -513,6 +538,8 @@ def _run_beam_pass(
                     matrix=matrix,
                     allow_unknown_price=allow_unknown_price,
                     allow_unknown_hours=allow_unknown_hours,
+                    last_meal_end_at=state.last_meal_end_at,
+                    last_meal_required=state.last_meal_required,
                 )
                 if not step.feasible:
                     if step.reason_code:
@@ -564,7 +591,7 @@ def _run_beam_pass(
                 # Determine primary group bucket for multi-group beam diversity
                 best_g = max(intent_w.keys(), key=lambda g: next_cov.get(g, 0.0)) if intent_w else "general"
                 h_score = _beam_heuristic(
-                    next_cov, intent_w, next_travel, next_wait, next_cost, request, next_rem_must, weights
+                    next_nodes, next_cov, intent_w, next_travel, next_wait, next_cost, request, next_rem_must, weights
                 )
                 next_states.append(
                     _BeamState(
@@ -583,16 +610,19 @@ def _run_beam_pass(
                         heuristic_score=h_score,
                         signature=sig,
                         primary_group=f"{best_g}:{next_rem_must}:{cand.category}",
+                        last_meal_end_at=step.last_meal_end_at,
+                        last_meal_required=step.last_meal_required,
                     )
                 )
 
         if not next_states:
             break
 
-        # Dominance collapsing within same (last_node_id, visited_pois, remaining_must)
-        best_by_key: dict[tuple[str, frozenset[str], int], _BeamState] = {}
+        # Dominance collapsing within same (last_node_id, visited_pois, remaining_must, last meal):
+        # states whose last meal differs in end time or being asked for allow different next stops.
+        best_by_key: dict[tuple[str, frozenset[str], int, datetime | None, bool], _BeamState] = {}
         for st in next_states:
-            dkey = (st.last_node_id, st.visited_pois, st.remaining_must)
+            dkey = (st.last_node_id, st.visited_pois, st.remaining_must, st.last_meal_end_at, st.last_meal_required)
             prev = best_by_key.get(dkey)
             if prev is None:
                 best_by_key[dkey] = st

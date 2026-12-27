@@ -1,11 +1,14 @@
-import { vnd, type Place } from '../../api/trips'
+import { type Place } from '../../api/trips'
+import { useTranslation } from '../../i18n'
 import { kindStyle, openToday } from './place'
 import PlaceThumb from './PlaceThumb'
 import LocationConditions from './LocationConditions'
+import { referencePrice } from './stopFacts'
 
 export default function PlacePopup({ place, date, pinned, onPin }: {
   place: Place; date: string | null; pinned: boolean; onPin?: (pinned: boolean) => void
 }) {
+  const { locale } = useTranslation()
   const hours = place.kind === 'cho-o' ? null : openToday(place.open_hours, date)
   return (
     <div className="max-h-[70vh] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto bg-[var(--bg-surface)] font-sans text-[var(--text-main)]">
@@ -14,7 +17,7 @@ export default function PlacePopup({ place, date, pinned, onPin }: {
         <h3 className="pr-8 text-lg font-bold leading-snug">{place.name}</h3>
         <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-sm tabular-nums text-[var(--text-muted)]">
           <span>{kindStyle(place.kind).label}</span>
-          <span>{place.price === 0 ? 'Miễn phí' : vnd(place.price)}</span>
+          <span>{referencePrice(place.price, place.kind, locale)}</span>
           <span>{place.outdoor ? 'Ngoài trời' : 'Trong nhà'}</span>
           {hours && <span className="font-semibold text-[var(--text-main)]">{hours}</span>}
         </div>

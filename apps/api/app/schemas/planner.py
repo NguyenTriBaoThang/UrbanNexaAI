@@ -3,7 +3,9 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from app.core.enums import CostBasis, PriceLevel, Trust
 from app.schemas.common import POIRead, SourceEvidenceRead
+from app.schemas.m5_planner import StopKind, StopReason
 from app.schemas.routing import RouteStatus, TravelMode
 
 
@@ -19,7 +21,7 @@ class PlanRequest(BaseModel):
     group_size: int = Field(ge=1, le=50)
     budget_vnd: int = Field(ge=0)
     transport_mode: TravelMode = "driving"
-    intent_weights: dict[str, float] = Field(default_factory=dict)
+    intent_weights: dict[str, float] = Field(default_factory=dict, max_length=20)
     locked_experience_ids: list[str] = Field(default_factory=list)
     locked_poi_ids: list[str] = Field(default_factory=list)
     origin_latitude: float | None = Field(default=None, ge=-90, le=90)
@@ -52,6 +54,9 @@ class PlanRequest(BaseModel):
 class RouteLeg(BaseModel):
     from_experience_id: str | None
     to_experience_id: str | None
+    # None at the trip's own origin or destination.
+    from_stop_id: str | None = None
+    to_stop_id: str | None = None
     from_label: str | None = None
     to_label: str | None = None
     distance_m: int
@@ -83,8 +88,9 @@ class RouteLeg(BaseModel):
 
 class ItineraryStopRead(BaseModel):
     id: str
-    experience_id: str
-    slot_id: str
+    stop_kind: StopKind = "BOOKED_SLOT"
+    experience_id: str | None = None  # None on a free visit, like slot_id
+    slot_id: str | None = None
     position: int
     name: str
     category: str
@@ -92,11 +98,21 @@ class ItineraryStopRead(BaseModel):
     start_at: datetime
     end_at: datetime
     duration_min: int
-    cost_vnd: int
+    cost_vnd: int | None = None  # whole group; None when the price is unknown
+    cost_basis: CostBasis
+    price_level: PriceLevel | None = None
+    trust: Trust
+    people_count: int | None = None  # visitors who told us about the place
+    hours_known: bool
+    # These three are for the owner only.
+    taste_reasons: list[StopReason] = Field(default_factory=list)
+    taste_caution: StopReason | None = None
+    diet_note: str | None = None
     locked: bool
     availability_status: str
     availability_known: bool
     data_status: Literal["verified", "stale", "simulated", "unverified"] = "simulated"
+    bookable: bool = False
     slot_confirmed_at: datetime | None = None
     slot_expires_at: datetime | None = None
     ranking_score: float | None = None
@@ -132,6 +148,8 @@ class PlanResponse(BaseModel):
     data_as_of: datetime
     feasibility_status: str
     estimated_cost_vnd: int
+    cost_estimated: bool = False  # the total holds a reserve guessed from a price level
+    unknown_price_count: int = 0  # stops the total leaves out because nobody knows their price
     total_travel_min: int
     group_size: int = Field(ge=1)
     budget_vnd: int = Field(default=0, ge=0)
@@ -197,6 +215,8 @@ class PlanPreviewResponse(BaseModel):
     data_as_of: datetime
     feasibility_status: str
     estimated_cost_vnd: int
+    cost_estimated: bool = False  # the total holds a reserve guessed from a price level
+    unknown_price_count: int = 0  # stops the total leaves out because nobody knows their price
     total_travel_min: int
     group_size: int = Field(ge=1)
     start_at: datetime | None = None

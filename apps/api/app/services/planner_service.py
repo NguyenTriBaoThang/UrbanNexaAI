@@ -1,23 +1,30 @@
 from datetime import datetime, timedelta, timezone
 import json
+import logging
 from zoneinfo import ZoneInfo
 from uuid import uuid4
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
-from app.adapters.routing.provider import MockRoutingProvider, NoRouteFound, RoutingConfigurationError, RoutingProvider
+from app.adapters.routing.provider import (
+    MockRoutingProvider, NoRouteFound, RouteEstimate, RoutingConfigurationError, RoutingProvider, RoutingProviderError,
+)
 from app.core.config import settings
 from app.core.pilot_area import PILOT_DISTRICT
 from app.core.enums import ItineraryStatus, PriceBasis, normalize_intent_tag
-from app.models.entities import DecisionLog, Experience, ExperienceSlot, Itinerary, ItineraryStop, ItineraryVersion, PlaceReview
+from app.models.entities import POI, DecisionLog, Experience, ExperienceSlot, Itinerary, ItineraryStop, ItineraryVersion, PlaceReview
 from app.repositories.experience_repository import ExperienceRepository
+from app.schemas.m5_planner import TripTaste
 from app.schemas.planner import PlanRequest
+from app.services.catalog_hours import has_known_hours
 from app.services.explanation_service import ExplanationService
 from app.services.evidence_service import entity_is_operationally_verified
 from app.services.availability_service import AvailabilityService
 from app.repositories.catalog_capacity import held_seats_by_slot, remaining_seats
+from app.services.m5.taste import diet_note, interests_met, taste_reasons
 from app.services.ml_ranker_service import MLRankerUnavailable, ranker_service
+from app.services.place_facts import slot_cost_basis, stop_cost, trip_cost
 from app.services.planner_engine import HeuristicPlanner, PlannerEngine, SuggestionPlanner
 from app.services.recommendation_service import RecommendationService
 from app.services.routing_service import RoutingService, routing_reason
@@ -39,6 +46,7 @@ class PlanPreviewChanged(Exception):
         self.current_plan = current_plan
 
 
+logger = logging.getLogger("urbannexa.planner")
 LOCAL_TIMEZONE = ZoneInfo("Asia/Ho_Chi_Minh")
 
 
@@ -219,7 +227,7 @@ class PlannerService:
             slot_end_at=end_at,
         )
         if request.require_verified:
-            experiences = [item for item in experiences if item.verification_status == "verified"]
+            experiences = [item for item in experiences if item.verification_status == item.poi.verification_status == "verified"]
             if not experiences:
                 raise NoFeasiblePlan(
                     "The pilot has no experiences with current verified sources. Add verified data or explicitly use demo mode.",
@@ -443,7 +451,7 @@ class PlannerService:
             elif experience.verification_status == "simulated" and experience.poi.verification_status == "simulated":
                 reason_codes.add("SIMULATED_DATA")
             else:
-                reason_codes.add("STALE_DATA")
+                reason_codes.add("UNVERIFIED_DATA" if experience.poi.verification_status == "community" else "STALE_DATA")
             if next_item["locked"]:
                 reason_codes.add("LOCKED_ACTIVITY")
             if not next_item["capacity_known"]:
@@ -616,6 +624,7 @@ class PlannerService:
                            and self.repository.is_fresh_slot(item["slot"]))
             else "simulated" if (item["experience"].verification_status == "simulated"
                                  and item["experience"].poi.verification_status == "simulated")
+            else "unverified" if item["experience"].poi.verification_status == "community"
             else "stale"
             for item in chosen
         }
@@ -651,10 +660,10 @@ class PlannerService:
                 arrival_at=item["arrival"], start_at=as_aware(slot.start_at), end_at=as_aware(slot.end_at),
                 departure_at=as_aware(slot.end_at), wait_duration_min=0,
                 activity_duration_min=experience.duration_min,
-                cost_vnd=item["cost"], status="planned", is_locked=item["locked"], locked=item["locked"],
+                cost_vnd=item["cost"], cost_basis=slot_cost_basis(item["cost"]), status="planned", is_locked=item["locked"], locked=item["locked"],
             )
             stop_records.append(stop)
-            stop_data = self._stop_dict(stop, experience, slot, position)
+            stop_data = self._stop_dict(stop, experience.poi, experience, slot, position)
             stop_data["ranking_score"] = (
                 round(float(item.get("score", 0.0)), 4)
                 if item.get("ranker_applied") and not item["locked"] else None
@@ -703,6 +712,8 @@ class PlannerService:
             "data_as_of": datetime.now(timezone.utc),
             "feasibility_status": status,
             "estimated_cost_vnd": total_cost,
+            "cost_estimated": False,
+            "unknown_price_count": 0,
             "total_travel_min": total_travel,
             "group_size": request.group_size,
             "budget_vnd": request.budget_vnd,
@@ -719,7 +730,7 @@ class PlannerService:
             "destination_longitude": request.destination_longitude,
             "destination_label": request.destination_label,
             "stops": response_stops,
-            "routes": routes,
+            "routes": self._with_stop_ids(routes, response_stops),
             "explanation": explanation,
         }
         if expected_plan_fingerprint is not None and plan_fingerprint(result) != expected_plan_fingerprint:
@@ -736,51 +747,92 @@ class PlannerService:
         self.db.commit()
         return result
 
-    def _stop_dict(self, stop: ItineraryStop, experience: Experience, slot: ExperienceSlot, position: int) -> dict:
-        poi_verified = entity_is_operationally_verified(self.db, "poi", experience.poi)
-        experience_verified = entity_is_operationally_verified(self.db, "experience", experience)
-        slot_verified = self.repository.is_fresh_slot(slot)
-        is_demo = experience.verification_status == "simulated" and experience.poi.verification_status == "simulated"
-        data_status = (
-            "simulated" if is_demo else
-            "verified" if poi_verified and experience_verified and slot_verified else
-            "stale" if experience.verification_status == "verified" and experience.poi.verification_status == "verified" else
+    @staticmethod
+    def _with_stop_ids(routes: list[dict], stops: list[dict]) -> list[dict]:
+        """Name the stops of legs that know only experiences, as `plan` builds them and older trips saved them."""
+        ids = {stop["experience_id"]: stop["id"] for stop in stops if stop["experience_id"]}
+        return [
+            {**leg, "from_stop_id": ids.get(leg.get("from_experience_id")), "to_stop_id": ids.get(leg.get("to_experience_id"))}
+            for leg in routes
+        ]
+
+    def _stop_dict(
+        self, stop: ItineraryStop, poi: POI, experience: Experience | None, slot: ExperienceSlot | None, position: int
+    ) -> dict:
+        """One stop as the API shows it. A free visit has no experience and no slot: only the place speaks for it."""
+        poi_verified = entity_is_operationally_verified(self.db, "poi", poi)
+        poi_status = (
+            "simulated" if poi.verification_status == "simulated" else
+            "verified" if poi_verified else
+            "stale" if poi.verification_status == "verified" else
             "unverified"
         )
-        poi_evidence = self.repository.source_evidence("poi", experience.poi.id, experience.poi.data_revision)
-        experience_evidence = self.repository.source_evidence("experience", experience.id, experience.data_revision)
-        slot_evidence = self.repository.source_evidence("slot", slot.id, slot.version)
+        cost_basis, cost_vnd = stop_cost(stop)
+        trust = self.repository.trust(poi)
+        insight = self.repository.insight(poi.id)
         rating_count, rating_average = self.db.execute(
             select(func.count(PlaceReview.id), func.avg(PlaceReview.rating)).where(
-                PlaceReview.poi_id == experience.poi_id, PlaceReview.status == "published",
+                PlaceReview.poi_id == poi.id, PlaceReview.status == "published",
             )
         ).one()
-        return {
-            "id": stop.id or str(uuid4()), "experience_id": experience.id, "slot_id": slot.id,
-            "position": position, "name": experience.name, "category": experience.poi.category,
-            "arrival_at": as_aware(stop.arrival_at), "start_at": as_aware(slot.start_at), "end_at": as_aware(slot.end_at),
-            "duration_min": experience.duration_min, "cost_vnd": experience.price_vnd,
-            "locked": stop.locked, "availability_status": slot.status,
-            "availability_known": slot.available_reported is not None,
-            "data_status": data_status,
-            "slot_confirmed_at": slot.confirmed_at,
-            "slot_expires_at": slot.expires_at,
-            "source_evidence": experience_evidence,
-            "slot_source_evidence": slot_evidence,
-            "poi": {"id": experience.poi.id, "name": experience.poi.name, "description": experience.poi.description,
-                    "latitude": experience.poi.latitude, "longitude": experience.poi.longitude,
-                    "category": experience.poi.category, "address": experience.poi.address,
-                    "verification_status": experience.poi.verification_status,
+        result = {
+            "id": stop.id or str(uuid4()), "stop_kind": "FREE_VISIT", "experience_id": None, "slot_id": None,
+            "position": position, "name": poi.name, "category": poi.category,
+            "arrival_at": as_aware(stop.arrival_at), "start_at": as_aware(stop.start_at), "end_at": as_aware(stop.end_at),
+            "duration_min": stop.activity_duration_min,
+            "cost_vnd": cost_vnd, "cost_basis": cost_basis, "price_level": stop.price_level,
+            "trust": trust,
+            "people_count": insight.people_count if insight else None,
+            "hours_known": has_known_hours(poi.structured_hours, poi.opening_hours) and not self.repository.hours_expired(poi),
+            "locked": stop.locked, "availability_status": "open", "availability_known": False,
+            "data_status": poi_status, "bookable": False,
+            "slot_confirmed_at": None, "slot_expires_at": None,
+            "source_evidence": [], "slot_source_evidence": [],
+            "poi": {"id": poi.id, "name": poi.name, "description": poi.description,
+                    "latitude": poi.latitude, "longitude": poi.longitude,
+                    "category": poi.category, "address": poi.address,
+                    "verification_status": poi.verification_status,
+                    "trust": trust,
                     "community_rating_average": round(float(rating_average), 1) if rating_average is not None else None,
                     "community_rating_count": int(rating_count or 0),
-                    "data_mode": "real" if poi_verified else "simulated",
-                    "data_status": "simulated" if experience.poi.verification_status == "simulated" else "verified" if poi_verified else "stale" if experience.poi.verification_status == "verified" else "unverified",
-                    "source_evidence": poi_evidence},
+                    "data_mode": "simulated" if poi.verification_status == "simulated" else "real",
+                    "data_status": poi_status,
+                    "source_evidence": self.repository.source_evidence("poi", poi.id, poi.data_revision)},
+        }
+        if experience is None or slot is None:
+            return result
+
+        experience_verified = entity_is_operationally_verified(self.db, "experience", experience)
+        slot_verified = self.repository.is_fresh_slot(slot)
+        is_demo = experience.verification_status == "simulated" and poi.verification_status == "simulated"
+        return result | {
+            "stop_kind": "BOOKED_SLOT", "experience_id": experience.id, "slot_id": slot.id, "name": experience.name,
+            "start_at": as_aware(slot.start_at), "end_at": as_aware(slot.end_at), "duration_min": experience.duration_min,
+            "trust": self.repository.experience_trust(experience),
+            "hours_known": True,  # the slot itself says when
+            "availability_status": slot.status,
+            "availability_known": slot.available_reported is not None,
+            "data_status": (
+                "simulated" if is_demo else
+                "verified" if poi_verified and experience_verified and slot_verified else
+                "stale" if experience.verification_status == "verified" and poi.verification_status == "verified" else
+                "unverified"
+            ),
+            "bookable": experience.provider.is_active and experience_verified and slot_verified and self.repository.can_host_bookings(poi),
+            "slot_confirmed_at": slot.confirmed_at,
+            "slot_expires_at": slot.expires_at,
+            "source_evidence": self.repository.source_evidence("experience", experience.id, experience.data_revision),
+            "slot_source_evidence": self.repository.source_evidence("slot", slot.id, slot.version),
         }
 
-    def get_itinerary(self, itinerary_id: str) -> dict | None:
+    def get_itinerary(self, itinerary_id: str, *, owner_view: bool = False) -> dict | None:
+        """A saved trip. Only `owner_view` tells the taste behind it, which also says who the owner travels with."""
         itinerary = self.db.scalar(
-            select(Itinerary).where(Itinerary.id == itinerary_id).options(selectinload(Itinerary.stops).joinedload(ItineraryStop.experience).joinedload(Experience.poi), selectinload(Itinerary.stops).joinedload(ItineraryStop.slot))
+            select(Itinerary).where(Itinerary.id == itinerary_id).options(
+                selectinload(Itinerary.stops).joinedload(ItineraryStop.experience).joinedload(Experience.poi),
+                selectinload(Itinerary.stops).joinedload(ItineraryStop.poi),
+                selectinload(Itinerary.stops).joinedload(ItineraryStop.slot),
+            )
         )
         if itinerary is None:
             return None
@@ -788,34 +840,56 @@ class PlannerService:
             select(ItineraryVersion).where(ItineraryVersion.itinerary_id == itinerary.id)
             .order_by(ItineraryVersion.version_number.desc()).limit(1)
         )
-        saved_scores = {
-            row.get("stop_id"): row.get("ranking_score")
+        saved_stops = {
+            row.get("stop_id"): row
             for row in (latest_version.stops_snapshot if latest_version else [])
             if row.get("stop_id")
         }
-        saved_reasons = {
-            row.get("stop_id"): row.get("ranking_reasons", [])
-            for row in (latest_version.stops_snapshot if latest_version else [])
-            if row.get("stop_id")
-        }
-        stops = [self._stop_dict(stop, stop.experience, stop.slot, stop.position) for stop in itinerary.stops]
-        for stop in stops:
-            stop["ranking_score"] = saved_scores.get(stop["id"])
-            stop["ranking_reasons"] = saved_reasons.get(stop["id"], [])
+        # The whole request of a Top 5 trip; other trips do not have it.
+        trip_request = itinerary.constraints.get("trip_request")
+        stops = [self._stop_dict(stop, (stop.experience or stop).poi, stop.experience, stop.slot, stop.position) for stop in itinerary.stops]
+        # Empty for others. Not validated: a code retired later must not close the trip.
+        taste = TripTaste.model_construct(**((trip_request or {}).get("taste") or {}) if owner_view else {})
+        for row, stop in zip(itinerary.stops, stops):
+            saved = saved_stops.get(stop["id"], {})
+            stop["ranking_score"] = saved.get("ranking_score")
+            stop["ranking_reasons"] = saved.get("ranking_reasons", [])
+            poi = (row.experience or row).poi
+            insight = self.repository.insight(poi.id)
+            stop["taste_reasons"], stop["taste_caution"] = taste_reasons(
+                poi, insight, taste, extra_tags=(row.experience.intent_tags or []) if row.experience else []
+            )
+            stop["diet_note"] = diet_note(poi, insight, taste)
         routes = []
         travel = 0
-        mode = itinerary.constraints.get("transport_mode", "driving")
+        mode = trip_request["travel_mode"] if trip_request else itinerary.constraints.get("transport_mode", "driving")
+        routing = self.routing
+
+        def route_between(start: tuple[float, float], end: tuple[float, float]) -> RouteEstimate:
+            nonlocal routing
+            try:
+                return routing.get_route(start, end, mode)
+            except RoutingProviderError as error:
+                if not trip_request:
+                    raise
+                # The error's text may hold coordinates.
+                logger.warning("Routing failed (%s, mode %s): a saved trip opens with estimated legs", type(error).__name__, mode)
+                # A Top 5 trip may be saved with estimated legs, so it must open with them too. One failure is enough to stop asking.
+                routing = MockRoutingProvider()
+                return routing.get_route(start, end, mode)
+
         # The planner records the initial route only. Edits can change stops and departure times.
         saved_routes = itinerary.constraints.get("route_snapshot") if itinerary.current_version == 1 else None
         if isinstance(saved_routes, list):
-            routes = saved_routes
+            routes = self._with_stop_ids(saved_routes, stops)
             travel = sum(int(route.get("duration_min", 0)) for route in routes)
         elif stops and itinerary.origin_latitude is not None and itinerary.origin_longitude is not None:
             first = stops[0]
-            route = self.routing.get_route((itinerary.origin_latitude, itinerary.origin_longitude),
-                                           (first["poi"]["latitude"], first["poi"]["longitude"]), mode)
+            route = route_between((itinerary.origin_latitude, itinerary.origin_longitude),
+                                  (first["poi"]["latitude"], first["poi"]["longitude"]))
             travel += route.duration_min
             routes.append({"from_experience_id": None, "to_experience_id": first["experience_id"],
+                           "from_stop_id": None, "to_stop_id": first["id"],
                            "from_label": itinerary.constraints.get("origin_label") or "Điểm xuất phát",
                            **self.routing.planner_leg(
                                route, mode, as_aware(itinerary.start_at),
@@ -824,13 +898,13 @@ class PlannerService:
                            )})
         if not isinstance(saved_routes, list):
             for previous, current in zip(stops, stops[1:]):
-                route = self.routing.get_route(
+                route = route_between(
                     (previous["poi"]["latitude"], previous["poi"]["longitude"]),
                     (current["poi"]["latitude"], current["poi"]["longitude"]),
-                    mode,
                 )
                 travel += route.duration_min
                 routes.append({"from_experience_id": previous["experience_id"], "to_experience_id": current["experience_id"],
+                               "from_stop_id": previous["id"], "to_stop_id": current["id"],
                                **self.routing.planner_leg(
                                    route, mode, previous["end_at"],
                                    (previous["poi"]["latitude"], previous["poi"]["longitude"]),
@@ -838,17 +912,19 @@ class PlannerService:
                                )})
         if not isinstance(saved_routes, list) and stops and itinerary.destination_latitude is not None and itinerary.destination_longitude is not None:
             last = stops[-1]
-            route = self.routing.get_route((last["poi"]["latitude"], last["poi"]["longitude"]),
-                                           (itinerary.destination_latitude, itinerary.destination_longitude), mode)
+            route = route_between((last["poi"]["latitude"], last["poi"]["longitude"]),
+                                  (itinerary.destination_latitude, itinerary.destination_longitude))
             travel += route.duration_min
             routes.append({"from_experience_id": last["experience_id"], "to_experience_id": None,
+                           "from_stop_id": last["id"], "to_stop_id": None,
                            "to_label": itinerary.constraints.get("destination_label") or "Điểm về",
                            **self.routing.planner_leg(
                                route, mode, last["end_at"], (last["poi"]["latitude"], last["poi"]["longitude"]),
                                (itinerary.destination_latitude, itinerary.destination_longitude),
                            )})
         current_modes = {stop["data_status"] for stop in stops}
-        reasons = ["SLOT_AVAILABLE"]
+        slot_stops = [stop for stop in stops if stop["slot_id"]]
+        reasons = ["SLOT_AVAILABLE"] if slot_stops or not stops else []
         reasons.extend(sorted({routing_reason(route["provider"]) for route in routes}))
         if "verified" in current_modes:
             reasons.append("VERIFIED_DATA")
@@ -858,15 +934,27 @@ class PlannerService:
             reasons.append("STALE_DATA")
         if "unverified" in current_modes:
             reasons.append("UNVERIFIED_DATA")
-        if any(not stop["availability_known"] for stop in stops):
+        if any(not stop["availability_known"] for stop in slot_stops):
             reasons.append("CAPACITY_UNKNOWN")
         reasons.extend(itinerary.constraints.get("reason_codes", []))
         if any((stop.get("poi", {}).get("community_rating_count") or 0) > 0 for stop in stops):
             reasons.append("COMMUNITY_RATING_SIGNAL")
-        intents = itinerary.constraints.get("intent_weights", {})
+        if trip_request:
+            likes = (trip_request.get("taste") or {}).get("likes")
+            intents = (dict.fromkeys(likes, 1.0) if likes else trip_request.get("intent_weights") or {}) if owner_view else {}
+        else:
+            intents = itinerary.constraints.get("intent_weights", {})
         requested_intents = {tag for tag, weight in intents.items() if weight > 0}
-        provided_intents = {normalize_intent_tag(tag) for stop in itinerary.stops for tag in stop.experience.intent_tags}
-        preserved = sorted(tag for tag in requested_intents if normalize_intent_tag(tag) in provided_intents)
+        if trip_request:  # taste codes, which no experience carries as a tag: judged as the plan judged them
+            preserved = sorted(set().union(*(interests_met(
+                requested_intents, (stop.experience or stop).poi, self.repository.insight(stop.poi_id),
+                (stop.experience.intent_tags or []) if stop.experience else [],
+            ) for stop in itinerary.stops)))
+        else:
+            provided_intents = {
+                normalize_intent_tag(tag) for stop in itinerary.stops if stop.experience for tag in stop.experience.intent_tags
+            }
+            preserved = sorted(tag for tag in requested_intents if normalize_intent_tag(tag) in provided_intents)
         current_data_mode = (
             "real" if current_modes == {"verified"} else
             "simulated" if current_modes == {"simulated"} else
@@ -876,13 +964,13 @@ class PlannerService:
             "request_id": itinerary.id, "itinerary_id": itinerary.id,
             "data_mode": current_data_mode,
             "data_as_of": itinerary.created_at, "feasibility_status": itinerary.status,
-            "estimated_cost_vnd": itinerary.estimated_cost_vnd, "total_travel_min": travel,
+            **trip_cost((stop["cost_basis"], stop["cost_vnd"]) for stop in stops), "total_travel_min": travel,
             "group_size": itinerary.group_size, "budget_vnd": itinerary.budget_vnd,
-            "transport_mode": itinerary.travel_mode, "intent_weights": itinerary.constraints.get("intent_weights", {}),
+            "transport_mode": itinerary.travel_mode, "intent_weights": intents,
             "completed_at": itinerary.completed_at, "stops": stops,
             "start_at": as_aware(itinerary.start_time or itinerary.start_at),
             "return_deadline": as_aware(itinerary.return_deadline or itinerary.end_at),
-            "estimated_return_at": (as_aware(stops[-1]["end_at"]) if stops else as_aware(itinerary.end_at)) + timedelta(minutes=(routes[-1]["duration_min"] if routes and routes[-1].get("to_experience_id") is None else 0)),
+            "estimated_return_at": (as_aware(stops[-1]["end_at"]) if stops else as_aware(itinerary.end_at)) + timedelta(minutes=(routes[-1]["duration_min"] if routes and routes[-1]["to_stop_id"] is None else 0)),
             "origin_latitude": itinerary.origin_latitude,
             "origin_longitude": itinerary.origin_longitude,
             "origin_label": itinerary.constraints.get("origin_label"),

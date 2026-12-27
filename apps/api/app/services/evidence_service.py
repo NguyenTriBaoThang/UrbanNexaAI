@@ -3,7 +3,9 @@ from datetime import datetime, timezone
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.db.types import to_local_datetime
 from app.models.entities import Evidence, Experience, ExperienceSlot, POI
+from app.services.catalog_h3_geometry import spatial_columns
 
 
 REQUIRED_FIELDS = {
@@ -11,6 +13,7 @@ REQUIRED_FIELDS = {
     "experience": {"title", "description", "primary_intent", "intent_tags", "is_hands_on", "duration_min", "price_vnd", "price_basis"},
     "slot": {"start_at", "end_at", "capacity_total", "available_reported", "status"},
 }
+OPTIONAL_FIELDS = {"poi": {"ticket_price_vnd", "opening_hours"}}  # a source may prove these; approval of the place does not need them
 TARGET_MODELS = {"poi": POI, "experience": Experience, "slot": ExperienceSlot}
 
 
@@ -61,6 +64,54 @@ def covered_fields(evidence_items: list[Evidence]) -> set[str]:
     return {field for evidence in evidence_items for field in (evidence.fields_covered or [])}
 
 
+def proven_fields(target: POI | Experience | ExperienceSlot, evidence_items: list[Evidence]) -> set[str]:
+    """Fields the sources vouch for as the target stands now. A source that states values covers one only while the target holds it."""
+    def holds(evidence: Evidence, field: str) -> bool:
+        proposed = evidence.proposed_values or {}
+        return field not in proposed or proposed[field] == getattr(target, field)
+
+    return {field for evidence in evidence_items for field in (evidence.fields_covered or []) if holds(evidence, field)}
+
+
+def outdated_fields(db: Session, poi: POI, evidence: Evidence) -> set[str]:
+    """Fields where the source would replace what a current approved source stated on a later day.
+
+    Such a source counts even when the place no longer holds its value; one that states no values vouches for the place's own.
+    """
+    newer = [
+        item for item in current_verified_evidence(db, "poi", poi.id, poi.data_revision)
+        if to_local_datetime(item.observed_at) > to_local_datetime(evidence.observed_at)
+    ]
+    proposed = evidence.proposed_values or {}
+    return {
+        field for item in newer for field in (item.fields_covered or [])
+        if proposed.get(field) not in (None, (item.proposed_values or {}).get(field, getattr(poi, field, None)))
+    }
+
+
+def provable_fields(evidence: Evidence) -> set[str]:
+    """Fields the source may cover. An optional one needs the value it states: covering it alone would revive an old value."""
+    proposed = evidence.proposed_values or {}
+    optional = OPTIONAL_FIELDS.get(evidence.target_type, set())
+    return REQUIRED_FIELDS.get(evidence.target_type, set()) | {field for field in optional if proposed.get(field) is not None}
+
+
+def apply_proposed_values(poi: POI, evidence: Evidence) -> None:
+    """Write what an approved source states into its place.
+
+    `data_revision` stays: the other sources still describe this place. A value of None means the source does not state it.
+    """
+    allowed = (REQUIRED_FIELDS["poi"] | OPTIONAL_FIELDS["poi"]) & set(evidence.fields_covered or [])
+    values = {field: value for field, value in (evidence.proposed_values or {}).items() if field in allowed and value is not None}
+    for field, value in values.items():
+        setattr(poi, field, value)
+    if "opening_hours" in values:
+        poi.structured_hours = {}  # older structured hours would win over the approved ones
+    if values.keys() & {"latitude", "longitude"}:
+        for column, value in spatial_columns(poi.latitude, poi.longitude).items():
+            setattr(poi, column, value)
+
+
 def entity_is_operationally_verified(
     db: Session,
     target_type: str,
@@ -71,7 +122,7 @@ def entity_is_operationally_verified(
         return False
     revision = target_revision(target_type, target)
     evidence = evidence_items if evidence_items is not None else current_verified_evidence(db, target_type, target.id, revision)
-    return REQUIRED_FIELDS[target_type].issubset(covered_fields(evidence))
+    return REQUIRED_FIELDS[target_type].issubset(proven_fields(target, evidence))
 
 
 def slot_is_operationally_verified(

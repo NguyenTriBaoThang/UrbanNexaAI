@@ -5,7 +5,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from app.schemas.m5_planner import StructuredTripRequest, UtilityBreakdown
+from app.services.m5.cost import compute_stop_cost
 from app.services.m5.simulator import CandidateNode, SimulationResult
+from app.services.place_facts import LEVEL_RESERVE_VND
 
 
 @dataclass(frozen=True)
@@ -34,6 +36,19 @@ class UtilityWeights:
 
 
 DEFAULT_UTILITY_WEIGHTS = UtilityWeights()
+TASTE_FORMULA_VERSION = "m5-utility-v2"
+
+
+def blend_stop_fit(coverage_fit: float, nodes: list[CandidateNode]) -> float:
+    """v2: with a taste every stop should suit the visitor, not only the best one per interest."""
+    best = [max(0.0, min(1.0, max(node.group_fits.values(), default=0.0))) for node in nodes]
+    return 0.6 * coverage_fit + 0.4 * sum(best) / len(best)
+
+
+def unknown_price_reserve(nodes: list[CandidateNode], group_size: int) -> int:
+    """v2: what stops of unknown price count for when plans are compared on cost. Never shown or added to a total."""
+    unknown = sum(compute_stop_cost(node.pricing, group_size).is_unknown for node in nodes)
+    return unknown * LEVEL_RESERVE_VND["vua"] * group_size
 
 
 def compute_coverage_fit(
@@ -43,6 +58,7 @@ def compute_coverage_fit(
     prefer_poi_ids: set[str] | None = None,
     prefer_experience_ids: set[str] | None = None,
     quality_blend: float = 0.0,
+    every_stop: bool = False,
 ) -> tuple[float, dict[str, float]]:
     """Compute F(P) = sum_k w_k * max_{i in P} f_{i,k} with w_k >= 0, sum w_k = 1, f_{i,k} in [0, 1].
 
@@ -68,6 +84,8 @@ def compute_coverage_fit(
         coverage[group_k] = best
 
     fit = sum(norm_w[k] * coverage[k] for k in norm_w)
+    if every_stop:
+        fit = blend_stop_fit(fit, nodes)
 
     # Optional bounded soft-preference & quality adjustment (disabled when quality_blend == 0.0)
     if quality_blend > 0.0 and nodes:
@@ -98,6 +116,7 @@ def compute_utility(
     """Compute U = 0.55*F + 0.20*(1 - T_travel/H) + 0.15*(1 - C/B) + 0.10*(1 - T_wait/H).
 
     When B == 0, omits the budget component and renormalizes remaining weights to sum to 1.
+    With a taste (v2), F also averages the fit of every stop and C reserves money for unknown prices.
     """
     horizon_sec = float(request.horizon_sec())
     intent_w = request.normalized_intent_weights()
@@ -107,7 +126,9 @@ def compute_utility(
         prefer_poi_ids=set(request.prefer_poi_ids),
         prefer_experience_ids=set(request.prefer_experience_ids),
         quality_blend=quality_blend,
+        every_stop=request.has_taste(),
     )
+    cost = sim.total_cost_vnd + (unknown_price_reserve(nodes, request.group_size) if request.has_taste() else 0)
 
     travel_eff = max(0.0, min(1.0, 1.0 - (sim.total_travel_sec / horizon_sec)))
     wait_eff = max(0.0, min(1.0, 1.0 - (sim.total_wait_sec / horizon_sec)))
@@ -121,7 +142,7 @@ def compute_utility(
             + eff_weights["wait"] * wait_eff
         )
     else:
-        budget_eff = max(0.0, min(1.0, 1.0 - (sim.total_cost_vnd / float(request.budget_vnd))))
+        budget_eff = max(0.0, min(1.0, 1.0 - (cost / float(request.budget_vnd))))
         total_u = (
             eff_weights["fit"] * fit_score
             + eff_weights["travel"] * travel_eff
@@ -130,7 +151,7 @@ def compute_utility(
         )
 
     return UtilityBreakdown(
-        formula_version=weights.formula_version,
+        formula_version=TASTE_FORMULA_VERSION if request.has_taste() else weights.formula_version,
         fit_score=round(fit_score, 6),
         travel_efficiency=round(travel_eff, 6),
         budget_efficiency=round(budget_eff, 6) if budget_eff is not None else None,

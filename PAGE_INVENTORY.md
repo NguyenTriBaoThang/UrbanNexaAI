@@ -103,6 +103,10 @@ Nguồn [App.tsx](apps/portal/src/App.tsx). Các trang trong PortalShell dùng t
 ## Chức năng lồng trong màn hình
 
 - Trang /chat có hai trạng thái, trợ lý du lịch và /chat?mode=workspace với lịch trình nhiều ngày, phiên bản, lựa chọn điểm, bản đồ, tổng giá và dự báo nếu nguồn hỗ trợ.
+- Trang /planner có hai bộ xếp lịch. Chuyến mới trong một ngày hỏi gu của khách rồi hiện 5 phương án. Chuyến nhiều ngày, lịch đã lưu đang sửa và chuyến chuyển từ chat nhiều ngày sang dùng bộ cũ.
+- Trang /chat hiện thẻ "Trợ lý hiểu là", 5 phương án và bản xem trước mỗi lần sửa. Khách bấm "Áp dụng" rồi mới lưu được. Mở từ nút "Sửa bằng chat" của một lịch đã lưu thì trang dùng ChatPage.
+- Trang /itinerary/:id, /shared/:token và /collaborate/:token hiện cả điểm ghé tự do, kèm giá hoặc "Chưa rõ giá". Nút giữ chỗ chỉ có ở điểm có ca.
+- Trang /admin/content, tab "Kiểm duyệt", duyệt nguồn chính thức: bảng giá trị đang có và giá trị đề xuất.
 - Bộ lọc và tìm kiếm ở danh mục địa điểm, trải nghiệm và cẩm nang. Văn hóa là nhóm nội dung. Kiểm tra slot ở màn trải nghiệm và đặt chỗ từ lịch trình, lịch khởi hành ở Portal đối tác. H3 và lớp dữ liệu nằm trong các công cụ bản đồ.
 - Trang yêu thích độc lập, trang văn hóa độc lập và màn hình thanh toán du khách độc lập là đề xuất mở rộng. Chưa khai báo thêm route hay backend mới cho những đề xuất này.
 - Bằng chứng QA phân biệt đường dẫn động có dữ liệu với trường hợp thiếu mã, token sai hoặc tài khoản chưa gắn tổ chức. Màn hình chuyển hướng theo vai trò không có giao diện riêng cần chụp.

@@ -118,15 +118,20 @@ def update_conversation_state(
     active_previews: list[dict] | None = None,
     pending_edit: dict | None = None,
     clear_pending_edit: bool = False,
+    asks: str | None = None,
+    turned_down: list[str] | None = None,
 ) -> int:
-    """Persist updated slots/selection and increment `request_revision` when constraints change."""
+    """Persist updated slots/selection and increment `request_revision` when constraints change or a waiting edit goes. `asks` is what the reply asks for,
+    `turned_down` the places the visitor does not want, for a trip that has no request yet."""
     new_slots_dict = slots.model_dump(mode="json")
     old_slots_dict = conv.extracted_slots or {}
     constraints_changed = (
         old_slots_dict != new_slots_dict
         or (structured_request_dict is not None and structured_request_dict != conv.structured_request)
     )
-    if constraints_changed and conv.turns:
+    # A card that waited for a yes is dropped or replaced here, and its number must confirm nothing later.
+    card_gone = bool(conv.pending_edit) and (clear_pending_edit or pending_edit is not None)
+    if (constraints_changed and conv.turns) or card_gone:
         conv.request_revision = int(conv.request_revision or 1) + 1
 
     conv.extracted_slots = new_slots_dict
@@ -151,8 +156,8 @@ def update_conversation_state(
 
     now_iso = _now().isoformat()
     turns = list(conv.turns or [])
-    turns.append({"role": "user", "text": user_message, "revision": conv.request_revision, "at": now_iso})
-    turns.append({"role": "assistant", "text": assistant_reply[:800], "revision": conv.request_revision, "at": now_iso})
+    turns.append({"role": "user", "text": user_message, "revision": conv.request_revision, "at": now_iso, "turned_down": turned_down or []})
+    turns.append({"role": "assistant", "text": assistant_reply[:800], "revision": conv.request_revision, "at": now_iso, "asks": asks})
     conv.turns = turns[-40:]
     conv.updated_at = _now()
     conv.expires_at = conv.updated_at + timedelta(hours=CONVERSATION_TTL_HOURS)

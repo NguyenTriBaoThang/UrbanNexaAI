@@ -38,6 +38,7 @@ from app.services.catalog_hybrid_query import (
     summarize_h3_cells,
 )
 from app.services.catalog_mapops import OwnershipPermissionError, submit_provider_proposal
+from app.services.place_insights import in_public_geo_catalog
 
 router = APIRouter(prefix="/api", tags=["geo-catalog"])
 
@@ -371,7 +372,7 @@ def api_get_vietnam_34_provinces(
 ):
     doc, indexed = _load_vn34_dataset()
     published_pois = db.scalars(
-        select(POI).where(POI.catalog_status == "published")
+        select(POI).where(in_public_geo_catalog())
     ).all()
 
     counts: dict[str, int] = {}
@@ -439,7 +440,7 @@ def api_get_vietnam_34_province_pois(
     if province_feat is None:
         raise HTTPException(status_code=404, detail={"code": "PROVINCE_NOT_FOUND", "message": f"Unknown province code: {code}"})
 
-    published_pois = db.scalars(select(POI).where(POI.catalog_status == "published")).all()
+    published_pois = db.scalars(select(POI).where(in_public_geo_catalog())).all()
     cards = []
     for poi in published_pois:
         if (poi.name or "").startswith("Điểm demo "):

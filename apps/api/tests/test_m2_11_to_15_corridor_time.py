@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
+import pytest
 from geoalchemy2.elements import WKTElement
 
 from app.adapters.routing.provider import NoRouteFound, RouteEstimate
@@ -81,6 +82,37 @@ def test_m2_11_corridor_excludes_unreachable_nearby_poi(db_session, monkeypatch)
     assert excluded_map[blocked.id] == "UNREACHABLE_ROUTE"
     assert excluded_map[closed.id] == "CLOSED_AT_TIME"
     assert archived.id not in excluded_map
+
+
+@pytest.mark.parametrize("status, real, over_budget", [
+    ("verified", True, True), ("simulated", False, True),
+    ("simulated", True, False), ("pending", False, False), ("rejected", False, False),
+])
+def test_corridor_budget_reads_only_prices_travelers_may_book(db_session, sample_experience, monkeypatch, status, real, over_budget):
+    monkeypatch.setattr(settings, "routing_provider", "mock")
+    monkeypatch.setattr(settings, "real_data_only", real)
+    place = _poi(db_session, "Quán ven đường", 10.7765, 106.6995)
+    sample_experience.poi, sample_experience.verification_status, sample_experience.price_vnd = place, status, 500_000
+    db_session.commit()
+    res = search_corridor_pois(CorridorSearchRequest(
+        origin=RouteEndpoint(latitude=10.7799, longitude=106.6999), destination=RouteEndpoint(latitude=10.7725, longitude=106.6980),
+        mode="motorcycle", departure_at="2026-12-19T09:00:00+07:00", buffer_m=400, max_price_vnd=100_000,
+    ), db_session)
+    assert ({e.poi_id: e.reason for e in res.excluded}.get(place.id) == "OVER_BUDGET") == over_budget
+
+
+def test_corridor_counts_lapsed_hours_as_unknown(db_session, evidence_for):
+    place = _poi(db_session, "Quán ven đường", 10.7765, 106.6995, opening_hours="19:00-23:00")
+    source = evidence_for(place, "opening_hours")
+    request = CorridorSearchRequest(
+        origin=RouteEndpoint(latitude=10.7799, longitude=106.6999), destination=RouteEndpoint(latitude=10.7725, longitude=106.6980),
+        mode="motorcycle", departure_at="2026-12-19T09:00:00+07:00", buffer_m=400,
+    )
+    assert [e.reason for e in search_corridor_pois(request, db_session).excluded] == ["CLOSED_AT_TIME"]
+    source.expires_at = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    db_session.commit()
+    result = search_corridor_pois(request, db_session)
+    assert [c.poi_id for c in result.candidates] == [place.id] and result.excluded == []
 
 
 def test_m2_12_insertion_cost_returns_detour_and_wait(db_session):

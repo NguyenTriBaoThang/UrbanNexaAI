@@ -1,10 +1,11 @@
 import { type GroupReview } from '../../api/trips'
 import { useTranslation } from '../../i18n'
+import { multiDayTotal, referenceNote, totalText } from './stopFacts'
 
 export default function GroupReviewPanel({ review, busy, stale = false, onApply, onCancel }: {
   review: GroupReview; busy: boolean; stale?: boolean; onApply: () => void; onCancel: () => void
 }) {
-  const { t, formatCurrency } = useTranslation()
+  const { t, locale } = useTranslation()
 
   const changedStops = review.changed.map(([dayIndex, stopIndex]) => {
     const stop = review.itinerary.days[dayIndex]?.stops[stopIndex]
@@ -46,8 +47,9 @@ export default function GroupReviewPanel({ review, busy, stale = false, onApply,
         )}
         <div className="rounded-lg bg-[var(--bg-surface)] p-2">
           <div className="flex justify-between gap-2 text-xs text-[var(--text-muted)]">
-            <span>{t('tripChat.projectedTotalCost')}</span><span className="font-semibold text-[var(--text-main)]">{formatCurrency(review.itinerary.total_cost)}</span>
+            <span>{t('tripChat.projectedTotalCost')}</span><span className="text-right font-semibold text-[var(--text-main)]">{totalText(multiDayTotal(review.itinerary, review.places), locale)}</span>
           </div>
+          <p className="mt-0.5 text-right text-xs text-[var(--text-muted)]">{referenceNote(locale)}</p>
           <div className="mt-2 text-xs">
             <h4 className="font-semibold text-[var(--text-muted)]">{t('tripChat.conflicts')}</h4>
             {review.itinerary.conflicts.length > 0

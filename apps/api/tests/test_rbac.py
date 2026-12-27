@@ -87,6 +87,17 @@ def test_public_province_map_only_shows_published_pois(client, db_session, sampl
         assert [card["id"] for card in listing.json()["items"]] == expected
 
 
+def test_public_province_map_leaves_out_places_hidden_from_the_public_map(client, db_session, sample_experience):
+    poi = sample_experience.poi
+    poi.details = {"province_code": "79"}
+    poi.catalog_status = "published"
+    for status, listed in (("verified", 1), ("hidden", 0), ("rejected", 0), ("pending", 0)):
+        poi.verification_status = status
+        db_session.flush()
+        assert client.get("/api/boundaries/vietnam-34?include_geometry=false").json()["total_pois_mapped"] == listed, status
+        assert client.get("/api/boundaries/vietnam-34/79/pois").json()["total"] == listed, status
+
+
 def test_public_routes_state_why():
     reasons = [pols[0].reason for _, _, _, pols in inventory() if pols[0].kind == "public"]
     assert all(r and len(r) > 8 for r in reasons)

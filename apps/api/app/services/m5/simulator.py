@@ -6,7 +6,8 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Callable, Protocol
 
-from app.schemas.m5_planner import M5Leg, M5Stop, StopKind, StructuredTripRequest
+from app.core.enums import Trust
+from app.schemas.m5_planner import M5Leg, M5Stop, StopKind, StopReason, StructuredTripRequest
 from app.services.m5.cost import CostEvaluation, StopPricing, check_budget_feasibility, compute_stop_cost
 from app.services.m5.inventory import SlotInventoryState
 
@@ -52,10 +53,16 @@ class CandidateNode:
     is_indoor: bool = True
     quality_score: float = 0.75
     verification_status: str = "verified"
+    trust: Trust = "recheck"
+    people_count: int | None = None
     data_version: str = "v1"
     source_url: str | None = None
     verified_at: datetime | None = None
     reasons: tuple[str, ...] = ()
+    is_main_meal: bool = False
+    taste_reasons: tuple[StopReason, ...] = ()
+    taste_caution: StopReason | None = None
+    diet_note: str | None = None
 
 
 @dataclass(frozen=True)
@@ -113,6 +120,8 @@ class StepTransition:
     transport_cost_vnd: int = 0
     cost_eval: CostEvaluation | None = None
     edge: TravelEdge | None = None
+    last_meal_end_at: datetime | None = None  # when the latest main meal so far was left
+    last_meal_required: bool = False  # whether the traveler asked for that meal
 
 
 @dataclass
@@ -130,6 +139,7 @@ class SimulationResult:
 
 ORIGIN_NODE_ID = "__ORIGIN__"
 DESTINATION_NODE_ID = "__DESTINATION__"
+MIN_MEAL_GAP = timedelta(hours=3)  # from leaving one main meal to starting the next
 
 
 def check_node_static_constraints(
@@ -174,6 +184,8 @@ def simulate_step(
     matrix: TravelTimeLookup,
     allow_unknown_price: bool = False,
     allow_unknown_hours: bool = False,
+    last_meal_end_at: datetime | None = None,
+    last_meal_required: bool = False,
 ) -> StepTransition:
     """Simulate a single transition `i -> j` using exact second-precision arithmetic."""
     static_ok, static_reason = check_node_static_constraints(
@@ -200,6 +212,15 @@ def simulate_step(
     )
     if not budget_ok:
         return StepTransition(feasible=False, reason_code=budget_reason, edge=edge, cost_eval=cost_eval)
+
+    not_before = last_meal_end_at + MIN_MEAL_GAP if candidate.is_main_meal and last_meal_end_at else None
+    too_soon = False
+    # Only between two meals the traveler asked for is the gap waited out, so optional stops never add idle time.
+    asked_for = (
+        candidate.poi_id in request.must_visit_poi_ids
+        or candidate.experience_id in request.must_visit_experience_ids
+    )
+    required = asked_for or any(lock.slot_id == candidate.slot_id for lock in request.locked_slots)
 
     # Slot / opening-window temporal simulation
     if candidate.stop_kind == "BOOKED_SLOT":
@@ -230,13 +251,22 @@ def simulate_step(
                 cand_start = max(arrival_at, iv_start)
                 cand_end = cand_start + timedelta(seconds=candidate.service_duration_sec)
                 if cand_end <= iv_end:
+                    if not_before and cand_start < not_before:
+                        too_soon = True  # a later window may still be far enough from the last meal
+                        waited_end = not_before + timedelta(seconds=candidate.service_duration_sec)
+                        if not (asked_for and last_meal_required) or waited_end > iv_end:
+                            continue
+                        cand_start, cand_end = not_before, waited_end
                     chosen_start = cand_start
                     chosen_end = cand_end
                     break
             if chosen_start is None or chosen_end is None:
                 return StepTransition(
                     feasible=False,
-                    reason_code="OPENING_HOURS_CONFLICT",
+                    # A guessed window is not the place's opening hours, so it gets its own code.
+                    reason_code="MEAL_TOO_SOON" if too_soon else (
+                        "OPENING_HOURS_CONFLICT" if candidate.hours_known else "SUGGESTED_HOURS_CONFLICT"
+                    ),
                     arrival_at=arrival_at,
                     edge=edge,
                 )
@@ -256,12 +286,18 @@ def simulate_step(
             departure = arrival_at + timedelta(seconds=candidate.service_duration_sec)
             wait_sec = 0
 
+    if not_before and service_start < not_before:
+        return StepTransition(feasible=False, reason_code="MEAL_TOO_SOON", arrival_at=arrival_at, edge=edge)
+
     # Quick deadline lower bound (before return leg)
     effective_deadline = as_aware(request.end_at) - timedelta(minutes=request.buffer_min)
     if departure > effective_deadline:
         return StepTransition(
             feasible=False,
-            reason_code="BUFFER_DEADLINE_EXCEEDED" if request.buffer_min > 0 else "DEADLINE_EXCEEDED",
+            # too_soon: only the meal gap pushed the stop past the deadline
+            reason_code="MEAL_TOO_SOON" if too_soon else (
+                "BUFFER_DEADLINE_EXCEEDED" if request.buffer_min > 0 else "DEADLINE_EXCEEDED"
+            ),
             arrival_at=arrival_at,
             service_start_at=service_start,
             departure_at=departure,
@@ -279,6 +315,8 @@ def simulate_step(
         transport_cost_vnd=edge.transport_cost_vnd,
         cost_eval=cost_eval,
         edge=edge,
+        last_meal_end_at=departure if candidate.is_main_meal else last_meal_end_at,
+        last_meal_required=required if candidate.is_main_meal else last_meal_required,
     )
 
 
@@ -326,6 +364,7 @@ def simulate_sequence(
     total_wait = 0
     total_service = 0
     allocated_slots: dict[str, int] = {}
+    last_meal_end_at, last_meal_required = request.last_meal
     stops: list[M5Stop] = []
     legs: list[M5Leg] = []
 
@@ -340,11 +379,14 @@ def simulate_sequence(
             matrix=matrix,
             allow_unknown_price=allow_unknown_price,
             allow_unknown_hours=allow_unknown_hours,
+            last_meal_end_at=last_meal_end_at,
+            last_meal_required=last_meal_required,
         )
         if not step.feasible:
             return SimulationResult(feasible=False, reason_codes=[step.reason_code or "STEP_INFEASIBLE"])
 
         assert step.arrival_at and step.service_start_at and step.departure_at and step.edge and step.cost_eval
+        last_meal_end_at, last_meal_required = step.last_meal_end_at, step.last_meal_required
         total_cost += step.stop_cost_vnd + step.transport_cost_vnd
         total_travel += step.travel_sec
         total_wait += step.wait_sec
@@ -401,8 +443,10 @@ def simulate_sequence(
                 travel_sec_from_prev=step.travel_sec,
                 wait_sec=step.wait_sec,
                 service_duration_sec=service_sec,
-                cost_vnd=step.stop_cost_vnd,
+                cost_vnd=None if step.cost_eval.is_unknown else step.stop_cost_vnd,
                 cost_unknown=step.cost_eval.is_unknown,
+                cost_basis=step.cost_eval.basis,
+                price_level=node.pricing.level,
                 is_must=is_must,
                 is_locked_slot=node.slot_id in locked_slot_set if node.slot_id else False,
                 is_indoor=node.is_indoor,
@@ -410,6 +454,12 @@ def simulate_sequence(
                 remaining_seats=node.slot_inventory.remaining_available if node.slot_inventory else None,
                 data_version=node.data_version,
                 verification_status=node.verification_status,
+                trust=node.trust,
+                people_count=node.people_count,
+                hours_known=node.hours_known,
+                taste_reasons=list(node.taste_reasons),
+                taste_caution=node.taste_caution,
+                diet_note=node.diet_note,
                 reasons=list(node.reasons),
                 source_url=node.source_url,
                 verified_at=node.verified_at,

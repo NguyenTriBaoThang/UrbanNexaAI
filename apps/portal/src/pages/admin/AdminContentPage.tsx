@@ -5,8 +5,8 @@ import {
   Alert, Badge, Button, Card, CardHeader, EmptyState, Field, IconButton, Input, Modal, PageHeader, Select, Spinner, StatusBadge, Tabs, Textarea, Toggle, useToast,
 } from '../../components/ui'
 import { adminApi, errorMessage } from '../../lib/api'
-import { formatDate, formatDateTime } from '../../lib/format'
-import type { AdminPlace, Article, Banner, Collection, ModerationQueue } from '../../lib/types'
+import { formatDate, formatDateTime, formatMoney, isSafeHttpsUrl } from '../../lib/format'
+import type { AdminPlace, Article, Banner, Collection, FactValue, ModerationQueue } from '../../lib/types'
 
 type Tab = 'review' | 'banners' | 'articles' | 'collections'
 
@@ -50,10 +50,10 @@ function ReviewQueue() {
       toast.error(errorMessage(err))
     }
   }
-  const actions = (type: 'poi' | 'experience' | 'evidence', id: string) => (
+  const actions = (type: 'poi' | 'experience' | 'evidence', id: string, approveOnly = false) => (
     <div className="flex justify-end gap-1">
-      <IconButton icon={EyeOff} label="Ẩn" onClick={() => act(type, id, 'hide')} />
-      <Button size="sm" variant="secondary" icon={X} onClick={() => act(type, id, 'reject')}>Từ chối</Button>
+      {!approveOnly && <IconButton icon={EyeOff} label="Ẩn" onClick={() => act(type, id, 'hide')} />}
+      {!approveOnly && <Button size="sm" variant="secondary" icon={X} onClick={() => act(type, id, 'reject')}>Từ chối</Button>}
       <Button size="sm" variant="success" icon={Check} onClick={() => act(type, id, 'approve')}>Duyệt</Button>
     </div>
   )
@@ -64,19 +64,25 @@ function ReviewQueue() {
         <Select aria-label="Trạng thái nội dung" value={status} onChange={(e) => setStatus(e.target.value)} className="w-auto">
           <option value="pending">Chờ duyệt</option><option value="verified">Đã duyệt</option><option value="rejected">Từ chối</option><option value="hidden">Đã ẩn</option>
         </Select>
-        <p className="text-sm text-slate-500">Duyệt trải nghiệm/địa điểm cần có minh chứng hợp lệ còn hiệu lực cho mọi trường bắt buộc.</p>
+        <p className="text-sm text-slate-500">Duyệt trải nghiệm/địa điểm cần có minh chứng hợp lệ còn hiệu lực cho mọi trường bắt buộc. Duyệt một minh chứng thì giá trị đề xuất được ghi ngay vào địa điểm.</p>
       </div>
       {!queue ? <Spinner /> : (
         <>
           <ModerationTable title="Trải nghiệm" count={queue.experiences.length} empty="Không có trải nghiệm nào"
             rows={queue.experiences.map((item) => ({ id: item.id, main: item.title, sub: `Đối tác: ${partners[item.provider_id] ?? '…'}`, status: item.status, actions: status === 'pending' && actions('experience', item.id) }))} />
-          <ModerationTable title="Địa điểm do đối tác gửi" count={queue.pois.length} empty="Không có địa điểm nào"
-            rows={queue.pois.map((item) => ({ id: item.id, main: item.name, sub: item.address, status: item.status, actions: status === 'pending' && actions('poi', item.id) }))} />
+          <ModerationTable title="Địa điểm" count={queue.pois.length} empty="Không có địa điểm nào"
+            rows={queue.pois.map((item) => ({ id: item.id, main: item.name, status: item.status,
+              // Places already on the site join the pending list once their sources are complete.
+              sub: status === 'pending' && item.status !== 'pending' ? `Đủ nguồn đã duyệt, chờ xác minh. ${item.address}` : item.address,
+              actions: status === 'pending' && actions('poi', item.id, item.status !== 'pending') }))} />
           <ModerationTable title="Minh chứng" count={queue.evidence.length} empty="Không có minh chứng nào"
             rows={queue.evidence.map((item) => ({
               id: item.id, status: item.status, actions: status === 'pending' && actions('evidence', item.id),
-              main: <a href={item.source_uri} target="_blank" rel="noreferrer" className="text-brand-600 hover:underline">{item.source_label || item.source_uri}</a>,
-              sub: `${item.target_type ?? '—'}, ${item.fields_covered.length} trường, hết hạn ${formatDate(item.expires_at)}`,
+              main: isSafeHttpsUrl(item.source_uri)
+                ? <a href={item.source_uri} target="_blank" rel="noreferrer" title={item.source_uri} className="text-brand-600 hover:underline">{item.source_label || item.source_uri}</a>
+                : item.source_label || item.source_uri,
+              sub: `${item.target_name ?? item.target_type ?? '—'}, ${item.fields_covered.length} trường, xem ngày ${formatDate(item.observed_at)}, hết hạn ${formatDate(item.expires_at)}`,
+              detail: Object.keys(item.proposed_values).length > 0 && <ProposedValues proposed={item.proposed_values} current={item.current_values} />,
             }))} />
         </>
       )}
@@ -84,7 +90,37 @@ function ReviewQueue() {
   )
 }
 
-function ModerationTable({ title, count, empty, rows }: { title: string; count: number; empty: string; rows: Array<{ id: string; main: React.ReactNode; sub: string; status: string; actions: React.ReactNode }> }) {
+const FACTS: Record<string, string> = {
+  name: 'Tên', address: 'Địa chỉ', latitude: 'Vĩ độ', longitude: 'Kinh độ', category: 'Danh mục', ticket_price_vnd: 'Giá vé', opening_hours: 'Giờ mở cửa',
+}
+
+function factText(field: string, value: FactValue | undefined): string {
+  if (value === null || value === undefined || value === '') return 'Chưa rõ'
+  if (field === 'ticket_price_vnd') return value === 0 ? 'Miễn phí' : formatMoney(Number(value))
+  return String(value)
+}
+
+function ProposedValues({ proposed, current }: { proposed: Record<string, FactValue>; current: Record<string, FactValue> }) {
+  return (
+    <table className="mt-2 w-full max-w-2xl table-fixed text-left text-xs">
+      <thead className="text-slate-500"><tr>{['Thông tin', 'Đang dùng', 'Đề xuất'].map((label) => <th key={label} scope="col" className="py-1 pr-3 font-medium">{label}</th>)}</tr></thead>
+      <tbody>
+        {Object.keys(FACTS).filter((field) => field in proposed).map((field) => {
+          const [now, next] = [factText(field, current[field]), factText(field, proposed[field])]
+          return (
+            <tr key={field} className="border-t border-slate-100">
+              <th scope="row" className="py-1 align-top pr-3 font-normal text-slate-500">{FACTS[field]}</th>
+              <td className="break-words py-1 align-top! pr-3 text-slate-600">{now}</td>
+              <td className={`break-words py-1 align-top! ${now === next ? 'text-slate-600' : 'font-semibold text-slate-900'}`}>{next}</td>
+            </tr>
+          )
+        })}
+      </tbody>
+    </table>
+  )
+}
+
+function ModerationTable({ title, count, empty, rows }: { title: string; count: number; empty: string; rows: Array<{ id: string; main: React.ReactNode; sub: string; detail?: React.ReactNode; status: string; actions: React.ReactNode }> }) {
   return (
     <Card className="overflow-hidden">
       <CardHeader title={<span className="flex items-center gap-2">{title} <Badge>{count}</Badge></span>} />
@@ -92,7 +128,7 @@ function ModerationTable({ title, count, empty, rows }: { title: string; count: 
         <ul className="divide-y divide-slate-100">
           {rows.map((row) => (
             <li key={row.id} className="flex flex-wrap items-center gap-4 px-5 py-3">
-              <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium text-slate-900">{row.main}</p><p className="truncate text-xs text-slate-500">{row.sub}</p></div>
+              <div className={`min-w-0 flex-1 ${row.detail ? 'basis-72' : ''}`}><p className="truncate text-sm font-medium text-slate-900">{row.main}</p><p className="break-words text-xs text-slate-500">{row.sub}</p>{row.detail}</div>
               <StatusBadge status={row.status} />
               {row.actions}
             </li>

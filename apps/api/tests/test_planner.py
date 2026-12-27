@@ -50,6 +50,9 @@ def test_feasible_plan(client, db_session, sample_experience):
     restored = client.get(f"/api/itineraries/{body['itinerary_id']}")
     assert restored.status_code == 200
     assert restored.json()["stops"][0]["experience_id"] == sample_experience.id
+    for trip in (body, restored.json()):  # the price of a stop is for the whole group, like the total
+        assert [(s["cost_vnd"], s["cost_basis"]) for s in trip["stops"]] == [(400_000, "listed")]
+        assert (trip["cost_estimated"], trip["unknown_price_count"]) == (False, 0)
 
 
 def test_planner_normalizes_hcmc_local_slot_times_on_sqlite(client, db_session, sample_experience):

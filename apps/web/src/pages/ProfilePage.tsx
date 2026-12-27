@@ -12,26 +12,26 @@ import {
   saveWebPushSubscription,
   updateProfile,
   updateRecommendationConsent,
+  type MyItinerarySummary,
   type RecommendationConsent,
   type WebPushStatus,
 } from '../api/client'
 import { useAuth } from '../auth'
 import { SessionsCard } from '../components/account/SessionsCard'
 import { MfaCard } from '../components/account/MfaCard'
+import { tripTotal } from '../components/trip/stopFacts'
 import { useTranslation } from '../i18n'
 import { ReviewPrompt } from '../components/content/ReviewPrompt'
 import { MyReviewsCard } from '../components/account/MyReviewsCard'
 
 export function ProfilePage() {
-  const { t, locale, formatCurrency, formatDate } = useTranslation()
+  const { t, locale, formatDate } = useTranslation()
   const { user, setUser } = useAuth()
   const [name, setName] = useState(user?.display_name ?? '')
   const [phone, setPhone] = useState(user?.phone ?? '')
   const [password, setPassword] = useState('')
   const [currentPassword, setCurrentPassword] = useState('')
-  const [trips, setTrips] = useState<
-    Array<{ id: string; planned_date: string | null; status: string; estimated_cost_vnd: number }>
-  >([])
+  const [trips, setTrips] = useState<MyItinerarySummary[]>([])
   const [tripsFailed, setTripsFailed] = useState(false)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
@@ -254,7 +254,7 @@ export function ProfilePage() {
                   <Link to={`/itinerary/${trip.id}`}>
                     <strong>{trip.planned_date ? formatDate(trip.planned_date) : (en ? 'No date yet' : 'Chưa chọn ngày')}</strong>
                     <span>{statusLabel(trip.status)}</span>
-                    <span>{formatCurrency(trip.estimated_cost_vnd)}</span>
+                    <span>{tripTotal(trip, locale)}</span>
                     <span className="trip-rows-go">{en ? 'Open' : 'Mở lịch trình'}</span>
                   </Link>
                 </li>

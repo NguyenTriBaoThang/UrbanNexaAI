@@ -6,7 +6,7 @@ from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from app.schemas.ai import StructuredConstraints
-from app.services.chat_edits import parse_edit
+from app.services.chat_edits import blank_dates, parse_edit
 
 
 _INTENT_KEYS = ("thủ_công", "ẩm_thực", "văn_hóa", "thư_giãn")
@@ -86,7 +86,7 @@ def _parse_money(text: str) -> int | None:
 
 
 def _parse_group_size(text: str) -> int | None:
-    matches = list(re.finditer(rf"\b(?P<count>{_NUMBER})\s*(?:nguoi|khach|thanh vien|people|persons)\b", text, re.IGNORECASE))
+    matches = list(re.finditer(rf"\b(?P<count>{_NUMBER})\s*(?:nguoi|khach|thanh vien|people|persons)\b", blank_dates(text), re.IGNORECASE))
     if not matches:
         return None
     count = _as_integer(matches[-1].group("count").lower())

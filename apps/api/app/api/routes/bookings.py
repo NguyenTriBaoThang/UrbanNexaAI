@@ -30,8 +30,10 @@ from app.models.entities import (
     User,
 )
 from app.schemas.booking import BookingCancelRequest, BookingCancellationDecisionRequest, BookingDecisionRequest, BookingHoldRequest
-from app.services.evidence_service import entity_is_operationally_verified, slot_is_operationally_verified
+from app.services.account_tokens import require_verified_email
+from app.services.evidence_service import slot_is_operationally_verified
 from app.repositories.catalog_capacity import HOLD_STATUSES, LIVE_STATUSES, held_seats_by_slot
+from app.repositories.experience_repository import ExperienceRepository
 from app.services.notifications import queue_booking_status
 from app.services.quote import quote_service
 from app.services.integration_config import IntegrationSecretConfigurationError, resolve_integration_value
@@ -470,14 +472,9 @@ async def momo_ipn(request: Request, db: Session = Depends(get_db)):
     return Response(status_code=204)
 
 
-def _require_verified_email(user: User) -> None:
-    if user.email_verified_at is None:
-        raise HTTPException(status_code=403, detail={"code": "EMAIL_NOT_VERIFIED", "message": "Vui lòng xác minh email trước khi giữ chỗ hoặc thanh toán."})
-
-
 @router.post("/api/bookings", status_code=201)
 def request_booking(payload: BookingHoldRequest, user: User = Depends(require_user(P.BOOKING_CREATE)), db: Session = Depends(get_db)):
-    _require_verified_email(user)
+    require_verified_email(user)
     now = _now()
     # Serialize booking creation with collaboration edits so an active booking
     # cannot be attached to a stop while an owner-approved proposal removes it.
@@ -501,19 +498,12 @@ def request_booking(payload: BookingHoldRequest, user: User = Depends(require_us
     experience = db.scalar(select(Experience).where(Experience.id == stop.experience_id).with_for_update())
     if slot is None or experience is None or slot.experience_id != experience.id:
         raise HTTPException(status_code=409, detail={"code": "BOOKABLE_SLOT_CHANGED", "message": "Ca đã thay đổi; hãy tải lại lịch trình."})
-    provider = db.get(Provider, experience.provider_id)
-    poi = db.scalar(select(POI).where(POI.id == experience.poi_id).with_for_update())
-    if not provider or not provider.is_active or not poi:
-        raise HTTPException(status_code=409, detail={"code": "PROVIDER_UNAVAILABLE", "message": "Cơ sở hiện không thể nhận yêu cầu."})
-    if not entity_is_operationally_verified(db, "experience", experience) or not entity_is_operationally_verified(db, "poi", poi):
-        raise HTTPException(status_code=409, detail={"code": "CATALOG_NOT_VERIFIED", "message": "Chỉ có thể giữ chỗ cho địa điểm và trải nghiệm đã được xác minh nguồn."})
+    db.scalar(select(POI).where(POI.id == experience.poi_id).with_for_update())
+    if refusal := ExperienceRepository(db).booking_refusal(experience, slot):
+        raise HTTPException(status_code=409, detail={"code": refusal[0], "message": refusal[1]})
 
     _expire_slot_holds(db, slot.id, now)
     db.flush()
-    if slot.status != "open" or slot.start_at.replace(tzinfo=slot.start_at.tzinfo or timezone.utc) <= now:
-        raise HTTPException(status_code=409, detail={"code": "SLOT_NOT_BOOKABLE", "message": "Ca này không còn mở để giữ chỗ."})
-    if slot.available_reported is None or not slot_is_operationally_verified(db, slot):
-        raise HTTPException(status_code=409, detail={"code": "CAPACITY_NOT_CONFIRMED", "message": "Sức chứa của ca chưa được cơ sở xác nhận còn hiệu lực."})
     if slot.capacity_total is not None and payload.quantity > slot.capacity_total:
         raise HTTPException(status_code=422, detail={"code": "QUANTITY_EXCEEDS_CAPACITY", "message": "Số khách vượt sức chứa toàn ca."})
     if db.scalar(select(Booking.id).where(
@@ -533,7 +523,7 @@ def request_booking(payload: BookingHoldRequest, user: User = Depends(require_us
     if hold_until <= now:
         raise HTTPException(status_code=409, detail={"code": "SLOT_STARTED", "message": "Ca đã bắt đầu hoặc đã qua."})
     booking = Booking(
-        id=str(uuid4()), user_id=user.id, provider_id=provider.id, itinerary_id=itinerary.id,
+        id=str(uuid4()), user_id=user.id, provider_id=experience.provider_id, itinerary_id=itinerary.id,
         itinerary_stop_id=stop.id, experience_id=experience.id, slot_id=slot.id,
         quantity=payload.quantity, amount_vnd=amount, currency="VND", status="pending_provider",
         hold_expires_at=hold_until, created_at=now, updated_at=now,
@@ -592,7 +582,7 @@ def cancel_booking(booking_id: str, payload: BookingCancelRequest, user: User = 
 
 @router.post("/api/bookings/{booking_id}/checkout")
 def begin_checkout(booking_id: str, request: Request, user: User = Depends(require_user(P.BOOKING_CHECKOUT)), db: Session = Depends(get_db)):
-    _require_verified_email(user)
+    require_verified_email(user)
     booking = db.scalar(select(Booking).where(Booking.id == booking_id).with_for_update())
     if booking is None or booking.user_id != user.id:
         raise HTTPException(status_code=404, detail={"code": "BOOKING_NOT_FOUND", "message": "Không tìm thấy yêu cầu đặt chỗ."})

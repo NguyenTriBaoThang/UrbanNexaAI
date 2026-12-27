@@ -180,9 +180,6 @@ def _resolve_read_path() -> Path:
         return CALIBRATION_FILE
     if os.environ.get("MODEL_CALIBRATION_PATH") and (MODEL_PACKS_DIR / "calibration.json").exists():
         return MODEL_PACKS_DIR / "calibration.json"
-    fallback = REPO_ROOT / "apps" / "models_3d" / "calibration.json"
-    if fallback.exists():
-        return fallback
     return CALIBRATION_FILE
 
 

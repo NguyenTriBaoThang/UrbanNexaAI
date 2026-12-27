@@ -6,6 +6,7 @@ import re
 import unicodedata
 
 from app.schemas.m3_chat import IntentDecomposition, M3IntentType
+from app.services.chat_edits import blank_dates
 
 
 def fold_vn(text: str) -> str:
@@ -20,7 +21,7 @@ _INTENT_PATTERNS: list[tuple[M3IntentType, tuple[str, ...], str]] = [
             r"\btre\s+\d+",
             r"\bmuon\s+\d+\s*(?:phut|p|gio|h)",
             r"\bdelay(?:ed)?\s+\d+",
-            r"\bket xe\b",
+            r"(?<!ngai )(?<!so )(?<!tranh )(?<!ghet )\bket xe\b",
             r"\bden tre\b",
             r"\bdi tre\b",
         ),
@@ -149,6 +150,7 @@ _INTENT_PATTERNS: list[tuple[M3IntentType, tuple[str, ...], str]] = [
 ]
 
 _WEATHER_RE = re.compile(r"\b(?:thoi tiet|troi mua|co mua|du bao mua|weather|rain|nhiet do)\b")
+_ASKS_PLACE_RE = re.compile(r"\b(?:tim|find|nao|dau|which|where|mo cua|open)\b")
 _OUT_OF_SCOPE_RE = re.compile(
     r"\b(?:chung khoan|bitcoin|crypto|code python|viet code|giai toan|phuong trinh|dich thuat|chinh tri|bong da|xo so)\b"
 )
@@ -158,10 +160,22 @@ def classify_multi_intent(
     message: str,
     *,
     has_active_plan: bool = False,
-    has_pending_clarification: bool = False,
+    is_outing: bool = False,
+    updates_trip: bool = False,
+    changes_places: bool = False,
+    asks_about_place: bool = False,
+    changes_nothing: bool = False,
 ) -> IntentDecomposition:
-    """Classify one message into primary + secondary intents with ordered actions."""
-    folded = fold_vn(message).strip()
+    """Classify one message into primary + secondary intents with ordered actions.
+
+    `is_outing`: the message says when to go and what for or with whom, takes back a wish of the trip under way or moves it to another
+    time, so it asks for a plan unless it asks for a place.
+    `updates_trip`: it changes something a plan depends on, which is a request to plan when it asks for nothing else.
+    `changes_places`: it takes a place out of the plan under way or puts one in, which is an edit whatever kind of place it names.
+    `asks_about_place`: it asks what a place is like, which changes nothing.
+    `changes_nothing`: it is a remark or a question, so a day or a group in it asks for no plan.
+    """
+    folded = blank_dates(fold_vn(message).strip())
     matched: list[M3IntentType] = []
     actions: list[str] = []
     topic: str | None = None
@@ -176,11 +190,18 @@ def classify_multi_intent(
                 matched.append(intent_name)
                 actions.append(action_name)
 
-    # Short clarification follow-up answers (e.g. "2 người", "500k", "9h-15h", "ngày mai")
-    if not matched and has_pending_clarification:
-        if re.search(r"(?:\d+\s*(?:nguoi|k|tr|trieu|h|:)|hom nay|ngay mai|mai|xe may|di bo|o to)", folded):
-            matched.append("plan")
-            actions.append("optimize_top5_plans")
+    if changes_places:
+        matched = [*(name for name in matched if name not in ("discovery", "plan", "edit")), "edit"]
+    if changes_nothing:  # "28/12 cho 4 người đông lắm hả"
+        matched = [name for name in matched if name != "plan"]
+    if asks_about_place and not matched:
+        matched.append("discovery")
+
+    if topic != "weather" and not _OUT_OF_SCOPE_RE.search(folded) and (
+        (not matched and updates_trip) or (matched == ["discovery"] and is_outing and not _ASKS_PLACE_RE.search(folded))
+    ):
+        matched.append("plan")
+        actions.append("optimize_top5_plans")
 
     if not matched and topic == "weather":
         matched.append("discovery")
@@ -196,7 +217,7 @@ def classify_multi_intent(
                 actions=[],
             )
         # If there's an active plan and user mentions a change cue ("rẻ hơn", "gần hơn"), treat as edit
-        if has_active_plan and re.search(r"\b(?:re hon|gan hon|it di chuyen|doi lai|bo bot)\b", folded):
+        if has_active_plan and not changes_nothing and re.search(r"\b(?:re hon|gan hon|it di chuyen|doi lai|bo bot)\b", folded):
             return IntentDecomposition(
                 primary_intent="edit",
                 intents=["edit"],

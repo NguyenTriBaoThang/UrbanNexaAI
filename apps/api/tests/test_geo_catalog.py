@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -16,6 +16,7 @@ from app.models.entities import (
     AdministrativeUnit,
     Booking,
     CatalogOutboxEvent,
+    Evidence,
     ExperienceSlot,
     Itinerary,
     ItineraryStop,
@@ -23,6 +24,7 @@ from app.models.entities import (
     POIVersion,
     Provider,
 )
+from app.repositories.experience_repository import ExperienceRepository
 from app.schemas.geo_catalog import (
     CorridorSearchRequest,
     DuplicateDecisionRequest,
@@ -77,6 +79,7 @@ from app.services.catalog_mapops import (
     rollback_poi_version,
     save_poi_draft,
 )
+from tests.helpers import bearer_for, make_user
 
 HCMC = ZoneInfo("Asia/Ho_Chi_Minh")
 
@@ -289,7 +292,6 @@ def _public_reads(client, poi, params) -> dict[str, bool]:
 @pytest.mark.parametrize("built_lookup", [True, False])
 def test_public_reads_leave_out_places_that_are_not_public(client, seeded, monkeypatch, built_lookup):
     from app.core.config import settings
-    from tests.helpers import bearer_for, make_user
 
     monkeypatch.setattr(settings, "real_data_only", True)
     shown = dict.fromkeys(["verified", "community", "unverified", "pending_review"], True)
@@ -369,6 +371,59 @@ def test_publish_writes_only_the_fields_of_the_draft(seeded):
     publish_poi_atomic(seeded, poi.id, POIPublishRequest(expected_revision=poi.data_revision))
     seeded.refresh(poi)
     assert {name: getattr(poi, name) for name in kept} == empty | {"structured_hours": {}}
+
+
+def _queued(db, poi, *, status="pending", **values) -> Evidence:
+    """A source from the official import: it proposes values, and only the moderation queue may apply them."""
+    now = datetime.now(timezone.utc)
+    row = Evidence(source_uri="https://example.org/nguon", source_type="official_website", target_type="poi", target_id=poi.id,
+                   target_revision=poi.data_revision, fields_covered=sorted(values), proposed_values=values, verification_status=status,
+                   observed_at=now - timedelta(days=2 if status == "pending" else 9), expires_at=now + timedelta(days=30))
+    db.add(row)
+    db.commit()
+    return row
+
+
+def _approve(client, db, row) -> None:
+    response = client.patch(f"/api/admin/moderation/evidence/{row.id}", json={"action": "approve"}, headers=bearer_for(make_user(db, "admin")))
+    assert response.status_code == 200, response.text
+
+
+def test_publish_leaves_a_queued_price_for_the_moderation_queue(client, seeded):
+    facts = dict(name="Bảo tàng Thử", address="1 Đường Thử", latitude=10.7725, longitude=106.698, category="cafe")
+    poi = _poi(seeded, facts["name"], facts["latitude"], facts["longitude"], address=facts["address"], verification_status="verified",
+               ticket_price_vnd=50_000)
+    approved = _queued(seeded, poi, status="verified", ticket_price_vnd=50_000, **facts)
+    queued = _queued(seeded, poi, ticket_price_vnd=30_000)
+
+    publish_poi_atomic(seeded, poi.id, POIPublishRequest(expected_revision=poi.data_revision))
+    assert (queued.verification_status, queued.reviewed_by) == ("pending", None)
+    assert poi.verification_status == "verified"
+    # Nothing about the place changed, so its approved source still stands and so does the price it states.
+    assert approved.target_revision == queued.target_revision == poi.data_revision
+    assert ExperienceRepository(seeded).price(poi).per_person_vnd == 50_000
+    _approve(client, seeded, queued)
+    assert ExperienceRepository(seeded).price(poi).per_person_vnd == 30_000
+
+
+def test_publish_as_verified_does_not_count_a_queued_source(client, seeded):
+    poi = _poi(seeded, "Quán Cũ", 10.7725, 106.6980, address="Gò Vấp", verification_status="community")
+    queued = _queued(seeded, poi, name="Tên Khác Hẳn", address="9 Đường Khác", latitude=10.7725, longitude=106.698, category="cafe")
+
+    out = publish_poi_atomic(seeded, poi.id, POIPublishRequest(expected_revision=poi.data_revision, verification_status="verified"))
+    assert queued.verification_status == "pending" and out["verification_status"] == "community"
+    assert (poi.name, ExperienceRepository(seeded).trust(poi)) == ("Quán Cũ", "community")
+    _approve(client, seeded, queued)
+    assert (poi.name, poi.address) == ("Tên Khác Hẳn", "9 Đường Khác")
+
+
+def test_publishing_another_name_needs_the_approved_sources_again(seeded):
+    poi = _poi(seeded, "Quán Cũ", 10.7725, 106.6980, address="1 Đường Thử", ticket_price_vnd=50_000)
+    approved = _queued(seeded, poi, status="verified", ticket_price_vnd=50_000)
+    save_poi_draft(seeded, _draft_payload(poi, name="Quán Khác"))
+    publish_poi_atomic(seeded, poi.id, POIPublishRequest(expected_revision=poi.data_revision))
+    assert approved.target_revision < poi.data_revision
+    assert ExperienceRepository(seeded).price(poi).basis == "unknown"
 
 
 def test_new_draft_poi_is_invisible_until_published(seeded):
@@ -555,3 +610,12 @@ def test_provider_cannot_propose_changes_to_someone_elses_poi(client, seeded, sa
     assert ok.status_code == 200 and ok.json()["status"] == "pending_review"
     bad = {**body, "proposed_changes": {"verification_status": "verified"}}
     assert client.post(path, json=bad, headers=bearer_for(owner)).status_code == 422
+
+
+def test_a_source_that_names_an_unknown_field_does_not_break_the_next_approval(client, seeded):
+    poi = _poi(seeded, "Bảo tàng Thử", 10.7725, 106.698, address="1 Đường Thử", verification_status="verified")
+    partner = _queued(seeded, poi, status="verified", bang_gia="20k")
+    partner.proposed_values, partner.observed_at = None, datetime.now(timezone.utc) - timedelta(days=1)
+    seeded.commit()
+    _approve(client, seeded, _queued(seeded, poi, ticket_price_vnd=30_000))
+    assert poi.ticket_price_vnd == 30_000

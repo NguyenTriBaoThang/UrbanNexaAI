@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { apiErrorMessage, getMyCompletedItineraries, type MyItinerarySummary } from '../api/client'
+import { totalText, tripTotal } from '../components/trip/stopFacts'
 import { useTranslation } from '../i18n'
 
 function formatDate(value: string | null | undefined, locale: string) {
@@ -14,7 +15,7 @@ function formatDate(value: string | null | undefined, locale: string) {
 }
 
 export function TripHistoryPage() {
-  const { locale, formatCurrency } = useTranslation()
+  const { locale } = useTranslation()
   const en = locale === 'en'
   const [items, setItems] = useState<MyItinerarySummary[]>([])
   const [loading, setLoading] = useState(true)
@@ -38,7 +39,11 @@ export function TripHistoryPage() {
 
   const totals = useMemo(() => ({
     stops: items.reduce((sum, trip) => sum + (trip.stop_count ?? 0), 0),
-    spend: items.reduce((sum, trip) => sum + trip.estimated_cost_vnd, 0),
+    spend: {
+      vnd: items.reduce((sum, trip) => sum + trip.estimated_cost_vnd, 0),
+      estimated: items.some((trip) => trip.cost_estimated),
+      unknown: items.reduce((sum, trip) => sum + trip.unknown_price_count, 0),
+    },
   }), [items])
 
   return (
@@ -46,8 +51,8 @@ export function TripHistoryPage() {
       <header className="page-head">
         <h1>{en ? 'Trips you have completed' : 'Hành trình đã hoàn tất'}</h1>
         {items.length > 0 && <p>{en
-          ? `${items.length} trips and ${totals.stops} places. Estimated cost in total: ${formatCurrency(totals.spend)}.`
-          : `${items.length} chuyến đi, ${totals.stops} địa điểm. Tổng chi phí dự kiến: ${formatCurrency(totals.spend)}.`}</p>}
+          ? `${items.length} trips and ${totals.stops} places. Cost in total: ${totalText(totals.spend, locale)}.`
+          : `${items.length} chuyến đi, ${totals.stops} địa điểm. Tổng chi phí: ${totalText(totals.spend, locale)}.`}</p>}
       </header>
 
       {error && <div className="inline-alert-3d" role="alert">
@@ -74,7 +79,7 @@ export function TripHistoryPage() {
             const facts = [
               en ? `${count} places` : `${count} địa điểm`,
               trip.group_size ? (en ? `${trip.group_size} travelers` : `${trip.group_size} người`) : null,
-              formatCurrency(trip.estimated_cost_vnd),
+              tripTotal(trip, locale),
             ].filter(Boolean)
             return (
               <li key={trip.id}>

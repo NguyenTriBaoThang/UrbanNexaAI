@@ -5,6 +5,8 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { resolveClassSlot } from '../components/trip/plannerTransfer'
 import { api, apiErrorMessage, confirmItinerary, getExperiences, getRoutingCapabilities, previewItinerary, sendChatMessage } from '../api/client'
 import type { ChatConstraints, Itinerary, PlanPreview, PlanRequest, POI, RoutingCapabilities } from '../types'
+import { chatWeights, chosenWeights, sentWeights, savedTripIntro } from '../components/trip/plannerTransfer'
+import { priceText, tripTotal } from '../components/trip/stopFacts'
 import { useTranslation } from '../i18n'
 import { useJourney, useTripField, useAssistantField, chatContext } from '../journey'
 import { tagLabel } from '../tags'
@@ -160,7 +162,8 @@ export function ChatPage() {
       timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
     }).format(new Date(value)) : null
     const sourceDate = startValue ? localDate(localDateTime(startValue)) : date
-    const intentWeights = editSource.intent_weights ?? {}
+    const intentWeights = chosenWeights(
+      chatWeights(Object.entries(editSource.intent_weights ?? {}).filter(([, weight]) => weight > 0).map(([interest]) => interest)) ?? {})
     const transportMode: ChatConstraints['travel_mode'] = editSource.transport_mode === 'driving'
       ? 'car'
       : editSource.transport_mode === 'bicycling' ? 'motorcycle'
@@ -199,9 +202,7 @@ export function ChatPage() {
       { id: 'edit-request', role: 'user', text: locale === 'en' ? 'I want to adjust this saved itinerary.' : 'Tôi muốn điều chỉnh lịch trình đã lưu này.', time: t('chat.justNow') },
       {
         id: 'edit-context', role: 'assistant', time: t('chat.justNow'),
-        text: locale === 'en'
-          ? `I opened your saved itinerary, starting from ${editSource.origin_label || 'the starting point'}${editSource.destination_label ? ` to ${editSource.destination_label}` : ''}. The current stops, time, group size, budget, and interests are ready. What would you like to add, remove or change? I will recheck times, budget and route.`
-          : `Mình đã mở lịch trình đã lưu, xuất phát từ ${editSource.origin_label || 'điểm xuất phát'}${editSource.destination_label ? ` đến ${editSource.destination_label}` : ''}. Các điểm dừng, thời gian, số người, ngân sách và sở thích đã sẵn sàng. Bạn muốn thêm, bỏ hay đổi điểm nào? Mình sẽ tính lại giờ, ngân sách và đường đi.`,
+        text: savedTripIntro(editSource, Object.keys(intentWeights).length > 0, locale),
       },
     ])
     setDraft('')
@@ -294,7 +295,7 @@ export function ChatPage() {
     }
     for (const stop of planPreview.stops) {
       points.push({
-        id: stop.experience_id,
+        id: stop.id,
         placeId: stop.poi.id,
         latitude: stop.poi.latitude,
         longitude: stop.poi.longitude,
@@ -322,7 +323,7 @@ export function ChatPage() {
   const previewMapRoutes = useMemo<MapRoute[]>(() => (planPreview?.routes ?? [])
     .filter((route) => route.geometry && route.geometry.length > 1)
     .map((route, index) => ({
-      id: `${route.from_experience_id ?? 'origin'}-${route.to_experience_id ?? 'destination'}-${index}`,
+      id: `${route.from_stop_id ?? 'origin'}-${route.to_stop_id ?? 'destination'}-${index}`,
       coordinates: route.geometry!,
       fromName: route.from_label ?? undefined,
       toName: route.to_label ?? undefined,
@@ -418,7 +419,7 @@ export function ChatPage() {
         trip_context: {
           trip_date: date || null,
           has_planning_context: Boolean(constraints),
-          planner_constraints: constraints,
+          planner_constraints: constraints && { ...constraints, intent_weights: sentWeights(constraints.intent_weights) },
           destination: selectedDestination
             ? { name: selectedDestination.name, latitude: selectedDestination.latitude, longitude: selectedDestination.longitude }
             : null,
@@ -427,7 +428,8 @@ export function ChatPage() {
       if (result.intent === 'planning') {
         setPlanningTurns((current) => [...current, text])
       }
-      const planningConstraints = result.intent === 'planning' ? result.structured_constraints : null
+      const planningConstraints = result.intent === 'planning' && result.structured_constraints
+        ? { ...result.structured_constraints, intent_weights: chosenWeights(result.structured_constraints.intent_weights) } : null
       const effectiveDate = planningConstraints?.trip_date || date
       if (planningConstraints) {
         applyConstraints(planningConstraints)
@@ -579,7 +581,7 @@ export function ChatPage() {
       const result = await previewItinerary(request)
       setPreviewRequest(request)
       setPlanPreview(result)
-      setPreviewSelectedId(result.stops[0]?.experience_id ?? '')
+      setPreviewSelectedId(result.stops[0]?.id ?? '')
     } catch (reason) {
       setError(getChatError(reason, locale))
     } finally {
@@ -599,7 +601,7 @@ export function ChatPage() {
       const detail = (reason as { response?: { status?: number; data?: { detail?: { code?: string; message?: string; preview?: PlanPreview } } } })?.response?.data?.detail
       if (detail?.preview) {
         setPlanPreview(detail.preview)
-        setPreviewSelectedId(detail.preview.stops[0]?.experience_id ?? '')
+        setPreviewSelectedId(detail.preview.stops[0]?.id ?? '')
           setError(locale === 'en'
           ? 'Availability changed. Review the updated route, then save it again.'
           : 'Tình trạng chỗ hoặc tuyến đã thay đổi. Hãy xem lại lịch trình mới rồi xác nhận lưu lần nữa.')
@@ -700,16 +702,16 @@ export function ChatPage() {
               {!previewMapRoutes.length && <p className="edit-note">{en ? 'The road path is not available. Stops are still shown in order.' : 'Chưa vẽ được đường đi. Các điểm dừng vẫn hiện theo thứ tự.'}</p>}
               <ol className="route-line">
                 {planPreview.stops.map((stop) => (
-                  <li key={`${stop.experience_id}-${stop.slot_id}`} className="is-stop">
-                    <button type="button" onClick={() => setPreviewSelectedId(stop.experience_id)} aria-pressed={previewSelectedId === stop.experience_id}>
+                  <li key={stop.id} className="is-stop">
+                    <button type="button" onClick={() => setPreviewSelectedId(stop.id)} aria-pressed={previewSelectedId === stop.id}>
                       <time>{formatTimeOnly(new Date(stop.start_at), locale)}</time>
                       <strong>{stop.poi.name || stop.name}</strong>
-                      <span>{stop.duration_min} {en ? 'min' : 'phút'}, {formatMoney(stop.cost_vnd)}</span>
+                      <span>{stop.duration_min} {en ? 'min' : 'phút'}, {priceText(stop, planPreview.group_size, locale)}</span>
                     </button>
                   </li>
                 ))}
               </ol>
-              <p className="edit-total"><span>{en ? 'Group total' : 'Tổng cho cả nhóm'}</span><strong>{formatMoney(planPreview.estimated_cost_vnd)}</strong></p>
+              <p className="edit-total"><span>{en ? 'Total' : 'Tổng'}</span><strong>{tripTotal(planPreview, locale)}</strong></p>
               <button type="button" className="btn-mark" onClick={() => void savePreview()} disabled={!canSavePreview}>{savingPreview ? (en ? 'Saving…' : 'Đang lưu…') : (en ? 'Save itinerary' : 'Lưu lịch trình')}</button>
             </section>
           )}

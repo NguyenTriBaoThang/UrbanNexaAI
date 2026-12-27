@@ -1,7 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import type { ChatConstraints, ClassRequest } from './types'
-import type { StructuredTripRequest } from './api/m3m5'
 import type { ChatTripSpec, Hub, Itinerary as ChatItinerary, Place as ChatPlace } from './api/trips'
+import type { StructuredTripRequest, TripTaste } from './api/m3m5'
+import { draftKey, dropGuestDraft, pickDraft, withTabStore } from './components/trip/draftStore'
+import { chatWeights, plannerInterests, type ChatNames } from './components/trip/plannerTransfer'
+import { emptyTaste, readTaste } from './components/trip/tripRequest'
 import { sharedSelectionStore, type SharedSelectionState } from './lib/sharedState'
 
 export type SelectedExperience = { id: string; name: string; poiId: string }
@@ -25,16 +28,19 @@ export type TripDraft = {
   transport: string; intents: string[]; originId: string; destinationId: string
   lockedPois: string[]; selected: SelectedExperience[]; demo: boolean; modelId: string
   chatContext: ChatTripContext | null
+  /** Private: it stays in this browser tab with the draft and goes out only in the planner's own request. */
+  taste: TripTaste
   fixedVisit?: ClassRequest | null
   concierge?: StructuredTripRequest | null
+  chatNames?: ChatNames
 }
 type AssistantDraft = { conversationId: string; messages: ChatLine[]; constraints: ChatConstraints | null; busy: boolean }
 const newId = () => globalThis.crypto?.randomUUID?.() ?? `trip-${Date.now()}`
-const newTrip = (): TripDraft => {
+export const newTrip = (): TripDraft => {
   const tomorrow = new Date(Date.now() + 86400000)
   return { date: new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(tomorrow), durationDays: 1,
     startTime: '09:00', endTime: '16:00', groupSize: 2, budget: 1200000, transport: 'motorcycle',
-    intents: ['culture'], originId: '', destinationId: '', lockedPois: [], selected: [], demo: false, modelId: 'nhathoducba', chatContext: null }
+    intents: ['culture'], originId: '', destinationId: '', lockedPois: [], selected: [], demo: false, modelId: 'nhathoducba', chatContext: null, taste: emptyTaste }
 }
 const newAssistant = (): AssistantDraft => ({ conversationId: newId(), messages: [], constraints: null, busy: false })
 const intentMap: Record<string, string> = { 'thủ_công': 'handicraft', 'ẩm_thực': 'food', 'văn_hóa': 'culture', 'thư_giãn': 'relaxation' }
@@ -108,19 +114,13 @@ function transferChatRoute(itinerary: ChatItinerary | null, places: Record<strin
 
 export function chatContext(trip: TripDraft, previous: ChatConstraints | null): ChatConstraints | null {
   if (!previous) return null
-  const weights: Record<string, number> = { 'thủ_công': 0, 'ẩm_thực': 0, 'văn_hóa': 0, 'thư_giãn': 0 }
-  for (const intent of trip.intents) {
-    const key = Object.keys(intentMap).find((item) => intentMap[item] === intent) || (intent === 'nature' ? 'thư_giãn' : '')
-    if (key) weights[key] += 1
-  }
-  const total = Object.values(weights).reduce((sum, weight) => sum + weight, 0)
   return { ...previous,
     group_size: previous.group_size === null ? null : trip.groupSize,
     budget_vnd: previous.budget_vnd === null ? null : trip.budget,
     start_time: previous.start_time === null ? null : trip.startTime,
     return_deadline: previous.return_deadline === null ? null : trip.endTime,
     travel_mode: ['motorcycle', 'walking', 'car', 'transit'].includes(trip.transport) ? trip.transport as ChatConstraints['travel_mode'] : previous.travel_mode,
-    intent_weights: total ? Object.fromEntries(Object.entries(weights).map(([key, value]) => [key, value / total])) : previous.intent_weights,
+    intent_weights: chatWeights(trip.intents) ?? previous.intent_weights,
   }
 }
 const Context = createContext<{
@@ -140,10 +140,9 @@ const Context = createContext<{
 } | null>(null)
 
 export function JourneyProvider({ children, owner }: { children: ReactNode; owner: string }) {
-  const storageKey = `local-explorer:journey:v1:${owner}`
   const [trip, setTrip] = useState<TripDraft>(() => {
     try {
-      const saved = JSON.parse(sessionStorage.getItem(storageKey) || 'null')
+      const saved = JSON.parse(withTabStore((store) => pickDraft(store, owner)) || 'null')
       // Accept only our versioned form shape. Ignore stale or damaged browser data.
       if (saved && typeof saved.date === 'string' && (saved.date === '' || /^\d{4}-\d{2}-\d{2}$/.test(saved.date))
         && (!saved.date || Number.isFinite(Date.parse(`${saved.date}T00:00:00+07:00`)))
@@ -163,15 +162,17 @@ export function JourneyProvider({ children, owner }: { children: ReactNode; owne
           selectedRouteStopIds: saved.chatContext.selectedRouteStopIds ?? [],
         } : null
         return { ...newTrip(), ...saved, durationDays: saved.durationDays ?? 1,
-          chatContext: savedChatContext, demo: saved.demo === true }
+          intents: plannerInterests(saved.intents), chatContext: savedChatContext, demo: saved.demo === true, taste: readTaste(saved.taste) }
       }
-    } catch { /* Storage may be disabled. The active trip still works in memory. */ }
+    } catch { /* Damaged browser data. Start a new trip. */ }
     return newTrip()
   })
   // Conversations live only in this tab's memory; we persist explicit trip choices.
   const [assistant, setAssistant] = useState<AssistantDraft>(newAssistant)
   const selection = useSyncExternalStore(sharedSelectionStore.subscribe, sharedSelectionStore.getSnapshot)
-  useEffect(() => { try { sessionStorage.setItem(storageKey, JSON.stringify(trip)) } catch { /* optional storage */ } }, [storageKey, trip])
+  useEffect(() => { withTabStore((store) => store.setItem(draftKey(owner), JSON.stringify(trip))) }, [owner, trip])
+  // Not in the initializer above: StrictMode runs that twice.
+  useEffect(() => { withTabStore((store) => dropGuestDraft(store, owner)) }, [owner])
   const applyConstraints = useCallback((constraints: ChatConstraints) => {
     setAssistant((current) => ({ ...current, constraints }))
     setTrip((current) => ({ ...current,

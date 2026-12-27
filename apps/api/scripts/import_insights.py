@@ -13,7 +13,6 @@ from datetime import datetime
 from pathlib import Path
 from uuid import NAMESPACE_URL, uuid5
 
-from geoalchemy2.elements import WKTElement
 from pydantic import ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.exc import SQLAlchemyError
@@ -28,21 +27,21 @@ from app.models.insight_entities import PlaceInsight
 from app.schemas.place_insights import AREAS, ROLE_CATEGORY, InsightBundle, InsightPoint
 from app.services.catalog_boundaries import assign_point_to_admin_unit, normalize_vn_name
 from app.services.catalog_dedup import _extract_street_number, score_poi_pair
-from app.services.catalog_h3_geometry import cell_to_parent, lat_lon_to_cell
-from app.services.evidence_service import REQUIRED_FIELDS
+from app.services.catalog_h3_geometry import spatial_columns
+from app.services.evidence_service import REQUIRED_FIELDS, current_verified_evidence, proven_fields
 
 COMMUNITY = VerificationStatus.COMMUNITY.value
 HIDDEN = "hidden"  # set by admins; not part of the enum
 MATCH_RADIUS_M = 150.0
 BRANCH_DISTANCE_M = 35.0
-IMPORT_LOCK = 35_000_035  # any fixed number, used by this command only
+IMPORT_LOCK = 35_000_035  # any fixed number, shared by the commands that match places
 ATTRIBUTION = {
     "ODbL-1.0": "OpenStreetMap contributors (ODbL-1.0)",
     "CDLA-Permissive-2.0": "Overture Maps Foundation (CDLA-Permissive-2.0)",
 }
 
 
-class _Skip(Exception):
+class Skip(Exception):
     """The point is left out; the message is the reason shown to the operator."""
 
 
@@ -78,11 +77,6 @@ def _insight_values(point: InsightPoint) -> dict:
     } | {name: getattr(point, name) for name in same}
 
 
-def _spatial(lat: float, lng: float) -> dict:
-    cell = lat_lon_to_cell(lat, lng, 9)
-    return {"geom": WKTElement(f"POINT({lng} {lat})", srid=4326), "h3_r9": cell, "h3_r8": cell_to_parent(cell, 8)}
-
-
 def _assign(entity, values: dict) -> bool:
     changed = {name: value for name, value in values.items() if getattr(entity, name) != value}
     for name, value in changed.items():
@@ -92,19 +86,22 @@ def _assign(entity, values: dict) -> bool:
 
 def _update_poi(db: Session, poi: POI, last: dict, new: dict) -> dict:
     """Write the columns still holding the last imported value; the rest are an admin's edits. Position moves as one.
+    A column that a current approved source covers is not the importer's either, even while it holds the same value.
 
     Returns the values to remember: only written columns advance, so an admin's edit still differs next time.
     """
+    sourced = proven_fields(poi, current_verified_evidence(db, "poi", poi.id, poi.data_revision))
+
     def untouched(name: str) -> bool:
         group = ("latitude", "longitude") if name in ("latitude", "longitude") else (name,)
-        return all(item in last and getattr(poi, item) == last[item] for item in group)
+        return all(item not in sourced and item in last and getattr(poi, item) == last[item] for item in group)
 
     values = {name: value for name, value in new.items() if untouched(name)}
     changed = {name for name, value in values.items() if getattr(poi, name) != value}
     _assign(poi, values)
     if changed & {"latitude", "longitude"}:
         unit = assign_point_to_admin_unit(db, poi.latitude, poi.longitude)
-        for name, value in _spatial(poi.latitude, poi.longitude).items():
+        for name, value in spatial_columns(poi.latitude, poi.longitude).items():
             setattr(poi, name, value)
         for name in ("admin_unit_id", "ward_code", "boundary_version", "boundary_ambiguous"):
             setattr(poi, name, getattr(unit, name))
@@ -113,7 +110,7 @@ def _update_poi(db: Session, poi: POI, last: dict, new: dict) -> dict:
     return last | values
 
 
-def _merged_into(db: Session, poi: POI) -> POI | None:
+def merged_into(db: Session, poi: POI) -> POI | None:
     return db.scalar(select(POI).join(POIAlias, POIAlias.poi_id == POI.id).where(
         POIAlias.alias_type == "merged_redirect", POIAlias.alias_value == poi.id, POIAlias.is_active,
     )) if poi.catalog_status == "archived" else None
@@ -131,7 +128,7 @@ def _follow_merges(db: Session, rows: dict[str, PlaceInsight], keys: set[str], g
     """
     holders, changed = {row.poi_id: row for row in rows.values()}, set()
     for key, row in list(rows.items()):
-        kept = _merged_into(db, db.get(POI, row.poi_id))
+        kept = merged_into(db, db.get(POI, row.poi_id))
         if kept is None:
             continue
         holder = holders.get(kept.id)
@@ -154,25 +151,25 @@ def _follow_merges(db: Session, rows: dict[str, PlaceInsight], keys: set[str], g
     return changed
 
 
-def _match(db: Session, point: InsightPoint, holders: dict[str, PlaceInsight]) -> tuple[POI | None, bool]:
-    """The catalog place within 150 m that is the same place as the point, and whether only a merge leads to it.
+def match_place(db: Session, mine: dict, holders: dict[str, PlaceInsight]) -> tuple[POI | None, bool]:
+    """The catalog place within 150 m that is the same place as `mine` (name, category, position, address), and whether only a merge leads to it.
 
     A merged-away place stands for the kept one. Any other archived place counts only while an insight belongs to it:
     the import withdrew it, or an admin hid it.
     """
     db.flush()  # the application's session does not autoflush: see places this run created, moved or reopened
+    lat, lng = mine["latitude"], mine["longitude"]
     d_lat = MATCH_RADIUS_M / 111_000
-    d_lng = d_lat / math.cos(math.radians(point.lat))
+    d_lng = d_lat / math.cos(math.radians(lat))
     nearby = db.scalars(select(POI).where(
-        POI.latitude.between(point.lat - d_lat, point.lat + d_lat), POI.longitude.between(point.lng - d_lng, point.lng + d_lng),
+        POI.latitude.between(lat - d_lat, lat + d_lat), POI.longitude.between(lng - d_lng, lng + d_lng),
         POI.catalog_status.in_(["published", "archived"]),
     )).all()
-    name, number = normalize_vn_name(point.name), _extract_street_number(point.address)
-    mine = {"name": point.name, "category": ROLE_CATEGORY[point.roles[0]], "latitude": point.lat, "longitude": point.lng, "address": point.address}
+    name, number = normalize_vn_name(mine["name"]), _extract_street_number(mine["address"])
     published: dict[str, tuple[POI, bool]] = {}
     archived: dict[str, tuple[POI, bool]] = {}
     for poi in nearby:
-        distance = geodesic_distance_meters(point.lat, point.lng, poi.latitude, poi.longitude)
+        distance = geodesic_distance_meters(lat, lng, poi.latitude, poi.longitude)
         other_number = _extract_street_number(poi.address)
         if distance > MATCH_RADIUS_M or (number and other_number and number != other_number and distance > BRANCH_DISTANCE_M):
             continue
@@ -180,7 +177,7 @@ def _match(db: Session, point: InsightPoint, holders: dict[str, PlaceInsight]) -
         same_name = name and name == normalize_vn_name(poi.name)
         if not same_name and score_poi_pair(mine, theirs)["classification"] != "likely_duplicate":
             continue
-        kept = _merged_into(db, poi)
+        kept = merged_into(db, poi)
         place = kept or poi
         if kept is None and poi.catalog_status == "archived" and poi.id not in holders:
             continue
@@ -189,17 +186,17 @@ def _match(db: Session, point: InsightPoint, holders: dict[str, PlaceInsight]) -
             group[place.id] = (place, kept is not None)
     found = list((published or archived).values())
     if len(found) > 1:
-        raise _Skip("khớp nhiều địa điểm gần nhau")
+        raise Skip("khớp nhiều địa điểm gần nhau")
     return found[0] if found else (None, False)
 
 
 def _update(db: Session, point: InsightPoint, row: PlaceInsight, generated_at: datetime) -> str:
     poi, values = db.get(POI, row.poi_id), _insight_values(point)
-    if _merged_into(db, poi):  # _follow_merges left it here
-        raise _Skip("địa điểm được gộp vào đã có lời kể khác")
+    if merged_into(db, poi):  # _follow_merges left it here
+        raise Skip("địa điểm được gộp vào đã có lời kể khác")
     withdrawn_by_import = row.created_poi and not row.active  # see import_bundle: ownership ends if an admin archived it
     if poi.catalog_status == "archived" and not withdrawn_by_import or row.created_poi and poi.verification_status == HIDDEN:
-        raise _Skip(HIDDEN_BY_ADMIN)
+        raise Skip(HIDDEN_BY_ADMIN)
     if row.created_poi and poi.verification_status == COMMUNITY:
         values["poi_values"] = _update_poi(db, poi, row.poi_values, _poi_values(point))
     if poi.catalog_status == "archived":
@@ -213,32 +210,35 @@ def _update(db: Session, point: InsightPoint, row: PlaceInsight, generated_at: d
 def _add(db: Session, point: InsightPoint, keys: set[str], holders: dict[str, PlaceInsight], generated_at: datetime) -> str:
     poi_id = str(uuid5(NAMESPACE_URL, f"insight:{point.key}"))
     own = db.get(POI, poi_id)
-    lost = own is not None and own.id not in holders and _merged_into(db, own) is None  # 0035 was rolled back since
+    lost = own is not None and own.id not in holders and merged_into(db, own) is None  # 0035 was rolled back since
     if lost:
         if own.verification_status == HIDDEN:
-            raise _Skip(HIDDEN_BY_ADMIN)
+            raise Skip(HIDDEN_BY_ADMIN)
         own.catalog_status = "published"
-    poi, through_merge = (own, False) if lost else _match(db, point, holders)
+    mine = {
+        "name": point.name, "category": ROLE_CATEGORY[point.roles[0]], "latitude": point.lat, "longitude": point.lng, "address": point.address,
+    }
+    poi, through_merge = (own, False) if lost else match_place(db, mine, holders)
     if poi and (holder := holders.get(poi.id)):
         if holder.source_key in keys:
-            raise _Skip("địa điểm đã có lời kể khác")
+            raise Skip("địa điểm đã có lời kể khác")
         holder.source_key = point.key  # the place got a new key; it stays with it even if an admin has hidden the place
         if through_merge:
             _keep_identity(holder)
         _update(db, point, holder, generated_at)
         return "updated"
     if poi and poi.catalog_status != "published":
-        raise _Skip(HIDDEN_BY_ADMIN)
+        raise Skip(HIDDEN_BY_ADMIN)
     values = _insight_values(point) | {"generated_at": generated_at, "created_poi": poi is None or lost}
     if lost:  # what the import wrote last is gone too: a column that differs from the bundle counts as an admin's edit
         values["poi_values"] = _poi_values(point)
     if poi is None:
         if own:  # made for this key earlier, now under another key or merged
-            raise _Skip("địa điểm đã có lời kể khác")
+            raise Skip("địa điểm đã có lời kể khác")
         values["poi_values"] = _poi_values(point)
         poi = POI(
             id=poi_id, stable_key=f"insight:{point.key}", verification_status=COMMUNITY, catalog_status="published",
-            **values["poi_values"], **_spatial(point.lat, point.lng),
+            **values["poi_values"], **spatial_columns(point.lat, point.lng),
         )
         db.add(poi)
         db.flush()  # the insight refers to it
@@ -267,7 +267,7 @@ def import_bundle(db: Session, bundle: InsightBundle, *, allow_shrink: bool = Fa
         row = rows.get(point.key)
         try:
             outcome = _update(db, point, row, bundle.generated_at) if row else _add(db, point, keys, holders, bundle.generated_at)
-        except _Skip as skip:
+        except Skip as skip:
             report.reasons[point.key] = str(skip)
         else:
             if outcome == "unchanged" and point.key in followed:
@@ -290,7 +290,7 @@ def import_bundle(db: Session, bundle: InsightBundle, *, allow_shrink: bool = Fa
     return report
 
 
-def _describe(error: ValidationError, data) -> list[str]:
+def describe_errors(error: ValidationError, data) -> list[str]:
     """One line per problem: point key, field, reason. Never the rejected value."""
     def safe(part) -> str:
         return str(part) if re.fullmatch(r"[A-Za-z0-9_.:-]{1,112}", str(part)) else "?"
@@ -298,8 +298,8 @@ def _describe(error: ValidationError, data) -> list[str]:
     lines = []
     for item in error.errors(include_input=False, include_context=False, include_url=False):
         loc, where = item["loc"], ""
-        if loc[:1] == ("points",) and len(loc) > 1:
-            source = data["points"][loc[1]]
+        if loc[:1] in (("points",), ("places",)) and len(loc) > 1:
+            source = data[loc[0]][loc[1]]
             where = f"điểm {safe(source.get('key') if isinstance(source, dict) else None)} (thứ {loc[1] + 1}), "
             loc = loc[2:]
         lines.append(f"{where}{'.'.join(map(safe, loc)) or 'gói'}: {item['msg'].removeprefix('Value error, ')}")
@@ -319,7 +319,7 @@ def main(argv: list[str] | None = None) -> int:
         data = json.loads(sys.stdin.buffer.read() if args.file == "-" else Path(args.file).read_bytes())
         bundle = InsightBundle.model_validate(data)
     except ValidationError as error:
-        print("Gói bị từ chối, chưa ghi gì:", *_describe(error, data), sep="\n  ", file=sys.stderr)
+        print("Gói bị từ chối, chưa ghi gì:", *describe_errors(error, data), sep="\n  ", file=sys.stderr)
         return 1
     except (OSError, ValueError) as error:
         print(f"Không đọc được gói: {error}", file=sys.stderr)

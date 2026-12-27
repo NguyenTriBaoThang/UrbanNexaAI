@@ -38,7 +38,3 @@ export function formatDurationMin(seconds: number): string {
   const m = mins % 60
   return m ? `${h}g ${m}p` : `${h}g`
 }
-
-export function buildIdempotencyKey(prefix: string, planId: string): string {
-  return `${prefix}-${planId}-${Date.now().toString(36)}`
-}

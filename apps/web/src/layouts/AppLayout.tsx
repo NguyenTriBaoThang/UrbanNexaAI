@@ -16,6 +16,7 @@ import { useAuth } from '../auth'
 import { logout } from '../api/client'
 import { setTheme, useTheme } from '../theme'
 import { useTranslation } from '../i18n'
+import { dropHandOver, withTabStore } from '../components/trip/draftStore'
 import { LanguageSwitcher } from '../components/common/LanguageSwitcher'
 import { SiteNotice } from '../components/common/SiteNotice'
 import { usePageViewTracking } from '../analytics'
@@ -74,6 +75,11 @@ export function AppLayout() {
     setUserDropdown(false)
     if (!location.hash && window.scrollY > 0) window.scrollTo({ top: 0, behavior: 'instant' })
   }, [location.pathname])
+
+  // A guest who turns back from signing in no longer hands their trip to the next account.
+  useEffect(() => {
+    if (!loading && !user && !/^\/(login|register|forgot-password)$/.test(location.pathname)) withTabStore(dropHandOver)
+  }, [loading, user, location.pathname])
 
   // Close dropdowns on click outside or Escape
   useEffect(() => {

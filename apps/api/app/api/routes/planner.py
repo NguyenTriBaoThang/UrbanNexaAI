@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.api.dependencies import get_llm_provider
 from app.adapters.llm.provider import StructuredOutputProvider
@@ -11,7 +11,7 @@ from app.api.routing_errors import routing_http_error
 from app.adapters.routing.provider import RoutingProviderError, UnsupportedTravelMode
 from app.db.session import get_db
 from app.core.enums import ItineraryStatus
-from app.models.entities import Event, Experience, ExperienceSlot, Feedback, Itinerary, ItineraryStop, ItineraryVersion, User
+from app.models.entities import POI, Event, Experience, ExperienceSlot, Feedback, Itinerary, ItineraryStop, ItineraryVersion, User
 from app.schemas.ai import FeedbackLabelRequest
 from app.schemas.m5_planner import (
     M5DepartureGridRequest,
@@ -40,6 +40,7 @@ from app.services.m5.service import (
     select_and_hold_plan,
     solve_road_trip_scdp,
 )
+from app.services.place_facts import snapshot_cost, stop_cost, stop_name, trip_cost
 from app.services.plan_preview_token import InvalidPlanPreviewToken, issue_plan_preview_token, request_fingerprint, verify_plan_preview_token
 from app.services.planner_service import NoFeasiblePlan, PlanPreviewChanged, PlannerService
 from app.api.guards import public, require_user
@@ -170,7 +171,7 @@ def get_itinerary(itinerary_id: str, db: Session = Depends(get_db), user: User |
     if record and record.user_id and (user is None or user.id != record.user_id):
         raise HTTPException(status_code=403, detail={"code": "ITINERARY_FORBIDDEN", "message": "This itinerary belongs to another account."})
     try:
-        result = PlannerService(db).get_itinerary(itinerary_id)
+        result = PlannerService(db).get_itinerary(itinerary_id, owner_view=True)
     except RoutingProviderError as error:
         raise routing_http_error(error) from error
     if not result:
@@ -180,9 +181,11 @@ def get_itinerary(itinerary_id: str, db: Session = Depends(get_db), user: User |
 
 @router.get("/me/itineraries")
 def list_my_itineraries(user: User = Depends(require_user(P.ITINERARY_LIST)), db: Session = Depends(get_db)):
-    records = db.scalars(select(Itinerary).where(Itinerary.user_id == user.id).order_by(Itinerary.created_at.desc())).all()
+    records = db.scalars(
+        select(Itinerary).where(Itinerary.user_id == user.id).options(selectinload(Itinerary.stops)).order_by(Itinerary.created_at.desc())
+    ).all()
     return [{"id": item.id, "planned_date": item.planned_date, "start_time": item.start_time,
-             "return_deadline": item.return_deadline, "status": item.status, "estimated_cost_vnd": item.estimated_cost_vnd,
+             "return_deadline": item.return_deadline, "status": item.status, **trip_cost(map(stop_cost, item.stops)),
              "completed_at": item.completed_at, "current_version": item.current_version,
              "share_enabled": bool(item.share_token)} for item in records]
 
@@ -191,20 +194,15 @@ def list_my_itineraries(user: User = Depends(require_user(P.ITINERARY_LIST)), db
 def list_completed_itineraries(user: User = Depends(require_user(P.ITINERARY_LIST)), db: Session = Depends(get_db)):
     records = db.scalars(
         select(Itinerary).where(Itinerary.user_id == user.id, Itinerary.completed_at.is_not(None))
+        .options(
+            selectinload(Itinerary.stops).joinedload(ItineraryStop.experience),
+            selectinload(Itinerary.stops).joinedload(ItineraryStop.poi),
+        )
         .order_by(Itinerary.completed_at.desc())
     ).all()
-    stop_names: dict[str, list[str]] = {item.id: [] for item in records}
-    if records:
-        stop_rows = db.execute(
-            select(ItineraryStop.itinerary_id, ItineraryStop.position, Experience.title)
-            .join(Experience, Experience.id == ItineraryStop.experience_id)
-            .where(ItineraryStop.itinerary_id.in_([item.id for item in records]))
-            .order_by(ItineraryStop.itinerary_id, ItineraryStop.position)
-        ).all()
-        for itinerary_id, _, name in stop_rows:
-            stop_names[itinerary_id].append(name)
+    stop_names = {item.id: [stop_name(stop) for stop in item.stops] for item in records}
     return [{"id": item.id, "planned_date": item.planned_date, "start_time": item.start_time,
-             "return_deadline": item.return_deadline, "status": item.status, "estimated_cost_vnd": item.estimated_cost_vnd,
+             "return_deadline": item.return_deadline, "status": item.status, **trip_cost(map(stop_cost, item.stops)),
              "completed_at": item.completed_at, "current_version": item.current_version,
              "share_enabled": bool(item.share_token), "city": item.city, "group_size": item.group_size,
              "origin_label": (item.constraints or {}).get("origin_label"),
@@ -248,18 +246,24 @@ def compare_itineraries(first_id: str, second_id: str, user: User = Depends(requ
         raise HTTPException(status_code=403, detail={"code": "ITINERARY_FORBIDDEN", "message": "You may compare only your own itineraries."})
     left, right = records[first_id], records[second_id]
     def snapshot(item: Itinerary) -> dict:
-        return {"id": item.id, "status": item.status, "estimated_cost_vnd": item.estimated_cost_vnd,
+        return {"id": item.id, "status": item.status, **trip_cost(map(stop_cost, item.stops)),
                 "return_deadline": item.return_deadline or item.end_at, "stops": [
-                    {"experience_id": stop.experience_id, "name": stop.experience.name,
-                     "start_at": stop.start_at, "end_at": stop.end_at, "cost_vnd": stop.cost_vnd}
+                    {"id": stop.id, "experience_id": stop.experience_id, "poi_id": stop.poi_id, "name": stop_name(stop),
+                     "start_at": stop.start_at, "end_at": stop.end_at,
+                     "cost_vnd": stop_cost(stop)[1], "cost_basis": stop_cost(stop)[0], "price_level": stop.price_level}
                     for stop in sorted(item.stops, key=lambda row: row.position)]}
     left_data, right_data = snapshot(left), snapshot(right)
-    left_ids = [stop["experience_id"] for stop in left_data["stops"]]
-    right_ids = [stop["experience_id"] for stop in right_data["stops"]]
+    # What a stop is in both trips: its experience, or its place on a free visit.
+    left_ids, right_ids = ([stop["experience_id"] or stop["poi_id"] for stop in data["stops"]] for data in (left_data, right_data))
+    added = [stop for stop, key in zip(right_data["stops"], right_ids) if key not in left_ids]
+    removed = [stop for stop, key in zip(left_data["stops"], left_ids) if key not in right_ids]
+    unknown_price = left_data["unknown_price_count"] or right_data["unknown_price_count"]
     return {"first": left_data, "second": right_data,
-            "cost_diff_vnd": right.estimated_cost_vnd - left.estimated_cost_vnd,
-            "added_experience_ids": [item for item in right_ids if item not in left_ids],
-            "removed_experience_ids": [item for item in left_ids if item not in right_ids],
+            "cost_diff_vnd": None if unknown_price else right_data["estimated_cost_vnd"] - left_data["estimated_cost_vnd"],
+            "added_stop_ids": [stop["id"] for stop in added],
+            "removed_stop_ids": [stop["id"] for stop in removed],
+            "added_experience_ids": [stop["experience_id"] for stop in added if stop["experience_id"]],
+            "removed_experience_ids": [stop["experience_id"] for stop in removed if stop["experience_id"]],
             "order_changed": left_ids != right_ids,
             "return_deadline_diff_min": int(((right.return_deadline or right.end_at) - (left.return_deadline or left.end_at)).total_seconds() // 60)}
 
@@ -271,12 +275,26 @@ def itinerary_versions(itinerary_id: str, user: User = Depends(require_user(P.IT
         raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Itinerary not found."})
     _owner_only(itinerary, user)
     rows = db.scalars(select(ItineraryVersion).where(ItineraryVersion.itinerary_id == itinerary_id).order_by(ItineraryVersion.version_number)).all()
-    experience_ids = {stop.get("experience_id") for row in rows for stop in row.stops_snapshot if stop.get("experience_id")}
-    names = {item_id: (title, name) for item_id, title, name in db.execute(
-        select(Experience.id, Experience.title, Experience.name).where(Experience.id.in_(experience_ids))
-    ).all()} if experience_ids else {}
-    return [{"version": row.version_number, "stops": [{**stop, "name": (names.get(stop.get("experience_id")) or (None, stop.get("experience_id")))[0] or (names.get(stop.get("experience_id")) or (None, stop.get("experience_id")))[1]} for stop in row.stops_snapshot], "total_cost_vnd": row.total_cost_vnd,
-             "total_travel_time_s": row.total_travel_time_s, "created_at": row.created_at} for row in rows]
+    snapshots = [stop for row in rows for stop in row.stops_snapshot]
+    names = {item_id: title or name for item_id, title, name in db.execute(
+        select(Experience.id, Experience.title, Experience.name).where(Experience.id.in_({stop.get("experience_id") for stop in snapshots}))
+    )}
+    place_names = dict(db.execute(select(POI.id, POI.name).where(POI.id.in_({stop.get("poi_id") for stop in snapshots}))).all())
+
+    def name_of(stop: dict) -> str | None:
+        if stop.get("experience_id"):
+            return names.get(stop["experience_id"]) or stop["experience_id"]
+        return place_names.get(stop.get("poi_id")) or stop.get("name") or stop.get("poi_name")
+
+    def version(row: ItineraryVersion) -> dict:
+        costs = [snapshot_cost(stop, itinerary) for stop in row.stops_snapshot]
+        total = trip_cost(costs)
+        return {"version": row.version_number, "total_cost_vnd": total.pop("estimated_cost_vnd"), **total,
+                "stops": [{**stop, "name": name_of(stop), "cost_basis": basis, "cost_vnd": cost}
+                          for stop, (basis, cost) in zip(row.stops_snapshot, costs)],
+                "total_travel_time_s": row.total_travel_time_s, "created_at": row.created_at}
+
+    return [version(row) for row in rows]
 
 
 def _owner_only(itinerary: Itinerary, user: User) -> None:

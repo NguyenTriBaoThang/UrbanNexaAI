@@ -2,6 +2,7 @@ from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 from urllib.parse import parse_qs, urlsplit
 
+import pytest
 from geoalchemy2.elements import WKTElement
 from sqlalchemy import func, select
 
@@ -20,6 +21,7 @@ from app.models.entities import (
     Provider,
     User,
 )
+from app.services.planner_service import PlannerService
 from app.services.vnpay import sign_params, verify_params
 from app.services.momo import IPN_SIGNATURE_FIELDS
 import hashlib
@@ -69,6 +71,48 @@ def _booking_fixture(db_session, quantity_capacity=2, price=100_000):
                        ["start_at", "end_at", "capacity_total", "available_reported", "status"], now, slot.expires_at)
     db_session.commit()
     return traveler, provider_user, itinerary, stop, slot
+
+
+@pytest.mark.parametrize("broken, code", [("place", "CATALOG_NOT_VERIFIED"), ("provider", "PROVIDER_UNAVAILABLE")])
+def test_an_archived_place_or_a_stopped_provider_takes_no_booking(client, db_session, broken, code):
+    traveler, _, itinerary, stop, _ = _booking_fixture(db_session)
+    assert PlannerService(db_session).get_itinerary(itinerary.id)["stops"][0]["bookable"] is True
+    if broken == "place":
+        stop.poi.catalog_status = "archived"  # still verified, with a current source
+    else:
+        stop.experience.provider.is_active = False
+    db_session.commit()
+
+    assert PlannerService(db_session).get_itinerary(itinerary.id)["stops"][0]["bookable"] is False
+    sign_in(client, traveler)
+    response = client.post("/api/bookings", json={"itinerary_id": itinerary.id, "itinerary_stop_id": stop.id, "quantity": 1})
+    assert (response.status_code, response.json().get("error", {}).get("code")) == (409, code)
+
+
+@pytest.mark.parametrize("broken, column, value, code", [
+    (None, None, None, None),
+    ("poi", "catalog_status", "archived", "CATALOG_NOT_VERIFIED"),
+    ("poi", "verification_status", "hidden", "CATALOG_NOT_VERIFIED"),
+    ("poi", "verification_status", "simulated", "CATALOG_NOT_VERIFIED"),
+    ("experience", "verification_status", "pending", "CATALOG_NOT_VERIFIED"),
+    ("experience", "data_revision", 2, "CATALOG_NOT_VERIFIED"),
+    ("slot", "version", 2, "CAPACITY_NOT_CONFIRMED"),
+])
+def test_approved_experience_on_a_community_place_is_bookable(client, db_session, broken, column, value, code):
+    traveler, _, itinerary, stop, _ = _booking_fixture(db_session)
+    stop.poi.verification_status = "community"
+    if broken:
+        setattr(getattr(stop, broken), column, value)
+    db_session.commit()
+
+    sign_in(client, traveler)
+    response = client.post("/api/bookings", json={"itinerary_id": itinerary.id, "itinerary_stop_id": stop.id, "quantity": 1})
+    assert response.status_code == (409 if code else 201), response.text
+    assert response.json().get("error", {}).get("code") == code
+
+    shown = PlannerService(db_session).get_itinerary(itinerary.id)["stops"][0]
+    assert (shown["bookable"], shown["data_status"]) == (code is None, "unverified")
+    assert shown["poi"]["trust"] != "verified"
 
 
 def test_booking_hold_capacity_provider_confirmation_and_payment_fail_closed(client, db_session):

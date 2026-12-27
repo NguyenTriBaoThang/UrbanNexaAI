@@ -12,6 +12,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+from geoalchemy2.elements import WKTElement
+
 from app.db.spatial import geodesic_distance_meters
 
 SUPPORTED_RESOLUTIONS: tuple[int, ...] = (7, 8, 9, 10, 11)
@@ -741,3 +743,9 @@ def polygons_overlap(
             ):
                 return True
     return False
+
+
+def spatial_columns(latitude: float, longitude: float) -> dict:
+    """The POI columns that follow from its coordinates."""
+    cell = lat_lon_to_cell(latitude, longitude, 9)
+    return {"geom": WKTElement(f"POINT({longitude} {latitude})", srid=4326), "h3_r9": cell, "h3_r8": cell_to_parent(cell, 8)}

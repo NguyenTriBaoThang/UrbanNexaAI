@@ -15,6 +15,8 @@ const MESSAGES: Record<string, string> = {
   EMAIL_RESERVED: 'Không thể dùng địa chỉ email này.',
   WEAK_PASSWORD: 'Mật khẩu chưa đủ mạnh.',
   PLACE_CHANGED: 'Địa điểm đã được chỉnh sửa ở nơi khác. Hãy sao chép phần bạn vừa sửa rồi tải lại trang để đối chiếu.',
+  COMMUNITY_PLACE_KEPT: 'Địa điểm này có người kể nên không từ chối được. Hãy từ chối từng minh chứng.',
+  NEWER_SOURCE_APPROVED: 'Đã duyệt một nguồn xem gần đây hơn cho cùng thông tin này. Hãy từ chối nguồn cũ.',
   SOURCE_REQUIRED: 'Cần đường dẫn nguồn HTTPS để xuất bản địa điểm.',
   REVIEW_NOT_ALLOWED: 'Chỉ đánh giá được sau khi đã tham gia booking đã xác nhận.',
   PROVIDER_NOT_APPROVED: 'Hồ sơ đối tác chưa được duyệt nên chưa thể thực hiện thao tác này.',

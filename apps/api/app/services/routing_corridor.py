@@ -30,7 +30,8 @@ from app.schemas.routing import (
     SimulatedPositionRequest,
     SimulatedPositionResponse,
 )
-from app.services.place_insights import schedulable
+from app.services.place_facts import hours_lapsed
+from app.services.place_insights import bookable_statuses, schedulable
 from app.services.routing_entrances import is_open_at_hours, select_entrance_for_poi
 from app.services.routing_service import resolve_route
 
@@ -166,7 +167,8 @@ def search_corridor_pois(request: CorridorSearchRequest, db: Session) -> Corrido
         dist_m = distance_to_polyline_meters(poi.latitude, poi.longitude, coords)
         if dist_m > request.buffer_m:
             continue
-        if not is_open_at_hours(poi.opening_hours, request.departure_at):
+        # Hours whose source lapsed are unknown, and unknown hours never exclude a place.
+        if not is_open_at_hours(poi.opening_hours, request.departure_at) and not hours_lapsed(db, poi):
             excluded.append(
                 ExcludedCorridorCandidate(
                     poi_id=poi.id,
@@ -179,7 +181,7 @@ def search_corridor_pois(request: CorridorSearchRequest, db: Session) -> Corrido
         if request.max_price_vnd is not None:
             min_price = db.scalar(
                 select(Experience.price_vnd)
-                .where(Experience.poi_id == poi.id)
+                .where(Experience.poi_id == poi.id, Experience.verification_status.in_(bookable_statuses()))
                 .order_by(Experience.price_vnd.asc())
                 .limit(1)
             )

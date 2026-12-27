@@ -1,3 +1,4 @@
+import { tripTotal } from '../trip/stopFacts'
 import type { ItinerarySuggestion, ItinerarySuggestions as Suggestions } from '../../api/client'
 
 const styles: Record<string, [string, string, string, string]> = {
@@ -37,7 +38,7 @@ export function ItinerarySuggestions({ data, locale, busy, onChoose, onCustomize
         const copy = styles[option.style] || styles.balanced
         return <article key={plan.itinerary_id} className="route-option">
           <h3>{copy[en ? 1 : 0]}</h3>
-          <p className="route-sum"><strong>{plan.estimated_cost_vnd.toLocaleString('vi-VN')} ₫</strong> {en ? 'per group' : 'cả nhóm'}, {plan.total_travel_min} {en ? 'min travel' : 'phút di chuyển'}</p>
+          <p className="route-sum"><strong>{tripTotal(plan, locale)}</strong>, {plan.total_travel_min} {en ? 'min travel' : 'phút di chuyển'}</p>
           <p>{option.recommendation_reason || copy[en ? 3 : 2]}</p>
           <ol className="route-line">
             <li>{plan.origin_label}</li>

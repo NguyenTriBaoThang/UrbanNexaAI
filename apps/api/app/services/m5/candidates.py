@@ -6,25 +6,36 @@ import logging
 from datetime import datetime, time as dt_time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import or_, select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session, selectinload
 
-from app.core.enums import PriceBasis, normalize_intent_tag
+from app.core.enums import PriceBasis
 from app.db.spatial import geodesic_distance_meters
 from app.models.entities import Evidence, Experience, ExperienceSlot, POI
-from app.schemas.m5_planner import CandidateDiagnostic, StructuredTripRequest
+from app.models.insight_entities import PlaceInsight
+from app.repositories.experience_repository import ExperienceRepository
+from app.schemas.m5_planner import CandidateDiagnostic, LocalText, StructuredTripRequest
 from app.services.catalog_h3_geometry import cells_covering_radius, lat_lon_to_cell
 from app.services.catalog_hours import evaluate_poi_hours, has_known_hours, parse_opening_hours_text
-from app.services.evidence_service import is_current_and_unexpired
 from app.services.m5.cost import StopPricing, compute_stop_cost
 from app.services.m5.inventory import SharedInventoryService
 from app.services.m5.simulator import CandidateNode, TimeInterval, as_aware
+from app.services.m5.taste import (
+    MAIN_MEAL_ROLES, canonical_group, catalog_fits, diet_note, is_main_meal, is_outdoor_place, pick_by_taste, suggested_windows, taste_fits,
+    taste_reasons,
+)
+from app.services.place_facts import current_sources, experience_trust, hours_expired, place_price, place_trust
 from app.services.place_insights import schedulable, schedulable_statuses
 from app.services.routing_entrances import select_entrance_for_poi
 
 
 logger = logging.getLogger("urbannexa.m5.candidates")
 LOCAL_TZ = ZoneInfo("Asia/Ho_Chi_Minh")
+_NOT_ENOUGH_VEGETARIAN = LocalText(
+    code="NOT_ENOUGH_VEGETARIAN",
+    vi="Chưa biết đủ quán có món chay ở khu vực này, nên lịch có thể thiếu bữa ăn.",
+    en="We know too few places with vegetarian options in this area, so the plan may leave out a meal.",
+)
 _DEFAULT_FREE_DURATION_MIN = {
     "food": 45,
     "coffee": 40,
@@ -36,55 +47,6 @@ _DEFAULT_FREE_DURATION_MIN = {
     "shopping": 45,
     "sightseeing": 40,
 }
-
-
-def _canonical_group(tag: str) -> str:
-    low = (tag or "").strip().lower()
-    mapping = {
-        "thủ_công": "handicraft",
-        "thu_cong": "handicraft",
-        "craft": "handicraft",
-        "ẩm_thực": "food",
-        "am_thuc": "food",
-        "dining": "food",
-        "văn_hóa": "culture",
-        "van_hoa": "culture",
-        "heritage": "culture",
-        "thư_giãn": "relaxation",
-        "thu_gian": "relaxation",
-        "wellness": "relaxation",
-        "cafe": "coffee",
-        "ca_phe": "coffee",
-    }
-    return mapping.get(low, normalize_intent_tag(low) if low else "general")
-
-
-def _build_group_fits(
-    *,
-    category: str,
-    tags: list[str],
-    intent_weights: dict[str, float],
-    quality_score: float,
-) -> dict[str, float]:
-    normalized_tags = {_canonical_group(t) for t in tags if t}
-    cat_norm = _canonical_group(category)
-    normalized_tags.add(cat_norm)
-    raw_tags = {t.strip().lower() for t in tags if t}
-    raw_tags.add((category or "").strip().lower())
-
-    fits: dict[str, float] = {}
-    for req_key in intent_weights:
-        req_norm = _canonical_group(req_key)
-        req_low = req_key.strip().lower()
-        if req_key == "general":
-            fits[req_key] = round(max(0.55, min(1.0, quality_score)), 4)
-        elif req_low in raw_tags or req_norm in normalized_tags:
-            # Strong primary match when category matches directly, slightly lower for secondary tag
-            base = 0.92 if (req_norm == cat_norm or req_low == (category or "").strip().lower()) else 0.80
-            fits[req_key] = round(min(1.0, base * 0.85 + quality_score * 0.15), 4)
-        else:
-            fits[req_key] = 0.0
-    return fits
 
 
 def _extract_opening_intervals_for_date(poi: POI, target_date: datetime) -> tuple[tuple[TimeInterval, ...], bool]:
@@ -167,6 +129,45 @@ def _extract_opening_intervals_for_date(poi: POI, target_date: datetime) -> tupl
     return tuple(intervals), True
 
 
+def _suggested_intervals(roles: list[str], labels: dict[str, str], target_date: datetime) -> tuple[TimeInterval, ...]:
+    """Windows to aim for when opening hours are unknown. The node stays `hours_known=False`."""
+    day = datetime.combine(as_aware(target_date).astimezone(LOCAL_TZ).date(), dt_time(), tzinfo=LOCAL_TZ)
+    return tuple(TimeInterval(day + timedelta(hours=a), day + timedelta(hours=b)) for a, b in suggested_windows(roles, labels))
+
+
+def visiting_windows(poi: POI, insight: PlaceInsight | None, expired: bool, day: datetime) -> tuple[tuple[TimeInterval, ...], bool]:
+    """When to visit the place that day, and whether these are its opening hours or only a suggestion."""
+    intervals, hours_known = ((), False) if expired else _extract_opening_intervals_for_date(poi, day)
+    if not hours_known:
+        intervals = _suggested_intervals(*((insight.roles or [], insight.labels) if insight else ([], {})), day)
+    return intervals, hours_known
+
+
+def _fits_trip(intervals: tuple[TimeInterval, ...], request: StructuredTripRequest, minutes: int) -> bool:
+    """Whether a visit of that length fits both the trip and one of the intervals."""
+    last_leave = as_aware(request.end_at) - timedelta(minutes=request.buffer_min)
+    return any(
+        min(iv.end_at, last_leave) - max(iv.start_at, as_aware(request.start_at)) >= timedelta(minutes=minutes)
+        for iv in intervals
+    )
+
+
+def _fit_fields(
+    poi: POI, insight: PlaceInsight | None, request: StructuredTripRequest, quality: float, extra_tags: list[str]
+) -> dict:
+    """The node fields that say how well a place suits this request."""
+    interests = request.normalized_intent_weights()
+    if not request.has_taste():
+        tags = [*(poi.tags or []), *extra_tags]
+        return {"group_fits": catalog_fits(category=poi.category, tags=tags, interests=interests, quality_score=quality)}
+    reasons, caution = taste_reasons(poi, insight, request.taste, extra_tags=extra_tags)
+    return {
+        "group_fits": taste_fits(poi, insight, request.taste, quality, interests=interests, extra_tags=extra_tags),
+        "taste_reasons": tuple(reasons),
+        "taste_caution": caution,
+    }
+
+
 def generate_m5_candidates(
     db: Session,
     request: StructuredTripRequest,
@@ -174,11 +175,13 @@ def generate_m5_candidates(
     max_candidates: int = 40,
     now: datetime | None = None,
     booked_slot_ids: frozenset[str] = frozenset(),
+    notices: list[LocalText] | None = None,
 ) -> tuple[list[CandidateNode], list[CandidateDiagnostic], str]:
     """Generate FREE_VISIT & BOOKED_SLOT candidates from M1 published catalog + H3/PostGIS.
 
     Always includes `must_visit` POIs/experiences and `locked_slots` even if outside radius/H3 cells.
     `booked_slot_ids` are the traveler's own live bookings: they stay even when the place or experience was hidden since.
+    `notices` collects what the traveler should be told about the candidates as a whole.
     """
     check_now = as_aware(now) if now else datetime.now(timezone.utc)
     must_poi_set = set(request.must_visit_poi_ids) | {lock.poi_id for lock in request.locked_slots if lock.poi_id}
@@ -188,7 +191,7 @@ def generate_m5_candidates(
     locked_slot_set = {lock.slot_id for lock in request.locked_slots}
     excl_poi_set = set(request.excluded_poi_ids)
     excl_exp_set = set(request.excluded_experience_ids)
-    intent_w = request.normalized_intent_weights()
+    vegetarian = request.taste is not None and request.taste.vegetarian
 
     # Load the POIs a plan may use, with experiences, slots, entrances
     pois = db.scalars(
@@ -209,11 +212,21 @@ def generate_m5_candidates(
     # Load evidence freshness once
     poi_ids_all = [p.id for p in pois]
     ev_rows = db.scalars(
-        select(Evidence).where(Evidence.target_type == "poi", Evidence.target_id.in_(poi_ids_all))
+        select(Evidence).where(or_(Evidence.verification_status == "verified", Evidence.verified_at.is_not(None)), or_(
+            and_(Evidence.target_type == "poi", Evidence.target_id.in_(poi_ids_all)),
+            and_(Evidence.target_type == "experience", Evidence.target_id.in_([e.id for p in pois for e in p.experiences])),
+        ))
     ).all()
-    evidence_by_poi: dict[str, list[Evidence]] = {}
+    evidence_by_target: dict[tuple[str | None, str | None], list[Evidence]] = {}
     for ev in ev_rows:
-        evidence_by_poi.setdefault(ev.target_id, []).append(ev)
+        evidence_by_target.setdefault((ev.target_type, ev.target_id), []).append(ev)
+    insights = {
+        row.poi_id: row for row in db.scalars(select(PlaceInsight).where(PlaceInsight.active.is_(True)))
+        if isinstance(row.labels, dict)  # a malformed row costs its own story, never the whole plan
+    }
+    vegetarian_pois = {poi_id for poi_id, row in insights.items() if "an:chay" in row.labels}
+
+    public_ids = {e.id for e in ExperienceRepository(db).public_experiences([e for p in pois for e in p.experiences])}
 
     # Compute H3 coverage around origin/destination midpoint + radius
     mid_lat = (request.origin.latitude + request.destination.latitude) / 2.0
@@ -256,7 +269,12 @@ def generate_m5_candidates(
             diagnostics.append(CandidateDiagnostic(poi_id=poi.id, reason_code="EXCLUDED_BY_USER", detail=poi.name))
             continue
 
-        if request.require_verified and poi.verification_status != "verified":
+        ev_list = evidence_by_target.get(("poi", poi.id)) or []
+        insight = insights.get(poi.id)
+        people_count = insight.people_count if insight else None
+        trust = place_trust(poi, insight, ev_list, check_now)
+
+        if request.require_verified and trust != "verified":
             diagnostics.append(CandidateDiagnostic(poi_id=poi.id, reason_code="UNVERIFIED_POI", detail=poi.name))
             if not is_mandatory:
                 continue
@@ -268,6 +286,11 @@ def generate_m5_candidates(
             diagnostics.append(
                 CandidateDiagnostic(poi_id=poi.id, reason_code="OUTSIDE_RADIUS", detail=f"{poi.name} ({int(dist_m)}m)")
             )
+            continue
+
+        note = diet_note(poi, insight, request.taste)
+        if note and poi.id not in vegetarian_pois and not is_mandatory:
+            diagnostics.append(CandidateDiagnostic(poi_id=poi.id, reason_code="VEGETARIAN_UNKNOWN", detail=poi.name))
             continue
 
         # Entrance selection via M2
@@ -297,8 +320,7 @@ def generate_m5_candidates(
         )
         allowed_modes = tuple(matched_ent.allowed_modes or ()) if matched_ent is not None else ()
 
-        ev_list = evidence_by_poi.get(poi.id) or []
-        valid_ev = next((e for e in ev_list if e.verification_status == "verified" and is_current_and_unexpired(e, check_now)), None)
+        valid_ev = next(iter(current_sources(poi, ev_list, check_now)), None)
         verified_at = valid_ev.verified_at if valid_ev else None
         source_url = (valid_ev.source_uri if valid_ev else None) or poi.source_url
         quality = float(poi.quality_score) if poi.quality_score is not None else (0.85 if poi.verification_status == "verified" else 0.65)
@@ -307,14 +329,18 @@ def generate_m5_candidates(
         booked_added_for_poi = False
 
         for exp in exps:
-            offered = poi_offered and exp.verification_status in schedulable_statuses()
-            if not offered and not any(slot.id in booked_slot_ids for slot in exp.slots or []):
+            offered = poi_offered and exp.id in public_ids
+            booked = any(slot.id in booked_slot_ids for slot in exp.slots or [])
+            if not offered and not booked:
                 continue  # travelers may not see it: no diagnostic either
-            if request.require_verified and exp.verification_status != "verified":
+            exp_trust = experience_trust(exp, evidence_by_target.get(("experience", exp.id)) or [], check_now)
+            if request.require_verified and exp_trust != "verified":
                 diagnostics.append(
                     CandidateDiagnostic(poi_id=poi.id, experience_id=exp.id, reason_code="UNVERIFIED_EXPERIENCE", detail=exp.name)
                 )
-                continue
+                if not booked:
+                    continue
+                offered = False  # its source lapsed after the booking: only the booked slot stays
             if request.indoor_only_if_rain and not exp.is_indoor and exp.id not in must_exp_set:
                 diagnostics.append(
                     CandidateDiagnostic(poi_id=poi.id, experience_id=exp.id, reason_code="OUTDOOR_RAIN_FILTERED", detail=exp.name)
@@ -362,12 +388,6 @@ def generate_m5_candidates(
                                 )
                             )
                             continue
-                    fits = _build_group_fits(
-                        category=poi.category,
-                        tags=[*(poi.tags or []), *(exp.intent_tags or [])],
-                        intent_weights=intent_w,
-                        quality_score=quality,
-                    )
                     candidates.append(
                         CandidateNode(
                             node_id=f"slot:{slot.id}",
@@ -379,7 +399,8 @@ def generate_m5_candidates(
                             longitude=entrance_lon,
                             service_duration_sec=int(round((s_end - s_start).total_seconds())),
                             pricing=pricing,
-                            group_fits=fits,
+                            **_fit_fields(poi, insight, request, quality, exp.intent_tags or []),
+                            diet_note=note,
                             entrance_id=entrance_id,
                             entrance_label=entrance_label,
                             wheelchair_accessible=wheelchair_ok,
@@ -390,9 +411,12 @@ def generate_m5_candidates(
                             slot_start_at=s_start,
                             slot_end_at=s_end,
                             slot_inventory=inv,
+                            is_main_meal=is_main_meal(poi, insight),
                             is_indoor=bool(exp.is_indoor),
                             quality_score=quality,
                             verification_status=exp.verification_status,
+                            trust=exp_trust,
+                            people_count=people_count,
                             data_version=poi.data_version or "v1",
                             source_url=source_url,
                             verified_at=verified_at,
@@ -403,35 +427,23 @@ def generate_m5_candidates(
 
         # Add FREE_VISIT node if POI has no booked slots (or is explicitly a public free-visit POI)
         if poi_offered and not booked_added_for_poi:
-            is_free_indoor = poi.category not in {"nature", "park"}
+            is_free_indoor = not is_outdoor_place(poi.category)
             if request.indoor_only_if_rain and not is_free_indoor and not is_must_poi:
                 diagnostics.append(
                     CandidateDiagnostic(poi_id=poi.id, reason_code="OUTDOOR_RAIN_FILTERED", detail=poi.name)
                 )
                 continue
-            intervals, hours_known = _extract_opening_intervals_for_date(poi, request.start_at)
+            intervals, hours_known = visiting_windows(poi, insight, hours_expired(poi, ev_list, check_now), request.start_at)
             if hours_known and not intervals and not is_must_poi:
                 diagnostics.append(
                     CandidateDiagnostic(poi_id=poi.id, reason_code="CLOSED_AT_WINDOW", detail=poi.name)
                 )
                 continue
-            free_pricing = StopPricing(price_per_person_vnd=0, is_free_verified=True)
-            if poi.ticket_info and any(ch.isdigit() for ch in poi.ticket_info) and "miễn phí" not in poi.ticket_info.lower() and "free" not in poi.ticket_info.lower():
-                # Ticket info mentions a price we didn't parse structurally -> mark unknown instead of assuming 0!
-                free_pricing = StopPricing(price_per_person_vnd=None, is_free_verified=False)
-                diagnostics.append(
-                    CandidateDiagnostic(poi_id=poi.id, reason_code="PRICE_UNKNOWN", detail=f"{poi.name}: {poi.ticket_info}")
-                )
-                if not is_must_poi:
-                    continue
-
-            dur_min = _DEFAULT_FREE_DURATION_MIN.get(_canonical_group(poi.category), 45)
-            fits = _build_group_fits(
-                category=poi.category,
-                tags=list(poi.tags or []),
-                intent_weights=intent_w,
-                quality_score=quality,
-            )
+            dur_min = _DEFAULT_FREE_DURATION_MIN.get(canonical_group(poi.category), 45)
+            # A guess must not refuse a place the traveler chose.
+            if not hours_known and is_must_poi and not _fits_trip(intervals, request, dur_min):
+                intervals = (TimeInterval(as_aware(request.start_at), as_aware(request.end_at)),)
+            price = place_price(poi, insight, ev_list, check_now)
             candidates.append(
                 CandidateNode(
                     node_id=f"poi:{poi.id}",
@@ -442,17 +454,21 @@ def generate_m5_candidates(
                     latitude=entrance_lat,
                     longitude=entrance_lon,
                     service_duration_sec=dur_min * 60,
-                    pricing=free_pricing,
-                    group_fits=fits,
+                    pricing=StopPricing(price_per_person_vnd=price.per_person_vnd, basis=price.basis, level=price.level),
+                    **_fit_fields(poi, insight, request, quality, []),
+                    diet_note=note,
                     entrance_id=entrance_id,
                     entrance_label=entrance_label,
                     wheelchair_accessible=wheelchair_ok,
                     allowed_modes=allowed_modes,
                     opening_intervals=intervals,
                     hours_known=hours_known,
-                    is_indoor=(poi.category not in {"nature", "park"}),
+                    is_main_meal=is_main_meal(poi, insight),
+                    is_indoor=is_free_indoor,
                     quality_score=quality,
                     verification_status=poi.verification_status,
+                    trust=trust,
+                    people_count=people_count,
                     data_version=poi.data_version or "v1",
                     source_url=source_url,
                     verified_at=verified_at,
@@ -460,7 +476,14 @@ def generate_m5_candidates(
                 )
             )
 
-    # Cap non-mandatory candidates deterministically while preserving ALL mandatory & diverse category coverage
+    # Counted before the cap, which may leave out known places for other reasons.
+    meals = {c.poi_id for c in candidates if c.is_main_meal} & vegetarian_pois
+    if notices is not None and vegetarian and len(meals) < 2 and _fits_trip(
+        _suggested_intervals(sorted(MAIN_MEAL_ROLES), {}, request.start_at), request, _DEFAULT_FREE_DURATION_MIN["food"]
+    ):
+        notices.append(_NOT_ENOUGH_VEGETARIAN)
+
+    # The cap is for optional candidates only, shared fairly between the interests; mandatory ones always stay
     mandatory = [
         c for c in candidates
         if c.poi_id in must_poi_set
@@ -468,13 +491,5 @@ def generate_m5_candidates(
         or (c.slot_id is not None and c.slot_id in locked_slot_set)
     ]
     optional = [c for c in candidates if c not in mandatory]
-    optional.sort(
-        key=lambda c: (
-            -max(c.group_fits.values(), default=0.0),
-            -c.quality_score,
-            c.node_id,
-        )
-    )
-    budget_opt = max(0, max_candidates - len(mandatory))
-    final_candidates = mandatory + optional[:budget_opt]
+    final_candidates = mandatory + pick_by_taste(optional, list(request.normalized_intent_weights()), max_candidates)
     return final_candidates, diagnostics, latest_data_version

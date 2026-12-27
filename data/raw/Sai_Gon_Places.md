@@ -41,10 +41,10 @@ Under the fail-closed policy, this workbook must not be loaded directly into the
 cd apps/api
 
 # Preview the records that would be imported:
-python -m scripts.import_place_candidates --dry-run
+python -m scripts.import_place_candidates --source ../../data/raw/Sai_Gon_Places.xlsx --dry-run
 
 # Import candidates into place_import_candidates:
-python -m scripts.import_place_candidates
+python -m scripts.import_place_candidates --source ../../data/raw/Sai_Gon_Places.xlsx
 ~~~
 
 ### Step 2: Review and approve

@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | **Document Version** | `1.0.0-m0` |
-| **Database Baseline** | PostgreSQL 16 + PostGIS 3.4 (SQLite in test/local dev), Alembic head `0035_place_insights` (frame schema `0031`: `docs/schema/frame_ddl.sql`) |
+| **Database Baseline** | PostgreSQL 16 + PostGIS 3.4 (SQLite in test/local dev), Alembic head `0036_stop_pricing` (frame schema `0031`: `docs/schema/frame_ddl.sql`) |
 | **Canonical CRS & Spatial Index** | Geometry `SRID 4326` (WGS84), Geography (meters) for metric distance, H3 Resolution `9` (`h3_r9`) |
 | **Canonical Timezone & Currency** | `Asia/Ho_Chi_Minh` (`+07:00`, stored UTC `DateTime(timezone=True)`), `VND` (`BigInteger`, integer minorless) |
 | **Source Code Reference** | `apps/api/app/models/entities.py`, `apps/api/app/models/insight_entities.py`, `apps/api/app/schemas/` |
@@ -30,6 +30,7 @@
 | `h3_r9` | Frame M0-20 (`0031`) | `VARCHAR(15)` | `YES` | H3 cell | Resolution 9 hex index derived from `(lat, lon)` | `h3.latlng_to_cell(lat, lon, 9)` | `data_version` | `M1` |
 | `category` | Existing DB | `VARCHAR(40)` | `NO` | — | Controlled taxonomy (`heritage`, `culture`, `food`, `workshop`, `nature`, `relaxation`); places created by an insight bundle use `cafe`, `an-uong`, `tham-quan`, `shopping`, `giai-tri`, `cho-o`, `nature`, `relaxation` | Admin QA / Insight bundle | `data_revision` | `M1` |
 | `opening_hours` | Existing DB | `VARCHAR(200)` | `YES` | — | Canonical weekly schedule or OSM opening-hours string | Evidence / Admin | `data_revision` | `M1` |
+| `ticket_price_vnd` | Migration `0036` | `BIGINT` | `YES` | VND | Admission for one adult. `NULL` = unknown, `0` = free. Counts only while an approved source covering it is valid | Approved `evidence` | `data_revision` | `M1` |
 | `tags` | Existing DB | `JSONB` | `NO` | — | Default `[]`; search & semantic keywords | Admin / AI Tagger | `data_revision` | `M1`/`M3` |
 | `image_urls` | Existing DB | `JSONB` | `NO` | — | Default `[]`; licensed local/remote photo URLs | Commons / Partner | `data_revision` | `M1` |
 | `is_in_pilot_polygon` | Existing DB | `BOOLEAN` | `NO` | — | `true` inside Pilot Area boundary | Spatial check | `data_revision` | `M1` |
@@ -149,6 +150,7 @@
 | `evidence.license` | Existing DB | `VARCHAR(120)` | `YES` | — | e.g., `ODbL-1.0`, `CC-BY-4.0`, `CC-BY-SA-4.0`, `CC-BY-NC-4.0` | Manifest | — | `M0`/`M1` |
 | `evidence.target_type` / `target_id` | Existing DB | `VARCHAR(24)` / `VARCHAR(36)` | `YES` | — | Polymorphic target (`poi`, `experience`, `slot`) + `target_revision` | System | `target_revision` | `M1` |
 | `evidence.verification_status` | Existing DB | `VARCHAR(24)` | `NO` | — | `pending`, `verified`, `rejected`, `expired` | Admin QA | — | `M1` |
+| `evidence.proposed_values` | Migration `0036` | `JSONB` | `YES` | — | Values the source states, keyed by POI column. Written to the place only when a person approves the source | `scripts/import_official_places.py` | `target_revision` | `M1` |
 | `place_import_batches.source_sha256` | Existing DB | `VARCHAR(64)` | `NO` | hex | Unique SHA-256 of imported file preventing duplicate batch ingestion | Importer | — | `M1` |
 | `place_import_candidates.review_status` | Existing DB | `VARCHAR(32)` | `NO` | — | `needs_enrichment`, `ready`, `approved`, `rejected`, `promoted` | Admin QA | — | `M1` |
 
@@ -173,6 +175,8 @@
 | `itinerary_stops.entrance_id` | Frame M0-20 (`0031`) | `VARCHAR(36)` | `YES` | — | FK → `poi_entrances.id`; exact arrival/departure gate | Planner / `M1` | `itinerary.version` | `M1`/`M2` |
 | `itinerary_stops.stop_order` | Existing DB | `INTEGER` | `NO` | — | Unique `(itinerary_id, stop_order)`, `>= 1` | Solver | `itinerary.version` | `M5` |
 | `itinerary_stops.arrival_at` / `departure_at` | Existing DB | `TIMESTAMPTZ` | `NO` | UTC | `arrival_at <= departure_at` | Solver | `itinerary.version` | `M5` |
+| `itinerary_stops.cost_basis` | Migration `0036` | `VARCHAR(16)` | `YES` | — | `listed`, `free`, `level` (estimated from a price level), `unknown`. `NULL` on stops saved earlier. The API returns `cost_vnd: null` for `unknown` | Planner | `itinerary.version` | `M5` |
+| `itinerary_stops.price_level` | Migration `0036` | `VARCHAR(16)` | `YES` | — | `binh_dan`, `vua`, `thoai_mai`; from visitor stories | Planner | `itinerary.version` | `M5` |
 | `itinerary_stops.is_locked` | Existing DB | `BOOLEAN` | `NO` | — | Preserved across dynamic replanning | Traveler | `itinerary.version` | `M5` |
 
 ---

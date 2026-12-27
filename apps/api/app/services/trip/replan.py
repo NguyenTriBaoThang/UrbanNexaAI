@@ -191,7 +191,7 @@ def _day_end(day: Day) -> str:
     return f"{m // 60:02d}:{m % 60:02d}"
 
 
-def _explain(prefix: str | None, kept: set, lost: set, dropped: str | None, travel_delta: int, cost_delta: int,
+def _explain(prefix: str | None, kept: set, lost: set, dropped: str | None, travel_delta: int, cost_delta: int | None,
              day_end: str, di: int) -> str:
     parts = [prefix] if prefix else []
     if kept:
@@ -202,7 +202,7 @@ def _explain(prefix: str | None, kept: set, lost: set, dropped: str | None, trav
         parts.append(dropped)
     parts.append("thời gian di chuyển như cũ" if travel_delta == 0
                  else f"{'thêm' if travel_delta > 0 else 'bớt'} {abs(travel_delta)} phút di chuyển")
-    parts.append("chi phí như cũ" if cost_delta == 0
+    parts.append("có điểm chưa rõ giá nên chưa so được chi phí" if cost_delta is None else "chi phí như cũ" if cost_delta == 0
                  else f"{'đắt hơn' if cost_delta > 0 else 'rẻ hơn'} {vnd(abs(cost_delta))}")
     parts.append(f"ngày {di + 1} kết thúc {day_end}")
     s = "; ".join(parts)
@@ -288,9 +288,11 @@ def _variant(trip: Trip, itin: Itinerary, places: dict[int, Place], d: Disruptio
         codes.append("FARTHER")
     elif travel_delta < -5:
         codes.append("CLOSER")
-    if cost_delta > 0:
+    # 0 is a price nobody knows, so a stop swapped or dropped at 0 says nothing about cheaper or dearer.
+    priced = all(p.price for p in [*(h.lost for h in aff.hits), *pick.values()])
+    if priced and cost_delta > 0:
         codes.append("PRICIER")
-    elif cost_delta < 0:
+    elif priced and cost_delta < 0:
         codes.append("CHEAPER")
     day_end = _day_end(new.days[di])
     prefix = None
@@ -305,7 +307,7 @@ def _variant(trip: Trip, itin: Itinerary, places: dict[int, Place], d: Disruptio
                             for h, c in pick.items()]}
     return ProposalOption(itinerary=new, added=list(pick.values()), changed=changed, metrics=metrics,
                           reason_codes=codes, title=_title(pick, dropped),
-                          explanation=_explain(prefix, kept, lost_trip, drop_text, travel_delta, cost_delta, day_end, di)
+                          explanation=_explain(prefix, kept, lost_trip, drop_text, travel_delta, cost_delta if priced else None, day_end, di)
                           + (f" Lưu ý: {'; '.join(notes)}." if notes else ""))
 
 

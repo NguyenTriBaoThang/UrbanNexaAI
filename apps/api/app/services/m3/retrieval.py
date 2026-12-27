@@ -15,14 +15,16 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.db.spatial import geodesic_distance_meters
 from app.models.entities import Evidence, Experience, POI, PlaceReview
+from app.models.insight_entities import PlaceInsight
 from app.models.trip_entities import TripPlace
 from app.schemas.m3_chat import M3RetrievalSearchRequest, M3RetrievalSearchResponse, POIEvidenceCard
 from app.services.catalog_h3_geometry import cells_covering_radius, lat_lon_to_cell
 from app.services.catalog_hours import evaluate_poi_hours, has_known_hours
 from app.services.e5_search_service import E5NotConfigured, E5ProviderError, E5SearchService
-from app.services.evidence_service import is_current_and_unexpired
 from app.services.m3.intents import fold_vn
-from app.services.place_insights import schedulable
+from app.services.m5.taste import diet_note, is_outdoor_place, taste_fits, taste_reasons
+from app.services.place_facts import PlacePrice, current_sources, hours_expired, place_price, place_trust
+from app.services.place_insights import bookable_statuses, schedulable
 
 logger = logging.getLogger("urbannexa.m3.retrieval")
 
@@ -39,6 +41,7 @@ class RetrievalWeights:
     distance: float = 0.25
     freshness: float = 0.15
     rating: float = 0.15
+    taste: float = 0.45  # added only when the visitor told us their taste
 
 
 DEFAULT_RETRIEVAL_WEIGHTS = RetrievalWeights()
@@ -214,6 +217,7 @@ def search_unified_pois(
     """M3-09..M3-15: Unified M1 catalog search with H3, lexical+typo, E5/RRF, context filters & evidence."""
     check_now = now or datetime.now(timezone.utc)
     must_set = set(req.must_visit_poi_ids)
+    taste = req.taste if req.taste and req.taste.is_set() else None
 
     # M3-09: Only query published canonical POIs the chat may offer!
     pois = db.scalars(
@@ -235,6 +239,11 @@ def search_unified_pois(
     for ev in ev_rows:
         evidence_by_poi.setdefault(ev.target_id, []).append(ev)
 
+    insights = {
+        row.poi_id: row for row in db.scalars(select(PlaceInsight).where(PlaceInsight.active.is_(True)))
+        if isinstance(row.labels, dict)
+    }
+
     rating_rows = db.scalars(
         select(PlaceReview).where(PlaceReview.poi_id.in_(poi_ids), PlaceReview.status == "published")
     ).all()
@@ -252,7 +261,8 @@ def search_unified_pois(
     # Detect duplicate names to populate branch disambiguation labels (M3-11)
     name_counts = Counter(fold_vn(p.name) for p in pois)
 
-    filtered: list[tuple[POI, int | None, list[str], str, int | None, bool]] = []
+    query_fold = fold_vn(req.query)
+    filtered: list[tuple[POI, int | None, list[str], str, str | None, PlacePrice, float, list[str]]] = []
     for poi in pois:
         is_must = poi.id in must_set
         if req.category and not is_must:
@@ -270,9 +280,11 @@ def search_unified_pois(
 
         # M3-13 Context filtering + explicit unknown flags (NEVER turn unknown into guaranteed feasible)
         unknown_flags: list[str] = []
-        hours_known = has_known_hours(poi.structured_hours, poi.opening_hours)
+        lapsed = hours_expired(poi, evidence_by_poi.get(poi.id) or [], check_now)
+        structured_hours, opening_hours = (None, None) if lapsed else (poi.structured_hours, poi.opening_hours)
+        hours_known = has_known_hours(structured_hours, opening_hours)
         if req.open_at is not None:
-            h_eval = evaluate_poi_hours(poi.structured_hours, poi.opening_hours, req.open_at)
+            h_eval = evaluate_poi_hours(structured_hours, opening_hours, req.open_at)
             open_state = h_eval.state
             if open_state == "closed" and not is_must:
                 continue
@@ -287,28 +299,34 @@ def search_unified_pois(
         if req.indoor_only and not is_must:
             if exps and not any(e.is_indoor for e in exps):
                 continue
-            if not exps and poi.category in {"nature", "park"}:
+            if not exps and is_outdoor_place(poi.category):
                 continue
 
-        prices = [int(e.price_vnd) for e in exps if e.price_vnd is not None]
-        if prices:
-            price_vnd: int | None = min(prices)
-            price_unknown = False
-        elif poi.ticket_info and any(ch.isdigit() for ch in poi.ticket_info) and "miễn phí" not in poi.ticket_info.lower():
-            price_vnd = None
-            price_unknown = True
+        offered = [e for e in exps if e.verification_status in bookable_statuses()]
+        insight = insights.get(poi.id)
+        tags = [tag for e in offered for tag in e.intent_tags or []]
+        fit = 0.0
+        if taste is not None:
+            asked_for = is_must or fold_vn(poi.name) in query_fold
+            quality = float(poi.quality_score) if poi.quality_score is not None else (0.85 if poi.verification_status == "verified" else 0.65)
+            fit = max(taste_fits(poi, insight, taste, quality, extra_tags=tags).values())
+            if taste.likes and not fit and not asked_for:
+                continue
+            # The planner's rule: a place to eat needs a visitor who found vegetarian food there.
+            if diet_note(poi, insight, taste) and "an:chay" not in (insight.labels if insight else {}) and not asked_for:
+                continue
+
+        price = place_price(poi, insight, evidence_by_poi.get(poi.id) or [], check_now)  # the planner's price, never a session's
+        if price.basis == "unknown":
             unknown_flags.append("PRICE_UNKNOWN")
-        else:
-            price_vnd = 0 if not exps else None
-            price_unknown = price_vnd is None
-            if price_unknown:
-                unknown_flags.append("PRICE_UNKNOWN")
 
         if req.max_budget_vnd is not None and not is_must:
-            if price_vnd is not None and price_vnd * (req.party_size or 1) > req.max_budget_vnd:
+            if (price.per_person_vnd or 0) * (req.party_size or 1) > req.max_budget_vnd:
+                continue
+            if req.max_budget_vnd == 0 and price.basis != "free":
                 continue
 
-        filtered.append((poi, dist_m, unknown_flags, open_state, price_vnd, price_unknown))
+        filtered.append((poi, dist_m, unknown_flags, open_state, opening_hours, price, fit, tags))
 
     if not filtered:
         return M3RetrievalSearchResponse(mode=req.mode, semantic_backend="none", total_candidates=0, items=[])
@@ -331,7 +349,7 @@ def search_unified_pois(
         match_scores = lex_scores
 
     cards: list[POIEvidenceCard] = []
-    for idx, (poi, dist_m, unknown_flags, open_state, price_vnd, price_unknown) in enumerate(filtered):
+    for idx, (poi, dist_m, unknown_flags, open_state, opening_hours, price, fit, tags) in enumerate(filtered):
         m_score = match_scores[idx]
         # Skip completely unrelated non-must POIs in lexical mode
         if req.mode == "lexical" and m_score <= 0.0 and poi.id not in must_set:
@@ -347,10 +365,12 @@ def search_unified_pois(
 
         # Source freshness signal
         evs = evidence_by_poi.get(poi.id) or []
-        valid_ev = next((e for e in evs if e.verification_status == "verified" and is_current_and_unexpired(e, check_now)), None)
+        valid_ev = next(iter(current_sources(poi, evs, check_now)), None)
         verified_at = valid_ev.verified_at if valid_ev else None
         source_url = (valid_ev.source_uri if valid_ev else None) or poi.source_url
-        if valid_ev is not None:
+        insight = insights.get(poi.id)
+        trust = place_trust(poi, insight, evs, check_now)
+        if trust == "verified":
             fresh_sig = 1.0
             confidence = "high"
         elif poi.verification_status == "verified":
@@ -359,6 +379,7 @@ def search_unified_pois(
         else:
             fresh_sig = 0.35
             confidence = "low"
+        if trust != "verified":
             unknown_flags.append("UNVERIFIED_SOURCE")
 
         # Rating prior (smoothed 3.5 prior)
@@ -375,6 +396,7 @@ def search_unified_pois(
             + weights.distance * dist_sig
             + weights.freshness * fresh_sig
             + weights.rating * smoothed
+            + weights.taste * fit
             + (0.25 if poi.id in must_set else 0.0),
             4,
         )
@@ -383,7 +405,7 @@ def search_unified_pois(
             reasons.append(f"HYBRID_RRF({sem_backend})")
         if dist_m is not None and dist_m <= 1500:
             reasons.append(f"NEARBY_{dist_m}M")
-        if valid_ev is not None:
+        if trust == "verified":
             reasons.append("VERIFIED_FRESH_SOURCE")
         if poi.id in must_set:
             reasons.append("MUST_VISIT_PRESERVED")
@@ -396,6 +418,7 @@ def search_unified_pois(
         active_ent = next((e for e in (poi.entrances or []) if e.active and e.is_primary), None) or next(
             (e for e in (poi.entrances or []) if e.active), None
         )
+        why, caution = taste_reasons(poi, insight, taste, extra_tags=tags) if taste else ([], None)
         cards.append(
             POIEvidenceCard(
                 poi_id=poi.id,
@@ -410,14 +433,21 @@ def search_unified_pois(
                 longitude=poi.longitude,
                 entrance_id=active_ent.id if active_ent else None,
                 entrance_label=active_ent.label if active_ent else None,
-                price_vnd=price_vnd,
-                price_unknown=price_unknown,
-                opening_hours=poi.opening_hours,
+                price_vnd=None if price.basis == "level" else price.per_person_vnd,  # a reserve is never shown as a price
+                price_unknown=price.basis == "unknown",
+                cost_basis=price.basis,
+                price_level=price.level,
+                opening_hours=opening_hours,
                 open_state=open_state,
                 verified_at=verified_at,
                 source_url=source_url,
                 confidence=confidence,  # type: ignore[arg-type]
                 verification_status=poi.verification_status,
+                trust=trust,
+                people_count=insight.people_count if insight else None,
+                taste_reasons=why,
+                taste_caution=caution,
+                diet_note=diet_note(poi, insight, taste),
                 unknown_flags=list(dict.fromkeys(unknown_flags)),
                 rank_score=rank_score,
                 rank_reasons=reasons,

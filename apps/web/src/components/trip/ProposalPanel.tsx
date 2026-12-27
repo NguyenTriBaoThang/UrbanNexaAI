@@ -1,9 +1,12 @@
 import { useEffect, useRef } from 'react'
-import { noFeasibleText, signed, vnd, type Proposal } from '../../api/trips'
+import { noFeasibleText, signed, type Itinerary, type Proposal } from '../../api/trips'
+import { useTranslation } from '../../i18n'
+import { deltaKnown, moneyText, referenceHeading, referencePrice } from './stopFacts'
 
-export default function ProposalPanel({ proposal, busy, onApply, onClose }: {
-  proposal: Proposal; busy: boolean; onApply: (option: number) => void; onClose: () => void
+export default function ProposalPanel({ proposal, itinerary, busy, onApply, onClose }: {
+  proposal: Proposal; itinerary: Itinerary; busy: boolean; onApply: (option: number) => void; onClose: () => void
 }) {
+  const { locale } = useTranslation()
   const ref = useRef<HTMLElement>(null)
   // Panel nằm đầu Timeline; nút sự cố thường ở giữa/cuối danh sách → cuộn tới để người dùng thấy kết quả
   useEffect(() => { ref.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }) }, [proposal])
@@ -13,6 +16,7 @@ export default function ProposalPanel({ proposal, busy, onApply, onClose }: {
         <h2 className="font-semibold">Phương án thay thế</h2>
         <button type="button" onClick={onClose} className="text-xs text-[var(--text-muted)] hover:underline">Hủy</button>
       </div>
+      {!!proposal.options?.length && <p className="mb-2 text-xs text-[var(--text-muted)]">{referenceHeading(locale)}</p>}
       {proposal.no_feasible && (
         <ul className="space-y-1 text-[var(--text-main)]">
           {noFeasibleText(proposal.no_feasible).map((t) => <li key={t}>{t}</li>)}
@@ -26,7 +30,7 @@ export default function ProposalPanel({ proposal, busy, onApply, onClose }: {
               <div className="font-medium">{o.title}</div>
               <p className="mt-1 text-xs text-[var(--text-muted)]">{o.explanation}</p>
               <dl className="mt-2 grid grid-cols-3 gap-1 text-xs">
-                <div><dt className="text-[var(--text-muted)]">Chi phí</dt><dd>{signed(m.cost_delta, vnd)}</dd></div>
+                <div><dt className="text-[var(--text-muted)]">Chi phí</dt><dd>{deltaKnown(itinerary, o.itinerary) ? signed(m.cost_delta, (x) => moneyText(x, locale)) : referencePrice(0, '', locale)}</dd></div>
                 <div><dt className="text-[var(--text-muted)]">Di chuyển</dt><dd>{signed(m.travel_min_delta, (x) => `${x} phút`)}</dd></div>
                 <div>
                   <dt className="text-[var(--text-muted)]">Giữ mục đích</dt>

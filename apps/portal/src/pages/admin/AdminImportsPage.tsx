@@ -5,6 +5,7 @@ import {
 } from '../../components/ui'
 import { useAuth } from '../../auth/AuthContext'
 import { errorMessage } from '../../lib/api'
+import { isSafeHttpsUrl } from '../../lib/format'
 import {
   adminImportsApi, type DuplicatePair, type PlaceImportBatch, type PlaceImportCandidate,
 } from '../../lib/adminImports'
@@ -81,15 +82,6 @@ const POI_EVIDENCE_FIELDS = [
   ['longitude', 'Kinh độ'],
   ['category', 'Danh mục'],
 ] as const
-
-function isSafeHttpsUrl(value: string): boolean {
-  try {
-    const url = new URL(value)
-    return url.protocol === 'https:' && Boolean(url.hostname) && !url.username && !url.password
-  } catch {
-    return false
-  }
-}
 
 const QUALITY_METRICS: Array<[string, string]> = [
   ['Thiếu địa chỉ', 'address_missing'],

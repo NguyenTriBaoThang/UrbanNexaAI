@@ -1,11 +1,12 @@
 import type { Itinerary, Place, TripSummary } from '../../api/trips'
+import { multiDayTotal } from './stopFacts'
 
 export type TripPrintModel = {
   destination: string; version: number; exportedAt: string; stayName: string | null
-  totalCost: number; conflicts: string[]
+  total: ReturnType<typeof multiDayTotal>; conflicts: string[]
   days: Array<{
     date: string | null
-    stops: Array<{ startTime: string; placeName: string; reason: string; cost: number }>
+    stops: Array<{ startTime: string; placeName: string; reason: string; cost: number; kind: string }>
     legs: Array<{ fromLabel: string; toLabel: string; mode: string; distanceKm: number; durationMin: number; cost: number }>
   }>
 }
@@ -27,7 +28,7 @@ export function buildTripPrintModel(
     version,
     exportedAt,
     stayName: itinerary.stay_place_id == null ? null : places[itinerary.stay_place_id]?.name ?? null,
-    totalCost: itinerary.total_cost,
+    total: multiDayTotal(itinerary, places),
     conflicts: itinerary.conflicts.map((conflict) => conflict.message),
     days: itinerary.days.map((day) => ({
       date: day.date,
@@ -36,6 +37,7 @@ export function buildTripPrintModel(
         placeName: placeLabel(stop.place_id, places),
         reason: stop.reason,
         cost: stop.est_cost,
+        kind: places[stop.place_id]?.kind ?? '',
       })),
       legs: day.legs.map((leg) => ({
         fromLabel: placeLabel(leg.from_place_id, places),

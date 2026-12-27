@@ -54,7 +54,7 @@ from app.services.catalog_h3_geometry import (
     validate_polygon_geojson,
 )
 from app.services.catalog_hours import has_known_hours
-from app.services.evidence_service import REQUIRED_FIELDS, covered_fields, is_current_and_unexpired
+from app.services.evidence_service import REQUIRED_FIELDS, is_current_and_unexpired, proven_fields
 
 QUALITY_FORMULA_VERSION = "qscore-v1.0"
 
@@ -179,7 +179,7 @@ def compute_poi_quality_score(
         select(Evidence).where(Evidence.target_type == "poi", Evidence.target_id == poi.id)
     ).all()
     valid_evs = [e for e in ev_rows if e.verification_status == "verified" and is_current_and_unexpired(e, eval_now)]
-    cov = covered_fields(valid_evs)
+    cov = proven_fields(poi, valid_evs)
     req_poi_fields = REQUIRED_FIELDS["poi"]
     cov_ratio = len(cov & req_poi_fields) / max(1, len(req_poi_fields))
     ev_pts = round(25.0 * cov_ratio, 2)
@@ -881,6 +881,7 @@ def publish_poi_atomic(
     poi.boundary_ambiguous = assign.boundary_ambiguous
 
     # Bump revision & catalog_version
+    old_revision, old_status = poi.data_revision, poi.verification_status
     poi.data_revision = (poi.data_revision or 1) + 1
     new_cat_ver = f"catalog-v{poi.data_revision}"
     poi.data_version = new_cat_ver
@@ -890,15 +891,19 @@ def publish_poi_atomic(
         poi.verification_status = req.verification_status
 
     db.flush()
-    # Promote pending evidence submitted for this revision if admin verified
+    evidence = db.scalars(select(Evidence).where(Evidence.target_type == "poi", Evidence.target_id == poi.id)).all()
+    # Sources that state values follow the place to its new revision, so the moderation queue can still approve them.
+    # Approved ones follow only while the facts stay as they were.
+    facts_changed = any(before_snap[field] != getattr(poi, field) for field in REQUIRED_FIELDS["poi"])
+    for item in evidence:
+        if item.proposed_values and item.target_revision == old_revision and not (facts_changed and item.verification_status == "verified"):
+            item.target_revision = poi.data_revision
+    # Promote pending evidence submitted for this revision if admin verified.
+    # A source that proposes values is approved only in the moderation queue, which also applies them.
     if poi.verification_status == "verified":
-        for pending_ev in db.scalars(
-            select(Evidence).where(
-                Evidence.target_type == "poi",
-                Evidence.target_id == poi.id,
-                Evidence.verification_status == "pending",
-            )
-        ).all():
+        for pending_ev in evidence:
+            if pending_ev.verification_status != "pending" or pending_ev.proposed_values:
+                continue
             pending_ev.verification_status = "verified"
             pending_ev.reviewed_by = actor_id
             pending_ev.reviewed_at = datetime.now(timezone.utc)
@@ -907,7 +912,8 @@ def publish_poi_atomic(
     q_res = compute_poi_quality_score(db, poi)
     if poi.verification_status == "verified" and not q_res["operationally_verified"]:
         # Missing required fields / unexpired evidence cannot be stamped verified!
-        poi.verification_status = "pending_review"
+        # A place visitors told about stays one instead of leaving the site.
+        poi.verification_status = "community" if old_status == "community" else "pending_review"
         q_res = compute_poi_quality_score(db, poi)
 
     poi.quality_score = q_res["score"]

@@ -185,6 +185,14 @@
 .ask-route b { color: var(--nx-ink); font: 750 condensed 28px/1.2 var(--nx-sans); }
 .ask-card h3 { margin: 0 0 4px; font: 700 semi-condensed 19px/1.3 var(--nx-sans); }
 .ask-card p { margin: 0; color: var(--nx-muted); }
+.ask-card > .ask-note { margin-top: 12px; color: var(--nx-ink); }
+.ask-assumed { margin: 0 0 -8px; font-size: 15px; }
+.ask-understood { padding-left: 14px; border-left: 3px solid var(--nx-line); color: var(--nx-muted); font-size: 14px; }
+.ask-understood :is(h3, p, dl, dd) { margin: 0; font-size: inherit; }
+.ask-understood h3 { color: var(--nx-ink); font: 600 14px/1.5 var(--nx-sans); }
+.ask-understood dl { display: flex; flex-wrap: wrap; gap: 2px 16px; margin: 4px 0; }
+.ask-understood dl > div { display: flex; flex-wrap: wrap; gap: 0 6px; }
+.ask-understood dd { color: var(--nx-ink); font-weight: 600; }
 .ask-card.is-pending { background: color-mix(in srgb, var(--nx-mark) 20%, var(--nx-sheet)); border-color: var(--nx-mark); }
 .ask-card.is-pending .set-buttons { margin-top: 14px; }
 

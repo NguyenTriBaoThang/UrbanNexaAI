@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import logging
 import secrets
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -12,8 +13,8 @@ from uuid import uuid4
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
-from app.core.enums import ItineraryStatus, PriceBasis, normalize_intent_tag
-from app.core.pilot_area import PILOT_DISTRICT
+from app.adapters.routing.provider import MockRoutingProvider, NoRouteFound, RouteEstimate, RoutingProviderError
+from app.core.enums import ItineraryStatus, PriceBasis
 from app.models.entities import (
     Booking,
     Experience,
@@ -22,14 +23,25 @@ from app.models.entities import (
     ItineraryEditProposal,
     ItineraryStop,
     ItineraryVersion,
+    POI,
     User,
 )
 from app.repositories.experience_repository import ExperienceRepository
 from app.services.availability_service import AvailabilityService
+from app.services.m5.candidates import visiting_windows
+from app.services.m5.cost import StopPricing, compute_stop_cost
+from app.services.m5.simulator import MIN_MEAL_GAP, TimeInterval
+from app.services.m5.taste import interests_met, is_main_meal
+from app.services.pilot_area import is_pilot_location
+from app.services.place_facts import slot_cost_basis, stop_cost, trip_cost
+from app.services.place_insights import schedulable_statuses
 from app.services.planner_service import PlannerService, as_aware
 from app.services.routing_service import RoutingService
-from app.adapters.routing.provider import NoRouteFound
 
+logger = logging.getLogger("urbannexa.collaboration")
+
+# What a proposal names a stop by: (experience, slot) for a time slot, (stop,) for a free visit already in the trip.
+StopKey = tuple[str, ...]
 
 LIVE_BOOKING_STATUSES = (
     "pending_provider",
@@ -53,10 +65,10 @@ class _ProposalExpired(Exception):
 
 @dataclass(frozen=True)
 class _CandidateStop:
-    experience: Experience
-    slot: ExperienceSlot
-    cost_vnd: int
-    travel_before_min: int
+    poi: POI
+    experience: Experience | None
+    # The columns of the saved stop that follow from the proposal.
+    values: dict
 
 
 def _not_found() -> CollaborationError:
@@ -91,7 +103,9 @@ def _load_stops(db: Session, itinerary_id: str, *, lock: bool = False) -> list[I
     return list(db.scalars(
         query
         .where(ItineraryStop.itinerary_id == itinerary_id)
-        .options(joinedload(ItineraryStop.experience).joinedload(Experience.poi), joinedload(ItineraryStop.slot))
+        .options(
+            joinedload(ItineraryStop.experience).joinedload(Experience.poi), joinedload(ItineraryStop.slot), joinedload(ItineraryStop.poi),
+        )
         .order_by(ItineraryStop.stop_order)
     ).all())
 
@@ -171,31 +185,42 @@ def list_proposals(db: Session, itinerary_id: str) -> list[ItineraryEditProposal
     ).unique().all())
 
 
-def _validate_stop_pairs(proposed_stops: list[dict]) -> list[tuple[str, str]]:
-    if not isinstance(proposed_stops, list) or not 1 <= len(proposed_stops) <= 6:
-        raise CollaborationError("INVALID_PROPOSED_STOPS", "A proposal must contain between one and six stops.", 422)
-    pairs: list[tuple[str, str]] = []
-    experience_ids: set[str] = set()
-    seen_pairs: set[tuple[str, str]] = set()
+def _stop_key(stop: ItineraryStop) -> StopKey:
+    return (stop.experience_id, stop.slot_id) if stop.slot_id else (stop.id,)
+
+
+def _is_locked(stop: ItineraryStop) -> bool:
+    return bool(stop.is_locked or stop.locked)
+
+
+def _validate_stops(proposed_stops: list[dict], current: list[ItineraryStop]) -> list[StopKey]:
+    limit = max(6, len(current))  # a longer trip can still be reordered
+    if not isinstance(proposed_stops, list) or not 1 <= len(proposed_stops) <= limit:
+        raise CollaborationError("INVALID_PROPOSED_STOPS", f"A proposal must contain between one and {limit} stops.", 422)
+    free_visits = {stop.id for stop in current if not stop.slot_id}
+    keys: list[StopKey] = []
     for index, item in enumerate(proposed_stops):
         if not isinstance(item, dict):
             raise CollaborationError("INVALID_PROPOSED_STOPS", f"Stop {index + 1} must be an object.", 422)
-        experience_id, slot_id = item.get("experience_id"), item.get("slot_id")
-        if not isinstance(experience_id, str) or not experience_id or not isinstance(slot_id, str) or not slot_id:
-            raise CollaborationError("INVALID_PROPOSED_STOPS", f"Stop {index + 1} needs an experience and time slot.", 422)
-        pair = (experience_id, slot_id)
-        if pair in seen_pairs or experience_id in experience_ids:
-            raise CollaborationError("DUPLICATE_PROPOSED_STOP", "An experience can appear only once in a proposal.", 422)
-        pairs.append(pair)
-        seen_pairs.add(pair)
-        experience_ids.add(experience_id)
-    return pairs
+        if "stop_id" in item:
+            stop_id = item["stop_id"]
+            if not isinstance(stop_id, str) or stop_id not in free_visits:
+                raise CollaborationError("INVALID_PROPOSED_STOPS", f"Stop {index + 1} is not a free visit of this itinerary.", 422)
+            key: StopKey = (stop_id,)
+        else:
+            experience_id, slot_id = item.get("experience_id"), item.get("slot_id")
+            if not isinstance(experience_id, str) or not experience_id or not isinstance(slot_id, str) or not slot_id:
+                raise CollaborationError("INVALID_PROPOSED_STOPS", f"Stop {index + 1} needs an experience and time slot.", 422)
+            key = (experience_id, slot_id)
+        if key[0] in {other[0] for other in keys}:
+            raise CollaborationError("DUPLICATE_PROPOSED_STOP", "An experience or place can appear only once in a proposal.", 422)
+        keys.append(key)
+    return keys
 
 
-def _check_locked_stops(current: list[ItineraryStop], pairs: list[tuple[str, str]]) -> None:
-    locked_pairs = [(stop.experience_id, stop.slot_id) for stop in current if stop.is_locked or stop.locked]
-    proposed_locked_order = [pair for pair in pairs if pair in set(locked_pairs)]
-    if len(proposed_locked_order) != len(locked_pairs) or proposed_locked_order != locked_pairs:
+def _check_locked_stops(current: list[ItineraryStop], keys: list[StopKey]) -> None:
+    locked = [_stop_key(stop) for stop in current if _is_locked(stop)]
+    if [key for key in keys if key in locked] != locked:
         raise CollaborationError("LOCKED_STOPS_CHANGED", "Locked stops must remain in the same relative order and keep their experience and slot.", 422)
 
 
@@ -216,10 +241,11 @@ def submit_proposal(
         raise CollaborationError("COLLABORATION_INVITE_NOT_FOUND", "This collaboration invite is invalid or has been revoked.", 404)
     if itinerary.current_version != base_version:
         raise CollaborationError("STALE_ITINERARY_VERSION", "The itinerary changed. Reload it before proposing edits.", 409)
-    pairs = _validate_stop_pairs(proposed_stops)
     current = _load_stops(db, itinerary.id)
-    _check_locked_stops(current, pairs)
+    keys = _validate_stops(proposed_stops, current)
+    _check_locked_stops(current, keys)
 
+    pairs = [key for key in keys if len(key) == 2]
     slot_pairs = set(db.execute(
         select(ExperienceSlot.experience_id, ExperienceSlot.id)
         .join(Experience, Experience.id == ExperienceSlot.experience_id)
@@ -232,7 +258,7 @@ def submit_proposal(
         itinerary_id=itinerary.id,
         proposer_id=proposer.id,
         base_version=base_version,
-        proposed_stops=[{"experience_id": experience_id, "slot_id": slot_id} for experience_id, slot_id in pairs],
+        proposed_stops=[dict(zip(("experience_id", "slot_id") if len(key) == 2 else ("stop_id",), key)) for key in keys],
         status="pending",
     )
     db.add(proposal)
@@ -241,11 +267,68 @@ def submit_proposal(
     return proposal
 
 
+@dataclass(frozen=True)
+class _Visit:
+    """What decides when a proposed stop starts."""
+
+    travel: timedelta
+    stay: timedelta
+    fixed_start: datetime | None  # a time slot or a locked stop
+    is_meal: bool
+    is_visit: bool
+    windows: tuple[TimeInterval, ...] = ()
+    hours_known: bool = False
+
+
+def _start_times(
+    visits: list[_Visit], cursor: datetime, last_meal: tuple[datetime, bool] | None, latest_end: datetime, *, use_guesses: bool = True
+) -> list[tuple[datetime, datetime]]:
+    """When each stop is reached and starts. Raises _ProposalExpired when the order does not fit.
+
+    `last_meal` is when the last main meal ended, and whether it was a free visit. A guessed window is used only
+    when the stops after it still fit, so a guess never refuses an edit.
+    """
+    if not visits:
+        if cursor > latest_end:
+            raise _ProposalExpired("The last stop no longer leaves enough time to return by the trip deadline.")
+        return []
+    visit, rest = visits[0], visits[1:]
+    arrival = cursor + visit.travel
+    # Two time slots may follow each other as before; the gap is a rule for places visited freely.
+    not_before = last_meal[0] + MIN_MEAL_GAP if visit.is_meal and last_meal and (visit.is_visit or last_meal[1]) else arrival
+
+    def rest_from(begin: datetime, guesses: bool) -> list[tuple[datetime, datetime]]:
+        end = begin + visit.stay
+        return _start_times(rest, end, (end, visit.is_visit) if visit.is_meal else last_meal, latest_end, use_guesses=guesses)
+
+    if visit.fixed_start is not None:
+        begin = visit.fixed_start
+        if begin < arrival:
+            raise _ProposalExpired("The proposed stop order does not fit the available travel time.")
+        if begin < not_before:
+            raise _ProposalExpired("Main meals need at least three hours between them.")
+    else:
+        ready = max(arrival, not_before)
+        begin = next((at for window in visit.windows if (at := max(ready, window.start_at)) + visit.stay <= window.end_at), None)
+        if begin is None and visit.hours_known:
+            raise _ProposalExpired("A proposed place is closed at the time this order allows.")
+        if not visit.hours_known and begin != ready:
+            if begin is None or not use_guesses:
+                begin = ready
+            else:
+                try:
+                    rest_from(begin, guesses=False)
+                except _ProposalExpired:
+                    begin = ready
+    return [(arrival, begin), *rest_from(begin, use_guesses)]
+
+
 def _build_candidates(
     db: Session,
     itinerary: Itinerary,
-    pairs: list[tuple[str, str]],
-    preserved_booking_pairs: set[tuple[str, str]],
+    keys: list[StopKey],
+    current_by_key: dict[StopKey, ItineraryStop],
+    preserved_booking_keys: set[StopKey],
 ) -> tuple[list[_CandidateStop], int, bool]:
     repository = ExperienceRepository(db)
     availability = AvailabilityService()
@@ -254,85 +337,119 @@ def _build_candidates(
     deadline = as_aware(itinerary.return_deadline or itinerary.end_at)
     if deadline <= start_at or start_at < datetime.now(timezone.utc):
         raise _ProposalExpired("The trip window is no longer valid.")
+    latest_return = deadline - timedelta(minutes=(itinerary.constraints or {}).get("buffer_min") or 0)
 
-    experiences = repository.list_experiences(
-        district=PILOT_DISTRICT,
-        slot_start_at=start_at,
-        slot_end_at=deadline,
-    )
+    experiences = repository.list_experiences(slot_start_at=start_at, slot_end_at=deadline)
     experience_by_id = {experience.id: experience for experience in experiences}
 
     mode = {"motorcycle": "motorcycle", "car": "driving"}.get(itinerary.travel_mode, itinerary.travel_mode)
+
+    def travel(start: tuple[float, float], end: tuple[float, float], refusal: str) -> RouteEstimate:
+        nonlocal routing
+        try:
+            return routing.get_route(start, end, mode)
+        except NoRouteFound as error:
+            raise _ProposalExpired(refusal) from error
+        except RoutingProviderError as error:
+            if "trip_request" not in (itinerary.constraints or {}):
+                raise
+            # A Top 5 trip may be saved and opened with estimated legs, so it can be edited with them too.
+            logger.warning("Routing failed (%s, mode %s): an edit is checked with estimated legs", type(error).__name__, mode)
+            routing = MockRoutingProvider()
+            return routing.get_route(start, end, mode)
+
     candidates: list[_CandidateStop] = []
+    visits: list[_Visit] = []
     total_cost = 0
     travel_seconds = 0
     unknown_capacity = False
-    cursor = start_at
-    previous_poi: tuple[float, float] | None = None
-    origin = None
+    previous: tuple[float, float] | None = None
     if itinerary.origin_latitude is not None and itinerary.origin_longitude is not None:
-        origin = (itinerary.origin_latitude, itinerary.origin_longitude)
+        previous = (itinerary.origin_latitude, itinerary.origin_longitude)
 
-    for experience_id, slot_id in pairs:
-        experience = experience_by_id.get(experience_id)
-        if experience is None:
-            raise _ProposalExpired("A proposed experience is no longer available in the catalog.")
-        slot = next((item for item in experience.slots if item.id == slot_id), None)
-        if slot is None:
-            raise _ProposalExpired("A proposed time slot is no longer available in the catalog.")
-        slot_start, slot_end = as_aware(slot.start_at), as_aware(slot.end_at)
-        if slot_start < start_at or slot_end > deadline or slot_end <= slot_start:
-            raise _ProposalExpired("A proposed time slot falls outside the trip window.")
-        preserved_booking = (experience_id, slot_id) in preserved_booking_pairs
-        if preserved_booking:
-            if slot.status in {"unavailable", "cancelled"}:
-                raise _ProposalExpired("A booked time slot is no longer available.")
+    for key in keys:
+        current = current_by_key.get(key)
+        is_visit = len(key) == 1
+        if is_visit:
+            experience, poi = None, current.poi
+            if poi.catalog_status != "published" or poi.verification_status not in schedulable_statuses():
+                raise _ProposalExpired("A proposed place is no longer available in the catalog.")
         else:
-            if not availability.can_fit(slot, itinerary.group_size):
-                raise _ProposalExpired("A proposed time slot no longer has enough reported capacity.")
-            if experience.verification_status == "verified" and not repository.is_fresh_slot(slot):
-                raise _ProposalExpired("A proposed time slot's verified availability evidence has expired.")
+            experience_id, slot_id = key
+            experience = experience_by_id.get(experience_id)
+            # Only new stops are limited to the pilot area.
+            if experience is None or (current is None and not is_pilot_location(experience.poi.latitude, experience.poi.longitude)):
+                raise _ProposalExpired("A proposed experience is no longer available in the catalog.")
+            poi = experience.poi
+            slot = next((item for item in experience.slots if item.id == slot_id), None)
+            if slot is None:
+                raise _ProposalExpired("A proposed time slot is no longer available in the catalog.")
+            slot_start, slot_end = as_aware(slot.start_at), as_aware(slot.end_at)
+            if slot_start < start_at or slot_end > deadline or slot_end <= slot_start:
+                raise _ProposalExpired("A proposed time slot falls outside the trip window.")
+            if key in preserved_booking_keys:
+                if slot.status in {"unavailable", "cancelled"}:
+                    raise _ProposalExpired("A booked time slot is no longer available.")
+            else:
+                if not availability.can_fit(slot, itinerary.group_size):
+                    raise _ProposalExpired("A proposed time slot no longer has enough reported capacity.")
+                if experience.verification_status == "verified" and not repository.is_fresh_slot(slot):
+                    raise _ProposalExpired("A proposed time slot's verified availability evidence has expired.")
+                unknown_capacity = unknown_capacity or not availability.is_capacity_known(slot)
 
-        leg = None
-        if previous_poi is not None:
-            try:
-                leg = routing.get_route(previous_poi, (experience.poi.latitude, experience.poi.longitude), mode)
-            except NoRouteFound as error:
-                raise _ProposalExpired("The route between proposed stops is no longer feasible.") from error
-        elif origin is not None:
-            try:
-                leg = routing.get_route(origin, (experience.poi.latitude, experience.poi.longitude), mode)
-            except NoRouteFound as error:
-                raise _ProposalExpired("The route from the trip origin is no longer feasible.") from error
-
-        travel_before = leg.duration_min if leg else 0
-        if slot_start < cursor + timedelta(minutes=travel_before):
-            raise _ProposalExpired("The proposed stop order does not fit the available travel time.")
-        if leg:
+        point = (poi.latitude, poi.longitude)
+        leg_time = timedelta()
+        if previous is not None:
+            leg = travel(previous, point, (
+                "The route between proposed stops is no longer feasible." if candidates
+                else "The route from the trip origin is no longer feasible."
+            ))
+            leg_time = timedelta(minutes=leg.duration_min)
             travel_seconds += leg.travel_seconds
-        cost = experience.price_vnd * itinerary.group_size if experience.price_basis == PriceBasis.PER_PERSON.value else experience.price_vnd
-        total_cost += cost
+
+        insight = repository.insight(poi.id)
+        fixed_start, windows, hours_known = None, (), False
+        if is_visit and not _is_locked(current):
+            stay = as_aware(current.end_at) - as_aware(current.start_at)
+            windows, hours_known = visiting_windows(poi, insight, repository.hours_expired(poi), start_at)
+            price = repository.price(poi)
+            cost = compute_stop_cost(
+                StopPricing(price_per_person_vnd=price.per_person_vnd, basis=price.basis, level=price.level), itinerary.group_size
+            )
+            values = {"cost_vnd": cost.cost_vnd, "cost_basis": cost.basis, "price_level": price.level}
+        else:
+            fixed_start, fixed_end = (as_aware(current.start_at), as_aware(current.end_at)) if is_visit else (slot_start, slot_end)
+            stay = fixed_end - fixed_start
+            if is_visit:
+                values = {"cost_vnd": stop_cost(current)[1] or 0}
+            else:
+                price_vnd = experience.price_vnd * (itinerary.group_size if experience.price_basis == PriceBasis.PER_PERSON.value else 1)
+                values = {
+                    "activity_duration_min": experience.duration_min, "cost_vnd": price_vnd, "cost_basis": slot_cost_basis(price_vnd),
+                }
+        total_cost += values["cost_vnd"]
         if total_cost > itinerary.budget_vnd:
             raise _ProposalExpired("The proposed stops exceed the trip budget.")
-        unknown_capacity = unknown_capacity or (not preserved_booking and not availability.is_capacity_known(slot))
-        candidates.append(_CandidateStop(experience, slot, cost, travel_before))
-        previous_poi = (experience.poi.latitude, experience.poi.longitude)
-        cursor = slot_end
+        candidates.append(_CandidateStop(poi, experience, values))
+        visits.append(_Visit(leg_time, stay, fixed_start, is_main_meal(poi, insight), is_visit, windows, hours_known))
+        previous = point
 
     if candidates and itinerary.destination_latitude is not None and itinerary.destination_longitude is not None:
-        try:
-            final_leg = routing.get_route(
-                previous_poi,
-                (itinerary.destination_latitude, itinerary.destination_longitude),
-                mode,
-            )
-        except NoRouteFound as error:
-            raise _ProposalExpired("The route back to the trip destination is no longer feasible.") from error
-        if cursor + timedelta(minutes=final_leg.duration_min) > deadline:
-            raise _ProposalExpired("The last stop no longer leaves enough time to return by the trip deadline.")
+        final_leg = travel(
+            previous, (itinerary.destination_latitude, itinerary.destination_longitude),
+            "The route back to the trip destination is no longer feasible.",
+        )
+        latest_return -= timedelta(minutes=final_leg.duration_min)
         travel_seconds += final_leg.travel_seconds
-    elif cursor > deadline:
-        raise _ProposalExpired("The proposed stops exceed the trip deadline.")
+
+    for candidate, visit, (arrival, begin) in zip(candidates, visits, _start_times(visits, start_at, None, latest_return)):
+        end = begin + visit.stay
+        if not visit.is_visit:
+            arrival = begin  # a time slot is saved as reached when it starts
+        candidate.values.update(
+            arrival_at=arrival, start_at=begin, end_at=end, departure_at=end,
+            wait_duration_min=int((begin - arrival).total_seconds() // 60), status="planned",
+        )
 
     return candidates, travel_seconds, unknown_capacity
 
@@ -395,23 +512,20 @@ def review_proposal(
         return _mark_stale(db, proposal, owner, "The itinerary changed after this proposal was submitted.", itinerary)
 
     current = _load_stops(db, itinerary.id, lock=True)
-    old_by_pair = {(stop.experience_id, stop.slot_id): stop for stop in current}
+    current_by_key = {_stop_key(stop): stop for stop in current}
     live_booking_stop_ids = set(db.scalars(
         select(Booking.itinerary_stop_id).where(
             Booking.itinerary_stop_id.in_([stop.id for stop in current]),
             Booking.status.in_(LIVE_BOOKING_STATUSES),
         )
     ).all()) if current else set()
-    live_booking_pairs = {pair for pair, stop in old_by_pair.items() if stop.id in live_booking_stop_ids}
-    proposed_pairs: list[tuple[str, str]] = []
+    booked_keys = {key for key, stop in current_by_key.items() if stop.id in live_booking_stop_ids}
     try:
-        proposed_pairs = _validate_stop_pairs(proposal.proposed_stops)
-        _check_locked_stops(current, proposed_pairs)
-        if live_booking_stop_ids - {old_by_pair[pair].id for pair in proposed_pairs if pair in old_by_pair}:
+        keys = _validate_stops(proposal.proposed_stops, current)
+        _check_locked_stops(current, keys)
+        if booked_keys - set(keys):
             return _mark_stale(db, proposal, owner, "A stop with an active booking cannot be removed.", itinerary)
-        candidates, total_travel_time_s, unknown_capacity = _build_candidates(
-            db, itinerary, proposed_pairs, preserved_booking_pairs=live_booking_pairs & set(proposed_pairs)
-        )
+        candidates, total_travel_time_s, unknown_capacity = _build_candidates(db, itinerary, keys, current_by_key, booked_keys)
     except CollaborationError as error:
         return _mark_stale(db, proposal, owner, error.message, itinerary)
     except _ProposalExpired as error:
@@ -428,58 +542,26 @@ def review_proposal(
             stop.stop_order = temporary_start + index
         db.flush()
 
-        retained_pairs = set(proposed_pairs)
         for stop in current:
-            if (stop.experience_id, stop.slot_id) not in retained_pairs:
+            if _stop_key(stop) not in keys:
                 db.delete(stop)
 
         now_stops: list[ItineraryStop] = []
-        candidate_by_pair = {(item.experience.id, item.slot.id): item for item in candidates}
-        for order, pair in enumerate(proposed_pairs, start=1):
-            candidate = candidate_by_pair[pair]
-            existing = old_by_pair.get(pair)
-            if existing is None:
+        for order, (key, candidate) in enumerate(zip(keys, candidates), start=1):
+            stop = current_by_key.get(key)
+            if stop is None:
                 stop = ItineraryStop(
-                    id=str(uuid4()),
-                    itinerary_id=itinerary.id,
-                    experience_id=candidate.experience.id,
-                    slot_id=candidate.slot.id,
-                    poi_id=candidate.experience.poi_id,
-                    stop_order=order,
-                    position=order,
-                    arrival_at=as_aware(candidate.slot.start_at),
-                    start_at=as_aware(candidate.slot.start_at),
-                    departure_at=as_aware(candidate.slot.end_at),
-                    end_at=as_aware(candidate.slot.end_at),
-                    wait_duration_min=0,
-                    activity_duration_min=candidate.experience.duration_min,
-                    cost_vnd=candidate.cost_vnd,
-                    status="planned",
-                    is_locked=False,
-                    locked=False,
+                    id=str(uuid4()), itinerary_id=itinerary.id, experience_id=key[0], slot_id=key[1], poi_id=candidate.poi.id,
+                    is_locked=False, locked=False, **candidate.values,
                 )
                 db.add(stop)
-            else:
-                existing.stop_order = order
-                existing.position = order
-                if existing.id not in live_booking_stop_ids and not (existing.is_locked or existing.locked):
-                    existing.experience = candidate.experience
-                    existing.slot = candidate.slot
-                    existing.experience_id = candidate.experience.id
-                    existing.slot_id = candidate.slot.id
-                    existing.poi_id = candidate.experience.poi_id
-                    existing.arrival_at = as_aware(candidate.slot.start_at)
-                    existing.start_at = as_aware(candidate.slot.start_at)
-                    existing.departure_at = as_aware(candidate.slot.end_at)
-                    existing.end_at = as_aware(candidate.slot.end_at)
-                    existing.wait_duration_min = 0
-                    existing.activity_duration_min = candidate.experience.duration_min
-                    existing.cost_vnd = candidate.cost_vnd
-                    existing.status = "planned"
-                stop = existing
+            elif stop.id not in live_booking_stop_ids and not _is_locked(stop):
+                for column, value in candidate.values.items():
+                    setattr(stop, column, value)
+            stop.stop_order = stop.position = order
             now_stops.append(stop)
 
-        itinerary.estimated_cost_vnd = sum(item.cost_vnd for item in candidates)
+        itinerary.estimated_cost_vnd = trip_cost(map(stop_cost, now_stops))["estimated_cost_vnd"]
         itinerary.current_version = base_version + 1
         itinerary.version = itinerary.current_version
         itinerary.status = ItineraryStatus.TENTATIVE.value if unknown_capacity else ItineraryStatus.FEASIBLE.value
@@ -489,15 +571,11 @@ def review_proposal(
         proposal.reviewed_at = datetime.now(timezone.utc)
         intent_weights = itinerary.target_intents or itinerary.constraints.get("intent_weights", {})
         requested_intents = {tag for tag, weight in intent_weights.items() if weight > 0}
-        provided_intents = {
-            normalize_intent_tag(tag)
-            for item in candidates
-            for tag in (item.experience.intent_tags or [])
-        }
-        preserved_ratio = (
-            sum(normalize_intent_tag(tag) in provided_intents for tag in requested_intents) / len(requested_intents)
-            if requested_intents else 1.0
-        )
+        repository = ExperienceRepository(db)
+        provided_intents = set().union(*(interests_met(
+            requested_intents, item.poi, repository.insight(item.poi.id), (item.experience.intent_tags or []) if item.experience else [],
+        ) for item in candidates))
+        preserved_ratio = len(provided_intents) / len(requested_intents) if requested_intents else 1.0
         version_snapshot = [{
             "stop_id": stop.id,
             "stop_order": stop.stop_order,
@@ -506,7 +584,9 @@ def review_proposal(
             "slot_id": stop.slot_id,
             "arrival_at": as_aware(stop.arrival_at).isoformat(),
             "departure_at": as_aware(stop.departure_at).isoformat(),
-            "cost_vnd": stop.cost_vnd,
+            "cost_vnd": stop_cost(stop)[1],
+            "cost_basis": stop_cost(stop)[0],
+            "price_level": stop.price_level,
             "is_locked": stop.is_locked,
         } for stop in now_stops]
         db.add(ItineraryVersion(

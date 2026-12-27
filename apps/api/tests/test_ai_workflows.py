@@ -168,6 +168,7 @@ def test_all_eight_versioned_prompt_workflows(client, db_session, sample_experie
         "proposal_code": proposal["code"], "base_version": advice.json()["base_version"],
     })
     assert accepted.status_code == 200, accepted.text
+    assert db_session.get(ItineraryStop, affected.id).cost_basis == "listed"  # follows the new slot
 
     feedback = client.post(f"/api/itineraries/{itinerary.id}/feedback/label", json={"review_text": "Rất hài lòng, tự tay đan giỏ.", "rating": 5}, headers=admin)
     assert feedback.status_code == 200, feedback.text
@@ -255,6 +256,11 @@ def test_chat_falls_back_on_external_provider_errors(client):
     ]
     assert "ngoại tuyến" in body["reply"]
     assert body["structured_constraints"]["intent_weights"]["văn_hóa"] == 1.0
+
+
+def test_the_month_of_a_date_is_no_group_size_offline():
+    size = lambda text: build_offline_constraints(text, "llm_unavailable")[0].group_size  # noqa: E731
+    assert size("Ngày 28/12 người nhà mình bận") is None and size("Ngày 28/12 đi 3 người") == 3 and size("2-3 người") == 3
 
 
 def test_offline_parser_does_not_mistake_per_person_price_for_group_budget():

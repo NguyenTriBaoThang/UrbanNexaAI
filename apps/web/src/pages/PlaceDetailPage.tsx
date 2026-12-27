@@ -8,6 +8,7 @@ import { Walkthrough3D } from '../components/3d/Walkthrough3D'
 import { resolveInteriorSceneForPOI } from '../components/3d/interiorRegistry'
 import { PlaceInsight } from '../components/PlaceInsight'
 import { useTranslation } from '../i18n'
+import { ticketText, trustText } from '../components/trip/stopFacts'
 import { ownText } from '../insightLabels'
 import type { POIDetail, SourcePhoto } from '../types'
 
@@ -138,7 +139,7 @@ export function PlaceDetailPage() {
     ? details.source_urls as Record<string, unknown> : {}
   const openingHours = place.opening_hours || hoursText(details.opening_hours) || hoursText(venueFacts.public_hours) || sourceHours || hoursText(details.open_hours)
   const referencePrice = sourcePrice ?? (typeof venueFacts.public_admission_fee_vnd === 'number' ? venueFacts.public_admission_fee_vnd : null)
-  const fee = place.ticket_info || textValue(details.fee) || textValue(venueFacts.fee_note)
+  const fee = ticketText(place.ticket_price_vnd, locale) || place.ticket_info || textValue(details.fee) || textValue(venueFacts.fee_note)
     || (referencePrice !== null ? t('placeDetail.referencePriceFromSource', { price: formatCurrency(referencePrice) }) : unavailable)
   const website = externalUrl(details.website || place.source_url || textValue(details.source_url)
     || textValue(sourceUrls.venue_official) || textValue(venueFacts.facts_source) || candidateSourceUrl)
@@ -202,11 +203,12 @@ export function PlaceDetailPage() {
       <CategoryIcon size={18} aria-hidden="true" /> {[cat.label, isVi ? place.district?.replace(/^District /, 'Quận ') : place.district].filter(Boolean).join(', ')}
     </p>
   )
-  const badge = place.verification_status === 'verified'
-    ? <p className="status-badge-3d status-verified"><ShieldCheck size={17} aria-hidden="true" /> {t('placeDetail.verified')}</p>
-    : isCommunity
-      ? <p className="status-badge-3d status-community"><Users size={17} aria-hidden="true" /> {t('insight.badge')}</p>
-      : <p className="status-badge-3d status-pending">{t('placeDetail.unverified')}</p>
+  const trust = trustText({ trust: place.trust, people_count: place.insight?.people_count }, locale)
+  const badge = place.trust === 'verified'
+    ? <p className="status-badge-3d status-verified"><ShieldCheck size={17} aria-hidden="true" /> {trust}</p>
+    : place.trust === 'community'
+      ? <p className="status-badge-3d status-community"><Users size={17} aria-hidden="true" /> {trust}</p>
+      : <p className="status-badge-3d status-pending">{trust}</p>
   const facts: [string, ReactNode][] = [
     [t('placeDetail.address'), <>
       {place.address || t('placeDetail.noAddress')}{' '}
@@ -229,7 +231,7 @@ export function PlaceDetailPage() {
     ] as [string, ReactNode][]) : []),
     [t('placeDetail.initialSource'), place.source_url && <a href={place.source_url} target="_blank" rel="noreferrer">{t('placeDetail.openSourceRecord')}</a>],
     [t('placeDetail.license'), details.data_license ? String(details.data_license) : ''],
-    [t('placeDetail.dataStatus'), isCommunity ? t('insight.badge') : isCandidate ? t('placeDetail.statusCandidate') : sourceEvidence.length > 0 ? t('placeDetail.statusVerified') : t('placeDetail.statusOsm')],
+    [t('placeDetail.dataStatus'), trust],
     [t('placeDetail.recordedAt'), details.updated_at ? formatDateTime(String(details.updated_at)) : ''],
     [t('placeDetail.osmRecord'), details.osm_id ? <a href={mapUrl} target="_blank" rel="noreferrer">osm:{String(details.osm_type || 'node')}/{String(details.osm_id)}</a> : ''],
     [t('placeDetail.evidence'), sourceEvidence.map((ev) => ev.source_type || 'proof').join(', ')],
@@ -270,11 +272,8 @@ export function PlaceDetailPage() {
               </button>
             )}
             <Link className={interiorScene ? 'btn-line' : 'btn-mark'} to={`/directions?dest=${encodeURIComponent(place.id)}`}>{isVi ? 'Chỉ đường tới đây' : 'Directions here'}</Link>
-            {/* The trip solver and the chat leave community places out for now: no dead ends. */}
-            {!isCommunity && <>
-              <Link className="btn-line" to={`/planner?poi=${encodeURIComponent(id)}`}>{t('placeDetail.planTrip')}</Link>
-              <Link className="btn-line" to={`/chat?prompt=${encodeURIComponent(t('placeDetail.askAiPromptDetailed', { name: place.name }))}`}>{t('placeDetail.askAi')}</Link>
-            </>}
+            <Link className="btn-line" to={`/planner?poi=${encodeURIComponent(id)}`}>{t('placeDetail.planTrip')}</Link>
+            <Link className="btn-line" to={`/chat?ask=${encodeURIComponent(t('placeDetail.askAiQuestion', { name: place.name }))}`}>{t('placeDetail.askAi')}</Link>
           </div>
 
           {interiorScene && (
