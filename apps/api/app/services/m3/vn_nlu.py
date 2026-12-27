@@ -280,6 +280,14 @@ def _parse_clock_str(hour_s: str, min_s: str | None = None, half: bool = False) 
 
 
 def _parse_money_amount(raw_num: str, unit: str, suffix_digit: str | None = None) -> int | None:
+    """The amount in VND, or None when it cannot be read."""
+    try:
+        return _money_amount(raw_num, unit, suffix_digit)
+    except (ValueError, OverflowError):  # "1.5tr2", hundreds of digits
+        return None
+
+
+def _money_amount(raw_num: str, unit: str, suffix_digit: str | None) -> int | None:
     u = unit.lower().strip()
     if u in {"tr", "trieu", "trieu dong", "million", "millions"}:
         if suffix_digit:
@@ -434,13 +442,16 @@ def _extract_budget(folded: str) -> tuple[int | None, bool, int | None, str | No
 
     # Pattern supporting `1tr5`, `1.5tr`, `500k`, `1 triệu`, `800 ngàn`, `500000 vnd`, `600,000 ₫`
     money_re = re.compile(
-        r"(?P<num>\d+(?:[.,]\d+)*)\s*(?P<unit>trieu|tr|millions?|nghin|ngan|k|vnd|dong|₫|d)\s*(?P<half>\d)?(?![a-z0-9])",
+        r"(?P<num>\d+(?:[.,]\d+)*)\s*(?P<unit>trieu|tr|millions?|nghin|ngan|k|vnd|dong|₫|d)"
+        r"(?:(?P<half>\d)|\s+(?P<apart>\d)(?!\s*[-/:]\s*\d)"  # "2 triệu 2" is 2.2 million, "2 triệu 2 người" is not
+        rf"(?!{_COUNTED}|\s*(?:gio|ban|dua|con|be|tre|adults?|children|child)\b))?(?![a-z0-9])",
         re.IGNORECASE,
     )
     for m in money_re.finditer(folded):
         # Ignore clock times like "9h" or "15p"
         unit = m.group("unit").lower()
-        suffix = m.group("half") if unit in {"tr", "trieu"} else None
+        suffix = m["half"] or (m["apart"] if m["num"].isdigit() else None)
+        suffix = suffix if unit in {"tr", "trieu"} else None
         amt = _parse_money_amount(m.group("num"), unit, suffix)
         if amt is None:
             continue

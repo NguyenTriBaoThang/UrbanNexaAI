@@ -2015,3 +2015,21 @@ def test_a_place_refused_beside_a_wanted_one_is_left_out(ask, cafes, trip, wish)
 def test_a_place_that_is_not_refused_stays(ask, cafes, trip, wish):
     for r in (ask(f"Tối nay từ 18h đến 22h đi cà phê với người yêu, {wish}"), ask(wish, after=trip)):
         assert "để ngoài" not in r.reply and "left out" not in r.reply and not (r.structured_request and r.structured_request.excluded_poi_ids)
+
+
+@pytest.mark.parametrize("text, budget, size", [
+    ("1.5tr 2 người", 1_500_000, 2), ("ngân sách 1,5 triệu 4 người", 1_500_000, 4), ("1.5 million 4 people", 1_500_000, 4), ("2 triệu 2 người", 2_000_000, 2), ("2 million 2 people", 2_000_000, 2),
+    ("2 triệu 2-3 người", 2_000_000, 3), ("2 triệu 5/1 đi 4 người", 2_000_000, 4), ("2 triệu 9 giờ sáng 4 người", 2_000_000, 4),
+    ("1tr5 2 người", 1_500_000, 2), ("2 triệu 2 cho 4 người", 2_200_000, 4), ("1.5tr2 cho 4 người", None, 4), ("1.2.3tr 4 người", None, 4), ("9" * 400 + " triệu 4 người", None, 4),
+])
+def test_an_amount_beside_people(text, budget, size):
+    slots = read(text)
+    assert (slots.budget_vnd, slots.group_size) == (budget, size)
+
+
+@pytest.mark.parametrize("text, size", [
+    ("ngày 28 bạn nhé", None), ("19:30 bạn nhé", None), ("19h30 bạn nhé", None), ("từ 18:00-19:30 bạn nhé", None), ("ngày 28 người nhà mình về", None),
+    ("ngày 28 4 người", 4), ("19h30 2 người", 2), ("19:30 2 người", 2), ("trong ngày 4 người", 4), ("đi trong ngày 2-3 người", 3), ("đi 1 ngày 4 bạn", 4), ("hai ngày 4 người", 4), ("ngày 28 tháng 12 bạn nhé", None),
+])
+def test_a_day_or_an_hour_is_no_number_of_people(text, size):
+    assert read(text).group_size == size

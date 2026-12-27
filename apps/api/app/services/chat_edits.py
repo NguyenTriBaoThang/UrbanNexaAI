@@ -11,17 +11,23 @@ def fold(text: str) -> str:
                    if not unicodedata.combining(c))
 
 
-# "28/12", "28.12", "28-12-2026", "28 tháng 12". "2-3 người" is a range, so two rising numbers with a dash need "ngày" or a year.
+# "28/12", "28.12", "28-12-2026", "28 tháng 12", "ngày 28", "19:30". "2-3 người" is a range, so two rising numbers with a dash need "ngày" or a year.
 _DATE = re.compile(
-    r"(?<![\d:/.-])(?:\d{1,2}([/.-])\d{1,2}\1(?:20)?\d{2}|\d{1,2}[/.]\d{1,2}|(?P<day>\d{1,2})-(?P<month>\d{1,2})|\d{1,2}\s+thang\s+\d{1,2})(?![\d/:])"
+    r"(?<!\d)\d{1,2}:\d{2}\b|(?<![\d:/.-])(?:\d{1,2}([/.-])\d{1,2}\1(?:20)?\d{2}|\d{1,2}[/.]\d{1,2}|(?P<day>\d{1,2})-(?P<month>\d{1,2})|\d{1,2}\s+thang\s+\d{1,2}"
+    r"|(?<=\bngay )(?P<alone>\d{1,2}))(?![\d/:])"
 )
+# "Ngày 28", but not "trong ngày 4 người" and "2 ngày 4 bạn".
+_A_DAY = re.compile(r"(?<!\btrong )(?<!\bca )(?<!\bmoi )(?<!\bcuoi )(?<!\bnua )(?<!\d )(?<!\bmot )(?<!\bhai )(?<!\bba )\bngay\s+$")
+_COUNTS_PEOPLE = re.compile(r"\s*(?:nguoi(?! nha\b)|khach|people|persons)\b")
 
 
 def blank_dates(text: str) -> str:
-    """Folded text of the same length without its dates, so that "28/12 bạn nhé" is not twelve people."""
+    """Folded text of the same length without its dates and clock times, so that "28/12 bạn nhé" is not twelve people."""
     def blank(date: re.Match[str]) -> str:
-        range_ = date["day"] and int(date["day"]) <= int(date["month"]) and not re.search(r"\bngay\s+$", text[:date.start()])
-        return date[0] if range_ else "#" * len(date[0])
+        unsure = date["alone"] or (date["day"] and int(date["day"]) <= int(date["month"]))
+        if unsure and (not _A_DAY.search(text[:date.start()]) or _COUNTS_PEOPLE.match(text, date.end())):
+            return date[0]
+        return "#" * len(date[0])
     return _DATE.sub(blank, text)
 
 
