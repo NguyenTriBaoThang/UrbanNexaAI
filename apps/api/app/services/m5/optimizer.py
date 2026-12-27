@@ -117,10 +117,15 @@ def optimize_top5_from_candidates(
 
         if routes is not None and plans:
             scored_by_sig = {sc.canonical_signature: sc for sc in solved.scored_plans}
-            plans, reasons = verify_finalist_routes(routes, plans, scored_by_sig, runner_ups, attempt, **options)
-            if len(plans) < 5 and (fewer_reason is None or not plans):
+            plans, reasons = verify_finalist_routes(
+                routes, plans, scored_by_sig, runner_ups, attempt,
+                use_pareto=use_pareto, use_mmr=use_mmr, quality_blend=quality_blend, **options,
+            )
+            fewer_reason = None
+            if len(plans) < 5:
                 fewer_reason = (
-                    f"Sau kiểm tra tuyến đường thực M2 còn {len(plans)} phương án thỏa toàn bộ ràng buộc cứng."
+                    f"Sau khi tính lại thời gian di chuyển, còn {len(plans)} phương án khác nhau "
+                    "đáp ứng các ràng buộc và tiêu chí xếp hạng."
                 )
         if kept is None or not kept[0] or len(plans) > len(kept[0]):
             kept = plans, solved, reasons, pareto_count, dominated_count, fewer_reason

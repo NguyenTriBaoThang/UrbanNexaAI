@@ -6,12 +6,12 @@ import logging
 import time
 from dataclasses import replace
 from datetime import datetime
-from uuid import uuid4
+
 from sqlalchemy.orm import Session
 
 from app.schemas.m5_planner import M5PlanCandidate, StructuredTripRequest
 from app.schemas.routing import DetailedRouteRequest, RouteEndpoint
-from app.services.m5.ranking import ScoredCandidate, build_plan
+from app.services.m5.ranking import ScoredCandidate, select_diverse_top_k
 from app.services.m5.scoring import DEFAULT_UTILITY_WEIGHTS, UtilityWeights, compute_utility
 from app.services.m5.simulator import (
     DESTINATION_NODE_ID,
@@ -82,7 +82,10 @@ class FinalRouteLookup:
         if from_id == to_id:
             return TravelEdge(duration_sec=0, distance_m=0, status="ok", network_version=self.network_version)
         origin, destination = self._endpoint(from_id), self._endpoint(to_id)
-        pair = (origin.latitude, origin.longitude, destination.latitude, destination.longitude)
+        pair = (
+            origin.latitude, origin.longitude, origin.entrance_id,
+            destination.latitude, destination.longitude, destination.entrance_id,
+        )
         if pair in self.known:
             return self.known[pair]
         edge = None
@@ -152,6 +155,9 @@ def verify_finalist_routes(
     *,
     max_plans: int = 5,
     max_backfill_checks: int = 5,
+    use_pareto: bool = True,
+    use_mmr: bool = True,
+    quality_blend: float = 0.0,
     weights: UtilityWeights = DEFAULT_UTILITY_WEIGHTS,
     allow_unknown_price: bool = False,
     allow_unknown_hours: bool = False,
@@ -160,6 +166,8 @@ def verify_finalist_routes(
 
     Returns the plans that hold and why the others did not.
     """
+    if not plans:
+        return [], []
     reasons: list[str] = []
 
     def _check(cand: ScoredCandidate) -> ScoredCandidate | None:
@@ -173,32 +181,33 @@ def verify_finalist_routes(
         if not sim.feasible:
             reasons.extend(sim.reason_codes)
             return None
-        return replace(cand, sim=sim, utility=compute_utility(cand.nodes, sim, request, weights=weights))
+        utility = compute_utility(cand.nodes, sim, request, weights=weights, quality_blend=quality_blend)
+        return replace(cand, sim=sim, utility=utility)
 
-    # What a plan keeps from the first ranking, beside its checked times
-    verified: list[tuple[dict, ScoredCandidate]] = []
-    for plan in plans:
-        checked = _check(scored_by_sig[plan.canonical_signature])
-        if checked is not None:
-            verified.append((plan.model_dump(include={"plan_id", "mmr_score", "max_jaccard_to_prior", "data_version"}), checked))
+    # Keep the original IDs for selected plans. Scores and similarity depend on
+    # the checked journey times and the *new* order, so none of them carry over.
+    ids = {plan.canonical_signature: plan.plan_id for plan in plans}
+    pool = [checked for plan in plans if (checked := _check(scored_by_sig[plan.canonical_signature])) is not None]
 
-    # Backfill from runner-ups within bounded retry budget if any finalist failed real-route verification
+    def rank() -> list[M5PlanCandidate]:
+        selected, *_ = select_diverse_top_k(
+            pool, request, k=max_plans, use_pareto=use_pareto, use_mmr=use_mmr,
+            data_version=plans[0].data_version, network_version=routes.network_version,
+        )
+        for plan in selected:
+            plan.plan_id = ids.get(plan.canonical_signature, plan.plan_id)
+            plan.route_verified = all(leg.status == "ok" for leg in plan.legs)
+        return selected
+
+    selected = rank()
+    # A reserve can miss the quality threshold or dominate an earlier choice.
+    # Count only eligible alternatives towards the limit.
     for runner_up in runner_ups[:max_backfill_checks]:
-        if len(verified) >= max_plans:
+        if len(selected) >= max_plans:
             break
         checked = _check(runner_up)
         if checked is not None:
-            verified.append(({"plan_id": f"plan-bf-{uuid4().hex[:12]}", "data_version": plans[0].data_version}, checked))
+            pool.append(checked)
+            selected = rank()
 
-    # Checked times differ from the estimates, so the plans are described again, against each other
-    pool = [checked for _, checked in verified]
-    return [
-        build_plan(
-            checked, pool, request,
-            rank=rank,
-            route_verified=all(leg.status == "ok" for leg in checked.sim.legs),
-            network_version=routes.network_version,
-            **kept,
-        )
-        for rank, (kept, checked) in enumerate(verified, start=1)
-    ], list(dict.fromkeys(reasons))
+    return selected, list(dict.fromkeys(reasons))

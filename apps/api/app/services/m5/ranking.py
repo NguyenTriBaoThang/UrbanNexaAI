@@ -41,18 +41,23 @@ def _unknown_price_pois(cand: ScoredCandidate) -> set[str]:
     return {stop.poi_id for stop in cand.sim.stops if stop.cost_basis == "unknown"}
 
 
-def _pareto_axes(cand: ScoredCandidate) -> tuple[tuple[float, int, int, int], set[str]]:
+def _uses_fallback(cand: ScoredCandidate) -> bool:
+    return any(leg.status != "ok" for leg in cand.sim.legs)
+
+
+def _pareto_axes(cand: ScoredCandidate) -> tuple[tuple[float, int, int, int], set[str], bool]:
     """(fit↑, -cost↑, -travel↑, -wait↑) and the stops the cost leaves out."""
     sim = cand.sim
-    return (cand.utility.fit_score, -sim.total_cost_vnd, -sim.total_travel_sec, -sim.total_wait_sec), _unknown_price_pois(cand)
+    return (cand.utility.fit_score, -sim.total_cost_vnd, -sim.total_travel_sec, -sim.total_wait_sec), _unknown_price_pois(cand), _uses_fallback(cand)
 
 
 def _beats(a: tuple, b: tuple) -> bool:
     """True iff `a` is >= `b` on every axis and strictly better on >= 1."""
-    (va, unknown_a), (vb, unknown_b) = a, b
+    (va, unknown_a, fallback_a), (vb, unknown_b, fallback_b) = a, b
     # The total leaves unknown prices out, so `a` is only known to cost no more when `b` leaves out the same stops.
     return (
-        unknown_a <= unknown_b and va != vb
+        # A straight-line estimate cannot establish dominance over a routed journey.
+        (not fallback_a or fallback_b) and unknown_a <= unknown_b and va != vb
         and va[0] >= vb[0] and va[1] >= vb[1] and va[2] >= vb[2] and va[3] >= vb[3]
     )
 
@@ -210,7 +215,9 @@ def select_diverse_top_k(
     opt_sets = {c.canonical_signature: optional_poi_set(c, must_pois, must_exps, locked_slots) for c in in_band}
 
     selected_scored: list[tuple[ScoredCandidate, float | None, float]] = []
-    remaining = list(in_band)
+    # Among comparable plans make the default selection one with a route
+    # for every leg. Within each group the utility order is stable.
+    remaining = sorted(in_band, key=_uses_fallback)
     lam = request.mmr_lambda
 
     while remaining and len(selected_scored) < k:
