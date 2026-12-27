@@ -162,6 +162,7 @@ def build_itinerary(trip: Trip, draft: Draft, places: dict[int, Place],
         total += sum(s.est_cost for s in stops) + sum(leg.cost for leg in legs)
 
     itin = Itinerary(stay_place_id=draft.stay_place_id, days=days, total_cost=total, summary=draft.summary)
+    itin.cost_breakdown = cost_breakdown(trip, itin, places)
     itin.conflicts = find_conflicts(trip, itin, places)
     itin.intents, itin.retention = intent_retention(trip, itin, places)
     return itin
@@ -247,6 +248,8 @@ def intent_retention(trip: Trip, itin: Itinerary, places: dict[int, Place]) -> t
 
 def cost_breakdown(trip: Trip, itin: Itinerary, places: dict[int, Place]) -> dict[str, int]:
     """Chia total_cost theo nhóm; di_chuyen = Leg + tiền thuê xe/gửi xe (phần còn lại)."""
+    if itin.cost_breakdown is not None:
+        return itin.cost_breakdown
     food = sum(s.est_cost for d in itin.days for s in d.stops if places[s.place_id].kind in ("an-uong", "cafe"))
     stops = sum(s.est_cost for d in itin.days for s in d.stops)
     stay = stay_cost(trip, places[itin.stay_place_id]) if itin.stay_place_id is not None else 0

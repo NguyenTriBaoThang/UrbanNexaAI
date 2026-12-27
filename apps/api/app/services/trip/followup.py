@@ -1,10 +1,11 @@
 """Tin nhắn tiếp theo trên Trip đã có lịch trình: trả lời, sửa bằng thao tác, hoặc xin lập lại (#22)."""
 import json
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 
 from pydantic import ValidationError
 
 from app.prompts.registry import catalog
+from app.services.chat_edits import fold
 from app.services.trip.agent import (MAX_INVALID, MAX_STEPS, PLAN_TOOLS, _trip_tool, itinerary_event, run_search,
                                      trip_brief)
 from app.services.trip.domain import INTENT_LABELS, WEEKDAYS, Draft, DraftDay, DraftStop, Hub, Itinerary, Place, Trip
@@ -130,6 +131,47 @@ def apply_ops(itin: Itinerary, ops: list, allowed: set[int]) -> tuple[Draft, lis
 
 def _hard(itin: Itinerary) -> set[tuple]:
     return {(c.kind, c.day_index, c.place_id) for c in itin.conflicts}
+
+
+def cost_answer(message: str, spec: dict, load_latest: Callable[[], tuple[int, Itinerary] | None]) -> str | None:
+    """Answer only unambiguous cost questions from the saved version, without repricing or editing."""
+    question = " ".join(fold(message).strip(" .!?").split())
+    en = question in {"how much does it cost", "how much is left", "how much per person", "cost breakdown",
+                      "what is the total cost", "how much is left in the budget"}
+    if not en and question not in {
+        "tong chi phi", "tong chi phi bao nhieu", "tong chi phi la bao nhieu", "het bao nhieu tien",
+        "con du bao nhieu", "con bao nhieu tien", "con lai bao nhieu", "ngan sach con bao nhieu",
+        "chi tiet chi phi", "moi nguoi bao nhieu", "moi nguoi het bao nhieu", "chia deu moi nguoi bao nhieu",
+    }:
+        return None
+    loaded = load_latest()
+    if not loaded or not (parts := loaded[1].cost_breakdown):
+        return None
+    itin = loaded[1]
+    count, budget = spec["travelers"], spec["budget"]
+    unknown = any(not stop.est_cost for day in itin.days for stop in day.stops) or (
+        len(itin.days) > 1 and not parts["cho_o"])
+    labels = {"an_uong": "Food and cafés" if en else "Ăn uống và cà phê",
+              "tham_quan": "Visits" if en else "Tham quan", "cho_o": "Lodging" if en else "Lưu trú",
+              "di_chuyen": "Local travel" if en else "Di chuyển nội thành"}
+    lines = [f"{label} · {vnd(parts[key])}" for key, label in labels.items() if parts[key]]
+    if not lines:
+        return "No prices available yet." if en else "Chưa có giá để tính tổng chi phí."
+    total = itin.total_cost
+    lines.insert(0, f"Estimated for {count} people · {vnd(total)}" if en else f"Tạm tính cho {count} người · {vnd(total)}")
+    if unknown:
+        lines.append("Some prices are missing. The final balance is unknown." if en
+                     else "Còn khoản chưa rõ giá nên chưa thể xác định số tiền còn dư.")
+    else:
+        share = vnd(round(total / count))
+        lines.append(f"Average per person · {share}" if en else f"Bình quân mỗi người · {share}")
+        left = budget - total
+        if left > 0:
+            lines.append(f"Estimated group balance · {vnd(left)}" if en else f"Dự kiến còn dư cả nhóm · {vnd(left)}")
+        else:
+            lines.append("The group limit has been reached or exceeded." if en else "Đã chạm hoặc vượt ngân sách nhóm.")
+    lines.append("Excludes travel to and from the city." if en else "Chưa gồm vé đến và rời thành phố.")
+    return "\n".join(lines)
 
 
 def _km_min_cost(legs) -> tuple[float, int, int]:

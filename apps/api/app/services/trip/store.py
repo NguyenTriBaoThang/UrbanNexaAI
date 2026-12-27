@@ -27,7 +27,7 @@ def save_itinerary(db: Session, trip_id: int, itinerary: dict, places: dict, com
         if conflict["kind"] in BLOCKING_CONFLICTS:
             raise InvalidDraft(conflict["message"])
     version = (db.scalar(select(func.max(TripItinerary.version)).where(TripItinerary.trip_id == trip_id)) or 0) + 1
-    db.add(TripItinerary(trip_id=trip_id, version=version, data={"itinerary": itinerary, "places": places}))
+    db.add(TripItinerary(trip_id=trip_id, version=version, data={"itinerary": itinerary, "places": places, "spec": spec}))
     db.commit() if commit else db.flush()
     return version
 
@@ -52,6 +52,13 @@ def load_itinerary(db: Session, trip_id: int, version: int | None = None) -> tup
         for s in d.stops:
             s.pinned = s.place_id in pins
     return row.version, itin, row.data["places"]
+
+
+def version_spec(db: Session, trip_id: int, version: int) -> dict | None:
+    """Older rows may predate the versioned trip constraints."""
+    return db.scalar(select(TripItinerary.data["spec"]).where(
+        TripItinerary.trip_id == trip_id, TripItinerary.version == version,
+    ))
 
 
 def latest_itinerary(db: Session, trip_id: int) -> tuple[int, Itinerary] | None:

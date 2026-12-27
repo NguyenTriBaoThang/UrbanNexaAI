@@ -128,8 +128,9 @@ def get_trip(trip_id: int, version: int | None = None, db: Session = Depends(get
     it = store.load_itinerary(db, trip_id, version)
     if version is not None and not it:
         raise HTTPException(404, "Không tìm thấy phiên bản lịch trình")
-    dest = db.get(TripDestination, row.spec["destination"])
-    trip = Trip.model_validate(row.spec)
+    spec = (store.version_spec(db, trip_id, version) if version is not None else None) or row.spec
+    dest = db.get(TripDestination, spec["destination"])
+    trip = Trip.model_validate(spec)
     hub = store.hub_for({"hubs": dest.hubs}, trip) if dest else None
     itinerary_data, place_data = (it[1].model_dump(mode="json"), it[2]) if it else (None, {})
     if it:
@@ -140,11 +141,11 @@ def get_trip(trip_id: int, version: int | None = None, db: Session = Depends(get
             current_places = store.itinerary_places(db, it[1], place_data)
             if required_ids.issubset(current_places):
                 scored = itinerary_event(
-                    it[1], current_places, trip=Trip.model_validate(row.spec),
+                    it[1], current_places, trip=trip,
                     rank_query=" ".join(row.user_messages or []),
                 )
                 itinerary_data, place_data = scored["itinerary"], scored["places"]
-    return {"trip_id": row.id, "trip": row.spec, "center": [dest.lon, dest.lat],
+    return {"trip_id": row.id, "trip": spec, "center": [dest.lon, dest.lat],
             "hub": hub.model_dump(mode="json") if hub else None,
             "version": it[0] if it else None, "itinerary": itinerary_data,
             "places": place_data, "versions": store.versions(db, trip_id),
@@ -202,14 +203,14 @@ def restore(trip_id: int, version: int, db: Session = Depends(get_db),
                               store.hub_for(dest, trip), weather_forecasts=[d.weather_forecast for d in itin.days])
     except InvalidDraft as e:  # vd Place trong bản cũ đã bị xoá khỏi dữ liệu
         raise HTTPException(422, f"Không quay lại được bản {version}: {e}") from None
-    ev = itinerary_event(new, places)
+    ev = itinerary_event(new, places, trip=trip)
     row.pinned_place_ids = pins
     n = _save_version(db, trip_id, ev)
     text = f"Đã quay lại bản {version} (thành bản {n})."
     if dropped:
         text += " Bỏ ghim: " + ", ".join(p.name for p in dropped.values()) + "."
     store.log_message(db, trip_id, "ai", text, n)  # commits pins + version + message together
-    return {**ev, "trip_id": trip_id, "version": n, "pinned_place_ids": pins}
+    return {**ev, "trip_id": trip_id, "trip": row.spec, "version": n, "pinned_place_ids": pins}
 
 
 @router.post("/trips/{trip_id}/disruptions")

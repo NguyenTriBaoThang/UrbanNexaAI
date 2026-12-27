@@ -174,6 +174,8 @@ class Itinerary(BaseModel):
     stay_place_id: int | None
     days: list[Day]
     total_cost: int
+    # Absent on versions saved before price details were recorded.
+    cost_breakdown: dict[str, int] | None = None
     conflicts: list[Conflict] = []
     summary: str = ""
     intents: dict[str, bool] = {}  # Intent của Trip → Itinerary có Stop đáp ứng không

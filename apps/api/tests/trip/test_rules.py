@@ -132,6 +132,7 @@ def test_own_car_pays_parking_per_day():
     trip = Trip(destination="da-lat", days=2, travelers=5, budget=10**9, travel_mode="o-to-rieng")
     itin = build_itinerary(trip, draft([[1], [1]], stay=9), {1: P(1), **STAY})
     assert itin.total_cost == 2 * 50_000
+    assert itin.cost_breakdown == {"cho_o": 0, "an_uong": 0, "tham_quan": 0, "di_chuyen": 100_000}
 
 
 def test_hub_starts_first_day_and_ends_last_day():

@@ -395,6 +395,17 @@ def test_two_days_followup_preserves_second_day_class_and_rolls_back_over_budget
 
     assert apply("Thêm 1 người, giữ lớp gốm lúc 10 giờ")["version"] == 2
     committed = client.get(url, headers=h).json()
+    for question, label in [("Chi tiết chi phí?", "Tạm tính cho 3 người"), ("How much per person?", "Average per person")]:
+        answer = events_of(client, "/api/trips", {"message": question, "trip_id": trip_id}, h)[-1]
+        assert answer["type"] == "answer" and label in answer["text"]
+        assert "1.800.000đ" in answer["text"]
+    assert client.get(url, headers=h).json()["versions"] == [1, 2]
+    original = client.get(url + "?version=1", headers=h).json()
+    assert original["trip"]["travelers"] == 2
+    assert original["itinerary"]["total_cost"] == first[-1]["itinerary"]["total_cost"]
+    for version in (original, committed):
+        assert sum(version["itinerary"]["cost_breakdown"].values()) == version["itinerary"]["total_cost"]
+    assert committed["itinerary"]["cost_breakdown"]["cho_o"] == original["itinerary"]["cost_breakdown"]["cho_o"] * 2
     assert committed["trip"]["fixed_visit"]["day"] == 2
     assert committed["itinerary"]["days"][1]["stops"][0]["start_time"] == "10:00"
     assert committed["trip"]["travelers"] == 3 and committed["trip"]["last_day_end"] == "16:00"

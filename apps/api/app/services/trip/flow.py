@@ -22,7 +22,7 @@ from app.services.trip.catalog_plan import catalogue_option, short_trip
 from app.services.chat_edits import class_terms, fold, parse_edit
 from app.services.trip.domain import FixedStop, Itinerary, Trip, TripAnswers
 from app.services.trip.replan import to_draft
-from app.services.trip.followup import InvalidEdit, changed_trip, followup, review_group_feedback
+from app.services.trip.followup import InvalidEdit, changed_trip, cost_answer, followup, review_group_feedback
 from app.services.trip.places import list_destinations, search_places
 from app.services.trip.rules import InvalidDraft, budget_problem, build_itinerary, last_day_limit, validate_candidate
 
@@ -282,6 +282,12 @@ def _message(db: Session, user: User, message: str, trip_id: int | None, provide
             store.log_message(db, prev.id, "user", message)
             yield from _replan_job(db, user, prev.id, pending["changes"], pending["message"])
             return
+        # Read-only questions must not consume a pending confirmation or change the active version.
+        if not pending and (reply := cost_answer(message, prev.spec, lambda: store.latest_itinerary(db, prev.id))):
+            store.log_message(db, prev.id, "user", message, commit=False)
+            store.log_message(db, prev.id, "ai", reply)
+            yield sse({"type": "answer", "text": reply})
+            return
         if edit.simple and (latest := store.latest_itinerary(db, prev.id)):
             store.log_message(db, prev.id, "user", message)
             prev.pending_replan = None
@@ -359,7 +365,15 @@ def _plan(db: Session, user: User, trip_id: int, answers: TripAnswers):
     if len(row.user_messages) == 1 and short_trip(row.user_messages[0]):
         yield sse({"type": "thinking", "text": "Đang kiểm tra giờ mở cửa, chi phí và quãng đường…"})
         option = catalogue_option(db, trip)
-    client, model = (llm.chat_client(db) or (None, "")) if option else _ai(db)
+        client, model = llm.chat_client(db) or (None, "")
+        if not option and client is None:
+            yield sse({"type": "error", "message": (
+                "Chưa tìm được lịch từ danh mục đáp ứng sở thích, giờ mở cửa và ngân sách nhóm "
+                f"dưới {trip.budget:,} ₫. Bạn có thể đổi phương tiện, giảm số ngày hoặc điều chỉnh ngân sách."
+            )})
+            return
+    else:
+        client, model = _ai(db)
     yield from _plan_and_save(db, client, model, trip_id, trip, dest, row.user_messages, option=option)
 
 
