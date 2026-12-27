@@ -1894,3 +1894,75 @@ def test_a_place_that_is_avoided_is_left_out(ask, cafes, trip, wish):
 def test_a_place_that_is_not_avoided_stays(ask, cafes, trip, wish):
     for r in (ask(f"Tối nay từ 18h đến 22h đi cà phê với người yêu, {wish}"), ask(wish, after=trip)):
         assert "để ngoài" not in r.reply and not (r.structured_request and r.structured_request.excluded_poi_ids)
+
+
+# --- review of the merge ----------------------------------------------------
+
+@pytest.mark.parametrize("text", [
+    "ngày 28/12 trời đẹp", "28/12 là sinh nhật mình", "cà phê ngày 28/12 đông lắm", "ngay 28/12 troi dep", "28/12 is my birthday", "28/12 trời đẹp quá nhỉ",
+    "Mai trời nóng quá", "mai chắc đông lắm", "28/12 mình bận", "28/12 không đi được", "Chợ Bến Thành 28/12 cho 4 người đông lắm hả",
+])
+def test_a_remark_without_a_place_leaves_the_trip_alone(db_session, ask, cafes, engine_runs, text):
+    _place(db_session, "Chợ Bến Thành", "shopping")
+    first = ask("Tối mai đi cà phê với người yêu")
+    before = _conv(db_session, first).structured_request
+    engine_runs.clear()
+    r = ask(text, after=first)
+    assert not engine_runs and not r.requires_edit_confirmation and _conv(db_session, r).structured_request == before
+    assert (r.extracted_slots.trip_date, r.extracted_slots.start_time, r.extracted_slots.group_size) == (date(2026, 12, 27), "18:00", 2)
+
+
+@pytest.mark.parametrize("text", [
+    "tối 28/12 có gì hay", "28/12 nhé", "ngày 28/12", "tối 28/12 đi cà phê", "28/12 trời đẹp, đi cà phê nhé", "tối 28/12 đi chỗ nào yên tĩnh", "lập lịch ngày 28/12 cho sinh nhật mình",
+    "28/12 mình rảnh, đi Chợ Bến Thành", "28/12 đi Chợ Bến Thành cho vui", "what about 28/12", "28/12 instead", "28/12 thì sao?", "mai mình bận, 28/12 nhé", "28/12 về trước 21h giúp mình",
+])
+def test_a_day_asked_for_without_a_place_moves_the_plan(db_session, ask, cafes, text):
+    _place(db_session, "Chợ Bến Thành", "shopping")
+    r = ask(text, after=ask("Tối mai đi cà phê với người yêu"))
+    assert r.plan_previews and _conv(db_session, r).structured_request["start_at"][:10] == "2026-12-28"
+
+
+@pytest.mark.parametrize("text", ["28/12 đi với bà ngoại", "28/12 đi chắc đông lắm"])
+def test_a_day_that_may_be_a_wish_is_shown_first(db_session, ask, cafes, text):
+    first = ask("Tối mai đi cà phê với người yêu")
+    before = _conv(db_session, first).structured_request
+    r = ask(text, after=first)
+    assert r.requires_edit_confirmation and _conv(db_session, r).structured_request == before
+
+
+@pytest.mark.parametrize("text", ["kết thúc lúc 21h", "về trước 21h giúp mình"])
+def test_an_hour_alone_is_about_the_trip(ask, cafes, text):
+    assert ask(text, after=ask("Tối mai đi cà phê với người yêu")).structured_request.end_at.hour == 21
+
+
+@pytest.mark.parametrize("text, size", [
+    ("Bớt hai người", 6), ("bớt 2 người", 6), ("Thêm hai người nữa", 10), ("thêm 3 bạn nữa", 11), ("thêm 2 người", 10), ("bot ba nguoi", 5), ("add two more people", 10), ("remove one person", 7),
+])
+def test_more_or_fewer_people_in_words_is_a_change_to_confirm(ask, cafes, text, size):
+    first = ask("Tối mai đi cà phê 8 người")
+    r = ask(text, after=first)
+    assert r.requires_edit_confirmation and r.structured_request.group_size == size
+    assert ask("giữ nguyên", after=r).structured_request.group_size == 8
+
+
+@pytest.mark.parametrize("text", ["Thêm 2 người có đông quá không?", "thêm hai người thì có sao không", "bớt 2 người có rẻ hơn không?"])
+def test_a_question_about_more_people_changes_nothing(db_session, ask, cafes, engine_runs, text):
+    first = ask("Tối mai đi cà phê 4 người")
+    before = _conv(db_session, first).structured_request
+    engine_runs.clear()
+    r = ask(text, after=first)
+    assert not engine_runs and not r.requires_edit_confirmation and r.extracted_slots.group_size == 4
+    assert _conv(db_session, r).structured_request == before
+
+
+@pytest.mark.parametrize("text, hour", [
+    ("giữ lớp gốm lúc 10h tôi đi với bạn", "10:00"), ("giữ lớp gốm lúc 7h tối", "19:00"), ("giu lop gom luc 7h toi", "19:00"), ("giữ lớp gốm lúc 10h sang năm", "10:00"),
+    ("giữ lớp gốm lúc 3h chiều", "15:00"), ("keep the pottery class at 3pm", "15:00"),
+])
+def test_the_part_of_the_day_of_a_class_is_read_with_its_accents(text, hour):
+    assert read(text).fixed_visit.start_time == hour
+
+
+@pytest.mark.parametrize("text", ["Budget 3 million VND", "2 people, 3 million VND, coffee", "3 million dong", "about 3 million"])
+def test_an_english_budget_in_millions(text):
+    assert read(text).budget_vnd == 3_000_000

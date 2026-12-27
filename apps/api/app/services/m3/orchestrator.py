@@ -12,12 +12,12 @@ from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
 from pydantic import ValidationError
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.adapters.llm.provider import StructuredOutputProvider
 from app.adapters.routing.provider import RoutingProviderError, UnsupportedTravelMode
-from app.models.entities import Experience, ExperienceSlot, POI, User
+from app.models.entities import Booking, Experience, ExperienceSlot, POI, User
 from app.schemas.ai import FixedVisit
 from app.schemas.m3_chat import (
     ClarificationChip,
@@ -45,8 +45,9 @@ from app.schemas.m5_planner import (
     TripTaste,
 )
 from app.services.m5.inventory import SharedInventoryService
-from app.services.chat_edits import class_terms, parse_edit
+from app.services.chat_edits import class_terms, names_class, parse_edit
 from app.services.experience_service import ExperienceService
+from app.repositories.catalog_capacity import HOLD_STATUSES, LIVE_STATUSES
 from app.repositories.experience_repository import ExperienceRepository
 from app.core.pilot_area import PILOT_DISTRICT
 from app.schemas.routing import DetailedRouteRequest, RouteEndpoint
@@ -176,29 +177,47 @@ _CHANGES_WHEN = re.compile(r"\b(?:đổi|dời|chuyển|(?:doi|chuyen)(?!\s+di\b
 _GOING_WORDS = set((
     "di den toi ghe qua vao tham choi muon phai se dinh nhat dinh nhe nha nhen minh tui em anh chung ta bon nhom cho o tai thi la va voi cung luon hay vay ok oi "
     "ngay hom nay mai mot kia sang trua chieu dem khuya buoi luc tu truoc sau khoang thu hai ba nam sau bay chu nhat cuoi tuan thang gio h ruoi phut p chuyen lich trinh "
-    "nguoi khach k tr trieu ngan nghin sach vnd "
-    "go going visit let s us lets we i d ll would like want wanna to on at in the a an my our trip and with please then from until till before after by for "
+    "nguoi khach k tr trieu ngan nghin sach vnd million thoi de chot giup "
+    "go going visit do let s us lets we i d ll would like want wanna to on at in the a an my our trip and with please then from until till before after by for "
     "today tonight tomorrow morning noon afternoon evening night am pm next this weekend monday tuesday wednesday thursday friday saturday sunday "
     "people persons pax adults"
 ).split())
 # Two words in one spelling: "về trước 21h" and "vé", "cần ghé" and "can we", "ạ" and "à", "thích ghé" and "thích".
 _GOING_PHRASES = re.compile(
-    r"\bve (?=truoc|luc|\d)|\b(?:can|thich|nen)(?= (?:phai |se )?(?:di|ghe|den|toi|qua|vao|tham)\b)|(?<=want )to see\b|(?<=like )to see\b"
+    r"\bve (?=truoc|luc|\d)|\b(?:can|thich|nen)(?= (?:phai |se )?(?:di|ghe|den|toi|qua|vao|tham)\b)|(?<=want )to see\b|(?<=like )to see\b|\bcho vui\b"
 )
+# Without a place these propose a day: "28/12 thì sao?", "tối 28/12 có gì hay", "mai được không?".
+_PROPOSES = re.compile(
+    r"\b(?:(?:(?:có|co)\s+)?(?:được|duoc)\s+(?:không|khong|ko)|thì sao|thi sao|(?:what|how) about|instead|(?:có|co)\s+(?:gì|gi)\s+(?:hay|vui|chơi|choi|đẹp|dep)|(?:chỗ|cho|quán|quan) (?:nào|nao)|(?:can|could|shall) we)\b"
+)
+_GOES = re.compile(r"\b(?:đi|ghé|di|ghe|go|going|visit)\b")
+_PARTS = re.compile(r"[,.;!\n]\s+")
+_WISHES = re.compile(r"\b(?:nhé|nhe|nha|nhen|please)\W*$")
+_PLANS = re.compile(r"\b(?:lap|len|xep|goi y) (?:lai )?(?:lich|ke hoach)\b|\bplan (?:a|the|my|our|me|us|it)\b")
 
 
-def _only_says_to_go(message: str) -> bool:
-    """Whether a message, without the names of its places, says no more than when to go, with whom, for what and for how much."""
+def _only_says_to_go(message: str, *, place: bool = True) -> bool:
+    """Whether a message, without the names of its places, says no more than when to go, with whom, for what and for how much.
+    With no `place` in it, what the visitor likes or avoids is no remark about one either."""
     text = unicodedata.normalize("NFC", message).lower()
+    if not place:
+        text, proposed = _PROPOSES.subn(" ", text)
+        text = re.sub(r"\?\s*$", " ", text) if proposed else text
     if "?" in text:
         return False
     text = _without_landmarks(re.sub(r"\bạ\b", " ", text)).replace(_A_NAME.lower(), " ")
     for code, words in _TASTE_WORDS.items():
-        if code.startswith(("gu:", "ai:")):
+        if not place or code.startswith(("gu:", "ai:")):
             text = words.sub(" ", text)
     text = _GOING_PHRASES.sub(" ", " ".join(fold_vn(text).split()))
     text = re.sub(rf"\b(?:{'|'.join(word for words in MODE_WORDS.values() for word in words)})\b", " ", text)
     return _GOING_WORDS.issuperset(re.findall(r"[^\W\d_]+", text))
+
+
+def _says_to_go(message: str, *, place: bool) -> bool:
+    """The whole message, or its last part: "28/12 mình rảnh, đi Chợ Bến Thành", "mai mình bận, 28/12 nhé"."""
+    last = _PARTS.split(message.strip(" .!\n"))[-1].lower()
+    return _only_says_to_go(message, place=place) or bool(_GOES.search(last) or _WISHES.search(last)) and _only_says_to_go(last, place=place)
 
 
 _KEEP_AS_IS = re.compile(
@@ -537,6 +556,24 @@ def _find_class(db: Session, visit: FixedVisit, request: StructuredTripRequest) 
     return matches[0] if len(matches) == 1 else None
 
 
+def _with_session(request: StructuredTripRequest, locks: list[SlotLock]) -> StructuredTripRequest:
+    """The request that keeps these sessions, also of a class that was dropped before."""
+    kept = {lock.experience_id for lock in locks}
+    return request.model_copy(update={
+        "locked_slots": locks, "excluded_experience_ids": [e for e in request.excluded_experience_ids if e not in kept],
+    })
+
+
+def _booked_slots(db: Session, user_id: str | None, slot_ids: list[str]) -> set[str]:
+    """Those of the sessions the visitor has booked or holds."""
+    if not user_id or not slot_ids:
+        return set()
+    return set(db.scalars(select(Booking.slot_id).where(
+        Booking.user_id == user_id, Booking.slot_id.in_(slot_ids), Booking.status.in_(LIVE_STATUSES),
+        or_(Booking.status.not_in(HOLD_STATUSES), Booking.hold_expires_at > datetime.now(timezone.utc)),
+    )))
+
+
 def _is_class(db: Session, visit: FixedVisit, lock: SlotLock) -> bool:
     experience = db.get(Experience, lock.experience_id) if lock.experience_id else None
     return experience is not None and class_terms(visit.name) <= class_terms(experience.name)
@@ -800,6 +837,13 @@ def handle_concierge_turn(
         ):
             trip_msg = rest
 
+    plain_text = unicodedata.normalize("NFC", clean_msg).lower()
+    names_place = bool(asked) or _without_landmarks(plain_text) != plain_text
+    *earlier, last = _PARTS.split(trip_msg.strip(" .!\n"))
+    if has_plan and earlier and _only_says_to_go(last, place=names_place) and extract_vietnamese_slots(last, now=now).trip_date:
+        # "Mai mình bận, 28/12 nhé" is about 28/12.
+        trip_msg = ", ".join([*(part for part in earlier if not extract_vietnamese_slots(part, now=now).trip_date), last])
+
     def read(prior: ExtractedSlots | None = None, aliases: dict[str, tuple[str, str]] | None = None) -> ExtractedSlots:
         everything = extract_vietnamese_slots(request_msg, prior=prior, now=now, poi_aliases=aliases)
         if trip_msg == request_msg:
@@ -813,6 +857,21 @@ def handle_concierge_turn(
     likes_lost = bool(set(old_likes) - set(slots.taste.likes if slots.taste else []))
     if change and change.unclear and likes_lost:
         change = None  # "bỏ quán bar" takes back a taste, not a place
+    # "Thêm 1 người", "giữ lớp gốm lúc 10 giờ", "bỏ lớp gốm" change the plan; "thêm 1 người có đông không?" does not.
+    turn = parse_edit(request_msg)
+    wish = re.sub(r"\b(?:co )?duoc khong\b\W*$", "", folded)
+    turn_asks = "?" in wish or _ASKS_ABOUT.search(wish) is not None
+    only_asks = turn_asks and not turn.simple and bool(turn.delta or turn.visit or turn.dropped is not None)
+    if only_asks:
+        slots = slots.model_copy(update={key: getattr(draft_slots or ExtractedSlots(), key) for key in ("group_size", "missing_required", "taste", "fixed_visit", "slot_lock_hints")})
+    # The sessions of the class to drop, in the plan that is open and the change that waits.
+    dropped_ids: list[str] = []
+    if turn.dropped is not None and not only_asks and has_plan:
+        in_plan = {lock.experience_id for lock in draft_req.locked_slots} | {stop.experience_id for stop in base_plan.stops}
+        dropped_ids = [e.id for e in db.scalars(select(Experience).where(Experience.id.in_(filter(None, in_plan)))) if names_class(turn.dropped, e.name)]
+    drops_class = bool(dropped_ids) or (not only_asks and slots.fixed_visit is None and draft_slots is not None and draft_slots.fixed_visit is not None)
+    if change and change.unclear and drops_class:
+        change = None  # "bỏ Lớp Gốm" is about a class, not a place
     said_when = bool(said.trip_date or said.start_time or said.end_time or {"DATE_PASSED", "DATE_INVALID", "TIME_WINDOW_UNCLEAR"} & {*said.contradictions}
                      or "TIME_WINDOW_UNCLEAR" in slots.contradictions)
     other_change = bool(
@@ -834,10 +893,6 @@ def handle_concierge_turn(
         if told and extract_vietnamese_slots(told, now=now).taste:
             noted = has_plan and pending is None
             slots = slots.model_copy(update={"taste": extract_vietnamese_slots(told, prior=slots, now=now).taste})
-    # "Thêm 1 người", "giữ lớp gốm lúc 10 giờ" change the plan; "lớp gốm lúc 10 giờ có đông không?" does not.
-    turn = parse_edit(request_msg)
-    wish = re.sub(r"\b(?:co )?duoc khong\b\W*$", "", folded)
-    turn_asks = "?" in wish or _ASKS_ABOUT.search(wish) is not None
     # "đừng bỏ …" and nothing else
     back = {*(change.kept if change else []), *(change.required if change else []), *(
         poi_id for name in _names_in(fold_vn(request_msg), names) for poi_id in names[name])}
@@ -847,23 +902,29 @@ def handle_concierge_turn(
     )
     moves_day = False
     if said_when:
-        lower = unicodedata.normalize("NFC", clean_msg).lower()
-        if moved := _CHANGES_WHEN.search(lower):
-            moves_day = not _KEEPS.search(lower, 0, moved.start()) and not _ASKS_ABOUT.search(re.sub(r"\bco duoc khong\b", "", folded))
+        if moved := _CHANGES_WHEN.search(plain_text):
+            moves_day = not _KEEPS.search(plain_text, 0, moved.start()) and not _ASKS_ABOUT.search(re.sub(r"\bco duoc khong\b", "", folded))
         else:
-            moves_day = _only_says_to_go(_without_names(request_msg, names, written, short=True))
+            moves_day = _says_to_go(_without_names(request_msg, names, written, short=True), place=names_place) or (
+                not turn_asks and _PLANS.search(folded) is not None)
+    # "28/12 đi với bà ngoại" may be a wish or a remark, so it is shown to be confirmed.
+    unsure = has_plan and said_when and not (names_place or moves_day or turn_asks) and _GOES.search(plain_text) is not None and not re.search(r"\b(?:khong|chua|chang|not|never)\b", folded)
     turn_edits = not (given_up or only_kept) and (turn.simple or (
-        not turn_asks and bool(turn.delta or (turn.visit and re.search(r"\b(?:giu|keep)\b", folded)))))
-    if turn.visit and turn_asks and not turn.simple:  # to ask about a class is not to keep it
-        slots = slots.model_copy(update={"fixed_visit": draft_slots.fixed_visit if draft_slots else None})
-    remarks = bool(has_plan and said_when and asked and not moves_day and not turn_edits and change is None)  # it names a place and does not say to go there then
+        not turn_asks and (drops_class or unsure or bool(turn.delta or (turn.visit and re.search(r"\b(?:giu|keep)\b", folded))))))
+    # It names a day and does not say to go then. An hour alone ("kết thúc lúc 21h") is about the trip.
+    remarks = bool(
+        has_plan and said_when and not moves_day and not turn_edits and change is None
+        and (names_place or said.trip_date or not ("TIME_WINDOW_UNCLEAR" in slots.contradictions or re.search(r"\d", trip_msg))))
+    if remarks:
+        slots = slots.model_copy(update={"group_size": draft_slots.group_size})
     intent = classify_multi_intent(
         "" if given_up or only_kept else trip_msg if asks_about else request_msg if asked_about else clean_msg,
         has_active_plan=has_active_plan,
         is_outing=(said_when and said.taste is not None and not remarks) or (has_plan and moves_day) or turn_edits or (under_way and likes_lost and not asks_about),
-        updates_trip=not (asks_about or remarks or given_up or only_kept) and (said.taste is not None or turn_edits or (under_way and (other_change or taste_changed))),
+        updates_trip=not (asks_about or remarks or only_asks or given_up or only_kept) and (said.taste is not None or turn_edits or (under_way and (other_change or taste_changed))),
         changes_places=has_plan and not only_kept and (change is not None or turn_edits),
-        asks_about_place=asks_about or remarks,
+        asks_about_place=asks_about or (remarks and names_place),
+        changes_nothing=remarks or only_asks,
     )
     if change:
         if standing_req and has_plan:  # a required place that is kept after all is required again
@@ -918,7 +979,8 @@ def handle_concierge_turn(
         before_now = standing_req.excluded_poi_ids if standing_req else [p for turn in conv.turns or [] for p in turn.get("turned_down", [])]
         kept_out = [p for p in dict.fromkeys([*before_now, *(change.removed if change and not editing else [])])
                     if p not in back and p not in structured_req.must_visit_poi_ids]
-        structured_req = structured_req.model_copy(update={"excluded_poi_ids": kept_out})
+        no_sessions = list(dict.fromkeys([*(standing_req.excluded_experience_ids if standing_req else []), *dropped_ids]))
+        structured_req = structured_req.model_copy(update={"excluded_poi_ids": kept_out, "excluded_experience_ids": no_sessions})
     assumptions = [_budget_assumption(structured_req.group_size)] if structured_req and slots.budget_vnd is None else []
 
     keep = "Keep as is" if en else "Giữ như cũ"
@@ -948,6 +1010,11 @@ def handle_concierge_turn(
         reply_parts.append(
             f"Your plan stays as it is, {kept_names or 'nothing'} was {'not ' if kept_names else ''}removed." if en
             else f"Lịch trình hiện tại vẫn giữ nguyên, mình không bỏ {kept_names or 'điểm nào'}."
+        )
+    elif has_plan and (remarks or only_asks) and intent.primary_intent == "out_of_scope":
+        reply_parts.append(
+            "Your plan stays as it is. To change it, say so, for example “move to 28/12” or “add 1 person”." if en
+            else "Lịch trình hiện tại vẫn giữ nguyên. Muốn đổi thì bạn nhắn rõ, ví dụ “đổi sang ngày 28/12” hoặc “thêm 1 người”."
         )
     elif intent.primary_intent == "out_of_scope" and open_question and intent.topic != "out_of_scope":
         pass  # the answer could not be read, so the question is asked again below
@@ -1093,9 +1160,15 @@ def handle_concierge_turn(
             clarif_question = _no_class_text(slots.fixed_visit, structured_req.group_size, language)
             reply_parts.append(clarif_question)
             structured_req, plan_previews, planning, assumptions, no_class = None, [], False, [], True
+            if not has_plan:  # kept, it would stop every later plan
+                hints = [clock for clock in slots.slot_lock_hints if clock != slots.fixed_visit.start_time]
+                slots = slots.model_copy(update={"fixed_visit": None, "slot_lock_hints": hints})
+                reply_parts.append("I did not keep it." if en else "Mình chưa giữ lớp này.")
+                without = "Plan without this class" if en else "Lập lịch không có lớp này"
+                clarif_chips = [ClarificationChip(field="edit", label=without, value="plan a trip" if en else "lập lịch")]
         else:
             if slots.fixed_visit:
-                structured_req = structured_req.model_copy(update={"locked_slots": [session]})
+                structured_req = _with_session(structured_req, [session])
             enforce_tool_allowlist(
                 "optimize_top5_plans",
                 {"group_size": structured_req.group_size, "budget_vnd": structured_req.budget_vnd},
@@ -1138,19 +1211,26 @@ def handle_concierge_turn(
         shown_req, budget_note, assumptions = standing_req, assumptions, []  # until there is a preview, the plans that stand are shown
         taken_out = change.removed if change else []
         completed_set = set(payload.completed_stop_ids or conv.completed_stop_ids or [])
-        preserved_locks = [lock for lock in draft_req.locked_slots if lock.poi_id not in taken_out]
+        preserved_locks = [lock for lock in draft_req.locked_slots if lock.poi_id not in taken_out and lock.experience_id not in dropped_ids]
         existing_lock_ids = {lk.slot_id for lk in preserved_locks}
         for s in base_plan.stops:
             if (s.stop_kind == "BOOKED_SLOT" and s.slot_id and s.slot_id not in existing_lock_ids and s.stop_id not in completed_set
-                    and s.poi_id not in {*taken_out, *draft_req.excluded_poi_ids}):
+                    and s.poi_id not in {*taken_out, *draft_req.excluded_poi_ids} and s.experience_id not in dropped_ids):
                 preserved_locks.append(SlotLock(poi_id=s.poi_id, experience_id=s.experience_id, slot_id=s.slot_id))
                 existing_lock_ids.add(s.slot_id)
+        if structured_req and structured_req.start_at.date() != as_aware(draft_req.start_at).astimezone(VN_TZ).date():
+            # The sessions of the other day stay only when they are booked. The class to keep is looked up again below.
+            booked = _booked_slots(db, actor_id, [lock.slot_id for lock in preserved_locks])
+            preserved_locks = [lock for lock in preserved_locks if lock.slot_id in booked]
         excluded = list(dict.fromkeys([
             *(p for p in draft_req.excluded_poi_ids if p not in back and p not in slots.must_visit_poi_ids), *taken_out,
             *(s.poi_id for s in base_plan.stops if s.stop_id in completed_set),
         ]))
         must = [p for p in dict.fromkeys([*draft_req.must_visit_poi_ids, *slots.must_visit_poi_ids]) if p not in excluded]
-        draft_req = draft_req.model_copy(update={"must_visit_poi_ids": must, "excluded_poi_ids": excluded})
+        draft_req = draft_req.model_copy(update={
+            "must_visit_poi_ids": must, "excluded_poi_ids": excluded,
+            "excluded_experience_ids": list(dict.fromkeys([*draft_req.excluded_experience_ids, *dropped_ids])),
+        })
         # A card that was shown before this one must no longer be confirmable: it does not say what would be applied.
         target_revision = int(conv.request_revision or 1) + (2 if conv.pending_edit else 1)
         # A delay said together with something that had to be asked about waits for the answer too.
@@ -1177,7 +1257,7 @@ def handle_concierge_turn(
             session = class_session(updated_req, draft_req.locked_slots) if slots.fixed_visit else None
             if session:  # another hour of the same class takes the place of the one before
                 preserved_locks = [*(lock for lock in preserved_locks if lock.experience_id != session.experience_id), session]
-                updated_req = updated_req.model_copy(update={"locked_slots": preserved_locks})
+                updated_req = _with_session(updated_req, preserved_locks)
             if slots.fixed_visit and session is None:
                 clarif_question, clarif_chips = _no_class_text(slots.fixed_visit, updated_req.group_size, language), [keep_chip]
                 reply_parts.append(clarif_question)

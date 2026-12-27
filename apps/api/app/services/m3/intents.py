@@ -163,6 +163,7 @@ def classify_multi_intent(
     updates_trip: bool = False,
     changes_places: bool = False,
     asks_about_place: bool = False,
+    changes_nothing: bool = False,
 ) -> IntentDecomposition:
     """Classify one message into primary + secondary intents with ordered actions.
 
@@ -171,6 +172,7 @@ def classify_multi_intent(
     `updates_trip`: it changes something a plan depends on, which is a request to plan when it asks for nothing else.
     `changes_places`: it takes a place out of the plan under way or puts one in, which is an edit whatever kind of place it names.
     `asks_about_place`: it asks what a place is like, which changes nothing.
+    `changes_nothing`: it is a remark or a question, so a day or a group in it asks for no plan.
     """
     folded = fold_vn(message).strip()
     matched: list[M3IntentType] = []
@@ -189,6 +191,8 @@ def classify_multi_intent(
 
     if changes_places:
         matched = [*(name for name in matched if name not in ("discovery", "plan", "edit")), "edit"]
+    if changes_nothing:  # "28/12 cho 4 người đông lắm hả"
+        matched = [name for name in matched if name != "plan"]
     if asks_about_place and not matched:
         matched.append("discovery")
 
@@ -212,7 +216,7 @@ def classify_multi_intent(
                 actions=[],
             )
         # If there's an active plan and user mentions a change cue ("rẻ hơn", "gần hơn"), treat as edit
-        if has_active_plan and re.search(r"\b(?:re hon|gan hon|it di chuyen|doi lai|bo bot)\b", folded):
+        if has_active_plan and not changes_nothing and re.search(r"\b(?:re hon|gan hon|it di chuyen|doi lai|bo bot)\b", folded):
             return IntentDecomposition(
                 primary_intent="edit",
                 intents=["edit"],

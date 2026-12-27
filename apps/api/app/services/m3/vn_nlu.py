@@ -10,15 +10,9 @@ from zoneinfo import ZoneInfo
 from app.schemas.m3_chat import ExtractedSlots
 from app.schemas.m5_planner import TripTaste
 from app.services.m3.intents import fold_vn
-from app.services.chat_edits import parse_edit, without_class
+from app.services.chat_edits import ENGLISH_NUMBERS as _ENGLISH_NUMBERS, NUMBER_WORDS as _NUMBER_WORDS, names_class, parse_edit, without_class
 
 VN_TZ = ZoneInfo("Asia/Ho_Chi_Minh")
-
-_NUMBER_WORDS = {
-    "mot": 1, "hai": 2, "ba": 3, "bon": 4, "tu": 4,
-    "nam": 5, "sau": 6, "bay": 7, "tam": 8, "chin": 9, "muoi": 10,
-}
-_ENGLISH_NUMBERS = {word: value for value, word in enumerate("one two three four five six seven eight nine ten".split(), 1)}
 
 
 def _phrases(*phrases: str) -> re.Pattern[str]:
@@ -287,7 +281,7 @@ def _parse_clock_str(hour_s: str, min_s: str | None = None, half: bool = False) 
 
 def _parse_money_amount(raw_num: str, unit: str, suffix_digit: str | None = None) -> int | None:
     u = unit.lower().strip()
-    if u in {"tr", "trieu", "trieu dong"}:
+    if u in {"tr", "trieu", "trieu dong", "million", "millions"}:
         if suffix_digit:
             val = float(f"{raw_num}.{suffix_digit}") * 1_000_000
         else:
@@ -439,7 +433,7 @@ def _extract_budget(folded: str) -> tuple[int | None, bool, int | None, str | No
 
     # Pattern supporting `1tr5`, `1.5tr`, `500k`, `1 triệu`, `800 ngàn`, `500000 vnd`, `600,000 ₫`
     money_re = re.compile(
-        r"(?P<num>\d+(?:[.,]\d+)*)\s*(?P<unit>trieu|tr|nghin|ngan|k|vnd|dong|₫|d)\s*(?P<half>\d)?(?![a-z0-9])",
+        r"(?P<num>\d+(?:[.,]\d+)*)\s*(?P<unit>trieu|tr|millions?|nghin|ngan|k|vnd|dong|₫|d)\s*(?P<half>\d)?(?![a-z0-9])",
         re.IGNORECASE,
     )
     for m in money_re.finditer(folded):
@@ -475,7 +469,7 @@ def _to_24h(match: re.Match[str]) -> str:
 
 
 # A bare number before one of these counts something: "từ 2 đến 3 người".
-_COUNTED = r"\s*(?:nguoi|khach|people|persons|pax|friends|kids|k|tr|trieu|ngan|nghin|diem|noi|quan|mon|places|stops|ngay|tieng|days|hours|km|phut|min)\b"
+_COUNTED = r"\s*(?:nguoi|khach|people|persons|pax|friends|kids|k|tr|trieu|million|ngan|nghin|diem|noi|quan|mon|places|stops|ngay|tieng|days|hours|km|phut|min)\b"
 _NOT_A_COUNT = rf"(?!{_COUNTED})"
 
 
@@ -1114,10 +1108,15 @@ def extract_vietnamese_slots(
     if start_t is None or end_t is None:
         missing.append("time_window")
 
-    visit = edit.visit or (prior.fixed_visit if prior else None)
+    kept = prior.fixed_visit if prior else None
+    locks_before = prior.slot_lock_hints if prior else []
+    if kept and edit.dropped is not None and names_class(edit.dropped, kept.name):
+        locks_before = [clock for clock in locks_before if clock != kept.start_time]
+        kept = None
+    visit = edit.visit or kept
     if visit:
         slot_locks.append(visit.start_time)
-    merged_slot_locks = list(dict.fromkeys([*(prior.slot_lock_hints if prior else []), *slot_locks]))
+    merged_slot_locks = list(dict.fromkeys([*locks_before, *slot_locks]))
 
     return ExtractedSlots(
         trip_date=trip_date,
