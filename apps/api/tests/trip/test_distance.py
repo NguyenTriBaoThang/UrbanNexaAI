@@ -75,4 +75,4 @@ def test_fractional_measurements_and_invalid_cells_are_independent():
     measured = {"status": "OK", "distance": {"value": 2340.5}, "duration": {"value": 420.1}}
     distance.prefetch([A], [B, C], "xe-may", client_returning({"rows": [{"elements": [invalid, measured]}]}))
     assert distance.lookup(A, B, "xe-may") is None
-    assert distance.lookup(A, C, "xe-may") == (2.34, 7)
+    assert distance.lookup(A, C, "xe-may") == (2.34, 8)  # 420.1 seconds need the eighth minute

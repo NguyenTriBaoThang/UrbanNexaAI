@@ -9,6 +9,7 @@ ROAD_FACTOR = 1.3  # chim bay → đường bộ, dùng khi chưa có km thật 
 WALK_MAX_KM = 0.8
 SPEED_KMH = {"walk": 4.5, "xe-may": 25, "grab": 25, "o-to": 25}
 FUEL_PER_KM = 2_000
+PRIVATE_CAR_SEATS = 7
 CAR_FUEL_PER_KM = 3_500
 CAR_PARKING_PER_DAY = 50_000
 GRAB_BASE, GRAB_PER_KM = 12_000, 9_000
@@ -16,7 +17,7 @@ MOTO_RENT_PER_DAY = 120_000
 RAIN_PCT = 60
 ARRIVAL_BUFFER_MIN = 60  # từ lúc tới đến Stop đầu tiên (nhận phòng, gửi đồ)
 DEPARTURE_BUFFER_MIN = 90  # từ Stop cuối đến giờ về (ra sân bay/bến xe)
-TRAVEL_SLACK_MIN = 5  # Leg được vượt khoảng trống giữa hai Stop chừng này phút trước khi báo Conflict
+COLOCATED_WALK_MIN = 1  # make_leg luôn tính tối thiểu một phút dù hai điểm sát nhau.
 MEALS = (("sáng", "06:00", "10:00"), ("trưa", "11:00", "14:00"), ("tối", "17:00", "21:00"))  # Stop an-uong bắt đầu trong khung
 
 
@@ -40,6 +41,20 @@ def budget_problem(total: int, budget: int) -> str | None:
     return f"Tổng dự kiến {vnd(total)} {difference}. Lịch trình phải dưới {vnd(budget)} cho cả nhóm."
 
 
+BLOCKING_CONFLICTS = {"closed", "before_arrival", "after_departure", "no_travel_time", "day_overrun"}
+
+
+def schedule_problem(itin: Itinerary) -> str | None:
+    return next((c.message for c in itin.conflicts if c.kind in BLOCKING_CONFLICTS), None)
+
+
+def validate_candidate(itin: Itinerary, budget: int) -> None:
+    if problem := budget_problem(itin.total_cost, budget):
+        raise BudgetExceeded(problem)
+    if problem := schedule_problem(itin):
+        raise InvalidDraft(problem)
+
+
 def haversine_km(a: Place | Hub, b: Place | Hub) -> float:
     la1, lo1, la2, lo2 = map(math.radians, (a.lat, a.lon, b.lat, b.lon))
     h = math.sin((la2 - la1) / 2) ** 2 + math.cos(la1) * math.cos(la2) * math.sin((lo2 - lo1) / 2) ** 2
@@ -54,7 +69,7 @@ def make_leg(a: Place | Hub, b: Place | Hub, mode: str, travelers: int) -> Leg:
     elif mode == "grab":
         m, cost = "grab", (GRAB_BASE + round(km * GRAB_PER_KM)) * math.ceil(travelers / 4)
     elif mode == "o-to-rieng":
-        m, cost = "o-to", round(km * CAR_FUEL_PER_KM)  # một xe cho cả nhóm (≤ 7 người)
+        m, cost = "o-to", round(km * CAR_FUEL_PER_KM) * math.ceil(travelers / PRIVATE_CAR_SEATS)
     else:  # xe-may, xe-may-rieng
         m, cost = "xe-may", round(km * FUEL_PER_KM) * math.ceil(travelers / 2)
     minutes = real[1] if real and m != "walk" else max(1, round(km / SPEED_KMH[m] * 60))
@@ -70,14 +85,18 @@ def _minutes(hhmm: str) -> int:
 def is_open(place: Place, weekday: str, start: str, duration_min: int) -> bool:
     if not place.open_hours:
         return True
-    hours = place.open_hours.get(weekday)
-    if not hours:
-        return False
-    o, c = _minutes(hours[0]), _minutes(hours[1])
-    if c <= o:  # mở qua đêm, vd 18:00–02:00
-        c = 24 * 60
-    s = _minutes(start)
-    return o <= s and s + duration_min <= c
+    begin = _minutes(start)
+    end = begin + duration_min
+    # A Sunday night opening can cover the early hours of Monday.
+    for day, offset in ((weekday, 0), (WEEKDAYS[WEEKDAYS.index(weekday) - 1], -1440)):
+        hours = place.open_hours.get(day)
+        if hours:
+            opening, closing = map(_minutes, hours)
+            if closing <= opening:
+                closing += 1440
+            if offset + opening <= begin and end <= offset + closing:
+                return True
+    return False
 
 
 def _check_draft(trip: Trip, draft: Draft, places: dict[int, Place], pinned=frozenset()) -> None:
@@ -123,7 +142,7 @@ def build_itinerary(trip: Trip, draft: Draft, places: dict[int, Place],
     if mode == "xe-may":
         total += MOTO_RENT_PER_DAY * pairs * trip.days
     elif mode == "o-to-rieng":
-        total += CAR_PARKING_PER_DAY * trip.days
+        total += CAR_PARKING_PER_DAY * math.ceil(trip.travelers / PRIVATE_CAR_SEATS) * trip.days
 
     days = []
     last = len(draft.days) - 1
@@ -164,6 +183,11 @@ def find_conflicts(trip: Trip, itin: Itinerary, places: dict[int, Place]) -> lis
     for i, day in enumerate(itin.days):
         # Không có ngày đi → chỉ báo đóng cửa khi Place không mở vào khung giờ đó ở bất kỳ thứ nào
         weekdays = [WEEKDAYS[day.date.weekday()]] if day.date else WEEKDAYS
+        # A real transfer can take longer than the default buffer. Never count it twice.
+        arrival = max(ARRIVAL_BUFFER_MIN, day.legs[0].duration_min
+                      if day.legs and day.legs[0].from_place_id is None else 0)
+        departure = max(DEPARTURE_BUFFER_MIN, day.legs[-1].duration_min
+                        if day.legs and day.legs[-1].to_place_id is None else 0)
         for s in day.stops:
             p = places[s.place_id]
             if not any(is_open(p, w, s.start_time, s.duration_min) for w in weekdays):
@@ -172,15 +196,18 @@ def find_conflicts(trip: Trip, itin: Itinerary, places: dict[int, Place]) -> lis
             if day.rain_chance is not None and day.rain_chance >= RAIN_PCT and p.outdoor:
                 out.append(Conflict(kind="rain_outdoor", day_index=i, place_id=p.id,
                                     message=f"Ngày {i + 1} khả năng mưa {day.rain_chance}%, {p.name} ở ngoài trời"))
-            if i == 0 and trip.arrival_time and _minutes(s.start_time) < _minutes(trip.arrival_time) + ARRIVAL_BUFFER_MIN:
+            if i == 0 and trip.arrival_time and _minutes(s.start_time) < _minutes(trip.arrival_time) + arrival:
                 out.append(Conflict(kind="before_arrival", day_index=i, place_id=p.id,
                                     message=f"Ngày 1: {p.name} lúc {s.start_time} nhưng {trip.arrival_time} bạn mới tới"))
             end = _minutes(s.start_time) + s.duration_min
+            if end > 1440:
+                out.append(Conflict(kind="day_overrun", day_index=i, place_id=p.id,
+                                    message=f"Ngày {i + 1}: {p.name} kết thúc sang ngày hôm sau."))
             if i == last and trip.last_day_end and end > _minutes(trip.last_day_end):
                 out.append(Conflict(kind="after_departure", day_index=i, place_id=p.id,
                                     message=f"Ngày {i + 1}: {p.name} kết thúc sau {trip.last_day_end}"
                                             " — giờ bạn muốn xong hoạt động"))
-            elif i == last and trip.departure_time and end > _minutes(trip.departure_time) - DEPARTURE_BUFFER_MIN:
+            elif i == last and trip.departure_time and end > _minutes(trip.departure_time) - departure:
                 out.append(Conflict(kind="after_departure", day_index=i, place_id=p.id,
                                     message=f"Ngày {i + 1}: {p.name} kết thúc quá sát giờ về {trip.departure_time}"))
     for i, day in enumerate(itin.days):
@@ -188,7 +215,9 @@ def find_conflicts(trip: Trip, itin: Itinerary, places: dict[int, Place]) -> lis
         legs = day.legs[1 if day.stops and day.legs and day.legs[0].from_place_id != day.stops[0].place_id else 0:]
         for a, b, leg in zip(day.stops, day.stops[1:], legs):
             gap = _minutes(b.start_time) - _minutes(a.start_time) - a.duration_min
-            if leg.duration_min > gap + TRAVEL_SLACK_MIN:
+            if gap == 0 and leg.mode == "walk" and leg.duration_min <= COLOCATED_WALK_MIN:
+                continue
+            if leg.duration_min > gap:
                 out.append(Conflict(kind="no_travel_time", day_index=i, place_id=b.place_id,
                                     message=f"Ngày {i + 1}: không kịp đi từ {places[a.place_id].name} đến "
                                             f"{places[b.place_id].name} — cần {leg.duration_min}′, chỉ có {max(gap, 0)}′"))

@@ -302,3 +302,30 @@ def test_no_travel_time_with_stay_and_hub():
         {"stops": [{"place_id": 1, "start_time": "09:00", "duration_min": 60}]}]})
     itin = build_itinerary(trip, d, {1: P(1), 2: P(2, lat=12.04), **STAY}, hub=HUB)
     assert [c.place_id for c in itin.conflicts if c.kind == "no_travel_time"] == [2]
+
+
+def test_group_car_costs_include_all_vehicles():
+    one = make_leg(P(1), P(2, lat=12.04), "o-to-rieng", 7)
+    assert make_leg(P(1), P(2, lat=12.04), "o-to-rieng", 8).cost == one.cost * 2
+    trip = Trip(destination="da-lat", days=1, travelers=8, budget=10**9, travel_mode="o-to-rieng")
+    assert build_itinerary(trip, draft([[1]]), {1: P(1)}).total_cost == 100_000
+
+
+def test_overnight_hours_and_day_boundary():
+    p = P(1, hours={"sun": ["18:00", "02:00"]})
+    assert is_open(p, "mon", "01:00", 60)
+    assert not is_open(p, "mon", "01:00", 61)
+    assert not is_open(p, "tue", "01:00", 30)
+    trip = Trip(destination="da-lat", days=1, budget=10**9)
+    assert "day_overrun" in kinds(build_itinerary(trip, draft([[1]], start="23:30"), {1: P(1, hours={})}))
+
+
+def test_transfer_slack_never_allows_overlapping_stops():
+    assert "no_travel_time" in kinds(two_stops("09:59", lat=11.9401))
+    assert "no_travel_time" in kinds(two_stops("10:34"))  # 35 minutes needed
+
+
+def test_long_hub_transfer_takes_priority_over_minimum_buffers():
+    trip = Trip(destination="da-lat", days=1, budget=10**9, arrival_time="08:00", departure_time="12:00")
+    far = Hub(name="Bến xe", lat=12.5, lon=108.44)
+    assert kinds(build_itinerary(trip, draft([[1]]), {1: P(1)}, hub=far)) == ["before_arrival", "after_departure"]

@@ -399,6 +399,10 @@ def test_two_days_followup_preserves_second_day_class_and_rolls_back_over_budget
     assert committed["itinerary"]["days"][1]["stops"][0]["start_time"] == "10:00"
     assert committed["trip"]["travelers"] == 3 and committed["trip"]["last_day_end"] == "16:00"
     assert committed["itinerary"]["total_cost"] < committed["trip"]["budget"] == 3_000_000
+    late = client.post(url + "/disruptions", headers=h, json={
+        "version": 2, "day_index": 1, "kind": "late", "stop_index": 0, "minutes": 30,
+    })
+    assert late.status_code == 422 and "10:00" in late.json()["error"]["message"]
     assert apply("Thêm 2 người")["type"] == "error"
     after = client.get(url, headers=h).json()
     for key in ("trip", "itinerary", "version"):

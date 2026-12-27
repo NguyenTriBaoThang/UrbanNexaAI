@@ -50,7 +50,7 @@ def prefetch(origins: list, destinations: list, mode: str, client: httpx.Client 
                         continue
                     metrics = RouteMetrics(status="ok", distance_m=round(metres), duration_sec=ceil(seconds))
                     _cache[_key(a, b, vehicle)] = (
-                        round(metrics.distance_m / 1000, 2), max(1, round(metrics.duration_sec / 60)),
+                        round(metrics.distance_m / 1000, 2), max(1, ceil(metrics.duration_sec / 60)),
                     )
     except (RoutingProviderError, KeyError, ValueError, TypeError, OverflowError):
         # Km thật là phần phụ: lỗi thì make_leg dùng chim bay × 1.3. Nghỉ một lúc để mất mạng không làm

@@ -18,7 +18,7 @@ from app.services.trip.domain import Disruption
 from app.services.trip.followup import changed_trip
 from app.services.trip.places import get_places, list_destinations, similar_places
 from app.services.trip.replan import InvalidDisruption, NoFeasible, propose, to_draft
-from app.services.trip.rules import BudgetExceeded, InvalidDraft, build_itinerary
+from app.services.trip.rules import InvalidDraft, build_itinerary, schedule_problem
 
 router = APIRouter(prefix="/api", tags=["trips"])
 
@@ -154,7 +154,7 @@ def get_trip(trip_id: int, version: int | None = None, db: Session = Depends(get
 def _save_version(db: Session, trip_id: int, candidate: dict) -> int:
     try:
         return store.save_itinerary(db, trip_id, candidate["itinerary"], candidate["places"], commit=False)
-    except BudgetExceeded as exc:
+    except InvalidDraft as exc:
         db.rollback()
         raise HTTPException(422, str(exc)) from None
 
@@ -228,11 +228,13 @@ def create_disruption(trip_id: int, body: DisruptionIn, db: Session = Depends(ge
         result = propose(trip, itin, places, body,
                          lambda lost, used: similar_places(db, lost.id, lost.kind, used, trip.avoided_tags),
                          store.hub_for(dest, trip))
-    except InvalidDisruption as e:
+    except (InvalidDisruption, InvalidDraft) as e:
         raise HTTPException(422, str(e)) from None
 
     prop = TripProposal(trip_id=trip_id, base_version=body.version, disruption=body.model_dump(exclude={"version"}),
                         options=[])
+    if not isinstance(result, NoFeasible):
+        result = [o for o in result if not schedule_problem(o.itinerary)] or NoFeasible(reason_codes=["NEW_CONFLICT"])
     if isinstance(result, NoFeasible):
         prop.no_feasible = result.reason_codes
         db.add(prop)

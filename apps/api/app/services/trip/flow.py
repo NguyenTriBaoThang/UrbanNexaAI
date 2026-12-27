@@ -24,7 +24,7 @@ from app.services.trip.domain import FixedStop, Itinerary, Trip, TripAnswers
 from app.services.trip.replan import to_draft
 from app.services.trip.followup import InvalidEdit, changed_trip, followup, review_group_feedback
 from app.services.trip.places import list_destinations, search_places
-from app.services.trip.rules import BudgetExceeded, InvalidDraft, budget_problem, build_itinerary, last_day_limit
+from app.services.trip.rules import InvalidDraft, budget_problem, build_itinerary, last_day_limit, validate_candidate
 
 logger = logging.getLogger(__name__)
 VN_TZ = ZoneInfo("Asia/Ho_Chi_Minh")
@@ -158,10 +158,7 @@ def _replan(db, client, model, trip_id: int, trip: Trip, user_messages: list[str
         recalculated = build_itinerary(trip, to_draft(itinerary), places,
                                        [day.rain_chance for day in itinerary.days], store.hub_for(dest, trip),
                                        weather_forecasts=[day.weather_forecast for day in itinerary.days])
-        if problem := budget_problem(recalculated.total_cost, trip.budget):
-            raise BudgetExceeded(problem)
-        if any(c.kind == "after_departure" for c in recalculated.conflicts):
-            raise InvalidDraft("Lịch mới vượt hạn về. Lịch cũ vẫn được giữ.")
+        validate_candidate(recalculated, trip.budget)
         recalculated.summary = f"Lịch cho {trip.travelers} người. Tổng chi phí dự kiến {recalculated.total_cost:,} ₫."
         if trip.fixed_visit:
             recalculated.summary += f" Giữ {trip.fixed_visit.name} lúc {trip.fixed_visit.start_time}, chưa đặt chỗ."
