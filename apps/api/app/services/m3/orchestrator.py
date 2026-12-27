@@ -177,8 +177,11 @@ _A_TIME = re.compile(r"(?:\d|ngay|hom|sang|trua|chieu|toi|mai|thu|tomorrow|tonig
 _AND_NOTHING = re.compile(r"(?:(?:di|no|it|them|luon|nhe|nha|a|thoi|giup|please)\b\s*)*(?:$|[,.;!?])")
 # "quán đó có ồn không?", "is it loud there?"
 _ASKS_ABOUT = re.compile(r"\bco\b(?! the\b).*\b(?:khong|ko|chua)\b\W*$|\b(?:la|co phai)\b.*\b(?:khong|ko)\b\W*$|\b(?:the nao|ra sao)\b|^\W*(?:is(?! it possible\b)|are|does|do|was)\b")
-# "Đổi sang ngày 28/12 Chợ Bến Thành" moves the trip; "Bảo tàng ngày 28/12 có mở cửa không?" asks. "Chuyến đi" is no change.
-_CHANGES_WHEN = re.compile(r"\b(?:đổi|dời|chuyển|(?:doi|chuyen)(?!\s+di\b)|change|move|switch|reschedule|postpone|make it(?=\s+(?:on\s+)?(?:\d|tomorrow|\w+day\b)))\b")
+# "Đổi sang ngày 28/12 Chợ Bến Thành" moves the trip; "Bảo tàng ngày 28/12 có mở cửa không?" asks. "Chuyến đi" is no change. "I can't make it on Sunday" is no change either.
+_CHANGES_WHEN = re.compile(
+    r"(?:(?:^\W*|\b(?:(?:can|could|shall) we|let['’]?s|please)\s+)make it(?=\s+(?:on\s+)?(?:\d|tomorrow|\w+day\b))"
+    r"|\b(?:đổi|dời|chuyển|(?:doi|chuyen)(?!\s+di\b)|change|move|switch|reschedule|postpone))\b"
+)
 # The words of "28/12 mình cần ghé A nhé" and of when, how many and how much. Any other word makes it a question or a remark.
 _GOING_WORDS = set((
     "di den toi ghe qua vao tham choi muon phai se dinh nhat dinh nhe nha nhen minh tui em anh chung ta bon nhom cho o tai thi la va voi cung luon hay vay ok oi "

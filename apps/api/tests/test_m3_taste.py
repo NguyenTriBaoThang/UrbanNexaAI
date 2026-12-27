@@ -1972,7 +1972,8 @@ def test_an_english_budget_in_millions(text):
 
 @pytest.mark.parametrize("text, day", [
     ("đổi sang 28/12 bạn nhé", 28), ("đổi qua ngày 28/12 bạn ơi", 28), ("doi sang 28/12 ban nhe", 28), ("đổi sang 28-12 bạn nhé", 28), ("đổi sang 28/12/2026 bạn nhé", 28),
-    ("đổi sang 28-12-26 bạn nhé", 28), ("đổi sang 28 tháng 12 bạn nhé", 28), ("make it 28/12", 28), ("can we make it 28/12?", 28),
+    ("đổi sang 28-12-26 bạn nhé", 28), ("đổi sang 28 tháng 12 bạn nhé", 28), ("make it 28/12", 28), ("can we make it 28/12?", 28), ("let's make it on Monday", 28), ("please make it 28/12", 28),
+    ("we can't make it on Monday", 27), ("sorry, I can't make it on 28/12", 27), ("my friend can't make it 28/12", 27), ("will we make it on 28/12?", 27),
     ("28/12 người nhà mình bận", 27), ("ngày 5/1 người nhà mình về", 27),
 ])
 def test_the_month_of_a_date_is_no_number_of_people(db_session, ask, cafes, engine_runs, text, day):
