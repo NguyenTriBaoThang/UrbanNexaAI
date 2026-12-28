@@ -114,12 +114,24 @@ Applies chosen replacement proposal, incrementing itinerary version.
 
 ---
 
-## 5. Interactive Trips & Conversational Planner (`/api/trips`)
+## 5. Trip Assistant and Saved Trips (`/api/assistant`, `/api/trips`)
 
-Supports real-time conversational itinerary building with SSE streaming.
+The assistant streams every step over SSE. Event types and the stages behind them are in the [assistant guide](product/M3-tro-ly.md).
 
 | Method | Endpoint | Description |
 |---|---|---|
+| `POST` | `/api/assistant/messages` | One turn as an event stream. Works without an account, within a daily limit |
+| `POST` | `/api/assistant/trips` | Save the chosen itinerary, worked out again on the server |
+| `GET` | `/api/assistant/runs`, `/api/assistant/runs/{id}` | Trace of past turns, for administrators |
+| `GET` | `/api/trips`, `/api/trips/{id}` | List trips, open one trip at its latest or a chosen version |
+| `GET` | `/api/trips/{id}/messages` | Conversation of a trip |
+| `PATCH` | `/api/trips/{id}/pins` | Keep a stop where it is when the itinerary changes |
+| `POST` | `/api/trips/{id}/restore/{version}` | Copy an earlier version as the newest one |
+| `POST` | `/api/trips/{id}/disruptions`, `/api/trips/{id}/proposals/{proposal_id}/apply` | Options after rain, a delay or a closed place, and applying one |
+| `POST` | `/api/trips/{id}/group-reviews`, then `/{review_id}/apply` or `/cancel` | Preview a version made from group feedback |
+| `POST` | `/api/trips`, `/api/trips/{id}/plan`, `/api/trips/{id}/replan` | Deprecated, no longer called by the web |
+
+---|---|---|
 | `POST` | `/api/trips/stream` | Stream chat turns and itinerary updates via Server-Sent Events (`text/event-stream`) |
 | `GET` | `/api/trips/{id}` | Retrieve complete multi-version trip history and message log |
 | `POST` | `/api/trips/{id}/pin` | Pin or unpin a specific stop to prevent replanning modifications |

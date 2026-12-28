@@ -258,6 +258,19 @@ values a source states. They are written to the place when a person approves the
 source, not at import. A free visit is a stop of type `poi_visit` without an
 experience or a slot.
 
+Migration `0037_assistant` serves the trip assistant. `assistant_runs` holds one row per
+turn: the message, the steps, the model, tokens and duration. Rows are deleted after
+`ASSISTANT_TRACE_DAYS`. A guest is counted by `guest_key`, a keyed hash of the address.
+`curated_itineraries` holds hand-written days. `place_insights.summary` and
+`latest_month` may now be null, for a place that has labels but no write-up yet, and
+`keywords` and `outdoor` are new. `trip_places` gains `price_basis` and `hours_known`, so
+that an unknown price or opening time is told apart from a real one, and `active`, so that
+a withdrawn place stays readable in old trips but is not offered again.
+
+Migration `0038_place_photos` adds `place_insights.photos`, up to three photos with their
+page, credit and licence, and `trip_places.details`: the photos, tips, cautions and dishes
+a trip shows. They are only shown, never planned with.
+
 Migration `0007_booking_payments` adds temporary reservations (`bookings`), a
 gateway transaction ledger (`payment_transactions`), and state/audit history
 (`booking_events`). Provider acceptance is distinct from paid confirmation.

@@ -187,7 +187,7 @@ In the [itinerary shown below](./assets/screenshots/readme/ai-itinerary.png), th
 | [Shared Contracts](./packages/shared/README.md) | Library | JSON Schemas, TypeScript types and contract tests |
 | [Documentation Site](./docs-site/README.md) | [GitHub Pages](https://nguyentribaothang.github.io/UrbanNexaAI/) | Static guides, diagrams and API documentation |
 
-A trip message reaches `POST /api/trips`. The API streams progress to the traveler, persists the trip and supports follow-up planning through `POST /api/trips/{trip_id}/plan` and `POST /api/trips/{trip_id}/replan`. The slot-aware planner exposes separate preview and confirmation endpoints. A separate booking action, such as `POST /api/bookings`, starts the seat-hold workflow.
+A trip message reaches `POST /api/assistant/messages`. The API streams each step while it reads the request, finds places, checks them and sets the times. The traveler then picks an itinerary, and `POST /api/assistant/trips` saves it. See the [assistant guide](./docs/product/M3-tro-ly.md). The slot-aware planner exposes separate preview and confirmation endpoints. A separate booking action, such as `POST /api/bookings`, starts the seat-hold workflow.
 
 ---
 
@@ -242,7 +242,7 @@ flowchart TB
 | **Semantic search** | Optional | The [E5 setup script](./apps/api/scripts/download_e5_model.py) downloads external model weights for dense retrieval. |
 | **Flood risk** | Research | Weather-based advisories provide context. The [research artifacts](./models/dataset-17-experiment/MODEL_CARD.md) do not establish real-time street conditions. |
 
-See the [model versioning policy](./MODEL_VERSIONING.md) for feature definitions, evaluation datasets and promotion criteria. The [prompt catalog](./apps/api/app/prompts/v3_2_0/) covers travel assistance, replanning and tour quotations.
+See the [model versioning policy](./MODEL_VERSIONING.md) for feature definitions, evaluation datasets and promotion criteria. The [prompt catalog](./apps/api/app/prompts/v3_3_0/) covers travel assistance, replanning and tour quotations.
 
 ---
 

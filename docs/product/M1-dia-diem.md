@@ -109,7 +109,7 @@ Lệnh in số điểm thêm, đổi, giữ nguyên, rút và bỏ qua, kèm lý
 
 Gói đổi tên, địa chỉ, tọa độ hoặc loại của một địa điểm chưa xác minh thì giá vé và giờ đã duyệt của nó trở lại "chưa rõ", tới khi nguồn chính thức được nhập và duyệt lại.
 
-Nhập lại cùng một gói thì không có gì thay đổi. Code ở `apps/api/scripts/import_insights.py`, luật kiểm nội dung ở `apps/api/app/schemas/place_insights.py`.
+Nhập lại cùng một gói thì không có gì thay đổi. Ảnh của điểm nhập riêng bằng `scripts.import_place_photos`, xem [M3-tro-ly.md](M3-tro-ly.md), mục "Dữ liệu". Code ở `apps/api/scripts/import_insights.py`, luật kiểm nội dung ở `apps/api/app/schemas/place_insights.py`.
 
 ## Duyệt nguồn chính thức
 
@@ -119,9 +119,11 @@ Chạy từ `apps/api`, thêm `--dry-run` để xem trước:
 python -m scripts.import_official_places ../../data/official/places.json
 ```
 
+Mỗi địa điểm trong file được chỉ ra bằng một trong hai cách: `poi_id`, hoặc `insight_key` là mã của điểm trong gói lời kể. Nguồn không phải trang của chính địa điểm thì ghi `"source_type": "other"`. `note` là lời nhắn cho người duyệt, ví dụ khi hai trang ghi giờ khác nhau.
+
 Lệnh chỉ tạo nguồn chờ duyệt, không đổi dữ liệu đang hiện. Sau đó quản trị viên mở portal, vào Nội dung, tab "Kiểm duyệt", và làm hai bước:
 
-1. Duyệt từng nguồn. Bảng hiện giá trị đang có và giá trị nguồn đề xuất. Giá trị được ghi vào địa điểm lúc này.
+1. Duyệt từng nguồn. Bảng hiện giá trị đang có và giá trị nguồn đề xuất. Giá trị được ghi vào địa điểm lúc này. Có thể chọn nhiều nguồn, hoặc chọn tất cả, rồi duyệt một lượt. Nguồn không duyệt được ở lại danh sách kèm lý do.
 2. Duyệt địa điểm. Khi các nguồn đã duyệt chứng minh đủ thông tin bắt buộc, địa điểm hiện trong danh sách chờ. Duyệt xong nó mới thành "đã xác minh".
 
 Dừng ở bước 1 thì địa điểm vẫn chưa được ghi là đã xác minh. Nguồn có hạn 90 ngày kể từ ngày xem trang.

@@ -54,12 +54,12 @@ Directions dùng `GET /v2/direction`, `alternatives=false`, đọc chặng đầ
 
 ## Lỗi đã sửa trong phạm vi khảo sát
 
-[TripMap](../../apps/web/src/components/trip/TripMap.tsx) từng gửi `bike` vào API nội bộ, gây 422. [Hàm chọn chặng](../../apps/web/src/components/trip/roadRoutes.ts) giờ dùng phương tiện của từng chặng. Xe máy gửi `motorcycle`, ô tô và Grab/taxi gửi `car` theo quy ước hiện có của Chat. Lịch cũ thiếu thông tin từng chặng dùng chế độ đã biết của chuyến. Bỏ qua chặng đi bộ, chế độ chưa biết và điểm trung chuyển thiếu tọa độ. Khi đổi lịch, bản đồ xóa hình tuyến cũ trước khi đợi kết quả mới.
+[TripMap](../../apps/web/src/components/trip/TripMap.tsx) từng gửi `bike` vào API nội bộ, gây 422. Hàm chọn chặng (`roadRoutes.ts`, đã thay bằng [journey.ts](../../apps/web/src/components/trip/journey.ts) ngày 28/12/2026) giờ dùng phương tiện của từng chặng. Xe máy gửi `motorcycle`, ô tô và Grab/taxi gửi `car` theo quy ước hiện có của Chat. Lịch cũ thiếu thông tin từng chặng dùng chế độ đã biết của chuyến. Bỏ qua chặng đi bộ, chế độ chưa biết và điểm trung chuyển thiếu tọa độ. Khi đổi lịch, bản đồ xóa hình tuyến cũ trước khi đợi kết quả mới.
 
 ## Kiểm tra lại
 
 - [Kiểm thử backend M2-01](../../apps/api/tests/test_m2_01_routing_baseline.py) và các bộ kiểm thử routing liên quan đạt 40/40. Ruff đạt. Hai cảnh báo thư viện liên quan đến OpenTelemetry và TestClient.
-- [Kiểm thử chọn tuyến](../../apps/web/src/components/trip/roadRoutes.test.ts) nằm trong 22/22 ca Web đạt. Kiểm tra giao diện đạt 4/4. TypeScript và Vite build thành công, vẫn có cảnh báo về kích thước tệp JavaScript.
+- Kiểm thử chọn tuyến (`roadRoutes.test.ts`, đã bỏ ngày 28/12/2026) nằm trong 22/22 ca Web đạt. Kiểm tra giao diện đạt 4/4. TypeScript và Vite build thành công, vẫn có cảnh báo về kích thước tệp JavaScript.
 - Thử riêng thành phần React trên Chrome với SDK bản đồ và HTTP mô phỏng. Với chặng đi bộ xen xe máy, ghi nhận một yêu cầu xe máy và 39 điểm hiển thị. Chuyển sang ô tô gửi đúng `car`. Khi đổi sang chỉ đi bộ, trước sửa còn một đường cũ, sau sửa còn 0 đường và không có yêu cầu mới. Khi yêu cầu tiếp theo thất bại, bản đồ cũng trở về 0 đường.
 
 Chạy tại thư mục gốc bằng PowerShell với các thư viện của dự án đã cài.

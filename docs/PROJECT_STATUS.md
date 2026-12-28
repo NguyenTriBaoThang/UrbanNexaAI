@@ -13,7 +13,7 @@ Local Explorer AI has transitioned from an early hackathon prototype into a mult
 The system implements:
 - A fully functional B2C single-page web app (`apps/web`) with Three.js 3D WebGL, interactive route planner, Leaflet maps, and bilingual support.
 - A dedicated B2B partner and admin portal (`apps/portal`) with RBAC and MFA.
-- A production-hardened FastAPI backend (`apps/api`) with 33 modular routers, 30 Alembic database migrations, deterministic multi-objective heuristic planning, structured AI prompt workflows (v3.2.0), and B2B tour operator quote optimization.
+- A production-hardened FastAPI backend (`apps/api`) with 33 modular routers, 30 Alembic database migrations, deterministic multi-objective heuristic planning, structured AI prompt workflows (v3.3.0), and B2B tour operator quote optimization.
 - A clean, static showcase documentation site (`docs-site`) deployable on GitHub Pages.
 
 ---
@@ -30,7 +30,7 @@ The system implements:
 |---|---|---|---|---|---|
 | **Frontend (Traveler)** | Three.js 3D Saigon Cityscape | **VERIFIED** | `apps/web/src/components/3d/CityHero3D.tsx` | Production build passes | Optimize mobile FPS |
 | **Frontend (Traveler)** | 3D Landmark Viewer (GLB) | **VERIFIED** | `apps/web/src/pages/Map3DPage.tsx` | Build clean; asset loader verified | Expand landmark models |
-| **Frontend (Traveler)** | AI Concierge Chat Interface | **VERIFIED** | `apps/web/src/components/trip/ChatPanel.tsx` | `tests/trip/test_trips_api.py` | Add voice input |
+| **Frontend (Traveler)** | Trip Assistant (chat to itinerary) | **VERIFIED** | `apps/web/src/pages/TripChatPage.tsx` | `tests/assistant/`, `apps/web/src/components/trip/assistant.test.ts` | Add voice input |
 | **Frontend (Traveler)** | Smart Route Planner UI | **VERIFIED** | `apps/web/src/pages/PlannerPage.tsx` | `apps/web/scripts/test-trip.mjs` (18/18 pass) | Save draft offline |
 | **Frontend (Traveler)** | Itinerary Comparison (/compare) | **VERIFIED** | `apps/web/src/pages/ComparePage.tsx` | Layout & delta render tests | Visual PDF export |
 | **Frontend (Traveler)** | Dual Themes (Warm Light / Emerald Dark) | **VERIFIED** | `apps/web/src/theme.ts` & CSS tokens | Playwright / CDP visual audit | Add system theme sync |
@@ -40,7 +40,7 @@ The system implements:
 | **Backend (Planner)** | Deterministic Feasibility Solver | **VERIFIED** | `apps/api/app/services/planner_service.py` | `tests/test_planner.py` (11/11 pass) | Parallel solver worker |
 | **Backend (Planner)** | Dynamic Replanning on Cancellation | **VERIFIED** | `apps/api/app/services/replanning_service.py` | `tests/test_ai_workflows.py` (5/5 pass) | Multi-stop replan |
 | **Backend (Planner)** | Goong Directions & Geocoding | **IMPLEMENTED** | `apps/api/app/adapters/routing/goong.py` | `tests/test_routing.py` (mocked in test) | Live Goong API key test |
-| **Backend (AI)** | Versioned Prompt Catalog v3.2.0 | **VERIFIED** | `apps/api/app/prompts/v3_2_0/` (20 workflows) | `tests/test_ai_workflows.py` | Add streaming tool call |
+| **Backend (AI)** | Versioned Prompt Catalog v3.3.0 | **VERIFIED** | `apps/api/app/prompts/v3_3_0/` (22 workflows) | `tests/test_ai_workflows.py` | Look up more opening hours |
 | **Backend (AI)** | Offline Chat Fallback Parser | **VERIFIED** | `apps/api/app/services/offline_chat_fallback.py` | `tests/test_ai_workflows.py` | Add typo tolerance |
 | **Backend (ML)** | Heuristic Rule Baseline Ranker | **VERIFIED** | `apps/api/app/services/ranking_service.py` | `tests/test_ml_models.py` (12/12 pass) | Ingest real telemetry |
 | **Backend (ML)** | Bootstrap XGBoost Ranker | **EXPERIMENTAL** | `models/ai-ranker/xgboost_ranker.json` | `tests/test_ml_models.py` (weak-label gate) | Adjudicate human labels |
