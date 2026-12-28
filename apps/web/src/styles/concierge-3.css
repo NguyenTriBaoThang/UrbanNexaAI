@@ -265,12 +265,13 @@ body,
 @keyframes trip-pulse { to { opacity: .4; } }
 
 .journey { display: grid; grid-template-columns: minmax(0, 1fr); flex: none; gap: 8px; width: min(440px, 100%); padding: 10px 12px; border-radius: var(--nx-radius); box-shadow: var(--nx-shadow); }
-.journey-now { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; min-height: 48px; }
-.journey-now p { min-width: 0; margin: 0; font-size: 14px; line-height: 1.35; }
+.journey-now { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; min-height: 48px; }
+.journey-now p { flex: 1 1 190px; min-width: 0; margin: 0; font-size: 14px; line-height: 1.35; }
 .journey-now :is(b, p > span) { display: block; }
 .journey-now b { overflow: hidden; font-size: 16px; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .journey-now p > span { color: var(--nx-muted); font-variant-numeric: tabular-nums; }
-.journey-now .btn-line { flex: none; }
+.journey-now > div { display: flex; flex: 1 0 auto; gap: 8px; }
+.journey-now .btn-line { flex: 1 0 auto; justify-content: center; }
 .journey-by { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 3px; background: var(--nx-paper); border-radius: var(--nx-control); }
 .journey-by button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 0 6px; background: none; border: 0; border-radius: 7px; color: var(--nx-ink); font: 600 14px/1.2 var(--nx-sans); }
 .journey-by button:hover { color: var(--nx-accent); }
@@ -280,9 +281,10 @@ body,
 /* The map in the page, and the same map over the whole screen while the journey plays. */
 .trip-stage { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; overflow: hidden; background: var(--nx-soft); color: var(--nx-ink); border: 0; }
 .trip-stage:modal { position: fixed; z-index: auto; width: 100vw; height: 100dvh; max-width: none; max-height: none; }
-.trip-stage:modal .trip-pin:not([data-now]), .trip-stage:modal .trip-map-notice { display: none; }
-.trip-stage:modal .trip-pin { width: 38px; height: 38px; border-color: #fff; box-shadow: 0 6px 18px rgb(17 26 36 / .4); pointer-events: none; }
-.trip-stage:modal .trip-pin::after { content: ""; position: absolute; inset: -8px; border: 3px solid var(--nx-mark); border-radius: 16px; animation: film-ring 1.8s cubic-bezier(.16, 1, .3, 1) infinite; }
+.trip-stage[data-mode="film"] .trip-pin:not([data-now]), .trip-stage[data-mode="view"] .trip-pin[data-off], .trip-stage:modal .trip-map-notice { display: none; }
+.trip-stage[data-mode="film"] .trip-pin { pointer-events: none; }
+.trip-stage:modal .trip-pin[data-now] { width: 38px; height: 38px; border-color: #fff; box-shadow: 0 6px 18px rgb(17 26 36 / .4); }
+.trip-stage:modal .trip-pin[data-now]::after { content: ""; position: absolute; inset: -8px; border: 3px solid var(--nx-mark); border-radius: 16px; animation: film-ring 1.8s cubic-bezier(.16, 1, .3, 1) infinite; }
 @keyframes film-ring { from { opacity: .9; transform: scale(.8); } to { opacity: 0; transform: scale(1.7); } }
 .trip-rider { z-index: 3; display: grid; place-items: center; width: 44px; height: 44px; background: var(--nx-mark); color: var(--nx-mark-ink); border: 2px solid #fff; border-radius: 50%; box-shadow: 0 4px 12px rgb(17 26 36 / .4); pointer-events: none; }
 .trip-rider canvas { display: none; }
@@ -364,7 +366,59 @@ body,
   .film-track { order: 1; flex: 1 0 100%; padding: 0; overflow-x: auto; }
   .film-track span > i { margin: 0 2px; }
 }
-@media (prefers-reduced-motion: reduce) { .trip-stage:modal .trip-pin::after, .film-card .stop-card { animation: none; } .film-bar { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .trip-stage:modal .trip-pin[data-now]::after, .film-card .stop-card { animation: none; } .film-bar { transition: none; } }
+
+/* The plan over the whole screen: its stops on the left, the chosen place on the right, the hours of the day below. */
+.view-top { position: absolute; z-index: 2; inset: 20px 28px auto; display: flex; justify-content: space-between; gap: 12px; pointer-events: none; }
+.view-top > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.view-top > div > * { box-shadow: var(--nx-shadow); pointer-events: auto; }
+.view-days { display: flex; gap: 4px; padding: 3px; background: var(--nx-sheet); border: 1px solid var(--nx-line); border-radius: var(--nx-control); }
+.view-days button { min-height: 40px; padding: 0 14px; background: none; border: 0; border-radius: 7px; color: var(--nx-ink); font: 600 15px/1.2 var(--nx-sans); }
+.view-days [aria-pressed="true"] { background: var(--nx-plate); color: var(--nx-plate-ink); }
+.view-list { position: absolute; z-index: 2; left: 28px; top: 84px; width: 336px; max-height: calc(100dvh - 84px - 112px); margin: 0; padding: 8px; overflow-y: auto; overscroll-behavior: contain; background: var(--nx-sheet); border: 1px solid var(--nx-line); border-radius: var(--nx-radius); box-shadow: var(--nx-shadow); list-style: none; }
+.view-list button { display: grid; grid-template-columns: 48px minmax(0, 1fr) 64px; align-items: center; gap: 10px; width: 100%; padding: 8px; background: none; border: 0; border-radius: var(--nx-control); color: var(--nx-ink); font: 650 15px/1.3 var(--nx-sans); text-align: left; transition: background-color .2s; }
+.view-list button:hover { background: var(--nx-paper); }
+.view-list button[aria-current] { background: var(--nx-soft); }
+.view-list time { color: var(--nx-accent); font-weight: 700; font-variant-numeric: tabular-nums; }
+.view-list b { font-weight: inherit; }
+.view-list p { margin: 0; padding: 2px 8px 4px 66px; color: var(--nx-muted); font-size: 13px; line-height: 1.4; }
+.view-thumb { position: relative; display: grid; place-items: center; height: 48px; overflow: hidden; background: var(--nx-paper); color: var(--nx-muted); border-radius: 8px; }
+.view-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.view-card { top: 84px; justify-content: flex-start; }
+.stop-gallery { flex: none; display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 6px; height: clamp(200px, 38dvh, 400px); padding: 8px 8px 0; overflow: hidden; }
+.stop-gallery > :is(img, p) { width: 100%; height: 100%; min-height: 0; margin: 0; object-fit: cover; background: var(--nx-soft); border-radius: var(--nx-control); }
+.stop-gallery > img { animation: view-photo .9s cubic-bezier(.16, 1, .3, 1); }
+@keyframes view-photo { from { opacity: 0; scale: 1.08; } }
+.stop-gallery > p { display: grid; place-items: center; color: var(--nx-muted); font-size: 15px; }
+.view-card .stop-gallery:has(> p) { height: 96px; }
+.stop-gallery > div { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.stop-gallery button { height: 58px; padding: 0; overflow: hidden; background: var(--nx-soft); border: 0; border-radius: var(--nx-control); }
+.stop-gallery button img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.stop-gallery [aria-pressed="true"] { outline: 3px solid var(--nx-accent); outline-offset: -3px; }
+.stop-gallery [aria-pressed="true"] img { opacity: .8; }
+.stop-foot { display: flex; flex: none; flex-wrap: wrap; gap: 8px; padding: 12px 20px 14px; border-top: 1px solid var(--nx-line); }
+.stop-foot .chip { min-height: 44px; }
+.view-card h2 { font-size: 24px; }
+.view-marks { flex: 1; min-width: 0; padding: 0 34px; }
+.view-marks > span { position: relative; display: block; height: 48px; }
+.view-marks > span::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 3px; margin-top: -1.5px; background: var(--nx-line); border-radius: 2px; }
+.view-marks button { position: absolute; left: calc(var(--at) * 100%); translate: -50%; min-width: 58px; background: var(--nx-sheet); }
+.view-marks button[aria-current] { background: var(--nx-plate); color: var(--nx-plate-ink); }
+@media (max-width: 899px) {
+  .view-top { inset: 12px 12px auto; flex-wrap: wrap; gap: 8px; }
+  .view-days button { padding: 0 10px; white-space: nowrap; }
+  .view-list { display: none; }
+  .view-card { top: auto; bottom: 88px; }
+  .view-card .stop-card { flex-direction: column; max-height: 52dvh; }
+  .view-card .stop-gallery { height: 170px; }
+  .view-card .stop-gallery button { height: 44px; }
+  .view-bar { flex-wrap: nowrap; bottom: 20px; }
+  .view-marks { padding: 0; overflow-x: auto; scrollbar-width: none; }
+  .view-marks > span { display: flex; justify-content: space-between; }
+  .view-marks > span::before { content: none; }
+  .view-marks button { position: static; flex: none; translate: none; }
+}
+@media (prefers-reduced-motion: reduce) { .stop-gallery > img { animation: none; } .view-list button { transition: none; } }
 .trip-map-notice { position: absolute; left: 80px; right: 16px; top: 0; z-index: 6; background: var(--bg-surface); padding: 8px; }
 /* The bottom of the map: the card about a place, then the journey. The map stays draggable around them. */
 .trip-dock { position: absolute; z-index: 5; inset: 12px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 8px; pointer-events: none; }

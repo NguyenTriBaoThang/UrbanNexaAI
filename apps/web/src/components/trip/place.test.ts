@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Itinerary } from '../../api/trips'
-import { kindName, openToday, selectedPlace, tourStops } from './place.ts'
+import { kindName, nextStop, openToday, selectedPlace, tourStops } from './place.ts'
 
 const WEEK = { mon: ['07:00', '22:00'], tue: ['07:00', '22:00'], wed: ['07:00', '22:00'], thu: ['07:00', '22:00'],
   fri: ['07:00', '22:00'], sat: ['07:00', '22:00'], sun: null } as Record<string, string[] | null>
@@ -58,5 +58,20 @@ describe('selectedPlace', () => {
 describe('tourStops', () => {
   it('theo ngày rồi theo thứ tự Stop', () => {
     assert.deepEqual(tourStops(IT), [{ day: 0, stop: 0 }, { day: 0, stop: 1 }, { day: 1, stop: 0 }])
+  })
+})
+
+describe('nextStop', () => {
+  const stops = [{ day: 0, stop: 0 }, { day: 0, stop: 1 }, { day: 2, stop: 0 }] // day 1 is empty
+  it('goes on into the next day that has stops, and ends at the ends', () => {
+    assert.deepEqual(nextStop(stops, { day: 0, stop: 1 }, 1), { day: 2, stop: 0 })
+    assert.deepEqual(nextStop(stops, { day: 2, stop: 0 }, -1), { day: 0, stop: 1 })
+    assert.equal(nextStop(stops, { day: 2, stop: 0 }, 1), null)
+    assert.equal(nextStop(stops, { day: 0, stop: 0 }, -1), null)
+  })
+  it('starts at the first stop of the day on screen when none is chosen', () => {
+    assert.deepEqual(nextStop(stops, null, 1, 2), { day: 2, stop: 0 })
+    assert.equal(nextStop(stops, null, -1, 2), null)
+    assert.equal(nextStop([], null, 1), null)
   })
 })

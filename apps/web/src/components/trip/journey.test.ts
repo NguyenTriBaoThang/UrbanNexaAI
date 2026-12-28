@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { clockText, journeyLegs, journeyTotal, pathOf, plannedMode, playMs, roadText, skyAt, trip as travel, turn, type Road } from './journey.ts'
+import { clockText, dayMarks, journeyLegs, journeyTotal, pathOf, plannedMode, playMs, roadText, skyAt, trip as travel, turn, type Road } from './journey.ts'
 import type { Itinerary, Place } from '../../api/trips'
 
 const places = Object.fromEntries([1, 2, 3].map(id => [id, { id, lat: 10 + id, lon: 106 + id } as Place]))
@@ -59,4 +59,15 @@ test('playing time and road text', () => {
   assert.equal(roadText(2345, 480, 'vi'), '2,3 km, khoảng 8 phút')
   assert.equal(roadText(640, 20, 'en'), '640 m, about 1 min')
   assert.equal(roadText(12000, 4200, 'vi'), '12 km, khoảng 1 giờ 10 phút')
+})
+
+test('the marks of a day stand at their real hours and never on top of each other', () => {
+  assert.deepEqual(dayMarks([540, 720, 1140]), [0, .3, 1])
+  assert.deepEqual(dayMarks([600]), [0])
+  assert.deepEqual(dayMarks([]), [])
+  const close = dayMarks([540, 545, 1130, 1135, 1140])
+  close.slice(1).forEach((at, i) => assert.ok(at - close[i] >= .1 - 1e-9, `${close}`))
+  assert.ok(close[0] >= 0 && close[4] <= 1)
+  // More stops than the bar has room for, and stops at the same minute, are spread evenly.
+  assert.deepEqual(dayMarks([600, 600, 600], .9), [0, .5, 1])
 })

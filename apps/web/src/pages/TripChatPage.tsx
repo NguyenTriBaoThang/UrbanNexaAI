@@ -13,7 +13,7 @@ import { OptionCards } from '../components/assistant/OptionCards'
 import { StartScreen } from '../components/assistant/StartScreen'
 import { TripPlan } from '../components/assistant/TripPlan'
 import {
-  apply, askToSave, changePlan, dayTitle, emptySession, keepSession, openedTrip, openSession, pick, pinLocally, savedChoice, shownVersion,
+  apply, askToSave, changePlan, dayTitle, emptySession, keepSession, openedTrip, openSession, pick, pinLocally, pinned, savedChoice, shownVersion,
   startTurn, stopTurn, viewingOld, type Edits, type Option, type Session,
 } from '../components/trip/assistant'
 import { withTabStore } from '../components/trip/draftStore'
@@ -70,6 +70,8 @@ function Assistant({ owner }: { owner: string }) {
   const [printing, setPrinting] = useState<TripPrintModel | null>(null)
   const isWide = useWide()
   const mapOpened = useRef(false)
+  const [viewing, setViewing] = useState(false)
+  const cameFrom = useRef<{ tab: Tab; button: HTMLElement | null }>({ tab: 'talk', button: null })
   const feed = useRef<HTMLDivElement>(null)
   const busy = streaming || acting || saving === 'saving'
 
@@ -245,6 +247,19 @@ function Assistant({ owner }: { owner: string }) {
     setPrinting(buildTripPrintModel(title, plan!.saved ? trip?.version ?? null : null, plan!.itinerary, plan!.places, new Date().toISOString()))
   }
 
+  const watch = (open: boolean) => {
+    if (open) {
+      cameFrom.current = { tab, button: document.activeElement as HTMLElement | null }
+      setTab('map') // on a narrow screen the map is behind a tab
+    } else {
+      const { tab, button } = cameFrom.current
+      setTab(tab)
+      if (button?.isConnected) requestAnimationFrame(() => button.focus())
+      else focusOn('.journey [data-watch]') // the map draws its buttons again
+    }
+    setViewing(open)
+  }
+
   const { plan, view, options } = session
   const comparing = view === 'options' && options.length > 0
   const option = comparing ? options.find(({ id }) => id === shown) ?? options[0] : null
@@ -256,6 +271,15 @@ function Assistant({ owner }: { owner: string }) {
   const currentTab: Tab = tab === 'plan' && !hasPlan || tab === 'map' && !onMap && !found.length ? 'talk' : tab
   if (currentTab === 'map') mapOpened.current = true
   const proposed = useMemo(() => proposal?.options?.flatMap(optionPlaces), [proposal])
+  const stopActs = (day: number, stop: number) => {
+    const { place_id } = plan!.itinerary.days[day].stops[stop]
+    const held = pinned(session, place_id)
+    const locked = busy || viewingOld(session)
+    return <>
+      <button type="button" className="chip" aria-pressed={held} disabled={locked} onClick={() => void pin(place_id, !held)}>{held ? (en ? 'Unpin' : 'Bỏ ghim') : (en ? 'Keep this stop' : 'Ghim chặng này')}</button>
+      <button type="button" className="chip" disabled={locked || held} onClick={() => { watch(false); setTab('plan'); void swap(day, stop) }}>{en ? 'Swap this place' : 'Đổi chỗ này'}</button>
+    </>
+  }
   const composer = <Composer value={draft} onChange={setDraft} onSubmit={() => void send(draft)} onStop={() => stream.current?.abort()} busy={streaming}
     disabled={acting || saving === 'saving'} autoFocus={isWide && streaming} label={en ? 'Message to the assistant' : 'Tin nhắn cho trợ lý'} submit={en ? 'Send' : 'Gửi'}
     placeholder={view === 'plan' && plan ? (en ? 'What should change?' : 'Bạn muốn đổi gì trong lịch này?') : (en ? 'Who is going, when, and what do you enjoy?' : 'Đi với ai, lúc nào, thích gì?')} />
@@ -290,7 +314,7 @@ function Assistant({ owner }: { owner: string }) {
           : <TripPlan session={session} busy={busy} guest={guest} saving={saving} selected={selected} onSelect={setSelected}
             onSave={guest ? signInToSave : () => void save()} onBack={options.length > 1 && plan?.option ? () => { clearSide(); update((current) => ({ ...current, view: 'options' })); focusOn('.option h2') } : undefined}
             onView={(version) => void viewVersion(version)} onRestore={() => void restore()} onPin={(id, on) => void pin(id, on)} onSwap={(day, stop) => void swap(day, stop)}
-            onDisrupt={(disruption) => void disrupt(disruption)} onRedoDay={(day) => void redoDay(day)} onPrint={print} onPlanner={() => void openPlanner()} onMap={() => setTab('map')}
+            onDisrupt={(disruption) => void disrupt(disruption)} onRedoDay={(day) => void redoDay(day)} onPrint={print} onPlanner={() => void openPlanner()} onMap={() => setTab('map')} onWatch={() => watch(true)}
             feedback={feedback} onFeedback={setFeedback} onGroup={() => void previewGroup()}>
             {proposal && <ProposalPanel proposal={proposal} itinerary={plan!.itinerary} busy={busy} onApply={(index) => void applyOption(index)} onClose={() => setProposal(null)} />}
             {review && <GroupReviewPanel review={review} busy={busy} onApply={() => void applyGroup()} onCancel={() => void cancelGroup()} />}
@@ -299,7 +323,8 @@ function Assistant({ owner }: { owner: string }) {
       {hasStage && <section className="talk-map" aria-label={en ? 'Map' : 'Bản đồ'}>
         {(isWide || mapOpened.current) && <Suspense fallback={<div className="map-wait" />}>
           <TripMap key={theme} center={CENTER} searchPins={proposed ?? found} itinerary={onMap?.itinerary ?? null} places={onMap?.places ?? {}}
-            selected={selected} onSelect={setSelected} pins={session.trip?.pins ?? []} />
+            selected={selected} onSelect={setSelected} pins={session.trip?.pins ?? []}
+            viewing={viewing} onView={watch} acts={!comparing && (plan?.saved || plan?.brief) ? stopActs : undefined} />
         </Suspense>}
       </section>}
     </div>

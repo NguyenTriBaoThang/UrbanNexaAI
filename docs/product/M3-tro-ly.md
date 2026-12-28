@@ -45,6 +45,10 @@ Các sự kiện SSE: `run`, `step`, `understood`, `options`, `itinerary`, `answ
 
 Khách chat, nhận lịch và sửa lịch được. Lịch nằm trong thẻ trình duyệt tới khi đăng nhập, lúc đó nó được lưu thành chuyến đi. Mỗi địa chỉ IP có 5 lần lên lịch mỗi ngày. Máy chủ chỉ lưu mã băm có khóa của địa chỉ để đếm. Đường thật trên bản đồ cũng có cho khách, 200 lượt tính mới mỗi ngày cho mỗi địa chỉ.
 
+## Xem lịch toàn màn hình
+
+"Xem lịch" (`PlanView.tsx`) dùng chính bản đồ của trang: danh sách chặng bên trái, ảnh và thông tin bên phải, thanh giờ ở dưới, bản đồ bay tới chặng đang chọn. Chặng đang chọn là `selected` của trang nên khi đóng lại, danh sách lịch vẫn ở đúng chặng đó. Mở được cho lịch chưa lưu, đã lưu, bản cũ và lịch đang so. Bản đồ hỏng thì danh sách và ảnh vẫn dùng được. Khung toàn màn hình và phím bấm (`useStage.ts`) dùng chung với "Xem hành trình".
+
 ## Đường thật và "Xem hành trình"
 
 `GET /api/trips/road` trả về đường đi thật của một chặng bằng xe máy, ô tô hoặc đi bộ, tính bằng Goong Directions và nhớ lại 24 giờ. Không lấy được đường thì bản đồ vẽ nét đứt và nói rõ, không vẽ đường thẳng như thể là đường thật. Khi dịch vụ đường đi bộ không chạy, quãng đi bộ được đo theo đường xe máy và có ghi chú.
