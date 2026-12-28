@@ -2,7 +2,7 @@ import datetime as dt
 import math
 
 from app.services.trip import distance
-from app.services.trip.domain import (DEFAULT_TRAVEL_MODE, WEEKDAYS, Conflict, Day, Draft, Hub, Itinerary, Leg, Place, Stop, Trip,
+from app.services.trip.domain import (DEFAULT_TRAVEL_MODE, WEEKDAYS, Conflict, Day, Draft, DraftStop, Hub, Itinerary, Leg, Place, Stop, Trip,
                         intent_weights, place_intents)
 
 ROAD_FACTOR = 1.3  # chim bay → đường bộ, dùng khi chưa có km thật từ Goong (app.distance)
@@ -17,6 +17,7 @@ MOTO_RENT_PER_DAY = 120_000
 RAIN_PCT = 60
 ARRIVAL_BUFFER_MIN = 60  # từ lúc tới đến Stop đầu tiên (nhận phòng, gửi đồ)
 DEPARTURE_BUFFER_MIN = 90  # từ Stop cuối đến giờ về (ra sân bay/bến xe)
+NIGHT_END = 26 * 60  # lịch của trợ lý được ngồi lại tới 2 giờ sáng
 COLOCATED_WALK_MIN = 1  # make_leg luôn tính tối thiểu một phút dù hai điểm sát nhau.
 MEALS = (("sáng", "06:00", "10:00"), ("trưa", "11:00", "14:00"), ("tối", "17:00", "21:00"))  # Stop an-uong bắt đầu trong khung
 
@@ -33,9 +34,9 @@ class BudgetExceeded(InvalidDraft):
     pass
 
 
-def budget_problem(total: int, budget: int) -> str | None:
+def budget_problem(total: int, budget: int | None) -> str | None:
     """The budget is an exclusive limit for the whole group, including travel and lodging."""
-    if total < budget:
+    if budget is None or total < budget:
         return None
     difference = f"vượt {vnd(total - budget)}" if total > budget else "bằng ngân sách"
     return f"Tổng dự kiến {vnd(total)} {difference}. Lịch trình phải dưới {vnd(budget)} cho cả nhóm."
@@ -48,7 +49,7 @@ def schedule_problem(itin: Itinerary) -> str | None:
     return next((c.message for c in itin.conflicts if c.kind in BLOCKING_CONFLICTS), None)
 
 
-def validate_candidate(itin: Itinerary, budget: int) -> None:
+def validate_candidate(itin: Itinerary, budget: int | None) -> None:
     if problem := budget_problem(itin.total_cost, budget):
         raise BudgetExceeded(problem)
     if problem := schedule_problem(itin):
@@ -64,7 +65,7 @@ def haversine_km(a: Place | Hub, b: Place | Hub) -> float:
 def make_leg(a: Place | Hub, b: Place | Hub, mode: str, travelers: int) -> Leg:
     real = distance.lookup(a, b, mode)
     km = real[0] if real else round(haversine_km(a, b) * ROAD_FACTOR, 2)
-    if km < WALK_MAX_KM:
+    if km < WALK_MAX_KM or mode == "di-bo":
         m, cost = "walk", 0
     elif mode == "grab":
         m, cost = "grab", (GRAB_BASE + round(km * GRAB_PER_KM)) * math.ceil(travelers / 4)
@@ -74,7 +75,7 @@ def make_leg(a: Place | Hub, b: Place | Hub, mode: str, travelers: int) -> Leg:
         m, cost = "xe-may", round(km * FUEL_PER_KM) * math.ceil(travelers / 2)
     minutes = real[1] if real and m != "walk" else max(1, round(km / SPEED_KMH[m] * 60))
     return Leg(from_place_id=getattr(a, "id", None), to_place_id=getattr(b, "id", None), distance_km=km,
-               duration_min=minutes, mode=m, cost=cost)
+               duration_min=minutes, mode=m, cost=cost, measured=real is not None)
 
 
 def _minutes(hhmm: str) -> int:
@@ -91,11 +92,11 @@ def is_open(place: Place, weekday: str, start: str, duration_min: int) -> bool:
     for day, offset in ((weekday, 0), (WEEKDAYS[WEEKDAYS.index(weekday) - 1], -1440)):
         hours = place.open_hours.get(day)
         if hours:
-            opening, closing = map(_minutes, hours)
-            if closing <= opening:
-                closing += 1440
-            if offset + opening <= begin and end <= offset + closing:
-                return True
+            for opening, closing in zip(map(_minutes, hours[::2]), map(_minutes, hours[1::2])):
+                if closing <= opening:
+                    closing += 1440
+                if offset + opening <= begin and end <= offset + closing:
+                    return True
     return False
 
 
@@ -120,7 +121,7 @@ def _check_draft(trip: Trip, draft: Draft, places: dict[int, Place], pinned=froz
         raise InvalidDraft(f"Place {stays} là chỗ ở — đặt vào stay_place_id, không làm Stop")
     if len(draft.days) != trip.days:
         raise InvalidDraft(f"Trip có {trip.days} ngày nhưng Itinerary có {len(draft.days)} ngày")
-    if trip.days > 1 and draft.stay_place_id is None:
+    if trip.days > 1 and draft.stay_place_id is None and not trip.brief:
         raise InvalidDraft("Trip dài hơn 1 ngày phải có stay_place_id (Place kind cho-o)")
     if draft.stay_place_id is not None and places[draft.stay_place_id].kind != "cho-o":
         raise InvalidDraft("stay_place_id phải là Place kind cho-o")
@@ -147,7 +148,7 @@ def build_itinerary(trip: Trip, draft: Draft, places: dict[int, Place],
     days = []
     last = len(draft.days) - 1
     for i, d in enumerate(draft.days):
-        stops = [Stop(**s.model_dump(), est_cost=places[s.place_id].price * trip.travelers)
+        stops = [Stop(**s.model_dump(), est_cost=places[s.place_id].price * trip.travelers, cost_basis=places[s.place_id].price_basis)
                  for s in sorted(d.stops, key=lambda s: s.start_time)]
         start = hub if hub and i == 0 else stay
         end = hub if hub and i == last else stay
@@ -176,6 +177,30 @@ def last_day_limit(trip: Trip) -> int | None:
     return min(limits) if limits else None
 
 
+def _between(day: Day) -> list[Leg]:
+    """Leg k nối Stop k với Stop k+1; Leg đầu ngày đi từ Hub/Stay (không bao giờ là Stop) bị bỏ qua."""
+    return day.legs[1 if day.stops and day.legs and day.legs[0].from_place_id != day.stops[0].place_id else 0:]
+
+
+def _reachable(gap: int, leg: Leg) -> bool:
+    return leg.duration_min <= gap or gap == 0 and leg.mode == "walk" and leg.duration_min <= COLOCATED_WALK_MIN
+
+
+def push_back(stops: list[DraftStop], day: Day) -> list[int]:
+    """Lùi các Stop phía sau vừa đủ để kịp đi, trả chỉ số Stop đã lùi. `day` là chính các Stop này đã qua build_itinerary.
+
+    Stop đã ghim và Stop sẽ sang ngày hôm sau thì giữ nguyên, find_conflicts vẫn báo."""
+    moved = []
+    for i, (a, b, leg) in enumerate(zip(stops, stops[1:], _between(day)), 1):
+        end = _minutes(a.start_time) + a.duration_min
+        begin = math.ceil((end + leg.duration_min) / 5) * 5
+        if _reachable(_minutes(b.start_time) - end, leg) or b.pinned or begin >= 1440:
+            continue
+        b.start_time = f"{begin // 60:02d}:{begin % 60:02d}"
+        moved.append(i)
+    return moved
+
+
 def find_conflicts(trip: Trip, itin: Itinerary, places: dict[int, Place]) -> list[Conflict]:
     out = []
     if problem := budget_problem(itin.total_cost, trip.budget):
@@ -201,28 +226,24 @@ def find_conflicts(trip: Trip, itin: Itinerary, places: dict[int, Place]) -> lis
                 out.append(Conflict(kind="before_arrival", day_index=i, place_id=p.id,
                                     message=f"Ngày 1: {p.name} lúc {s.start_time} nhưng {trip.arrival_time} bạn mới tới"))
             end = _minutes(s.start_time) + s.duration_min
-            if end > 1440:
+            if end > (NIGHT_END if trip.brief else 1440):
                 out.append(Conflict(kind="day_overrun", day_index=i, place_id=p.id,
                                     message=f"Ngày {i + 1}: {p.name} kết thúc sang ngày hôm sau."))
             if i == last and trip.last_day_end and end > _minutes(trip.last_day_end):
                 out.append(Conflict(kind="after_departure", day_index=i, place_id=p.id,
                                     message=f"Ngày {i + 1}: {p.name} kết thúc sau {trip.last_day_end}"
-                                            " — giờ bạn muốn xong hoạt động"))
+                                            ", giờ bạn muốn xong hoạt động"))
             elif i == last and trip.departure_time and end > _minutes(trip.departure_time) - departure:
                 out.append(Conflict(kind="after_departure", day_index=i, place_id=p.id,
                                     message=f"Ngày {i + 1}: {p.name} kết thúc quá sát giờ về {trip.departure_time}"))
     for i, day in enumerate(itin.days):
-        # Leg đầu ngày đi từ Hub/Stay (không bao giờ là Stop) → bỏ qua để legs[k] nối Stop k với Stop k+1
-        legs = day.legs[1 if day.stops and day.legs and day.legs[0].from_place_id != day.stops[0].place_id else 0:]
-        for a, b, leg in zip(day.stops, day.stops[1:], legs):
+        for a, b, leg in zip(day.stops, day.stops[1:], _between(day)):
             gap = _minutes(b.start_time) - _minutes(a.start_time) - a.duration_min
-            if gap == 0 and leg.mode == "walk" and leg.duration_min <= COLOCATED_WALK_MIN:
-                continue
-            if leg.duration_min > gap:
+            if not _reachable(gap, leg):
                 out.append(Conflict(kind="no_travel_time", day_index=i, place_id=b.place_id,
                                     message=f"Ngày {i + 1}: không kịp đi từ {places[a.place_id].name} đến "
-                                            f"{places[b.place_id].name} — cần {leg.duration_min}′, chỉ có {max(gap, 0)}′"))
-    for i, day in enumerate(itin.days):
+                                            f"{places[b.place_id].name}, cần {leg.duration_min} phút mà chỉ có {max(gap, 0)} phút"))
+    for i, day in enumerate(itin.days if not trip.brief else []):
         for meal, lo, hi in MEALS:
             if i == 0 and trip.arrival_time and _minutes(hi) <= _minutes(trip.arrival_time) + ARRIVAL_BUFFER_MIN:
                 continue  # bữa trước khi tới nơi
@@ -247,9 +268,9 @@ def intent_retention(trip: Trip, itin: Itinerary, places: dict[int, Place]) -> t
 
 
 def missing_prices(itin: Itinerary) -> int:
-    """Zero denotes an unpriced stop or stay in the multi-day catalogue."""
-    stops = sum(not stop.est_cost for day in itin.days for stop in day.stops)
-    return stops + int(len(itin.days) > 1 and not (itin.cost_breakdown or {}).get("cho_o"))
+    """Zero denotes an unpriced stop or stay in the multi-day catalogue, unless the stop is known to be free."""
+    stops = sum(not stop.est_cost and stop.cost_basis != "free" for day in itin.days for stop in day.stops)
+    return stops + int(itin.stay_place_id is not None and len(itin.days) > 1 and not (itin.cost_breakdown or {}).get("cho_o"))
 
 
 def cost_breakdown(trip: Trip, itin: Itinerary, places: dict[int, Place]) -> dict[str, int]:

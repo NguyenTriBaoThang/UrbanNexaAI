@@ -4,7 +4,7 @@ import pytest
 
 from app.services.trip.agent import merge_trip, trip_brief
 from app.services.trip.domain import WEEKDAYS, Draft, Place, Trip
-from app.services.trip.followup import (CHANGE_TOOL, InvalidEdit, apply_ops, changed_trip, itinerary_facts,
+from app.services.trip.followup import (CHANGE_TOOL, InvalidEdit, apply_ops, changed_trip, followup, itinerary_facts,
                                         review_group_feedback)
 from app.services.trip.rules import InvalidDraft, build_itinerary, cost_breakdown
 from tests.trip.conftest import FakeClient, reply
@@ -158,3 +158,16 @@ def test_facts_of_a_trip_without_any_known_price():
         {"place_id": i, "start_time": f"{8 + 2 * i:02d}:00", "duration_min": 60} for i in places]}]})
     facts = itinerary_facts(trip, build_itinerary(trip, draft, places), places)
     assert "Tổng chi phí chưa rõ giá" in facts and not re.search(r"(?<![\d.])0đ", facts), facts
+
+
+def test_moving_one_stop_later_pushes_the_next_ones_just_enough():
+    ops = [{"op": "retime_stop", "day": 1, "stop": 1, "start_time": "09:20"}]
+    call = lambda base: list(followup(None, FakeClient([reply(("edit_itinerary", {"summary": "Trễ", "ops": ops}))] * 3), "m", TRIP, base, PLACES,  # noqa: E731
+                                      "trễ", None, None, lambda _texts: []))[-1]
+    event = call(itin())
+    first, second = event["itinerary"]["days"][0]["stops"]
+    leg = event["itinerary"]["days"][0]["legs"][1]["duration_min"]
+    assert first["start_time"] == "09:20" and 0 <= int(second["start_time"][3:]) - 20 - leg < 5 and second["start_time"] < "10:35"
+    assert event["changed"] == [(0, 0), (0, 1)] and not [c for c in event["itinerary"]["conflicts"] if c["kind"] == "no_travel_time"]
+    refused = call(itin(pinned={2}))  # a pinned stop stays where it is
+    assert refused["type"] == "error" and "không kịp đi" in refused["message"]

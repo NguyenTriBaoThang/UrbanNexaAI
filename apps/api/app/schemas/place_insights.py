@@ -7,7 +7,7 @@ import re
 import unicodedata
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints, ValidationInfo, field_validator
+from pydantic import AfterValidator, AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints, ValidationInfo, field_validator, model_validator
 
 from app.db.types import to_local_datetime
 from app.services.place_insights import DIET_LABELS, DIET_NOTE, LABELS
@@ -121,12 +121,12 @@ class PlaceInsightRead(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
-    summary: str
+    summary: str | None  # None until somebody has written the place up; its labels and position still stand
     tips: list[str]
     cautions: list[str]
     labels: dict[str, Literal["ke", "suy"]]
     people_count: int
-    latest_month: str
+    latest_month: str | None
     diet_note: str | None
     position: InsightPosition
 
@@ -143,11 +143,13 @@ class InsightPoint(StrictModel):
     area: str
     roles: list[str] = Field(min_length=1)
     labels: dict[str, Literal["ke", "suy"]]
-    summary: Story
+    summary: Story | None
     tips: list[Story] = Field(max_length=3)
     cautions: list[Story] = Field(max_length=3)
-    people_count: int = Field(ge=1, le=1_000_000, strict=True)
-    latest_month: Annotated[str, StringConstraints(pattern=r"^[0-9]{4}-(0[1-9]|1[0-2])$")]
+    people_count: int = Field(ge=0, le=1_000_000, strict=True)
+    latest_month: Annotated[str, StringConstraints(pattern=r"^[0-9]{4}-(0[1-9]|1[0-2])$")] | None
+    keywords: list[Annotated[Story, Field(max_length=60)]] = Field(default=[], max_length=12)  # dishes and things to do there
+    outdoor: bool | None = None
     hours_osm: Annotated[Story, StringConstraints(pattern=_HOURS, max_length=200)] | None
     diet_note: str | None
 
@@ -183,6 +185,14 @@ class InsightPoint(StrictModel):
             raise ValueError("nhãn ăn kiêng thiếu câu lưu ý")
         return value
 
+    @model_validator(mode="after")
+    def _told_by_somebody(self):
+        if not self.people_count and (self.summary or self.tips or self.cautions or "ke" in self.labels.values()):
+            raise ValueError("có lời kể mà không có người kể")
+        if (self.people_count == 0) != (self.latest_month is None):
+            raise ValueError("tháng gần nhất phải đi cùng người kể")
+        return self
+
 
 class InsightBundle(StrictModel):
     format: Literal["saigon-insights-v1"]
@@ -197,6 +207,6 @@ class InsightBundle(StrictModel):
             raise ValueError(f"mã trùng: {', '.join(repeated)}")
         if generated_at := info.data.get("generated_at"):
             month = to_local_datetime(generated_at).strftime("%Y-%m")
-            if late := [point.key for point in value if point.latest_month > month]:
+            if late := [point.key for point in value if point.latest_month and point.latest_month > month]:
                 raise ValueError(f"latest_month sau tháng tạo gói: {', '.join(late)}")
         return value

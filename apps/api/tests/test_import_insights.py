@@ -449,6 +449,9 @@ def _roll_back_0035(db):
     with Operations.context(MigrationContext.configure(db.connection())):
         module.upgrade()
         db.commit()
+    PlaceInsight.__table__.drop(db.connection())  # 0037 comes back after 0035 and completes the table
+    PlaceInsight.__table__.create(db.connection())
+    db.commit()
     db.expunge_all()
     return statuses
 

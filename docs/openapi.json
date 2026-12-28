@@ -4014,6 +4014,47 @@
         }
       }
     },
+    "/api/admin/geo-catalog/h3/reference": {
+      "get": {
+        "tags": [
+          "admin-geo-catalog"
+        ],
+        "summary": "H3 District Reference",
+        "description": "Sanitized ODbL comparison layer, never used as a route graph or live inventory.",
+        "operationId": "h3_district_reference_api_admin_geo_catalog_h3_reference_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          }
+        }
+      }
+    },
+    "/api/admin/geo-catalog/h3/points": {
+      "get": {
+        "tags": [
+          "admin-geo-catalog"
+        ],
+        "summary": "H3 Catalog Points",
+        "description": "One lightweight row per catalog point, including new drafts. No truncation to search page size.",
+        "operationId": "h3_catalog_points_api_admin_geo_catalog_h3_points_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/H3CatalogPoint"
+                  },
+                  "type": "array",
+                  "title": "Response H3 Catalog Points Api Admin Geo Catalog H3 Points Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/geo-catalog/pois": {
       "get": {
         "tags": [
@@ -9201,6 +9242,207 @@
         }
       }
     },
+    "/api/assistant/messages": {
+      "post": {
+        "tags": [
+          "assistant"
+        ],
+        "summary": "Send",
+        "operationId": "send_api_assistant_messages_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TurnIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/assistant/trips": {
+      "post": {
+        "tags": [
+          "assistant"
+        ],
+        "summary": "Choose",
+        "description": "Save the chosen itinerary: a new trip, the next version of an open one, or one made before signing in.",
+        "operationId": "choose_api_assistant_trips_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChoiceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/assistant/runs": {
+      "get": {
+        "tags": [
+          "assistant"
+        ],
+        "summary": "Runs",
+        "operationId": "runs_api_assistant_runs_get",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "running",
+                    "done",
+                    "failed",
+                    "stopped"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 36
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 30,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/assistant/runs/{run_id}": {
+      "get": {
+        "tags": [
+          "assistant"
+        ],
+        "summary": "Run Detail",
+        "operationId": "run_detail_api_assistant_runs__run_id__get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/ai/prompts": {
       "get": {
         "tags": [
@@ -12267,7 +12509,8 @@
               }
             }
           }
-        }
+        },
+        "deprecated": true
       }
     },
     "/api/trips/{trip_id}/plan": {
@@ -12277,6 +12520,7 @@
         ],
         "summary": "Plan Trip",
         "operationId": "plan_trip_api_trips__trip_id__plan_post",
+        "deprecated": true,
         "parameters": [
           {
             "name": "trip_id",
@@ -12328,6 +12572,7 @@
         "summary": "Replan Trip",
         "description": "Người dùng xác nhận đổi Trip (event confirm_replan) → lập lại, gửi kèm lịch cũ làm gợi ý.",
         "operationId": "replan_trip_api_trips__trip_id__replan_post",
+        "deprecated": true,
         "parameters": [
           {
             "name": "trip_id",
@@ -12355,6 +12600,75 @@
             "content": {
               "application/json": {
                 "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/trips/road": {
+      "get": {
+        "tags": [
+          "trips"
+        ],
+        "summary": "Trip Road",
+        "description": "The road between two catalog places. Guests see it too, so it takes place ids and not free coordinates.",
+        "operationId": "trip_road_api_trips_road_get",
+        "parameters": [
+          {
+            "name": "origin",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "title": "Origin"
+            }
+          },
+          {
+            "name": "destination",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "title": "Destination"
+            }
+          },
+          {
+            "name": "mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "motorcycle",
+                "car",
+                "walking"
+              ],
+              "type": "string",
+              "default": "motorcycle",
+              "title": "Mode"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Road"
+                }
               }
             }
           },
@@ -15345,47 +15659,6 @@
           }
         }
       }
-    },
-    "/api/admin/geo-catalog/h3/points": {
-      "get": {
-        "tags": [
-          "admin-geo-catalog"
-        ],
-        "summary": "H3 Catalog Points",
-        "description": "One lightweight row per catalog point, including new drafts. No truncation to search page size.",
-        "operationId": "h3_catalog_points_api_admin_geo_catalog_h3_points_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/H3CatalogPoint"
-                  },
-                  "type": "array",
-                  "title": "Response H3 Catalog Points Api Admin Geo Catalog H3 Points Get"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/admin/geo-catalog/h3/reference": {
-      "get": {
-        "tags": [
-          "admin-geo-catalog"
-        ],
-        "summary": "H3 District Reference",
-        "description": "Sanitized ODbL comparison layer, never used as a route graph or live inventory.",
-        "operationId": "h3_district_reference_api_admin_geo_catalog_h3_reference_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response"
-          }
-        }
-      }
     }
   },
   "components": {
@@ -16361,6 +16634,231 @@
         ],
         "title": "BoundaryImportUnitItem"
       },
+      "Brief": {
+        "properties": {
+          "understood": {
+            "type": "string",
+            "maxLength": 400,
+            "title": "Understood",
+            "default": ""
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "vi",
+              "en"
+            ],
+            "title": "Language",
+            "default": "vi"
+          },
+          "travelers": {
+            "type": "integer",
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Travelers"
+          },
+          "companions": {
+            "type": "string",
+            "enum": [
+              "mot_minh",
+              "cap_doi",
+              "ban_be",
+              "gia_dinh",
+              "nguoi_lon",
+              "nhom_dong"
+            ],
+            "title": "Companions"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "days": {
+            "type": "integer",
+            "maximum": 3.0,
+            "minimum": 1.0,
+            "title": "Days",
+            "default": 1
+          },
+          "start": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMaximum": 1440.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1800.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
+          },
+          "budget_vnd": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1000000000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget Vnd"
+          },
+          "price_level": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "binh_dan",
+                  "vua",
+                  "thoai_mai"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Level"
+          },
+          "transport": {
+            "type": "string",
+            "enum": [
+              "di_bo",
+              "xe_may",
+              "o_to",
+              "grab"
+            ],
+            "title": "Transport",
+            "default": "xe_may"
+          },
+          "areas": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 22,
+            "title": "Areas",
+            "default": []
+          },
+          "identity": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "lan_dau",
+                  "moi_toi",
+                  "o_lau"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Identity"
+          },
+          "vegetarian": {
+            "type": "boolean",
+            "title": "Vegetarian",
+            "default": false
+          },
+          "interests": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 12,
+            "title": "Interests",
+            "default": []
+          },
+          "wants": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Wants",
+            "default": []
+          },
+          "avoid": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Avoid",
+            "default": []
+          },
+          "avoid_roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Avoid Roles",
+            "default": []
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 6,
+            "title": "Notes",
+            "default": []
+          },
+          "said": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Said",
+            "default": []
+          },
+          "asked_days": {
+            "type": "integer",
+            "maximum": 60.0,
+            "minimum": 1.0,
+            "title": "Asked Days",
+            "default": 1
+          },
+          "plans": {
+            "items": {
+              "$ref": "#/components/schemas/Plan"
+            },
+            "type": "array",
+            "maxItems": 3,
+            "minItems": 1,
+            "title": "Plans"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "travelers",
+          "companions",
+          "date",
+          "plans"
+        ],
+        "title": "Brief",
+        "description": "Codes are label ids without their group, minutes count from midnight, None is something nobody said."
+      },
       "CalibrationPayload": {
         "properties": {
           "latitude": {
@@ -17123,6 +17621,42 @@
         },
         "type": "object",
         "title": "CheckoutBody"
+      },
+      "ChoiceIn": {
+        "properties": {
+          "trip_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trip Id"
+          },
+          "brief": {
+            "$ref": "#/components/schemas/Brief"
+          },
+          "draft": {
+            "$ref": "#/components/schemas/Draft"
+          },
+          "conversation": {
+            "items": {
+              "$ref": "#/components/schemas/Line"
+            },
+            "type": "array",
+            "maxItems": 60,
+            "title": "Conversation",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "brief",
+          "draft"
+        ],
+        "title": "ChoiceIn"
       },
       "ClaimTicketRequest": {
         "properties": {
@@ -18116,6 +18650,92 @@
         ],
         "title": "DisruptionIn"
       },
+      "Draft": {
+        "properties": {
+          "stay_place_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stay Place Id"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/DraftDay"
+            },
+            "type": "array",
+            "title": "Days"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "days"
+        ],
+        "title": "Draft",
+        "description": "Itinerary do LLM đề xuất, chưa có chi phí/Leg/Conflict."
+      },
+      "DraftDay": {
+        "properties": {
+          "stops": {
+            "items": {
+              "$ref": "#/components/schemas/DraftStop"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Stops"
+          }
+        },
+        "type": "object",
+        "required": [
+          "stops"
+        ],
+        "title": "DraftDay"
+      },
+      "DraftStop": {
+        "properties": {
+          "place_id": {
+            "type": "integer",
+            "title": "Place Id"
+          },
+          "start_time": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "title": "Start Time"
+          },
+          "duration_min": {
+            "type": "integer",
+            "maximum": 480.0,
+            "minimum": 15.0,
+            "title": "Duration Min"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "default": ""
+          },
+          "pinned": {
+            "type": "boolean",
+            "title": "Pinned",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "place_id",
+          "start_time",
+          "duration_min"
+        ],
+        "title": "DraftStop"
+      },
       "DuplicateDecisionRequest": {
         "properties": {
           "decision": {
@@ -18324,6 +18944,140 @@
           "distance_m"
         ],
         "title": "EVEstimateRequest"
+      },
+      "Edits": {
+        "properties": {
+          "travelers": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 50.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Travelers"
+          },
+          "companions": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "mot_minh",
+                  "cap_doi",
+                  "ban_be",
+                  "gia_dinh",
+                  "nguoi_lon",
+                  "nhom_dong"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Companions"
+          },
+          "date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMaximum": 1440.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1800.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
+          },
+          "budget_vnd": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1000000000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget Vnd"
+          },
+          "transport": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "di_bo",
+                  "xe_may",
+                  "o_to",
+                  "grab"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transport"
+          },
+          "areas": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array",
+                "maxItems": 22
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Areas"
+          },
+          "vegetarian": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vegetarian"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "Edits",
+        "description": "Facts the visitor corrected on screen. An explicit null clears an optional one."
       },
       "EndpointCheck": {
         "properties": {
@@ -19665,6 +20419,36 @@
             ],
             "title": "Query Time"
           },
+          "departure_place": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Departure Place"
+          },
+          "prefer_indoor_if_rain": {
+            "type": "boolean",
+            "title": "Prefer Indoor If Rain",
+            "default": false
+          },
+          "activity_roles": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "an_sang",
+                "an_trua",
+                "an_toi",
+                "trien_lam"
+              ]
+            },
+            "type": "array",
+            "maxItems": 4,
+            "title": "Activity Roles"
+          },
           "origin_text": {
             "anyOf": [
               {
@@ -20798,6 +21582,103 @@
           "feedback"
         ],
         "title": "GroupReviewIn"
+      },
+      "H3CatalogPoint": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "lat": {
+            "type": "number",
+            "title": "Lat"
+          },
+          "lon": {
+            "type": "number",
+            "title": "Lon"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "hours": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hours"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "verification": {
+            "type": "string",
+            "title": "Verification"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "internal_cell": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Internal Cell"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "lat",
+          "lon",
+          "category",
+          "address",
+          "hours",
+          "status",
+          "verification",
+          "revision",
+          "internal_cell",
+          "source_url"
+        ],
+        "title": "H3CatalogPoint",
+        "description": "Coordinates and editor fields, without personal contact tags or operating data."
       },
       "H3CellDetailResponse": {
         "properties": {
@@ -22310,6 +23191,30 @@
           "distance_km"
         ],
         "title": "Leg"
+      },
+      "Line": {
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "user",
+              "ai"
+            ],
+            "title": "Role"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "role",
+          "text"
+        ],
+        "title": "Line"
       },
       "LinesBody": {
         "properties": {
@@ -27651,6 +28556,35 @@
         ],
         "title": "PasswordChangeRequest"
       },
+      "Pending": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "Text"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Message"
+          },
+          "changes": {
+            "additionalProperties": true,
+            "type": "object",
+            "maxProperties": 20,
+            "title": "Changes",
+            "default": {}
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "message"
+        ],
+        "title": "Pending",
+        "description": "The whole-trip change shown for confirmation, sent back so that \"ok\" means something."
+      },
       "PinIn": {
         "properties": {
           "place_id": {
@@ -27915,7 +28849,14 @@
       "PlaceInsightRead": {
         "properties": {
           "summary": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Summary"
           },
           "tips": {
@@ -27948,7 +28889,14 @@
             "title": "People Count"
           },
           "latest_month": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Latest Month"
           },
           "diet_note": {
@@ -28101,6 +29049,44 @@
           "altitude"
         ],
         "title": "Placement"
+      },
+      "Plan": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 120,
+            "title": "Title"
+          },
+          "idea": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Idea",
+            "default": ""
+          },
+          "start": {
+            "type": "integer",
+            "exclusiveMaximum": 1440.0,
+            "minimum": 0.0,
+            "title": "Start"
+          },
+          "slots": {
+            "items": {
+              "$ref": "#/components/schemas/Slot"
+            },
+            "type": "array",
+            "maxItems": 9,
+            "minItems": 1,
+            "title": "Slots"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "title",
+          "start",
+          "slots"
+        ],
+        "title": "Plan"
       },
       "PlanConfirmationRequest": {
         "properties": {
@@ -28380,6 +29366,11 @@
             "type": "integer",
             "minimum": 0.0,
             "title": "Budget Vnd"
+          },
+          "exclusive_budget": {
+            "type": "boolean",
+            "title": "Exclusive Budget",
+            "default": false
           },
           "transport_mode": {
             "type": "string",
@@ -29885,6 +30876,52 @@
         ],
         "title": "ReviewReply"
       },
+      "Road": {
+        "properties": {
+          "distance_m": {
+            "type": "integer",
+            "title": "Distance M"
+          },
+          "duration_sec": {
+            "type": "integer",
+            "title": "Duration Sec"
+          },
+          "coordinates": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "title": "Coordinates"
+          },
+          "credit": {
+            "type": "string",
+            "title": "Credit"
+          },
+          "by_vehicle": {
+            "type": "boolean",
+            "title": "By Vehicle",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "distance_m",
+          "duration_sec",
+          "coordinates",
+          "credit"
+        ],
+        "title": "Road"
+      },
       "RoadRouteRequest": {
         "properties": {
           "origin": {
@@ -31168,6 +32205,62 @@
         "type": "object",
         "title": "SiteSettingsPayload"
       },
+      "Slot": {
+        "properties": {
+          "roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 4,
+            "minItems": 1,
+            "title": "Roles"
+          },
+          "minutes": {
+            "type": "integer",
+            "maximum": 240.0,
+            "minimum": 15.0,
+            "title": "Minutes"
+          },
+          "what": {
+            "type": "string",
+            "maxLength": 120,
+            "title": "What",
+            "default": ""
+          },
+          "must": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 8,
+            "title": "Must",
+            "default": []
+          },
+          "dish": {
+            "type": "string",
+            "maxLength": 60,
+            "title": "Dish",
+            "default": ""
+          },
+          "find": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 3,
+            "title": "Find",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "roles",
+          "minutes"
+        ],
+        "title": "Slot"
+      },
       "SlotCreateRequest": {
         "properties": {
           "start_at": {
@@ -32168,6 +33261,25 @@
             "title": "Indoor Only If Rain",
             "default": false
           },
+          "prefer_indoor": {
+            "type": "boolean",
+            "title": "Prefer Indoor",
+            "default": false
+          },
+          "activity_roles": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "an_sang",
+                "an_trua",
+                "an_toi",
+                "trien_lam"
+              ]
+            },
+            "type": "array",
+            "maxItems": 4,
+            "title": "Activity Roles"
+          },
           "dietary_tags": {
             "items": {
               "type": "string"
@@ -32694,7 +33806,8 @@
                   "xe-may",
                   "grab",
                   "xe-may-rieng",
-                  "o-to-rieng"
+                  "o-to-rieng",
+                  "di-bo"
                 ]
               },
               {
@@ -32816,6 +33929,105 @@
         "type": "object",
         "title": "TripTaste",
         "description": "What the visitor told us about themselves. Every field is optional and holds label ids without their group."
+      },
+      "TurnIn": {
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "message",
+              "replan",
+              "edit",
+              "redo_day"
+            ],
+            "title": "Action",
+            "default": "message"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Message",
+            "default": ""
+          },
+          "trip_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trip Id"
+          },
+          "conversation": {
+            "items": {
+              "$ref": "#/components/schemas/Line"
+            },
+            "type": "array",
+            "maxItems": 60,
+            "title": "Conversation",
+            "default": []
+          },
+          "brief": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Brief"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "draft": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Draft"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pending": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Pending"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "facts": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Edits"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "day": {
+            "type": "integer",
+            "maximum": 6.0,
+            "minimum": 0.0,
+            "title": "Day",
+            "default": 0
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "vi",
+              "en"
+            ],
+            "title": "Language",
+            "default": "vi"
+          }
+        },
+        "type": "object",
+        "title": "TurnIn"
       },
       "UploadBody": {
         "properties": {
@@ -33412,103 +34624,6 @@
           "destination"
         ],
         "title": "CorridorSearchRequest"
-      },
-      "H3CatalogPoint": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "title": "Id"
-          },
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "lat": {
-            "type": "number",
-            "title": "Lat"
-          },
-          "lon": {
-            "type": "number",
-            "title": "Lon"
-          },
-          "category": {
-            "type": "string",
-            "title": "Category"
-          },
-          "address": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Address"
-          },
-          "hours": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Hours"
-          },
-          "status": {
-            "type": "string",
-            "title": "Status"
-          },
-          "verification": {
-            "type": "string",
-            "title": "Verification"
-          },
-          "revision": {
-            "type": "integer",
-            "title": "Revision"
-          },
-          "internal_cell": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Internal Cell"
-          },
-          "source_url": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Source Url"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "name",
-          "lat",
-          "lon",
-          "category",
-          "address",
-          "hours",
-          "status",
-          "verification",
-          "revision",
-          "internal_cell",
-          "source_url"
-        ],
-        "title": "H3CatalogPoint",
-        "description": "Coordinates and editor fields, without personal contact tags or operating data."
       }
     }
   }

@@ -319,6 +319,18 @@ def test_a_fact_the_page_does_not_state_is_left_out(db_session, queue, community
     assert rows.keys() == {PLACE_URL} and set(rows[PLACE_URL].proposed_values) == REQUIRED_FIELDS["poi"]
 
 
+def test_hours_from_another_page_reach_the_place_of_a_story(db_session, queue, review, community_poi):
+    key = db_session.scalar(select(PlaceInsight.source_key))
+    hours = {"opening_hours": fact("T2, T4-CN 07:00-11:00") | {"source_type": "other"}}
+    place = {"key": key, "insight_key": key, "note": "Nguồn khác ghi mở từ 6:00.", "facts": hours}
+    code, out = queue(raw(place, {"key": "la", "insight_key": "chua-nhap", "facts": hours}))
+    assert code == 0 and "Đưa 1 nguồn" in out and "la: chưa có lời kể" in out
+    [shown] = review.queue()["evidence"]
+    assert (shown["target_id"], shown["source_type"], shown["notes"]) == (community_poi.id, "other", "Nguồn khác ghi mở từ 6:00.")
+    review("evidence", sources(db_session)[PLACE_URL])
+    assert db_session.get(POI, community_poi.id).opening_hours == "T2, T4-CN 07:00-11:00"
+
+
 def test_zero_is_free_only_when_the_source_says_so(db_session, queue, review, community_poi):
     queue(raw(official(ticket_price_vnd=fact(0, PRICE_URL))))
     review("evidence", sources(db_session)[PRICE_URL])
@@ -508,6 +520,8 @@ BAD = {
     "không có thông tin nào": official(poi_id="p", **dict.fromkeys([*REQUIRED_FIELDS["poi"], "ticket_price_vnd"])),
     "poi_id không tồn tại": official(poi_id="khong-co"),
     "mã trùng": official(key="tot"),
+    "hai cách chỉ một điểm": official(poi_id="p") | {"insight_key": "k"},
+    "loại nguồn lạ": official(ticket_price_vnd=fact(30_000) | {"source_type": "google"}),
 }
 
 

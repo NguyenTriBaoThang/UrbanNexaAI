@@ -212,7 +212,7 @@ def test_last_day_end_limits_stops_but_keeps_flight_time():
     ok = build_itinerary(trip, meal_draft(["07:00", "12:00"], [1, 1]), FOOD)
     assert ok.conflicts == []  # có bữa sáng + trưa; bữa tối sau 13:00 không bắt buộc
     late = build_itinerary(trip, meal_draft(["07:00", "12:30"], [1, 1]), FOOD)
-    assert [c.message for c in late.conflicts] == ["Ngày 1: P1 kết thúc sau 13:00 — giờ bạn muốn xong hoạt động"]
+    assert [c.message for c in late.conflicts] == ["Ngày 1: P1 kết thúc sau 13:00, giờ bạn muốn xong hoạt động"]
 
 
 def test_place_intents_ignores_constraint_tags():
@@ -283,7 +283,7 @@ def test_no_travel_time_conflict():
     itin = two_stops("10:10")  # ~14.5 km xe máy ≈ 35′, chỉ có 10′
     c = next(c for c in itin.conflicts if c.kind == "no_travel_time")
     assert (c.day_index, c.place_id) == (0, 2)
-    assert c.message == "Ngày 1: không kịp đi từ P1 đến P2 — cần 35′, chỉ có 10′"
+    assert c.message == "Ngày 1: không kịp đi từ P1 đến P2, cần 35 phút mà chỉ có 10 phút"
 
 
 def test_enough_gap_no_travel_conflict():

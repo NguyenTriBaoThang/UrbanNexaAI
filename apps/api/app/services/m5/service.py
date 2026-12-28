@@ -27,7 +27,6 @@ from app.models.entities import (
 )
 from app.repositories.catalog_capacity import HOLD_STATUSES, LIVE_STATUSES, held_seats_by_slot, remaining_seats
 from app.repositories.experience_repository import ExperienceRepository
-from app.services.account_tokens import require_verified_email
 from app.services.m5.cost import CostEvaluation, StopPricing, compute_stop_cost, reaches_budget
 from app.schemas.m5_planner import (
     GeoPoint,

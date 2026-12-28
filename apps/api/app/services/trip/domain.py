@@ -29,7 +29,7 @@ KINDS = ("an-uong", "cafe", "tham-quan", "giai-tri", "cho-o")
 WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
 
 Pace = Literal["thong-tha", "vua", "day"]
-TravelMode = Literal["xe-may", "grab", "xe-may-rieng", "o-to-rieng"]
+TravelMode = Literal["xe-may", "grab", "xe-may-rieng", "o-to-rieng", "di-bo"]
 ArrivalMode = Literal["may-bay", "xe-khach", "tau", "tu-lai"]
 DEFAULT_TRAVEL_MODE: TravelMode = "xe-may"
 PACE_STOPS = {"thong-tha": (3, 4), "vua": (5, 5), "day": (6, 7)}
@@ -49,8 +49,8 @@ class Trip(BaseModel):
     destination: str
     days: int = Field(ge=1, le=7)
     start_date: dt.date | None = None
-    budget: int = Field(gt=0)
-    travelers: int = Field(default=1, ge=1, le=10)
+    budget: int | None = Field(default=None, gt=0)  # None = khách không nói, không giới hạn
+    travelers: int = Field(default=1, ge=1, le=50)
     fixed_visit: FixedStop | None = None
     required_tags: list[str] = []
     preferred_tags: list[str] = []
@@ -63,6 +63,8 @@ class Trip(BaseModel):
     departure_time: str | None = Field(default=None, pattern=HHMM)
     # giờ muốn xong mọi hoạt động ngày cuối (vd bay 17:00 nhưng xong lúc 13:00 để ra sân bay sớm)
     last_day_end: str | None = Field(default=None, pattern=HHMM)
+    # Đề bài của trợ lý. Có nó thì mỗi ngày đi từ nhà rồi về nhà: không cần chỗ ở, không đòi đủ ba bữa.
+    brief: dict | None = None
 
     @field_validator("required_tags", "preferred_tags", "avoided_tags")
     @classmethod
@@ -106,11 +108,16 @@ class Place(BaseModel):
     lat: float
     lon: float
     price: int
-    open_hours: dict[str, list[str] | None]  # {} = luôn mở; "mon": null = đóng cửa
+    price_basis: str | None = None  # "free" tách giá 0 thật khỏi giá chưa rõ; None = dữ liệu cũ không ghi
+    open_hours: dict[str, list[str] | None]  # {} = luôn mở hoặc chưa rõ; "mon": null = đóng cửa; nhiều khung thì nối tiếp [mở, đóng, mở, đóng]
+    hours_known: bool | None = None
+    ext_id: str | None = None
     outdoor: bool
     tags: list[str]
     description: str = ""
+    address: str = ""
     photo_url: str | None = None
+    details: dict = {}  # only shown to people: never part of for_llm
     rank_score: float | None = None
     rank_position: int | None = None
     rank_candidate_count: int | None = None
@@ -143,6 +150,7 @@ class Draft(BaseModel):
 
 class Stop(DraftStop):
     est_cost: int
+    cost_basis: str | None = None
 
 
 class Leg(BaseModel):
@@ -152,6 +160,7 @@ class Leg(BaseModel):
     duration_min: int
     mode: Literal["walk", "xe-may", "grab", "o-to"]
     cost: int
+    measured: bool | None = None  # along real roads; False = straight line × ROAD_FACTOR; None = saved before this was recorded
 
 
 class Day(BaseModel):

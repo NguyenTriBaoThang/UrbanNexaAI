@@ -13,6 +13,7 @@ from app.api.routes import (
     admin_geo_catalog,
     ai,
     analytics,
+    assistant,
     auth,
     bookings,
     catalog,
@@ -78,6 +79,7 @@ MODULE_ROUTERS: tuple[RouterMount, ...] = (
     RouterMount("M2", routing.router),
     # M3 AI Concierge & Ranking
     RouterMount("M3", chat.router),
+    RouterMount("M3", assistant.router),
     RouterMount("M3", ai.router),
     RouterMount("M3", ml.router),
     RouterMount("M3", recommendations.router),

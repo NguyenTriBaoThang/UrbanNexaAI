@@ -180,7 +180,7 @@ def interests_met(interests: set[str], poi: POI, insight: PlaceInsight | None, t
     return {interest for interest in interests if fits.get(interest)}
 
 
-def _from_labels(codes: Iterable[str], labels: dict[str, str]) -> list[StopReason]:
+def label_reasons(codes: Iterable[str], labels: dict[str, str]) -> list[StopReason]:
     """One sentence per label the place has, what visitors said first."""
     found = []
     for code in codes:
@@ -197,7 +197,7 @@ def taste_reasons(
 ) -> tuple[list[StopReason], StopReason | None]:
     """Up to two reasons the place suits the visitor, and one thing they asked to avoid that it is known for."""
     labels = insight.labels if insight else {}
-    reasons = _from_labels([
+    reasons = label_reasons([
         f"ai:{taste.companions}", *(f"gu:{like}" for like in taste.likes),
         f"la:{taste.identity}", *(f"kk:{vibe}" for vibe in taste.vibe),
     ], labels)
@@ -211,7 +211,7 @@ def taste_reasons(
     for group in dict.fromkeys(INTEREST_GROUP.get(like, like) for like, fit in fits.items() if fit):
         vi, en = _GROUP_NAMES[group]
         reasons.append(StopReason(code=group, vi=f"Gần với gu của bạn: {vi}", en=f"Close to your taste: {en}", source="catalog"))
-    return reasons[:2], next(iter(_from_labels((f"ngai:{code}" for code in taste.avoid), labels)), None)
+    return reasons[:2], next(iter(label_reasons((f"ngai:{code}" for code in taste.avoid), labels)), None)
 
 
 def is_main_meal(poi: POI, insight: PlaceInsight | None) -> bool:

@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | **Contract Version** | `1.0.0-m0` (API OpenAPI `0.1.0`) |
-| **OpenAPI Snapshot** | [docs/openapi.json](./openapi.json) (309 paths · 355 operations · 264 schemas) |
+| **OpenAPI Snapshot** | [docs/openapi.json](./openapi.json) (314 paths · 360 operations · 276 schemas) |
 | **Interactive Swagger** | `GET /docs` · `GET /openapi.json` |
 | **Base URLs** | Local: `http://localhost:8000` · Target Prod: `https://api.urbannexa.ai` |
 | **Contract Fixtures, Governance & Mock** | [docs/contracts/module_contracts.json](./contracts/module_contracts.json) · [GOVERNANCE.md](./contracts/GOVERNANCE.md) · [m0_contracts.json](./contracts/fixtures/m0_contracts.json) · `scripts/mock_api_server.py` |
@@ -148,6 +148,6 @@ When the [Valhalla walking pilot](./baselines/M2-04-valhalla-walking.md) is read
 |---|---|---|
 | **M1 (POI & QA)** | `POI`, `Entrance` (`entrance_id`, access point `[lon, lat]`), `ExperienceSlot` (`slot_id` nullable by `stop_type`), `h3_r9`, `data_version`, `AuditLog` | `GET /api/pois`, `GET /api/pois/{poi_id}`, `GET /api/experiences`, `GET /api/experiences/{id}/slots`, `GET /api/admin/place-imports*`, `GET /api/admin/places*` |
 | **M2 (Routing & Matrix)** | `RouteRequest` → `RouteResult` for a directed leg. `MatrixRequest` → `MatrixResult` for directed cells. Both use `mode`, `departure_at`, `network_version` and report `distance_m`, `duration_sec` and `status`. | `POST /api/routing/route`, `POST /api/routing/road` (legacy), `GET /api/routing/capabilities`, `GET /api/geocoding/forward`. `POST /api/routing/matrix` is mock-only. |
-| **M3 (AI Concierge)** | `StructuredTripRequest`, `tool_response` envelope, `session_revision` (optimistic revision on trip turns) | `GET /api/chat/status`, `POST /api/chat/message`, `GET/POST /api/trips`, `POST /api/trips/{id}/plan`, `POST /api/trips/{id}/replan`, `GET /api/ai/prompts` |
+| **M3 (AI Concierge)** | `StructuredTripRequest`, `tool_response` envelope, `session_revision` (optimistic revision on trip turns) | `POST /api/assistant/messages`, `POST /api/assistant/trips`, `GET /api/assistant/runs`, `GET /api/trips`, `GET /api/chat/status`, `POST /api/chat/message`, `GET /api/ai/prompts`. Deprecated: `POST /api/trips`, `POST /api/trips/{id}/plan`, `POST /api/trips/{id}/replan` |
 | **M4 (3D GeoViz)** | Shared `selectedPOI` / `selectedEntrance` store, GeoJSON/GLB registry, plan timeline & decoded route geometry | `GET /api/models-3d/calibration`, `GET /api/models-3d/calibration/{model_id}`, `GET /api/landmark-stories/{model_id}`, `GET /api/journey/pilot` |
 | **M5 (Planner & B2B)** | `PlanPreview`, `feasibility_status`, `feasibility_reasons[]`, `itinerary_id` + `version`, 15m hold/replan contract | `POST /api/itineraries/preview`, `POST /api/itineraries/plan`, `POST /api/itineraries/confirm`, `POST /api/bookings`, `GET /api/payments/status`, `/api/operator/*`, `/api/public/quotes/*` |

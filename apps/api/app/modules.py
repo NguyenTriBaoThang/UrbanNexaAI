@@ -128,6 +128,8 @@ def classify_app_file(rel_path: str) -> str:
         k in p
         for k in (
             "services/m3/",
+            "services/assistant",
+            "routes/assistant",
             "chat",
             "api/routes/ai.py",
             "api/routes/ml.py",

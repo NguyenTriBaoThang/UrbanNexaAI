@@ -1,6 +1,6 @@
 from datetime import timedelta
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, ValidationError, field_validator
 from sqlalchemy.exc import IntegrityError
@@ -10,10 +10,15 @@ from app.adapters.llm.provider import StructuredOutputProvider
 from app.api.dependencies import get_llm_provider
 from app.api.guards import require_user
 from app.api.permissions import P
+from app.core.client_ip import client_ip
+from app.core.config import settings
 from app.db.session import get_db
 from app.models.entities import User
 from app.models.trip_entities import Trip as TripRow, TripDestination, TripProposal
-from app.services.trip import flow, store
+from app.services.rate_limit import check_rate_limit
+from app.services.trip import flow, road, store
+from app.services.assistant.pipeline import vouch
+from app.services.assistant.runs import guest_key
 from app.services.trip.agent import apply_answers, itinerary_event
 from app.services.trip.domain import Trip, TripAnswers
 from app.services.trip.domain import Disruption
@@ -89,7 +94,8 @@ def list_trips(db: Session = Depends(get_db), user: User = Depends(require_user(
     return store.list_trips(db, user.id)
 
 
-@router.post("/trips")
+# The web talks to /api/assistant. These three stay for older clients until the class-at-a-fixed-time edits exist there too.
+@router.post("/trips", deprecated=True)
 def create_trip(body: NewTrip, db: Session = Depends(get_db),
                 provider: StructuredOutputProvider = Depends(get_llm_provider),
                 user: User = Depends(require_user(P.TRIP_USE))):
@@ -98,7 +104,7 @@ def create_trip(body: NewTrip, db: Session = Depends(get_db),
     return _stream(flow.run_message(db, user, body.message, body.trip_id, provider))
 
 
-@router.post("/trips/{trip_id}/plan")
+@router.post("/trips/{trip_id}/plan", deprecated=True)
 def plan_trip(trip_id: int, answers: TripAnswers, db: Session = Depends(get_db),
               user: User = Depends(require_user(P.TRIP_USE))):
     row = _owned(db, user, trip_id)
@@ -111,7 +117,7 @@ def plan_trip(trip_id: int, answers: TripAnswers, db: Session = Depends(get_db),
     return _stream(flow.run_plan(db, user, trip_id, answers))
 
 
-@router.post("/trips/{trip_id}/replan")
+@router.post("/trips/{trip_id}/replan", deprecated=True)
 def replan_trip(trip_id: int, body: Replan, db: Session = Depends(get_db),
                 user: User = Depends(require_user(P.TRIP_USE))):
     """Người dùng xác nhận đổi Trip (event confirm_replan) → lập lại, gửi kèm lịch cũ làm gợi ý."""
@@ -121,6 +127,31 @@ def replan_trip(trip_id: int, body: Replan, db: Session = Depends(get_db),
     except ValidationError as e:
         raise _invalid(e) from None
     return _stream(flow.run_replan(db, user, trip_id, body.changes, body.message))
+
+
+GUEST_ROADS_PER_DAY = 200  # paid lookups for one address; roads already known are free
+
+
+@router.get("/trips/road", response_model=road.Road)
+def trip_road(request: Request, response: Response, origin: int = Query(ge=1), destination: int = Query(ge=1), mode: road.RoadMode = "motorcycle",
+              db: Session = Depends(get_db), user: User | None = Depends(require_user(P.TRIP_USE, optional=True))):
+    """The road between two catalog places. Guests see it too, so it takes place ids and not free coordinates."""
+    places = get_places(db, {origin, destination})
+    if origin not in places or destination not in places:
+        raise HTTPException(404, detail={"code": "PLACE_NOT_FOUND", "message": "Không tìm thấy địa điểm."})
+
+    def spend() -> None:
+        if user is None and settings.rate_limit_enabled:
+            key = guest_key(client_ip(request, settings.trusted_proxy_ips))
+            if not check_rate_limit(f"{settings.rate_limit_prefix}:roads:{key}", GUEST_ROADS_PER_DAY, 24 * 3600)[0]:
+                raise HTTPException(429, detail={"code": "ROUTING_QUOTA_EXCEEDED", "message": "Hôm nay bạn đã tra hết lượt đường đi cho khách."})
+
+    try:
+        found = road.between(db, places[origin], places[destination], mode, spend)
+    except road.NoRoad as error:
+        raise HTTPException(404 if error.code == "NO_ROUTE" else 503, detail={"code": error.code, "message": "Chưa lấy được đường đi của chặng này."}) from None
+    response.headers["Cache-Control"] = f"private, max-age={road.KEEP_S}"
+    return found
 
 
 @router.get("/trips/{trip_id}")
@@ -139,7 +170,9 @@ def get_trip(trip_id: int, version: int | None = None, db: Session = Depends(get
         required_ids = {stop.place_id for day in it[1].days for stop in day.stops}
         if it[1].stay_place_id is not None:
             required_ids.add(it[1].stay_place_id)
-        if any(place_data.get(str(place_id), {}).get("rank_score") is None for place_id in required_ids):
+        # Trips made from a brief are matched on taste, not ranked, and carry their own trust labels.
+        if not trip.brief and any(
+                place_data.get(str(place_id), {}).get("rank_score") is None for place_id in required_ids):
             current_places = store.itinerary_places(db, it[1], place_data)
             if required_ids.issubset(current_places):
                 # Enrich legacy versions without replacing saved prices, hours or locations
@@ -150,6 +183,7 @@ def get_trip(trip_id: int, version: int | None = None, db: Session = Depends(get
                 }
                 scored = itinerary_event(it[1], snapshot, trip=trip, rank_query=" ".join(row.user_messages or []))
                 place_data = scored["places"]
+        vouch(db, trip, it[1], place_data)
     return {"trip_id": row.id, "trip": spec, "center": [dest.lon, dest.lat],
             "hub": hub.model_dump(mode="json") if hub else None,
             "version": it[0] if it else None, "itinerary": itinerary_data,
@@ -197,7 +231,7 @@ def restore(trip_id: int, version: int, db: Session = Depends(get_db),
     trip, itin = Trip.model_validate(row.spec), old[1]
     if len(itin.days) != trip.days:
         raise HTTPException(422, f"Bản {version} có {len(itin.days)} ngày nhưng chuyến đi hiện là {trip.days} ngày "
-                                 "— hãy đổi lại số ngày trước khi quay lại bản này.")
+                                 "nên hãy đổi lại số ngày trước khi quay lại bản này.")
     places = store.itinerary_places(db, itin, old[2])
     used = _stop_ids(itin)
     pins = [p for p in row.pinned_place_ids or [] if p in used]
@@ -214,6 +248,7 @@ def restore(trip_id: int, version: int, db: Session = Depends(get_db),
     except InvalidDraft as e:  # vd Place trong bản cũ đã bị xoá khỏi dữ liệu
         raise HTTPException(422, f"Không quay lại được bản {version}: {e}") from None
     ev = itinerary_event(new, places, trip=trip)
+    vouch(db, trip, new, ev["places"])
     row.pinned_place_ids = pins
     n = _save_version(db, trip_id, ev)
     text = f"Đã quay lại bản {version} (thành bản {n})."
@@ -257,6 +292,7 @@ def create_disruption(trip_id: int, body: DisruptionIn, db: Session = Depends(ge
         options.append({"itinerary": ev["itinerary"], "places": ev["places"], "changed": o.changed,
                         "metrics": o.metrics, "reason_codes": o.reason_codes, "explanation": o.explanation,
                         "title": o.title, "added": [p.id for p in o.added]})
+    vouch(db, trip, itin, *(option["places"] for option in options))
     prop.options = options
     db.add(prop)
     db.commit()
@@ -282,10 +318,10 @@ def apply_proposal(trip_id: int, proposal_id: int, body: ApplyIn, db: Session = 
             raise HTTPException(409, STALE)
         opt = p.options[body.option]
         if set(row.pinned_place_ids or []) - {st["place_id"] for d in opt["itinerary"]["days"] for st in d["stops"]}:
-            raise HTTPException(409, "Stop này vừa được ghim — bỏ ghim rồi báo sự cố lại nếu vẫn muốn đổi.")
+            raise HTTPException(409, "Chỗ này vừa được ghim. Bỏ ghim rồi báo lại nếu vẫn muốn đổi.")
         version = _save_version(db, trip_id, opt)
         p.chosen_index, p.applied_version = body.option, version
-        store.log_message(db, trip_id, "ai", f"Đã áp dụng phương án — lịch trình bản {version}.", version)
+        store.log_message(db, trip_id, "ai", f"Đã dùng phương án này, lịch thành bản {version}.", version)
     opt = p.options[body.option]
     return {"type": "itinerary", "itinerary": opt["itinerary"], "places": opt["places"],
             "trip_id": trip_id, "version": version}

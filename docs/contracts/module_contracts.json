@@ -1,6 +1,6 @@
 {
   "contract_version": "1.0.0-m0",
-  "schema_head_revision": "0036_stop_pricing",
+  "schema_head_revision": "0038_place_photos",
   "fixtures_file": "docs/contracts/fixtures/m0_contracts.json",
   "breaking_change_policy": {
     "require_adr": true,

@@ -20,11 +20,14 @@ class PlaceInsight(Base):
     area: Mapped[str] = mapped_column(String(120))
     roles: Mapped[list[str]] = mapped_column(JSON_DOC, default=list)
     labels: Mapped[dict[str, str]] = mapped_column(JSON_DOC, default=dict)
-    summary: Mapped[str] = mapped_column(Text)
+    summary: Mapped[str | None] = mapped_column(Text, nullable=True)
     tips: Mapped[list[str]] = mapped_column(JSON_DOC, default=list)
     cautions: Mapped[list[str]] = mapped_column(JSON_DOC, default=list)
     people_count: Mapped[int] = mapped_column(Integer)
-    latest_month: Mapped[str] = mapped_column(String(7))
+    latest_month: Mapped[str | None] = mapped_column(String(7), nullable=True)
+    keywords: Mapped[list[str]] = mapped_column(JSON_DOC, default=list)  # dishes and things to do, for matching a named wish
+    outdoor: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    photos: Mapped[list[dict]] = mapped_column(JSON_DOC, default=list, server_default="[]")  # scripts/import_place_photos.py; best one first
     position: Mapped[dict] = mapped_column(JSON_DOC, default=dict)
     diet_note: Mapped[str | None] = mapped_column(Text, nullable=True)
     # POI columns as last written by the import; one that is absent or differs now belongs to an admin and is left alone.
@@ -36,3 +39,14 @@ class PlaceInsight(Base):
     updated_at: Mapped[datetime] = mapped_column(
         UTCDateTime(), default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc)
     )
+
+
+class CuratedItinerary(Base):
+    """A day somebody wrote by hand. `data` names its places by the key of their insight."""
+
+    __tablename__ = "curated_itineraries"
+
+    key: Mapped[str] = mapped_column(String(80), primary_key=True)
+    data: Mapped[dict] = mapped_column(JSON_DOC)
+    generated_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    active: Mapped[bool] = mapped_column(Boolean, default=True)

@@ -21,7 +21,7 @@ def save_itinerary(db: Session, trip_id: int, itinerary: dict, places: dict, com
     """Lưu một version Itinerary mới (bất biến) và trả số version."""
     # Row lock serialises concurrent saves on Postgres; SQLite ignores FOR UPDATE (it locks the whole file).
     spec = db.execute(select(TripRow.spec).where(TripRow.id == trip_id).with_for_update()).scalar_one()
-    if problem := budget_problem(itinerary["total_cost"], spec["budget"]):
+    if problem := budget_problem(itinerary["total_cost"], spec.get("budget")):
         raise BudgetExceeded(problem)
     for conflict in itinerary.get("conflicts", []):
         if conflict["kind"] in BLOCKING_CONFLICTS:

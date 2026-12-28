@@ -82,6 +82,20 @@ def test_story_price_level_is_an_estimate():
     assert LEVEL_RESERVE_VND == {"binh_dan": 50_000, "vua": 150_000, "thoai_mai": 400_000}
 
 
+@pytest.mark.parametrize("roles, amounts", [
+    (["ca_phe"], (30_000, 60_000, 100_000)),
+    (["ca_phe", "an_sang"], (30_000, 60_000, 100_000)),
+    (["an_vat", "an_trua", "an_toi"], (30_000, 60_000, 100_000)),
+    (["ca_phe", "an_trua"], (50_000, 150_000, 400_000)),  # a restaurant that is listed as a café first
+    (["an_toi"], (50_000, 150_000, 400_000)),
+])
+def test_a_drink_or_a_snack_is_reckoned_cheaper_than_a_meal(roles, amounts):
+    for level, amount in zip(("binh_dan", "vua", "thoai_mai"), amounts, strict=True):
+        insight = _insight(f"tien:{level}")
+        insight.roles = roles
+        assert place_price(_poi(), insight, [], NOW) == PlacePrice("level", amount, level)
+
+
 def test_inferred_or_withdrawn_price_label_is_unknown():
     assert place_price(_poi(), _insight("tien:vua", source="suy"), [], NOW) == PlacePrice("unknown")
     assert place_price(_poi(), _insight("tien:vua", active=False), [], NOW) == PlacePrice("unknown")
