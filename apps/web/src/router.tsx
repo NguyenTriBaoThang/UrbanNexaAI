@@ -20,7 +20,7 @@ const CollaborativeItineraryPage = lazy(() => import('./pages/CollaborativeItine
 const ComparePage = lazy(() => import('./pages/ComparePage').then(m => ({ default: m.ComparePage })))
 const TripHistoryPage = lazy(() => import('./pages/TripHistoryPage').then(m => ({ default: m.TripHistoryPage })))
 const ChatPage = lazy(() => import('./pages/TripChatPage'))
-const Map3DPage = lazy(() => import('./pages/Map3DPage').then(m => ({ default: m.Map3DPage })))
+const UnifiedMapPage = lazy(() => import('./pages/UnifiedMapPage').then(m => ({ default: m.UnifiedMapPage })))
 const ForgotPasswordPage = lazy(() => import('./pages/RecoveryPages').then(m => ({ default: m.ForgotPasswordPage })))
 const ResetPasswordPage = lazy(() => import('./pages/RecoveryPages').then(m => ({ default: m.ResetPasswordPage })))
 const GuidePage = lazy(() => import('./pages/GuidesPage').then(m => ({ default: m.GuidePage })))
@@ -29,19 +29,21 @@ const PlaceDetailPage = lazy(() => import('./pages/PlaceDetailPage').then(m => (
 const PlacesPage = lazy(() => import('./pages/PlacesPage').then(m => ({ default: m.PlacesPage })))
 const ExperiencePage = lazy(() => import('./pages/ExperiencePage').then(m => ({ default: m.ExperiencePage })))
 const ModulesHubPage = lazy(() => import('./pages/ModulesHubPage').then(m => ({ default: m.ModulesHubPage })))
-const DirectionsPage = lazy(() => import('./pages/DirectionsPage').then(m => ({ default: m.DirectionsPage })))
 const CuisinePage = lazy(() => import('./pages/CuisinePage').then(m => ({ default: m.CuisinePage })))
-const Vietnam34MapPage = lazy(() => import('./pages/Vietnam34MapPage').then(m => ({ default: m.Vietnam34MapPage })))
 
 export const router = createBrowserRouter([{
   element: <AppLayout />,
   children: [{ errorElement: <RouteProblem crashed />, children: [
     { path: '/', element: <RoleHome><HomePage /></RoleHome> },
-    { path: '/map-3d', element: <Map3DPage /> },
+    // Unified Map Hub (consolidates 2D Explore, 3D Landmarks, Directions, and Vietnam 34 Provinces)
+    { path: '/map', element: <UnifiedMapPage defaultTab="explore" /> },
+    { path: '/map-3d', element: <UnifiedMapPage defaultTab="3d" /> },
+    { path: '/vietnam-map', element: <UnifiedMapPage defaultTab="vietnam" /> },
+    { path: '/directions', element: <UnifiedMapPage defaultTab="directions" /> },
+    { path: '/routing', element: <UnifiedMapPage defaultTab="directions" /> },
     // Public pages: anyone may read them, staff included.
     { path: '/explore', element: <ExplorePage /> },
     { path: '/cuisine', element: <CuisinePage /> },
-    { path: '/vietnam-map', element: <Vietnam34MapPage /> },
     { path: '/modules', element: <ModulesHubPage /> },
     { path: '/m1-m5', element: <ModulesHubPage /> },
     { path: '/provider', element: <ProviderPage /> },
@@ -55,8 +57,6 @@ export const router = createBrowserRouter([{
     { element: <CustomerRoute />, children: [
       { path: '/chat', element: <ChatPage /> },
       { path: '/planner', element: <PlannerPage /> },
-      { path: '/directions', element: <DirectionsPage /> },
-      { path: '/routing', element: <DirectionsPage /> },
       { path: '/itinerary/:id', element: <ItineraryPage /> },
     ] },
     { path: '/shared/:token', element: <SharedItineraryPage /> },

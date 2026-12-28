@@ -1,0 +1,976 @@
+/* ============================================================================
+   Unified Map Hub (/map) — UrbanNexaAI Design System (--nx-* light/dark tokens)
+   Full-bleed 4-mode GeoAI workspace: 2D Explore, 3D Landmarks, Directions, VN-34
+   ============================================================================ */
+
+.umap-page {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background: var(--nx-paper);
+  color: var(--nx-ink);
+}
+
+.umap-page.is-viewport {
+  min-height: calc(100dvh - 68px);
+}
+
+/* ---------- Top Unified Command Bar ---------- */
+.umap-command-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 10px clamp(14px, 2.4vw, 28px);
+  background: var(--nx-sheet);
+  border-bottom: 1px solid var(--nx-line);
+  z-index: 30;
+}
+
+.umap-title-group {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.umap-kicker {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--nx-accent) 12%, transparent);
+  color: var(--nx-accent);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.umap-title-group h1 {
+  margin: 0;
+  font-size: clamp(1rem, 1.35vw, 1.25rem);
+  font-weight: 750;
+  letter-spacing: -0.015em;
+}
+
+.umap-tab-switcher {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--nx-paper);
+  border: 1px solid var(--nx-line);
+}
+
+.umap-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--nx-muted);
+  font-size: 13.5px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.umap-tab-btn:hover {
+  color: var(--nx-ink);
+  background: color-mix(in srgb, var(--nx-ink) 6%, transparent);
+}
+
+.umap-tab-btn.is-active {
+  background: var(--nx-accent);
+  color: #ffffff;
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--nx-accent) 32%, transparent);
+}
+
+.umap-quick-cta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ---------- Main Stage ---------- */
+.umap-stage {
+  position: relative;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100dvh - 128px);
+}
+
+.umap-canvas-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: calc(100dvh - 128px);
+  overflow: hidden;
+}
+
+.umap-leaflet {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+}
+
+/* ---------- 2D Floating Overlays ---------- */
+.umap-overlay-tl {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  z-index: 420;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(460px, calc(100% - 28px));
+  pointer-events: none;
+}
+
+.umap-overlay-tl > * {
+  pointer-events: auto;
+}
+
+.umap-search-box {
+  position: relative;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  height: 44px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--nx-sheet) 96%, transparent);
+  backdrop-filter: blur(10px);
+  border: 1.5px solid var(--nx-line);
+  box-shadow: 0 10px 28px rgb(15 23 42 / 0.14);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.umap-search-box:focus-within {
+  border-color: var(--nx-accent);
+  box-shadow: 0 10px 28px rgb(15 23 42 / 0.18), 0 0 0 3px color-mix(in srgb, var(--nx-accent) 18%, transparent);
+}
+
+.umap-search-icon {
+  color: var(--nx-muted);
+  flex-shrink: 0;
+}
+
+.umap-search-box input,
+.umap-search-box input:focus,
+.umap-search-box input:focus-visible {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  margin: 0;
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--nx-ink);
+  font-size: 14px;
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+.umap-search-box input::-webkit-search-cancel-button,
+.umap-search-box input::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.umap-icon-clear {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--nx-paper);
+  color: var(--nx-muted);
+  cursor: pointer;
+}
+
+.umap-search-results {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 35;
+  max-height: 320px;
+  overflow-y: auto;
+  border-radius: 14px;
+  background: var(--nx-sheet);
+  border: 1px solid var(--nx-line);
+  box-shadow: 0 20px 44px rgb(15 23 42 / 0.24);
+  padding: 6px;
+}
+
+.umap-search-empty {
+  padding: 12px;
+  font-size: 13px;
+  color: var(--nx-muted);
+}
+
+.umap-search-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--nx-ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.umap-search-item:hover {
+  background: var(--nx-paper);
+}
+
+.umap-search-item strong {
+  display: block;
+  font-size: 13.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.umap-search-item span {
+  display: block;
+  font-size: 12px;
+  color: var(--nx-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.umap-search-item .umap-badge-3d {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #0f766e;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+}
+
+.umap-filter-strip {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.umap-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--nx-line);
+  background: color-mix(in srgb, var(--nx-sheet) 92%, transparent);
+  backdrop-filter: blur(8px);
+  color: var(--nx-ink);
+  font-size: 12.5px;
+  font-weight: 650;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgb(15 23 42 / 0.08);
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.umap-filter-chip:hover {
+  border-color: var(--nx-accent);
+}
+
+.umap-filter-chip.is-active {
+  background: var(--nx-accent);
+  border-color: var(--nx-accent);
+  color: #ffffff;
+}
+
+/* Top-right floating tool buttons & Layers popover */
+.umap-overlay-tr {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 430;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.umap-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 13px;
+  border-radius: 12px;
+  border: 1px solid var(--nx-line);
+  background: color-mix(in srgb, var(--nx-sheet) 94%, transparent);
+  backdrop-filter: blur(10px);
+  color: var(--nx-ink);
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+  box-shadow: 0 8px 22px rgb(15 23 42 / 0.12);
+}
+
+.umap-tool-btn:hover {
+  border-color: var(--nx-accent);
+}
+
+.umap-tool-btn.is-active {
+  background: var(--nx-accent);
+  border-color: var(--nx-accent);
+  color: #ffffff;
+}
+
+.umap-layers-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 280px;
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--nx-sheet);
+  border: 1px solid var(--nx-line);
+  box-shadow: 0 18px 40px rgb(15 23 42 / 0.22);
+  display: grid;
+  gap: 14px;
+}
+
+.umap-popover-section {
+  display: grid;
+  gap: 8px;
+}
+
+.umap-popover-label {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--nx-muted);
+}
+
+.umap-style-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.umap-style-btn {
+  padding: 7px 6px;
+  border-radius: 10px;
+  border: 1px solid var(--nx-line);
+  background: var(--nx-paper);
+  color: var(--nx-ink);
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.umap-style-btn.is-active {
+  background: var(--nx-accent);
+  border-color: var(--nx-accent);
+  color: #ffffff;
+}
+
+.umap-toggle-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.umap-opacity-row {
+  display: grid;
+  gap: 4px;
+  padding-left: 22px;
+  font-size: 12px;
+  color: var(--nx-muted);
+}
+
+/* Bottom-left status pill */
+.umap-overlay-bl {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  z-index: 410;
+  pointer-events: none;
+}
+
+.umap-status-pill {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--nx-sheet) 92%, transparent);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--nx-line);
+  font-size: 12.5px;
+  font-weight: 600;
+  box-shadow: 0 8px 20px rgb(15 23 42 / 0.12);
+  pointer-events: auto;
+}
+
+.umap-dot-sep {
+  opacity: 0.45;
+}
+
+.umap-weather-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--nx-accent);
+}
+
+/* Floating POI Detail Card (only shown on selection) */
+.umap-poi-card {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  z-index: 440;
+  width: min(370px, calc(100% - 28px));
+  max-height: calc(100% - 88px);
+  overflow-y: auto;
+  border-radius: 18px;
+  background: var(--nx-sheet);
+  border: 1px solid var(--nx-line);
+  box-shadow: 0 22px 48px rgb(15 23 42 / 0.24);
+  animation: umapSlideIn 0.22s ease-out;
+}
+
+@keyframes umapSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.umap-poi-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--nx-line);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--nx-sheet) 90%, transparent);
+  color: var(--nx-ink);
+  cursor: pointer;
+}
+
+.umap-poi-cover {
+  position: relative;
+  height: 152px;
+  overflow: hidden;
+  background: var(--nx-paper);
+}
+
+.umap-poi-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.umap-poi-cover-badge {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(15, 118, 110, 0.92);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 750;
+}
+
+.umap-poi-body {
+  padding: 14px 16px 16px;
+  display: grid;
+  gap: 9px;
+}
+
+.umap-poi-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.umap-poi-cat {
+  font-size: 11.5px;
+  padding: 2px 9px;
+}
+
+.umap-poi-district {
+  font-size: 12px;
+  color: var(--nx-muted);
+  font-weight: 600;
+}
+
+.umap-poi-body h3 {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.25;
+  padding-right: 26px;
+}
+
+.umap-poi-addr {
+  margin: 0;
+  display: flex;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--nx-muted);
+}
+
+.umap-poi-facts {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 13px;
+}
+
+.umap-entrances {
+  display: grid;
+  gap: 6px;
+}
+
+.umap-entrances-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--nx-muted);
+}
+
+.umap-entrances-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.umap-poi-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+/* ---------- 3D Tab Workspace ---------- */
+.umap-3d-wrap {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: calc(100dvh - 128px);
+}
+
+.umap-3d-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 10px clamp(14px, 2.4vw, 28px);
+  background: var(--nx-paper);
+  border-bottom: 1px solid var(--nx-line);
+}
+
+.umap-3d-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.umap-3d-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+
+.umap-3d-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.umap-3d-viewport {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 620px;
+}
+
+.umap-enter-3d-btn {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 30;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+/* ---------- Directions Tab Floating Drawer ---------- */
+.umap-dir-drawer {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  bottom: 14px;
+  z-index: 430;
+  width: min(390px, calc(100% - 28px));
+  background: color-mix(in srgb, var(--nx-sheet) 96%, transparent);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--nx-line);
+  border-radius: 18px;
+  box-shadow: 0 20px 44px rgb(15 23 42 / 0.2);
+  display: flex;
+  flex-direction: column;
+  transition: width 0.2s ease;
+}
+
+.umap-dir-drawer.is-collapsed {
+  width: 44px;
+  bottom: auto;
+  height: 44px;
+  border-radius: 12px;
+}
+
+.umap-dir-collapse {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--nx-line);
+  border-radius: 8px;
+  background: var(--nx-paper);
+  color: var(--nx-ink);
+  cursor: pointer;
+}
+
+.umap-dir-drawer.is-collapsed .umap-dir-collapse {
+  position: static;
+  width: 42px;
+  height: 42px;
+  border: 0;
+  background: transparent;
+}
+
+.umap-dir-scroll {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 16px;
+  display: grid;
+  align-content: start;
+  gap: 14px;
+}
+
+.umap-dir-head h2 {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 17px;
+  padding-right: 32px;
+}
+
+.umap-dir-head p {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  color: var(--nx-muted);
+}
+
+.umap-dir-auth-card {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--nx-accent) 9%, var(--nx-paper));
+  border: 1px solid color-mix(in srgb, var(--nx-accent) 28%, var(--nx-line));
+  font-size: 13px;
+}
+
+.umap-dir-auth-card p {
+  margin: 0;
+}
+
+.umap-dir-form {
+  display: grid;
+  gap: 10px;
+}
+
+.umap-dir-pair {
+  position: relative;
+  display: grid;
+  gap: 8px;
+}
+
+.umap-field {
+  display: grid;
+  gap: 4px;
+}
+
+.umap-field label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--nx-muted);
+}
+
+.umap-field select,
+.umap-field input {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--nx-line);
+  background: var(--nx-paper);
+  color: var(--nx-ink);
+  font-size: 13.5px;
+}
+
+.umap-swap-btn {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: 1px solid var(--nx-line);
+  background: var(--nx-sheet);
+  color: var(--nx-ink);
+  cursor: pointer;
+  box-shadow: 0 4px 10px rgb(15 23 42 / 0.12);
+}
+
+.umap-entrance-hint {
+  font-size: 11.5px;
+  color: var(--nx-muted);
+}
+
+.umap-gps-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.umap-check-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.umap-mode-pills {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.umap-mode-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 6px;
+  border-radius: 10px;
+  border: 1px solid var(--nx-line);
+  background: var(--nx-paper);
+  color: var(--nx-ink);
+  font-size: 12.5px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.umap-mode-pill.is-active {
+  background: var(--nx-accent);
+  border-color: var(--nx-accent);
+  color: #ffffff;
+}
+
+.umap-mode-pill:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.umap-dir-meta-inputs {
+  display: grid;
+  gap: 8px;
+}
+
+.umap-route-summary {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--nx-paper);
+  border: 1px solid var(--nx-line);
+}
+
+.umap-route-kpi {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.umap-route-kpi strong {
+  font-size: 22px;
+  color: var(--nx-accent);
+}
+
+.umap-route-kpi span {
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--nx-muted);
+}
+
+.umap-route-footnote {
+  margin: 0;
+  font-size: 12px;
+  color: var(--nx-muted);
+}
+
+.umap-accordion {
+  border: 1px solid var(--nx-line);
+  border-radius: 12px;
+  padding: 9px 11px;
+  background: var(--nx-paper);
+  font-size: 13px;
+}
+
+.umap-accordion summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.umap-maneuver-list {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+  font-size: 12.5px;
+}
+
+.umap-maneuver-list small {
+  display: block;
+  color: var(--nx-muted);
+}
+
+.umap-adv-body {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.umap-adv-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.umap-tool-result {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--nx-sheet);
+  border: 1px solid var(--nx-line);
+  font-size: 12.5px;
+}
+
+.umap-corridor-list {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 5px;
+}
+
+.umap-corridor-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.umap-dir-footer {
+  padding-top: 4px;
+  border-top: 1px solid var(--nx-line);
+}
+
+/* ---------- Embedded Vietnam 34 Provinces ---------- */
+.umap-vn-wrap {
+  width: 100%;
+  padding-top: 8px;
+}
+
+.vn34-embedded {
+  padding-top: 10px !important;
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 900px) {
+  .umap-command-bar {
+    gap: 8px;
+  }
+  .umap-quick-cta {
+    display: none;
+  }
+  .umap-hide-sm {
+    display: none;
+  }
+  .umap-overlay-tl {
+    width: calc(100% - 140px);
+  }
+  .umap-poi-card {
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+    width: auto;
+  }
+  .umap-dir-drawer {
+    top: auto;
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+    width: auto;
+    max-height: 58vh;
+  }
+}

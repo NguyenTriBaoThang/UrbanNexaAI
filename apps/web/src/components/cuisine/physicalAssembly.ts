@@ -155,6 +155,7 @@ export const DISH_PHYSICAL_CONFIGS: Record<string, DishPhysicalConfig> = {
 
   // Calibrated to match `com-tam-assembled.jpg` (hero white plate cx=50%, cy=55%, w=52%)
   // against the 5 RGBA PNGs (`fish-sauce`, `pork-chop`, `cha-bi`, `scallion-oil`, `broken-rice`).
+  // Exploded vertical offsets keep the grilled pork chop completely uncovered between egg/sauce and cha-bi.
   'com-tam': {
     matchExactFrame: true,
     assembledBlendWindow: [0.0, 0.18],
@@ -168,7 +169,7 @@ export const DISH_PHYSICAL_CONFIGS: Record<string, DishPhysicalConfig> = {
         assembledScale: 0.88,
         assembledRotateDeg: -3,
         travelWindow: [0.0, 0.82],
-        explodedTyPct: -1.2,
+        explodedTyPct: -11.5,
       },
       'pork-chop': {
         cxPct: 50,
@@ -178,7 +179,7 @@ export const DISH_PHYSICAL_CONFIGS: Record<string, DishPhysicalConfig> = {
         assembledScale: 1.22,
         assembledRotateDeg: 4,
         travelWindow: [0.06, 0.88],
-        explodedTyPct: -0.5,
+        explodedTyPct: 4.0,
       },
       'cha-bi': {
         cxPct: 50,
@@ -188,7 +189,7 @@ export const DISH_PHYSICAL_CONFIGS: Record<string, DishPhysicalConfig> = {
         assembledScale: 0.66,
         assembledRotateDeg: -4,
         travelWindow: [0.1, 0.91],
-        explodedTyPct: 0.0,
+        explodedTyPct: 6.5,
       },
       'scallion-oil': {
         cxPct: 50,
@@ -198,7 +199,7 @@ export const DISH_PHYSICAL_CONFIGS: Record<string, DishPhysicalConfig> = {
         assembledScale: 0.96,
         assembledRotateDeg: 0,
         travelWindow: [0.12, 0.94],
-        explodedTyPct: 0.6,
+        explodedTyPct: 2.5,
       },
       'broken-rice': {
         cxPct: 50,
@@ -208,7 +209,7 @@ export const DISH_PHYSICAL_CONFIGS: Record<string, DishPhysicalConfig> = {
         assembledScale: 1.72,
         assembledRotateDeg: 0,
         travelWindow: [0.04, 0.92],
-        explodedTyPct: 1.3,
+        explodedTyPct: 3.5,
       },
     },
   },
@@ -346,6 +347,96 @@ export const DISH_PHYSICAL_CONFIGS: Record<string, DishPhysicalConfig> = {
         assembledTxPct: -7.5,
         assembledTyPct: -27.0,
         assembledScale: 1.66,
+        assembledRotateDeg: 0,
+        travelWindow: [0.04, 0.92],
+        explodedTyPct: 1.4,
+      },
+    },
+  },
+
+  // Calibrated to match `hu-tieu-assembled.jpg` (blue-white ceramic bowl cx=50%, cy=51.5%, w=51%)
+  // against the 4 RGBA PNGs (`ht-aromatics`, `ht-toppings`, `ht-noodles`, `ht-broth`).
+  'hu-tieu': {
+    matchExactFrame: true,
+    assembledBlendWindow: [0.0, 0.18],
+    layersFadeInWindow: [0.0, 0.1],
+    layers: {
+      'ht-aromatics': {
+        cxPct: 50,
+        cyPct: 15,
+        assembledTxPct: 4.0,
+        assembledTyPct: 23.0,
+        assembledScale: 1.2,
+        assembledRotateDeg: -4,
+        travelWindow: [0.0, 0.84],
+        explodedTyPct: -1.4,
+      },
+      'ht-toppings': {
+        cxPct: 50,
+        cyPct: 37,
+        assembledTxPct: 0,
+        assembledTyPct: 10.0,
+        assembledScale: 1.66,
+        assembledRotateDeg: -2,
+        travelWindow: [0.08, 0.9],
+        explodedTyPct: -0.3,
+      },
+      'ht-noodles': {
+        cxPct: 50,
+        cyPct: 57,
+        assembledTxPct: 0,
+        assembledTyPct: -8.0,
+        assembledScale: 1.9,
+        assembledRotateDeg: 2,
+        travelWindow: [0.11, 0.94],
+        explodedTyPct: 0.5,
+      },
+      'ht-broth': {
+        cxPct: 50,
+        cyPct: 82,
+        assembledTxPct: 0,
+        assembledTyPct: -30.5,
+        assembledScale: 2.38,
+        assembledRotateDeg: 0,
+        travelWindow: [0.04, 0.92],
+        explodedTyPct: 1.4,
+      },
+    },
+  },
+
+  // Calibrated to match `oc-sai-gon-assembled.jpg` (dark stoneware plate cx=49.8%, cy=51%, w=50.5% & herbs/dip cx=78%, cy=68%)
+  // against the 3 RGBA PNGs (`oc-herbs`, `oc-glaze`, `oc-shellfish`).
+  'oc-sai-gon': {
+    matchExactFrame: true,
+    assembledBlendWindow: [0.0, 0.18],
+    layersFadeInWindow: [0.0, 0.1],
+    layers: {
+      'oc-herbs': {
+        cxPct: 50,
+        cyPct: 20,
+        assembledTxPct: 27.0,
+        assembledTyPct: 48.0,
+        assembledScale: 0.74,
+        assembledRotateDeg: 4,
+        travelWindow: [0.0, 0.84],
+        explodedTyPct: -1.4,
+      },
+      'oc-glaze': {
+        cxPct: 50,
+        cyPct: 48,
+        assembledTxPct: -2.0,
+        assembledTyPct: 6.0,
+        assembledScale: 1.12,
+        assembledRotateDeg: -4,
+        travelWindow: [0.09, 0.9],
+        explodedTyPct: 0.0,
+      },
+      'oc-shellfish': {
+        cxPct: 50,
+        cyPct: 78,
+        assembledTxPct: -0.2,
+        assembledTyPct: -27.0,
+        assembledScale: 1.88,
         assembledRotateDeg: 0,
         travelWindow: [0.04, 0.92],
         explodedTyPct: 1.4,

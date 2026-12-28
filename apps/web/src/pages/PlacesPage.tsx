@@ -206,8 +206,8 @@ export function PlacesPage() {
             : 'Buildings, museums, food, coffee and stays. Check hours and prices against the source on each page.'}
         </p>
         <div className="action-row">
-          <Link to="/map-3d" className="btn-line">{isVi ? 'Xem bản đồ 3D' : '3D city map'}</Link>
-          <Link to="/directions" className="btn-line">{isVi ? 'Tìm đường' : 'Directions'}</Link>
+          <Link to="/map" className="btn-line">{isVi ? 'Mở bản đồ 2D / 3D' : 'Open 2D / 3D map'}</Link>
+          <Link to="/map?tab=directions" className="btn-line">{isVi ? 'Tìm đường' : 'Directions'}</Link>
         </div>
       </header>
 
@@ -392,7 +392,7 @@ export function PlacesPage() {
                         </Link>
                       )}
                       <Link
-                        to={`/directions?dest=${encodeURIComponent(place.id)}`}
+                        to={`/map?tab=directions&dest=${encodeURIComponent(place.id)}`}
                         aria-label={isVi ? `Chỉ đường tới ${place.name}` : `Directions to ${place.name}`}
                       >
                         <Navigation size={16} aria-hidden="true" /> {isVi ? 'Chỉ đường' : 'Directions'}

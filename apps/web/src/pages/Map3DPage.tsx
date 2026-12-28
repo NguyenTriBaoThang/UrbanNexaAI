@@ -14,6 +14,8 @@ import { useTripField } from '../journey'
 import { useSharedSelection } from '../lib/sharedState'
 import type { TwinAsset } from '../lib/digitalTwinEngine'
 
+const HIDDEN_LANDMARK_IDS = new Set(['gyeongbokgung'])
+
 export function Map3DPage() {
   const { user, loading: authLoading } = useAuth()
   const { t } = useTranslation()
@@ -80,7 +82,15 @@ export function Map3DPage() {
         }
       }
       setLandmarks(next)
-      setSelectedLandmark((current) => requestedLandmark && Object.prototype.hasOwnProperty.call(next, requestedLandmark) ? requestedLandmark : next[current] ? current : 'nhathoducba')
+      setSelectedLandmark((current) =>
+        requestedLandmark &&
+        !HIDDEN_LANDMARK_IDS.has(requestedLandmark) &&
+        Object.prototype.hasOwnProperty.call(next, requestedLandmark)
+          ? requestedLandmark
+          : current && !HIDDEN_LANDMARK_IDS.has(current) && next[current]
+            ? current
+            : 'nhathoducba',
+      )
     })
     return () => {
       active = false
@@ -88,10 +98,11 @@ export function Map3DPage() {
   }, [setSelectedLandmark, requestedLandmark])
 
   const landmarkIds = useMemo(
-    () => [
-      ...Object.keys(DEFAULT_CALIBRATIONS),
-      ...Object.keys(landmarks).filter((id) => !(id in DEFAULT_CALIBRATIONS)),
-    ],
+    () =>
+      [
+        ...Object.keys(DEFAULT_CALIBRATIONS),
+        ...Object.keys(landmarks).filter((id) => !(id in DEFAULT_CALIBRATIONS)),
+      ].filter((id) => !HIDDEN_LANDMARK_IDS.has(id)),
     [landmarks],
   )
 
@@ -100,10 +111,11 @@ export function Map3DPage() {
     [approvedAssets],
   )
 
-  const selectedAsset = linkedLandmarks.find((a) => a.glb_id === selectedLandmark)
-  const selectedCalibration = landmarks[selectedLandmark] ?? DEFAULT_CALIBRATIONS.nhathoducba
-  const activeInteriorScene = getInteriorSceneByLandmarkId(selectedLandmark)
-  const canWalkthrough = Boolean(activeInteriorScene || selectedLandmark === 'gyeongbokgung')
+  const safeSelectedLandmark = HIDDEN_LANDMARK_IDS.has(selectedLandmark) ? 'nhathoducba' : selectedLandmark
+  const selectedAsset = linkedLandmarks.find((a) => a.glb_id === safeSelectedLandmark)
+  const selectedCalibration = landmarks[safeSelectedLandmark] ?? DEFAULT_CALIBRATIONS.nhathoducba
+  const activeInteriorScene = getInteriorSceneByLandmarkId(safeSelectedLandmark)
+  const canWalkthrough = Boolean(activeInteriorScene)
   const selectedPoiId = selectedAsset?.poi_id ?? selectedCalibration.poi_id ?? null
 
   const handleChooseLandmark = (glbId: string) => {
