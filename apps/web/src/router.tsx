@@ -30,6 +30,7 @@ const PlacesPage = lazy(() => import('./pages/PlacesPage').then(m => ({ default:
 const ExperiencePage = lazy(() => import('./pages/ExperiencePage').then(m => ({ default: m.ExperiencePage })))
 const ModulesHubPage = lazy(() => import('./pages/ModulesHubPage').then(m => ({ default: m.ModulesHubPage })))
 const CuisinePage = lazy(() => import('./pages/CuisinePage').then(m => ({ default: m.CuisinePage })))
+const AdminContributionsPage = lazy(() => import('./pages/AdminContributionsPage').then(m => ({ default: m.AdminContributionsPage })))
 
 export const router = createBrowserRouter([{
   element: <AppLayout />,
@@ -81,6 +82,7 @@ export const router = createBrowserRouter([{
     ] },
     { element: <RoleRoute roles={['admin']} />, children: [
       { path: '/admin', element: <PortalRedirect area="admin" /> },
+      { path: '/admin/contributions', element: <AdminContributionsPage /> },
     ] },
     { path: '*', element: <RouteProblem /> },
   ] }],

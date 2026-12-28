@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Box, Globe2, Map as MapIcon, Navigation, Sparkles } from 'lucide-react'
+import { Box, FileSpreadsheet, Globe2, Map as MapIcon, Navigation, PlusCircle, Sparkles } from 'lucide-react'
 import { api } from '../api/client'
 import { useAuth } from '../auth'
 import { landmarkHue } from '../categories'
@@ -16,6 +16,7 @@ import { Map3DGuidePanel } from '../components/3d/Map3DGuidePanel'
 import { Walkthrough3D } from '../components/3d/Walkthrough3D'
 import { UnifiedExplore2D } from '../components/map/UnifiedExplore2D'
 import { UnifiedDirectionsView } from '../components/map/UnifiedDirectionsView'
+import { ContributePOIModal } from '../components/map/ContributePOIModal'
 import type { GoongStyleKey } from '../components/map/GoongTileLayer'
 import './unifiedMap.css'
 
@@ -58,6 +59,8 @@ export function UnifiedMapPage({ defaultTab = 'explore' }: UnifiedMapPageProps) 
   const [basemapStyle, setBasemapStyle] = useState<GoongStyleKey>(() => (theme === 'dark' ? 'dark' : 'streets'))
   const [dirOriginId, setDirOriginId] = useState(requestedOrigin)
   const [dirDestId, setDirDestId] = useState(requestedDest)
+  const [contribOpen, setContribOpen] = useState(false)
+  const [contribCenter, setContribCenter] = useState<[number, number]>([10.7765, 106.6995])
 
   // Admin Meshy calibration preview (kept 100% compatible with /map-3d?meshyPreview=...)
   const [draft, setDraft] = useState<ModelCalibration | null>(null)
@@ -282,6 +285,20 @@ export function UnifiedMapPage({ defaultTab = 'explore' }: UnifiedMapPageProps) 
         </nav>
 
         <div className="umap-quick-cta">
+          <button
+            type="button"
+            className="btn-line btn-sm"
+            onClick={() => setContribOpen(true)}
+          >
+            <PlusCircle size={14} aria-hidden="true" />
+            <span>{vi ? 'Đóng góp POI' : 'Contribute POI'}</span>
+          </button>
+          {user?.role === 'admin' && (
+            <Link to="/admin/contributions" className="btn-line btn-sm">
+              <FileSpreadsheet size={14} aria-hidden="true" />
+              <span>{vi ? 'Duyệt Sheet POI' : 'Verify Sheet'}</span>
+            </Link>
+          )}
           <Link to="/chat" className="btn-line btn-sm">
             <Sparkles size={14} aria-hidden="true" />
             <span>{vi ? 'Lập lịch trình AI' : 'AI Trip Plan'}</span>
@@ -297,6 +314,10 @@ export function UnifiedMapPage({ defaultTab = 'explore' }: UnifiedMapPageProps) 
             onBasemapStyleChange={setBasemapStyle}
             onNavigateDirections={handleNavigateDirections}
             onOpenLandmark3D={handleOpenLandmark3D}
+            onContributeAtPoint={(lat, lon) => {
+              setContribCenter([lat, lon])
+              setContribOpen(true)
+            }}
           />
         )}
 
@@ -415,6 +436,12 @@ export function UnifiedMapPage({ defaultTab = 'explore' }: UnifiedMapPageProps) 
           </div>
         )}
       </div>
+
+      <ContributePOIModal
+        open={contribOpen}
+        onClose={() => setContribOpen(false)}
+        initialCenter={contribCenter}
+      />
     </div>
   )
 }

@@ -1,16 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { CircleMarker, MapContainer, Polygon, Popup, useMap } from 'react-leaflet'
+import { CircleMarker, MapContainer, Polygon, Popup, useMap, useMapEvents } from 'react-leaflet'
+import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import {
   Box,
+  Check,
   CloudRain,
   Compass,
+  Copy,
   DoorOpen,
   ExternalLink,
   Layers,
   LocateFixed,
   MapPin,
   Navigation,
+  PlusCircle,
   Search,
   Sparkles,
   X,
@@ -112,6 +116,15 @@ function MapCameraController({
   return null
 }
 
+function MapClickCoordPicker({ onPick }: { onPick: (lat: number, lon: number) => void }) {
+  useMapEvents({
+    click(e) {
+      onPick(Number(e.latlng.lat.toFixed(6)), Number(e.latlng.lng.toFixed(6)))
+    },
+  })
+  return null
+}
+
 function resolveCover(poi?: POI | null): string | null {
   if (!poi) return null
   const localDetail = poi.details?.images?.find((img) => img.local_url?.startsWith('/images/'))
@@ -126,6 +139,7 @@ interface UnifiedExplore2DProps {
   onBasemapStyleChange: (style: GoongStyleKey) => void
   onNavigateDirections: (poiId: string) => void
   onOpenLandmark3D: (landmarkId: string, poiId?: string) => void
+  onContributeAtPoint?: (lat: number, lon: number) => void
 }
 
 export function UnifiedExplore2D({
@@ -133,6 +147,7 @@ export function UnifiedExplore2D({
   onBasemapStyleChange,
   onNavigateDirections,
   onOpenLandmark3D,
+  onContributeAtPoint,
 }: UnifiedExplore2DProps) {
   const { locale } = useTranslation()
   const vi = locale === 'vi'
@@ -161,6 +176,8 @@ export function UnifiedExplore2D({
   const [resetTick, setResetTick] = useState(0)
   const [activeInterior, setActiveInterior] = useState<InteriorSceneConfig | null>(null)
   const [cardDismissedId, setCardDismissedId] = useState<string | null>(null)
+  const [pickedCoord, setPickedCoord] = useState<{ lat: number; lon: number } | null>(null)
+  const [coordCopied, setCoordCopied] = useState(false)
 
   const layersPopoverRef = useRef<HTMLDivElement>(null)
   const searchBoxRef = useRef<HTMLDivElement>(null)
@@ -470,11 +487,30 @@ export function UnifiedExplore2D({
                 fillOpacity: 0.95,
               }}
               eventHandlers={{
-                click: () => handlePickPoi(poi, false),
+                click: (e) => {
+                  L.DomEvent.stopPropagation(e)
+                  setPickedCoord(null)
+                  handlePickPoi(poi, false)
+                },
               }}
             />
           )
         })}
+
+        <MapClickCoordPicker
+          onPick={(lat, lon) => {
+            setPickedCoord({ lat, lon })
+            setCoordCopied(false)
+          }}
+        />
+
+        {pickedCoord && (
+          <CircleMarker
+            center={[pickedCoord.lat, pickedCoord.lon]}
+            radius={9}
+            pathOptions={{ color: '#ffffff', weight: 2.5, fillColor: '#f59e0b', fillOpacity: 0.95 }}
+          />
+        )}
 
         {userGps && (
           <CircleMarker
@@ -484,6 +520,56 @@ export function UnifiedExplore2D({
           />
         )}
       </MapContainer>
+
+      {/* Bottom-center floating Lat/Lon Coordinate Picker Bar */}
+      {pickedCoord && (
+        <div
+          className="absolute bottom-5 left-1/2 z-[450] flex max-w-[94vw] -translate-x-1/2 flex-wrap items-center gap-2 rounded-2xl border border-line bg-sheet/95 px-3.5 py-2 text-xs shadow-2xl backdrop-blur"
+          role="status"
+          aria-live="polite"
+        >
+          <MapPin size={15} className="shrink-0 text-amber-500" aria-hidden="true" />
+          <div className="flex flex-col leading-tight">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-muted">
+              {vi ? 'Tọa độ đã bấm (Lat, Lon)' : 'Picked Coordinates (Lat, Lon)'}
+            </span>
+            <code className="select-all font-mono text-xs font-bold text-ink">
+              {pickedCoord.lat.toFixed(6)}, {pickedCoord.lon.toFixed(6)}
+            </code>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              const txt = `${pickedCoord.lat.toFixed(6)}, ${pickedCoord.lon.toFixed(6)}`
+              void navigator.clipboard?.writeText(txt)
+              setCoordCopied(true)
+              window.setTimeout(() => setCoordCopied(false), 1800)
+            }}
+            className="inline-flex items-center gap-1 rounded-lg border border-line bg-paper px-2.5 py-1.5 font-semibold text-ink hover:bg-sheet"
+          >
+            {coordCopied ? <Check size={13} className="text-emerald-600" /> : <Copy size={13} />}
+            <span>{coordCopied ? (vi ? 'Đã sao chép' : 'Copied') : (vi ? 'Sao chép' : 'Copy')}</span>
+          </button>
+          {onContributeAtPoint && (
+            <button
+              type="button"
+              onClick={() => onContributeAtPoint(pickedCoord.lat, pickedCoord.lon)}
+              className="inline-flex items-center gap-1 rounded-lg bg-plate px-2.5 py-1.5 font-bold text-plate-ink shadow hover:opacity-95"
+            >
+              <PlusCircle size={13} />
+              <span>{vi ? 'Đóng góp POI tại đây' : 'Add POI here'}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setPickedCoord(null)}
+            className="rounded-lg p-1 text-muted hover:bg-paper hover:text-ink"
+            aria-label={vi ? 'Xóa ghim tọa độ' : 'Clear picked coordinate'}
+          >
+            <X size={14} />
+          </button>
+        </div>
+      )}
 
       {/* Top-left: Floating Search Bar + Quick Category Chips */}
       <div className="umap-overlay-tl">

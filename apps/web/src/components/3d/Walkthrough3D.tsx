@@ -31,16 +31,16 @@ export interface Walkthrough3DProps {
   fullscreen?: boolean
 }
 
-function playMeowSound() {
+function playMeowSound(pitchMultiplier = 1) {
   try {
     const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
     const ctx = new AudioCtx()
     const osc = ctx.createOscillator()
     const gain = ctx.createGain()
     osc.type = 'triangle'
-    osc.frequency.setValueAtTime(520, ctx.currentTime)
-    osc.frequency.exponentialRampToValueAtTime(760, ctx.currentTime + 0.14)
-    osc.frequency.exponentialRampToValueAtTime(440, ctx.currentTime + 0.38)
+    osc.frequency.setValueAtTime(520 * pitchMultiplier, ctx.currentTime)
+    osc.frequency.exponentialRampToValueAtTime(760 * pitchMultiplier, ctx.currentTime + 0.14)
+    osc.frequency.exponentialRampToValueAtTime(440 * pitchMultiplier, ctx.currentTime + 0.38)
     gain.gain.setValueAtTime(0.001, ctx.currentTime)
     gain.gain.linearRampToValueAtTime(0.14, ctx.currentTime + 0.05)
     gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.42)
@@ -51,6 +51,39 @@ function playMeowSound() {
   } catch {
     // Audio playback may be restricted by browser autoplay policy.
   }
+}
+
+type CatClipName = 'Idle_Breathe' | 'Play_Happy' | 'Walk_Cycle'
+
+interface CatActor {
+  id: string
+  nameVi: string
+  root: THREE.Group
+  inner: THREE.Object3D
+  mixer: THREE.AnimationMixer | null
+  actions: Record<string, THREE.AnimationAction>
+  currentAction: THREE.AnimationAction | null
+  animationStyle: 'rigged' | 'split-parts'
+  parts: {
+    head?: THREE.Object3D
+    body?: THREE.Object3D
+    tail?: THREE.Object3D
+    frontLegs?: THREE.Object3D
+    hindLegs?: THREE.Object3D
+  }
+  activeClip: CatClipName
+  procTime: number
+  walkTarget: THREE.Vector3 | null
+  patrolMode: boolean
+  patrolIdx: number
+  patrolPoints: Array<[number, number, number]>
+  playTimer: number
+  centerOffsetY: number
+  meowPitch: number
+  defaultInspectDist: number
+  returning: boolean
+  savedPos: THREE.Vector3
+  savedYaw: number
 }
 
 export function Walkthrough3D({
@@ -71,17 +104,24 @@ export function Walkthrough3D({
   const effectiveWalkBounds = sceneConfig?.walkBounds ?? walkBounds
   const isOrbitRoom = sceneConfig?.controlStyle === 'orbit-walk'
   const hasCat = Boolean(sceneConfig?.cat)
+  const catOptions = sceneConfig?.cat
+    ? [
+        { id: sceneConfig.cat.id ?? 'ginger', nameVi: sceneConfig.cat.nameVi ?? 'Mèo Cam' },
+        ...(sceneConfig.cat.companions ?? []).map((c) => ({ id: c.id, nameVi: c.nameVi })),
+      ]
+    : []
 
   const mount = useRef<HTMLDivElement>(null)
   const applyPresetRef = useRef<((preset: WalkthroughViewpoint) => void) | null>(null)
   const applyLightingRef = useRef<((presetId: InteriorLightingPresetId) => void) | null>(null)
   const catActionsApiRef = useRef<{
+    selectCat: (catId: string) => void
     pet: () => void
     patrol: () => void
     idle: () => void
     setWalkMode: (next: 'camera' | 'cat') => void
     toggleInspect: (force?: boolean) => void
-    setInspectClip: (clip: 'Idle_Breathe' | 'Play_Happy' | 'Walk_Cycle') => void
+    setInspectClip: (clip: CatClipName) => void
     toggleAutoSpin: () => void
     zoomInspect: (delta: number) => void
     resetInspectAngle: () => void
@@ -94,12 +134,14 @@ export function Walkthrough3D({
   const [activePresetId, setActivePresetId] = useState<string>(effectiveViewpoints[0]?.id ?? '')
   const [lightingId, setLightingId] = useState<InteriorLightingPresetId>('daylight')
   const [walkMode, setWalkMode] = useState<'camera' | 'cat'>('camera')
+  const [selectedCatId, setSelectedCatId] = useState<string>(catOptions[0]?.id ?? 'ginger')
   const [inspectingCat, setInspectingCat] = useState(false)
-  const [inspectClip, setInspectClip] = useState<'Idle_Breathe' | 'Play_Happy' | 'Walk_Cycle'>('Idle_Breathe')
+  const [inspectClip, setInspectClip] = useState<CatClipName>('Idle_Breathe')
   const [inspectAutoSpin, setInspectAutoSpin] = useState(false)
   const [showDpad, setShowDpad] = useState(false)
   const [toast, setToast] = useState('')
   const toastTimerRef = useRef<number | null>(null)
+  const selectedCatLabel = catOptions.find((c) => c.id === selectedCatId)?.nameVi ?? 'Mèo'
 
   const pushToast = (msg: string) => {
     setToast(msg)
@@ -203,22 +245,16 @@ export function Walkthrough3D({
     const walkableMeshes: THREE.Object3D[] = []
     let camAnim: { pos: THREE.Vector3; target: THREE.Vector3 } | null = null
 
-    // Interactive rigged cat state (for Japandi Cat Cafe)
-    let catRoot: THREE.Object3D | null = null
-    let mixer: THREE.AnimationMixer | null = null
-    const catActions: Record<string, THREE.AnimationAction> = {}
-    let currentCatAction: THREE.AnimationAction | null = null
-    let walkTarget: THREE.Vector3 | null = null
-    let patrolMode = false
+    // Interactive cats state (for Japandi Cat Cafe — supports multiple cats: rigged + split-parts)
+    const cats: CatActor[] = []
+    let activeCatId = sceneConfig?.cat?.id ?? 'ginger'
     let currentWalkMode: 'camera' | 'cat' = 'camera'
-    let playTimer = 0
-    let patrolIdx = 0
-    let catCenterOffsetY = 0.22
 
-    // 360-degree Close-up Cat Inspection state (levitates cat cleanly in front of camera)
-    let inspectState: 'off' | 'active' | 'returning' = 'off'
-    const savedCatPos = new THREE.Vector3()
-    let savedCatYaw = 0
+    const getSelectedCat = (): CatActor | null =>
+      cats.find((c) => c.id === activeCatId) ?? cats[0] ?? null
+
+    // 360-degree Close-up Cat Inspection state (levitates selected cat cleanly in front of camera)
+    let inspectedCat: CatActor | null = null
     let inspectYaw = 0.25
     let inspectPitch = 0.08
     let inspectCurrYaw = 0.25
@@ -230,7 +266,10 @@ export function Walkthrough3D({
     let inspectLastX = 0
     let inspectLastY = 0
     let inspectBobTime = 0
-    let activeInspectClip: 'Idle_Breathe' | 'Play_Happy' | 'Walk_Cycle' = 'Idle_Breathe'
+    let activeInspectClip: CatClipName = 'Idle_Breathe'
+
+    const isInspectActive = () => inspectedCat !== null
+    const isAnyCatReturning = () => cats.some((c) => c.returning)
 
     const inspectLight = hasCat ? new THREE.PointLight(0xfff6e8, 0, 3.4) : null
     if (inspectLight) scene.add(inspectLight)
@@ -258,15 +297,90 @@ export function Walkthrough3D({
     markerRing.visible = false
     if (hasCat) scene.add(markerRing)
 
-    const playCatClip = (name: string, fade = 0.22) => {
-      const next = catActions[name] || Object.values(catActions)[0]
-      if (!next || next === currentCatAction) return
+    const playCatClip = (cat: CatActor, name: CatClipName, fade = 0.22) => {
+      cat.activeClip = name
+      if (cat.animationStyle === 'split-parts') return
+      const next = cat.actions[name] || Object.values(cat.actions)[0]
+      if (!next || next === cat.currentAction) return
       next.reset().fadeIn(fade).play()
-      if (currentCatAction) currentCatAction.fadeOut(fade)
-      currentCatAction = next
+      if (cat.currentAction) cat.currentAction.fadeOut(fade)
+      cat.currentAction = next
     }
 
-    const resolveCatPosition = (nx: number, nz: number, currentY: number) => {
+    const updateProceduralCat = (cat: CatActor, dt: number, isInspected: boolean) => {
+      if (cat.animationStyle !== 'split-parts') return
+      cat.procTime += dt
+      const t = cat.procTime
+      const s = Math.min(1, dt * 8)
+      const { head, body, tail, frontLegs, hindLegs } = cat.parts
+
+      let headRx = 0
+      let headRy = 0
+      let headRz = 0
+      let tailRy = 0
+      let tailRz = 0
+      let bodySy = 1
+      let bodySx = 1
+      let frontRx = 0
+      let hindRx = 0
+      let hopY = 0
+      let wiggleZ = 0
+
+      if (cat.activeClip === 'Play_Happy') {
+        bodySy = 1 + Math.sin(t * 6.0) * 0.026
+        bodySx = 1 - Math.sin(t * 6.0) * 0.012
+        headRx = -0.05 + Math.sin(t * 7.5) * 0.1
+        headRy = Math.sin(t * 3.2) * 0.18
+        headRz = Math.sin(t * 4.8) * 0.13
+        tailRy = Math.sin(t * 9.5) * 0.34
+        tailRz = Math.sin(t * 6.2) * 0.09
+        hopY = Math.abs(Math.sin(t * 6.5)) * (isInspected ? 0.016 : 0.045)
+        wiggleZ = Math.sin(t * 6.5) * 0.045
+      } else if (cat.activeClip === 'Walk_Cycle') {
+        bodySy = 1 + Math.sin(t * 8.5) * 0.016
+        headRx = Math.sin(t * 8.5) * 0.03
+        headRy = Math.sin(t * 4.25) * 0.06
+        tailRy = Math.sin(t * 6.2) * 0.24
+        tailRz = 0.08
+        frontRx = Math.sin(t * 8.5) * 0.09
+        hindRx = -Math.sin(t * 8.5) * 0.09
+        hopY = Math.abs(Math.sin(t * 8.5)) * (isInspected ? 0.01 : 0.022)
+        wiggleZ = Math.sin(t * 8.5) * 0.035
+      } else {
+        bodySy = 1 + Math.sin(t * 2.4) * 0.018
+        bodySx = 1 - Math.sin(t * 2.4) * 0.008
+        headRx = Math.sin(t * 1.6) * 0.038
+        headRy = Math.sin(t * 0.85) * 0.15
+        headRz = Math.sin(t * 1.15) * 0.075
+        tailRy = Math.sin(t * 2.1) * 0.2
+        tailRz = Math.sin(t * 1.4) * 0.055
+      }
+
+      if (body) {
+        body.scale.x = THREE.MathUtils.lerp(body.scale.x, bodySx, s)
+        body.scale.y = THREE.MathUtils.lerp(body.scale.y, bodySy, s)
+        body.scale.z = THREE.MathUtils.lerp(body.scale.z, bodySx, s)
+      }
+      if (head) {
+        head.rotation.x = THREE.MathUtils.lerp(head.rotation.x, headRx, s)
+        head.rotation.y = THREE.MathUtils.lerp(head.rotation.y, headRy, s)
+        head.rotation.z = THREE.MathUtils.lerp(head.rotation.z, headRz, s)
+      }
+      if (tail) {
+        tail.rotation.y = THREE.MathUtils.lerp(tail.rotation.y, tailRy, s)
+        tail.rotation.z = THREE.MathUtils.lerp(tail.rotation.z, tailRz, s)
+      }
+      if (frontLegs) {
+        frontLegs.rotation.x = THREE.MathUtils.lerp(frontLegs.rotation.x, frontRx, s)
+      }
+      if (hindLegs) {
+        hindLegs.rotation.x = THREE.MathUtils.lerp(hindLegs.rotation.x, hindRx, s)
+      }
+      cat.inner.position.y = THREE.MathUtils.lerp(cat.inner.position.y, hopY, Math.min(1, dt * 12))
+      cat.inner.rotation.z = THREE.MathUtils.lerp(cat.inner.rotation.z, wiggleZ, Math.min(1, dt * 10))
+    }
+
+    const resolveCatPosition = (actor: CatActor, nx: number, nz: number, currentY: number) => {
       const catCfg = sceneConfig?.cat
       let x = catCfg ? THREE.MathUtils.clamp(nx, catCfg.clampX[0], catCfg.clampX[1]) : nx
       let z = catCfg ? THREE.MathUtils.clamp(nz, catCfg.clampZ[0], catCfg.clampZ[1]) : nz
@@ -277,6 +391,18 @@ export function Walkthrough3D({
         if (d < ob.r && d > 0.0001) {
           x = ob.x + (ox / d) * ob.r
           z = ob.z + (oz / d) * ob.r
+        }
+      }
+      // Keep soft personal space between sibling cats on the floor
+      for (const other of cats) {
+        if (other === actor || other === inspectedCat || other.returning) continue
+        const ox = x - other.root.position.x
+        const oz = z - other.root.position.z
+        const d = Math.hypot(ox, oz)
+        const minSep = 0.46
+        if (d < minSep && d > 0.0001) {
+          x = other.root.position.x + (ox / d) * minSep
+          z = other.root.position.z + (oz / d) * minSep
         }
       }
       let targetY = currentY
@@ -293,122 +419,159 @@ export function Walkthrough3D({
       return { x, y: targetY, z }
     }
 
-    const triggerPetCat = () => {
-      if (!catRoot) return
-      patrolMode = false
-      walkTarget = null
+    const triggerPetCat = (targetCat?: CatActor | null) => {
+      const cat = targetCat ?? inspectedCat ?? getSelectedCat()
+      if (!cat) return
+      cat.patrolMode = false
+      cat.walkTarget = null
       markerRing.visible = false
-      playTimer = 2.6
-      playCatClip('Play_Happy', 0.16)
-      if (inspectState === 'active') {
+      cat.playTimer = 2.6
+      playCatClip(cat, 'Play_Happy', 0.16)
+      if (inspectedCat === cat) {
         activeInspectClip = 'Play_Happy'
         setInspectClip('Play_Happy')
       }
-      playMeowSound()
+      playMeowSound(cat.meowPitch)
       pushToast(
-        inspectState === 'active'
-          ? 'Meow~ Chú mèo đang vui vẻ ngay trước mắt bạn!'
-          : 'Meow~ Chú mèo đang vui vẻ tương tác!',
+        inspectedCat === cat
+          ? `Meow~ ${cat.nameVi} đang làm nũng ngay trước mắt bạn!`
+          : `Meow~ ${cat.nameVi} đang vui vẻ tương tác!`,
       )
     }
 
-    const setInspectCatMode = (enable: boolean) => {
-      if (!catRoot) return
-      if (enable && inspectState !== 'active') {
-        if (inspectState === 'off') {
-          savedCatPos.copy(catRoot.position)
-          savedCatYaw = catRoot.rotation.y
+    const startInspectCat = (cat: CatActor, toastMsg?: string) => {
+      if (inspectedCat && inspectedCat !== cat) {
+        inspectedCat.returning = true
+        inspectedCat.playTimer = 0
+        playCatClip(inspectedCat, 'Idle_Breathe', 0.22)
+      }
+      if (inspectedCat !== cat) {
+        if (!cat.returning) {
+          cat.savedPos.copy(cat.root.position)
+          cat.savedYaw = cat.root.rotation.y
         }
-        patrolMode = false
-        walkTarget = null
-        markerRing.visible = false
-        camAnim = null
-        inspectState = 'active'
-        inspectYaw = 0.25
-        inspectPitch = 0.08
-        inspectCurrYaw = 0.25
-        inspectCurrPitch = 0.08
-        inspectDist = 0.92
-        inspectCurrDist = 0.92
-        inspectBobTime = 0
-        inspectSpin = false
-        activeInspectClip = 'Idle_Breathe'
-        if (controls) controls.enabled = false
-        playCatClip('Idle_Breathe', 0.2)
-        setInspectingCat(true)
-        setInspectClip('Idle_Breathe')
-        setInspectAutoSpin(false)
-        pushToast('Đã bế mèo lên trước camera — kéo chuột để xoay ngắm 360°!')
-      } else if (!enable && inspectState === 'active') {
-        inspectState = 'returning'
+        cat.returning = false
+      }
+      cat.patrolMode = false
+      cat.walkTarget = null
+      markerRing.visible = false
+      camAnim = null
+      inspectedCat = cat
+      activeCatId = cat.id
+      setSelectedCatId(cat.id)
+      inspectYaw = 0.22
+      inspectPitch = 0.08
+      inspectCurrYaw = 0.22
+      inspectCurrPitch = 0.08
+      inspectDist = cat.defaultInspectDist
+      inspectCurrDist = cat.defaultInspectDist
+      inspectBobTime = 0
+      inspectSpin = false
+      activeInspectClip = 'Idle_Breathe'
+      if (controls) controls.enabled = false
+      playCatClip(cat, 'Idle_Breathe', 0.2)
+      setInspectingCat(true)
+      setInspectClip('Idle_Breathe')
+      setInspectAutoSpin(false)
+      pushToast(toastMsg ?? `Đã bế ${cat.nameVi} lên trước camera — kéo chuột để xoay ngắm 360°!`)
+    }
+
+    const setInspectCatMode = (enable: boolean) => {
+      if (enable) {
+        const cat = getSelectedCat()
+        if (!cat) return
+        if (inspectedCat !== cat) {
+          startInspectCat(cat)
+        }
+      } else if (inspectedCat) {
+        const cat = inspectedCat
+        inspectedCat = null
+        cat.returning = true
+        cat.playTimer = 0
         inspectDragging = false
         inspectSpin = false
-        playTimer = 0
         setInspectingCat(false)
         setInspectAutoSpin(false)
-        playCatClip('Idle_Breathe', 0.22)
-        pushToast('Đang thả chú mèo nhẹ nhàng xuống sàn…')
+        playCatClip(cat, 'Idle_Breathe', 0.22)
+        pushToast(`Đang thả ${cat.nameVi} nhẹ nhàng xuống sàn…`)
       }
     }
 
     catActionsApiRef.current = {
-      pet: triggerPetCat,
+      selectCat: (catId: string) => {
+        const target = cats.find((c) => c.id === catId)
+        if (!target) return
+        activeCatId = target.id
+        setSelectedCatId(target.id)
+        if (inspectedCat) {
+          if (inspectedCat !== target) {
+            startInspectCat(target, `Đã chuyển sang bế ${target.nameVi} ngắm 360°!`)
+          }
+        } else {
+          pushToast(`Đang chọn ${target.nameVi} — click sàn để gọi hoặc bấm Bế ngắm 360°!`)
+        }
+      },
+      pet: () => triggerPetCat(inspectedCat ?? getSelectedCat()),
       patrol: () => {
-        if (!catRoot || !sceneConfig?.cat) return
-        if (inspectState === 'active') setInspectCatMode(false)
-        patrolMode = true
-        const pt = sceneConfig.cat.patrolPoints[patrolIdx % sceneConfig.cat.patrolPoints.length]
-        walkTarget = new THREE.Vector3(...pt)
-        playCatClip('Walk_Cycle', 0.2)
-        pushToast('Chú mèo bắt đầu đi dạo quanh quán!')
+        const cat = getSelectedCat()
+        if (!cat || cat.patrolPoints.length === 0) return
+        if (inspectedCat) setInspectCatMode(false)
+        cat.patrolMode = true
+        const pt = cat.patrolPoints[cat.patrolIdx % cat.patrolPoints.length]
+        cat.walkTarget = new THREE.Vector3(...pt)
+        playCatClip(cat, 'Walk_Cycle', 0.2)
+        pushToast(`${cat.nameVi} bắt đầu đi dạo quanh quán!`)
       },
       idle: () => {
-        if (!catRoot) return
-        if (inspectState === 'active') {
+        const cat = inspectedCat ?? getSelectedCat()
+        if (!cat) return
+        if (inspectedCat === cat) {
           activeInspectClip = 'Idle_Breathe'
           setInspectClip('Idle_Breathe')
-          playTimer = 0
-          playCatClip('Idle_Breathe', 0.2)
+          cat.playTimer = 0
+          playCatClip(cat, 'Idle_Breathe', 0.2)
           return
         }
-        patrolMode = false
-        walkTarget = null
+        cat.patrolMode = false
+        cat.walkTarget = null
         markerRing.visible = false
-        playCatClip('Idle_Breathe', 0.25)
+        playCatClip(cat, 'Idle_Breathe', 0.25)
       },
       setWalkMode: (next) => {
-        if (inspectState === 'active') setInspectCatMode(false)
+        if (inspectedCat) setInspectCatMode(false)
         currentWalkMode = next
         setWalkMode(next)
+        const cat = getSelectedCat()
         pushToast(
           next === 'camera'
             ? 'WASD: Bạn đang tự đi dạo quanh phòng'
-            : 'WASD: Bạn đang điều khiển chú mèo đi quanh quán',
+            : `WASD: Bạn đang điều khiển ${cat?.nameVi ?? 'mèo'} đi quanh quán`,
         )
       },
       toggleInspect: (force) => {
-        const next = force !== undefined ? force : inspectState !== 'active'
+        const next = force !== undefined ? force : !isInspectActive()
         setInspectCatMode(next)
       },
       setInspectClip: (clip) => {
-        if (!catRoot) return
+        const cat = inspectedCat ?? getSelectedCat()
+        if (!cat) return
         activeInspectClip = clip
         setInspectClip(clip)
-        playTimer = 0
-        playCatClip(clip, 0.2)
-        if (catActions[clip]) catActions[clip].timeScale = 1.0
+        cat.playTimer = 0
+        playCatClip(cat, clip, 0.2)
+        if (cat.actions[clip]) cat.actions[clip].timeScale = 1.0
       },
       toggleAutoSpin: () => {
         inspectSpin = !inspectSpin
         setInspectAutoSpin(inspectSpin)
       },
       zoomInspect: (delta) => {
-        inspectDist = THREE.MathUtils.clamp(inspectDist + delta, 0.55, 1.65)
+        inspectDist = THREE.MathUtils.clamp(inspectDist + delta, 0.48, 1.65)
       },
       resetInspectAngle: () => {
-        inspectYaw = 0.25
+        inspectYaw = 0.22
         inspectPitch = 0.08
-        inspectDist = 0.92
+        inspectDist = inspectedCat?.defaultInspectDist ?? 0.92
       },
     }
 
@@ -444,7 +607,7 @@ export function Walkthrough3D({
     }
 
     applyPresetRef.current = (preset: WalkthroughViewpoint) => {
-      if (inspectState === 'active') setInspectCatMode(false)
+      if (isInspectActive()) setInspectCatMode(false)
       setCameraLookAt(preset.position, preset.lookAt, Boolean(preset.cutaway), !isOrbitRoom)
       setActivePresetId(preset.id)
     }
@@ -544,24 +707,94 @@ export function Walkthrough3D({
           speed = isOrbitRoom ? 1.85 : 6
 
           if (sceneConfig?.cat) {
-            const catGltf = await loader.loadAsync(sceneConfig.cat.modelUrl)
+            const catSpecs = [
+              {
+                id: sceneConfig.cat.id ?? 'ginger',
+                nameVi: sceneConfig.cat.nameVi ?? 'Mèo Cam',
+                modelUrl: sceneConfig.cat.modelUrl,
+                initialPos: sceneConfig.cat.initialPos,
+                initialYaw: sceneConfig.cat.initialYaw,
+                patrolPoints: sceneConfig.cat.patrolPoints,
+                animationStyle: 'rigged' as const,
+                meowPitch: 1.0,
+                inspectDist: 0.92,
+              },
+              ...(sceneConfig.cat.companions ?? []).map((c) => ({
+                id: c.id,
+                nameVi: c.nameVi,
+                modelUrl: c.modelUrl,
+                initialPos: c.initialPos,
+                initialYaw: c.initialYaw,
+                patrolPoints: c.patrolPoints,
+                animationStyle: c.animationStyle,
+                meowPitch: c.meowPitch ?? 1.25,
+                inspectDist: c.inspectDist ?? 0.82,
+              })),
+            ]
+
+            const loadedCats = await Promise.all(
+              catSpecs.map(async (spec, idx) => {
+                const gltf = await loader.loadAsync(spec.modelUrl)
+                return { spec, gltf, idx }
+              }),
+            )
             if (disposed) return
-            catRoot = catGltf.scene
-            catRoot.position.set(...sceneConfig.cat.initialPos)
-            catRoot.rotation.y = sceneConfig.cat.initialYaw
-            scene.add(catRoot)
 
-            const catBox = new THREE.Box3().setFromObject(catRoot)
-            const catHeight = catBox.max.y - catBox.min.y
-            if (Number.isFinite(catHeight) && catHeight > 0.05) {
-              catCenterOffsetY = catHeight * 0.5
+            for (const { spec, gltf, idx } of loadedCats) {
+              const root = new THREE.Group()
+              root.name = `CatRoot_${spec.id}`
+              const inner = gltf.scene
+              root.add(inner)
+              root.position.set(...spec.initialPos)
+              root.rotation.y = spec.initialYaw
+              scene.add(root)
+
+              const catBox = new THREE.Box3().setFromObject(root)
+              const catHeight = catBox.max.y - catBox.min.y
+              const centerOffsetY = Number.isFinite(catHeight) && catHeight > 0.05 ? catHeight * 0.5 : 0.18
+
+              let actorMixer: THREE.AnimationMixer | null = null
+              const actorActions: Record<string, THREE.AnimationAction> = {}
+              if (gltf.animations.length > 0) {
+                actorMixer = new THREE.AnimationMixer(inner)
+                gltf.animations.forEach((clip) => {
+                  actorActions[clip.name] = actorMixer!.clipAction(clip)
+                })
+              }
+
+              const actor: CatActor = {
+                id: spec.id,
+                nameVi: spec.nameVi,
+                root,
+                inner,
+                mixer: actorMixer,
+                actions: actorActions,
+                currentAction: null,
+                animationStyle: gltf.animations.length > 0 ? 'rigged' : spec.animationStyle,
+                parts: {
+                  head: inner.getObjectByName('Kitten_Head') ?? undefined,
+                  body: inner.getObjectByName('Kitten_Body') ?? undefined,
+                  tail: inner.getObjectByName('Kitten_Tail') ?? undefined,
+                  frontLegs: inner.getObjectByName('Kitten_FrontLegs') ?? undefined,
+                  hindLegs: inner.getObjectByName('Kitten_HindLegs') ?? undefined,
+                },
+                activeClip: 'Idle_Breathe',
+                procTime: idx * 1.7,
+                walkTarget: null,
+                patrolMode: false,
+                patrolIdx: 0,
+                patrolPoints: spec.patrolPoints,
+                playTimer: 0,
+                centerOffsetY,
+                meowPitch: spec.meowPitch,
+                defaultInspectDist: spec.inspectDist,
+                returning: false,
+                savedPos: new THREE.Vector3(...spec.initialPos),
+                savedYaw: spec.initialYaw,
+              }
+              cats.push(actor)
+              playCatClip(actor, 'Idle_Breathe', 0.0)
             }
-
-            mixer = new THREE.AnimationMixer(catRoot)
-            catGltf.animations.forEach((clip) => {
-              catActions[clip.name] = mixer!.clipAction(clip)
-            })
-            playCatClip('Idle_Breathe', 0.0)
           }
 
           if (effectiveViewpoints.length > 0) {
@@ -614,12 +847,12 @@ export function Walkthrough3D({
         event.preventDefault()
       }
       keys.add(event.code)
-      if (event.code === 'Space' && !event.repeat && hasCat && catRoot) {
+      if (event.code === 'Space' && !event.repeat && hasCat && cats.length > 0) {
         event.preventDefault()
         triggerPetCat()
       }
       if (event.code === 'Escape') {
-        if (inspectState === 'active') {
+        if (isInspectActive()) {
           setInspectCatMode(false)
         } else if (document.pointerLockElement === renderer.domElement) {
           document.exitPointerLock?.()
@@ -660,7 +893,7 @@ export function Walkthrough3D({
       if (!ready || event.button !== 0) return
       downPt.x = event.clientX
       downPt.y = event.clientY
-      if (inspectState === 'active') {
+      if (isInspectActive()) {
         inspectDragging = true
         inspectLastX = event.clientX
         inspectLastY = event.clientY
@@ -674,7 +907,7 @@ export function Walkthrough3D({
     }
 
     const onPointerMoveInspect = (event: PointerEvent) => {
-      if (inspectState !== 'active' || !inspectDragging) return
+      if (!isInspectActive() || !inspectDragging) return
       const dx = event.clientX - inspectLastX
       const dy = event.clientY - inspectLastY
       inspectLastX = event.clientX
@@ -686,29 +919,45 @@ export function Walkthrough3D({
     const onPointerUp = (event: PointerEvent) => {
       dragging = false
       inspectDragging = false
-      if (!ready || !hasCat || !catRoot || !sceneConfig?.cat) return
+      if (!ready || !hasCat || cats.length === 0 || !sceneConfig?.cat) return
       if (Math.hypot(event.clientX - downPt.x, event.clientY - downPt.y) > 6) return
       const rect = renderer.domElement.getBoundingClientRect()
       pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1
       pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1
       raycaster.setFromCamera(pointer, camera)
 
-      if (raycaster.intersectObject(catRoot, true).length > 0) {
-        triggerPetCat()
+      // Check click on any cat (closest hit wins!)
+      let closestCat: CatActor | null = null
+      let closestDist = Infinity
+      for (const cat of cats) {
+        const hits = raycaster.intersectObject(cat.root, true)
+        if (hits.length > 0 && hits[0].distance < closestDist) {
+          closestDist = hits[0].distance
+          closestCat = cat
+        }
+      }
+      if (closestCat) {
+        if (!isInspectActive()) {
+          activeCatId = closestCat.id
+          setSelectedCatId(closestCat.id)
+        }
+        triggerPetCat(closestCat)
         return
       }
-      if (inspectState !== 'off') return
+
+      if (isInspectActive() || isAnyCatReturning()) return
       const hit = raycaster.intersectObjects(walkableMeshes, true)
       if (hit.length > 0) {
         const pt = hit[0].point
         const [minX, maxX] = sceneConfig.cat.clampX
         const [minZ, maxZ] = sceneConfig.cat.clampZ
-        if (pt.x > minX - 0.15 && pt.x < maxX + 0.15 && pt.z > minZ - 0.15 && pt.z < maxZ + 0.15) {
-          patrolMode = false
-          walkTarget = pt.clone()
+        const activeCat = getSelectedCat()
+        if (activeCat && pt.x > minX - 0.15 && pt.x < maxX + 0.15 && pt.z > minZ - 0.15 && pt.z < maxZ + 0.15) {
+          activeCat.patrolMode = false
+          activeCat.walkTarget = pt.clone()
           markerRing.position.set(pt.x, pt.y + 0.015, pt.z)
           markerRing.visible = true
-          playCatClip('Walk_Cycle', 0.18)
+          playCatClip(activeCat, 'Walk_Cycle', 0.18)
         }
       }
     }
@@ -720,9 +969,9 @@ export function Walkthrough3D({
     }
 
     const onWheel = (event: WheelEvent) => {
-      if (inspectState === 'active') {
+      if (isInspectActive()) {
         event.preventDefault()
-        inspectDist = THREE.MathUtils.clamp(inspectDist + event.deltaY * 0.0008, 0.55, 1.65)
+        inspectDist = THREE.MathUtils.clamp(inspectDist + event.deltaY * 0.0008, 0.48, 1.65)
         return
       }
       if (controls || !ready || !isInterior) return
@@ -755,12 +1004,15 @@ export function Walkthrough3D({
       const dt = Math.min(clock.getDelta(), 0.05)
       windUniforms.uTime.value += dt
 
-      if (mixer) mixer.update(dt)
-      if (playTimer > 0) {
-        playTimer -= dt
-        if (playTimer <= 0 && !walkTarget) {
-          const fallbackClip = inspectState === 'active' ? activeInspectClip : 'Idle_Breathe'
-          playCatClip(fallbackClip, 0.35)
+      for (const cat of cats) {
+        if (cat.mixer) cat.mixer.update(dt)
+        updateProceduralCat(cat, dt, inspectedCat === cat)
+        if (cat.playTimer > 0) {
+          cat.playTimer -= dt
+          if (cat.playTimer <= 0 && !cat.walkTarget) {
+            const fallbackClip: CatClipName = inspectedCat === cat ? activeInspectClip : 'Idle_Breathe'
+            playCatClip(cat, fallbackClip, 0.35)
+          }
         }
       }
 
@@ -772,7 +1024,7 @@ export function Walkthrough3D({
 
       if (ready && controls) {
         // Orbit-walk interior rooms (Hotel Room / Cat Cafe)
-        if (inspectState === 'off' && hasMove && currentWalkMode === 'camera') {
+        if (!isInspectActive() && !isAnyCatReturning() && hasMove && currentWalkMode === 'camera') {
           camAnim = null
           cutawayNodes.forEach((n) => {
             n.visible = true
@@ -813,9 +1065,9 @@ export function Walkthrough3D({
           }
         }
 
-        // Interactive Cat updates
-        if (catRoot && sceneConfig?.cat) {
-          if (inspectState === 'active') {
+        // Interactive Multi-Cat updates
+        if (cats.length > 0 && sceneConfig?.cat) {
+          if (inspectedCat) {
             inspectBobTime += dt
             if (inspectSpin && !inspectDragging) {
               inspectYaw += dt * 0.72
@@ -825,7 +1077,6 @@ export function Walkthrough3D({
             inspectCurrPitch = THREE.MathUtils.lerp(inspectCurrPitch, inspectPitch, damp)
             inspectCurrDist = THREE.MathUtils.lerp(inspectCurrDist, inspectDist, Math.min(1, dt * 9))
 
-            // Compute camera basis vectors so the cat floats right in front of the viewer and rotates intuitively
             camera.getWorldDirection(tmpFwd).normalize()
             tmpRight.set(1, 0, 0).applyQuaternion(camera.quaternion).normalize()
             tmpUp.set(0, 1, 0).applyQuaternion(camera.quaternion).normalize()
@@ -836,7 +1087,7 @@ export function Walkthrough3D({
             tmpTargetPos
               .copy(camera.position)
               .addScaledVector(tmpFwd, inspectCurrDist)
-              .addScaledVector(tmpUp, -catCenterOffsetY * targetScale - 0.03 + bobY)
+              .addScaledVector(tmpUp, -inspectedCat.centerOffsetY * targetScale - 0.03 + bobY)
 
             tmpBasisMat.makeBasis(tmpRight, tmpUp, tmpNegFwd)
             tmpBaseQuat.setFromRotationMatrix(tmpBasisMat)
@@ -844,10 +1095,10 @@ export function Walkthrough3D({
             tmpPitchQuat.setFromAxisAngle(tmpRight, inspectCurrPitch)
             tmpBaseQuat.premultiply(tmpYawQuat).premultiply(tmpPitchQuat)
 
-            catRoot.position.lerp(tmpTargetPos, Math.min(1, dt * 9))
-            catRoot.quaternion.slerp(tmpBaseQuat, Math.min(1, dt * 11))
-            const nextScale = THREE.MathUtils.lerp(catRoot.scale.x, targetScale, Math.min(1, dt * 9))
-            catRoot.scale.setScalar(nextScale)
+            inspectedCat.root.position.lerp(tmpTargetPos, Math.min(1, dt * 9))
+            inspectedCat.root.quaternion.slerp(tmpBaseQuat, Math.min(1, dt * 11))
+            const nextScale = THREE.MathUtils.lerp(inspectedCat.root.scale.x, targetScale, Math.min(1, dt * 9))
+            inspectedCat.root.scale.setScalar(nextScale)
 
             if (inspectLight) {
               inspectLight.position
@@ -857,99 +1108,110 @@ export function Walkthrough3D({
                 .addScaledVector(tmpRight, 0.25)
               inspectLight.intensity = THREE.MathUtils.lerp(inspectLight.intensity, 1.9, Math.min(1, dt * 6))
             }
-          } else if (inspectState === 'returning') {
-            tmpFloorEuler.set(0, savedCatYaw, 0)
-            tmpFloorQuat.setFromEuler(tmpFloorEuler)
-            catRoot.position.lerp(savedCatPos, Math.min(1, dt * 10))
-            catRoot.quaternion.slerp(tmpFloorQuat, Math.min(1, dt * 10))
-            const nextScale = THREE.MathUtils.lerp(catRoot.scale.x, 1.0, Math.min(1, dt * 10))
-            catRoot.scale.setScalar(nextScale)
-            if (inspectLight) {
-              inspectLight.intensity = THREE.MathUtils.lerp(inspectLight.intensity, 0, Math.min(1, dt * 8))
+          } else if (inspectLight) {
+            inspectLight.intensity = THREE.MathUtils.lerp(inspectLight.intensity, 0, Math.min(1, dt * 8))
+          }
+
+          const selectedCat = getSelectedCat()
+          for (const cat of cats) {
+            if (cat === inspectedCat) continue
+
+            if (cat.returning) {
+              tmpFloorEuler.set(0, cat.savedYaw, 0)
+              tmpFloorQuat.setFromEuler(tmpFloorEuler)
+              cat.root.position.lerp(cat.savedPos, Math.min(1, dt * 10))
+              cat.root.quaternion.slerp(tmpFloorQuat, Math.min(1, dt * 10))
+              const nextScale = THREE.MathUtils.lerp(cat.root.scale.x, 1.0, Math.min(1, dt * 10))
+              cat.root.scale.setScalar(nextScale)
+              if (cat.root.position.distanceTo(cat.savedPos) < 0.02 && Math.abs(cat.root.scale.x - 1.0) < 0.015) {
+                cat.root.position.copy(cat.savedPos)
+                cat.root.rotation.set(0, cat.savedYaw, 0)
+                cat.root.scale.setScalar(1.0)
+                cat.returning = false
+                if (!inspectedCat && !isAnyCatReturning()) {
+                  if (inspectLight) inspectLight.intensity = 0
+                  if (controls) controls.enabled = true
+                }
+              }
+              continue
             }
-            if (catRoot.position.distanceTo(savedCatPos) < 0.02 && Math.abs(catRoot.scale.x - 1.0) < 0.015) {
-              catRoot.position.copy(savedCatPos)
-              catRoot.rotation.set(0, savedCatYaw, 0)
-              catRoot.scale.setScalar(1.0)
-              if (inspectLight) inspectLight.intensity = 0
-              inspectState = 'off'
-              if (controls) controls.enabled = true
-            }
-          } else {
-            const prevX = catRoot.position.x
-            const prevY = catRoot.position.y
-            const prevZ = catRoot.position.z
 
-            if (hasMove && currentWalkMode === 'cat') {
-            walkTarget = null
-            patrolMode = false
-            markerRing.visible = false
-            playTimer = 0
+            const prevX = cat.root.position.x
+            const prevY = cat.root.position.y
+            const prevZ = cat.root.position.z
 
-            camera.getWorldDirection(tmpFwd)
-            tmpFwd.y = 0
-            if (tmpFwd.lengthSq() < 1e-6) tmpFwd.set(0, 0, -1)
-            tmpFwd.normalize()
-            tmpRight.crossVectors(tmpFwd, camera.up).normalize()
-            tmpMove.set(0, 0, 0).addScaledVector(tmpFwd, inFwd).addScaledVector(tmpRight, inRight).normalize()
+            if (!inspectedCat && hasMove && currentWalkMode === 'cat' && cat === selectedCat) {
+              cat.walkTarget = null
+              cat.patrolMode = false
+              markerRing.visible = false
+              cat.playTimer = 0
 
-            const catSpeed = isRunning ? 1.65 : 0.95
-            const resolved = resolveCatPosition(
-              catRoot.position.x + tmpMove.x * catSpeed * dt,
-              catRoot.position.z + tmpMove.z * catSpeed * dt,
-              catRoot.position.y,
-            )
-            catRoot.position.x = resolved.x
-            catRoot.position.z = resolved.z
-            catRoot.position.y = THREE.MathUtils.lerp(catRoot.position.y, resolved.y, 0.22)
+              camera.getWorldDirection(tmpFwd)
+              tmpFwd.y = 0
+              if (tmpFwd.lengthSq() < 1e-6) tmpFwd.set(0, 0, -1)
+              tmpFwd.normalize()
+              tmpRight.crossVectors(tmpFwd, camera.up).normalize()
+              tmpMove.set(0, 0, 0).addScaledVector(tmpFwd, inFwd).addScaledVector(tmpRight, inRight).normalize()
 
-            const targetYaw = Math.atan2(tmpMove.x, tmpMove.z)
-            let diff = targetYaw - catRoot.rotation.y
-            while (diff > Math.PI) diff -= Math.PI * 2
-            while (diff < -Math.PI) diff += Math.PI * 2
-            catRoot.rotation.y += diff * Math.min(1, dt * 10)
-
-            playCatClip('Walk_Cycle', 0.14)
-            if (catActions.Walk_Cycle) catActions.Walk_Cycle.timeScale = isRunning ? 1.6 : 1.1
-
-            camera.position.x += catRoot.position.x - prevX
-            camera.position.y += catRoot.position.y - prevY
-            camera.position.z += catRoot.position.z - prevZ
-            controls.target.lerp(
-              new THREE.Vector3(catRoot.position.x, catRoot.position.y + 0.28, catRoot.position.z),
-              Math.min(1, dt * 6),
-            )
-          } else if (walkTarget) {
-            const dx = walkTarget.x - catRoot.position.x
-            const dz = walkTarget.z - catRoot.position.z
-            const dist = Math.hypot(dx, dz)
-            if (dist > 0.07) {
-              const step = Math.min(dist, 0.95 * dt)
+              const catSpeed = isRunning ? 1.65 : 0.95
               const resolved = resolveCatPosition(
-                catRoot.position.x + (dx / dist) * step,
-                catRoot.position.z + (dz / dist) * step,
-                catRoot.position.y,
+                cat,
+                cat.root.position.x + tmpMove.x * catSpeed * dt,
+                cat.root.position.z + tmpMove.z * catSpeed * dt,
+                cat.root.position.y,
               )
-              catRoot.position.x = resolved.x
-              catRoot.position.z = resolved.z
-              catRoot.position.y = THREE.MathUtils.lerp(catRoot.position.y, resolved.y, 0.18)
+              cat.root.position.x = resolved.x
+              cat.root.position.z = resolved.z
+              cat.root.position.y = THREE.MathUtils.lerp(cat.root.position.y, resolved.y, 0.22)
 
-              const targetYaw = Math.atan2(dx, dz)
-              let diff = targetYaw - catRoot.rotation.y
+              const targetYaw = Math.atan2(tmpMove.x, tmpMove.z)
+              let diff = targetYaw - cat.root.rotation.y
               while (diff > Math.PI) diff -= Math.PI * 2
               while (diff < -Math.PI) diff += Math.PI * 2
-              catRoot.rotation.y += diff * Math.min(1, dt * 7)
-              if (catActions.Walk_Cycle) catActions.Walk_Cycle.timeScale = 1.1
-            } else if (patrolMode) {
-              patrolIdx = (patrolIdx + 1) % sceneConfig.cat.patrolPoints.length
-              walkTarget = new THREE.Vector3(...sceneConfig.cat.patrolPoints[patrolIdx])
-            } else {
-              walkTarget = null
-              markerRing.visible = false
-              playCatClip('Idle_Breathe', 0.25)
-            }
-            } else if (playTimer <= 0 && currentCatAction === catActions.Walk_Cycle) {
-              playCatClip('Idle_Breathe', 0.22)
+              cat.root.rotation.y += diff * Math.min(1, dt * 10)
+
+              playCatClip(cat, 'Walk_Cycle', 0.14)
+              if (cat.actions.Walk_Cycle) cat.actions.Walk_Cycle.timeScale = isRunning ? 1.6 : 1.1
+
+              camera.position.x += cat.root.position.x - prevX
+              camera.position.y += cat.root.position.y - prevY
+              camera.position.z += cat.root.position.z - prevZ
+              controls.target.lerp(
+                new THREE.Vector3(cat.root.position.x, cat.root.position.y + 0.28, cat.root.position.z),
+                Math.min(1, dt * 6),
+              )
+            } else if (cat.walkTarget) {
+              const dx = cat.walkTarget.x - cat.root.position.x
+              const dz = cat.walkTarget.z - cat.root.position.z
+              const dist = Math.hypot(dx, dz)
+              if (dist > 0.07) {
+                const step = Math.min(dist, 0.95 * dt)
+                const resolved = resolveCatPosition(
+                  cat,
+                  cat.root.position.x + (dx / dist) * step,
+                  cat.root.position.z + (dz / dist) * step,
+                  cat.root.position.y,
+                )
+                cat.root.position.x = resolved.x
+                cat.root.position.z = resolved.z
+                cat.root.position.y = THREE.MathUtils.lerp(cat.root.position.y, resolved.y, 0.18)
+
+                const targetYaw = Math.atan2(dx, dz)
+                let diff = targetYaw - cat.root.rotation.y
+                while (diff > Math.PI) diff -= Math.PI * 2
+                while (diff < -Math.PI) diff += Math.PI * 2
+                cat.root.rotation.y += diff * Math.min(1, dt * 7)
+                if (cat.actions.Walk_Cycle) cat.actions.Walk_Cycle.timeScale = 1.1
+              } else if (cat.patrolMode && cat.patrolPoints.length > 0) {
+                cat.patrolIdx = (cat.patrolIdx + 1) % cat.patrolPoints.length
+                cat.walkTarget = new THREE.Vector3(...cat.patrolPoints[cat.patrolIdx])
+              } else {
+                cat.walkTarget = null
+                if (cat === selectedCat) markerRing.visible = false
+                playCatClip(cat, 'Idle_Breathe', 0.25)
+              }
+            } else if (cat.playTimer <= 0 && cat.activeClip === 'Walk_Cycle') {
+              playCatClip(cat, 'Idle_Breathe', 0.22)
             }
           }
         }
@@ -996,7 +1258,9 @@ export function Walkthrough3D({
       catActionsApiRef.current = null
       levelEyeRef.current = null
       cancelAnimationFrame(frame)
-      if (mixer) mixer.stopAllAction()
+      for (const cat of cats) {
+        cat.mixer?.stopAllAction()
+      }
       if (controls) controls.dispose()
       if (document.pointerLockElement === renderer.domElement) void document.exitPointerLock()
       observer.disconnect()
@@ -1140,8 +1404,27 @@ export function Walkthrough3D({
 
       {/* Interactive Cat Action Bar (Japandi Cat Cafe only) */}
       {hasCat && progress === 100 && !error && (
-        <div className="absolute right-4 top-20 z-30 flex w-60 flex-col gap-1.5 rounded-2xl border border-line bg-sheet/95 p-3 text-xs shadow-xl backdrop-blur">
-          <div className="font-bold uppercase tracking-wider text-muted">Tương tác Mèo 3D (44 khớp)</div>
+        <div className="absolute right-4 top-20 z-30 flex w-64 flex-col gap-1.5 rounded-2xl border border-line bg-sheet/95 p-3 text-xs shadow-xl backdrop-blur">
+          <div className="font-bold uppercase tracking-wider text-muted">
+            {catOptions.length > 1 ? `Tương tác ${catOptions.length} Bé Mèo 3D` : 'Tương tác Mèo 3D (44 khớp)'}
+          </div>
+          {catOptions.length > 1 && (
+            <div className="grid grid-cols-2 gap-1 rounded-xl border border-line bg-paper p-1">
+              {catOptions.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => catActionsApiRef.current?.selectCat(c.id)}
+                  className={`truncate rounded-lg px-2 py-1.5 text-center text-[11px] font-bold transition ${
+                    selectedCatId === c.id ? 'bg-plate text-plate-ink shadow-sm' : 'text-ink hover:bg-sheet'
+                  }`}
+                  title={c.nameVi}
+                >
+                  🐱 {c.nameVi}
+                </button>
+              ))}
+            </div>
+          )}
           <button
             type="button"
             onClick={() => catActionsApiRef.current?.toggleInspect()}
@@ -1151,14 +1434,14 @@ export function Walkthrough3D({
                 : 'bg-plate text-plate-ink hover:opacity-95'
             }`}
           >
-            {inspectingCat ? '⬇ Thả mèo xuống sàn' : '🐾 Bế mèo lên ngắm 360°'}
+            {inspectingCat ? `⬇ Thả ${selectedCatLabel} xuống sàn` : `🐾 Bế ${selectedCatLabel} ngắm 360°`}
           </button>
           <button
             type="button"
             onClick={() => catActionsApiRef.current?.pet()}
             className="rounded-lg border border-line bg-paper px-3 py-1.5 text-left font-semibold text-ink hover:bg-sheet"
           >
-            Vuốt ve / Vui chơi (Meow~)
+            Vuốt ve {selectedCatLabel} (Meow~)
           </button>
           {!inspectingCat && (
             <>
@@ -1167,21 +1450,21 @@ export function Walkthrough3D({
                 onClick={() => catActionsApiRef.current?.patrol()}
                 className="rounded-lg border border-line bg-paper px-3 py-1.5 text-left font-semibold text-ink hover:bg-sheet"
               >
-                Mèo tự đi dạo quanh quán
+                {selectedCatLabel} tự đi dạo quán
               </button>
               <button
                 type="button"
                 onClick={() => catActionsApiRef.current?.idle()}
                 className="rounded-lg border border-line bg-paper px-3 py-1.5 text-left font-semibold text-ink hover:bg-sheet"
               >
-                Mèo đứng thư giãn
+                {selectedCatLabel} đứng thư giãn
               </button>
               <button
                 type="button"
                 onClick={() => catActionsApiRef.current?.setWalkMode(walkMode === 'camera' ? 'cat' : 'camera')}
                 className="mt-1 rounded-lg border border-line bg-sheet px-3 py-1.5 text-left font-semibold text-ink hover:bg-paper"
               >
-                WASD: {walkMode === 'camera' ? 'Đi quanh phòng' : 'Điều khiển Mèo'}
+                WASD: {walkMode === 'camera' ? 'Đi quanh phòng' : `Điều khiển ${selectedCatLabel}`}
               </button>
             </>
           )}
@@ -1213,6 +1496,23 @@ export function Walkthrough3D({
       {/* Bottom Bar: 360° Cat Inspection Controls OR Room Camera Viewpoints */}
       {inspectingCat && hasCat && progress === 100 && !error ? (
         <div className="absolute bottom-5 left-1/2 z-30 flex max-w-[94vw] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-line bg-sheet/95 px-3 py-2 text-xs shadow-2xl backdrop-blur">
+          {catOptions.length > 1 && (
+            <>
+              {catOptions.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => catActionsApiRef.current?.selectCat(c.id)}
+                  className={`rounded-xl px-2.5 py-1.5 font-bold transition ${
+                    selectedCatId === c.id ? 'bg-plate text-plate-ink shadow' : 'bg-paper text-ink hover:bg-sheet'
+                  }`}
+                >
+                  🐱 {c.nameVi}
+                </button>
+              ))}
+              <span className="mx-1 h-4 w-px bg-line" aria-hidden="true" />
+            </>
+          )}
           {(
             [
               ['Idle_Breathe', 'Thư giãn'],
