@@ -47,24 +47,23 @@ export function AppLayout() {
     }
   }, [])
 
-  const isStaff = user?.role === 'admin' || user?.role === 'provider'
+  const staffPortal = user?.role === 'admin'
+    ? { to: '/admin', label: t('nav.admin') }
+    : user?.role === 'provider'
+      ? { to: '/provider-portal', label: t('nav.providerPortal') }
+      : null
   const primaryLinks = loading ? [] : [
     { to: '/explore', label: t('nav.explore') },
-    { to: '/vietnam-map', label: locale === 'vi' ? 'Bản đồ 34 Tỉnh' : 'Vietnam 34' },
-    { to: '/cuisine', label: locale === 'vi' ? 'Ẩm thực Việt' : 'Cuisine' },
     { to: '/places', label: t('nav.places') },
     { to: '/map-3d', label: t('nav.map3d') },
     { to: '/guides', label: t('nav.guides') },
   ]
   const moreLinks = loading ? [] : [
     { to: '/directions', label: locale === 'vi' ? 'Chỉ đường' : 'Directions' },
-    { to: '/modules', label: t('nav.modules') },
-    { to: '/provider', label: t('nav.provider') },
-    { to: '/about', label: t('nav.about') },
-    ...(isStaff ? [{ to: user?.role === 'admin' ? '/admin' : '/provider-portal', label: user?.role === 'admin' ? t('nav.admin') : t('nav.providerPortal') }] : []),
+    { to: '/vietnam-map', label: locale === 'vi' ? 'Bản đồ 34 Tỉnh' : 'Vietnam 34 Map' },
   ]
-  const isMoreActive = ['/directions', '/routing', '/modules', '/m1-m5', '/provider', '/about', '/admin', '/provider-portal'].some(
-    (prefix) => location.pathname === prefix || location.pathname.startsWith(`${prefix}/`)
+  const isMoreActive = ['/directions', '/routing', '/vietnam-map'].some(
+    (prefix) => location.pathname === prefix || location.pathname.startsWith(`${prefix}/`),
   )
   const moreLabel = locale === 'vi' ? 'Thêm' : 'More'
 
@@ -188,19 +187,17 @@ export function AppLayout() {
                   className={`nav-link-3d nav-more-trigger ${isMoreActive || moreOpen ? 'nav-link-active-3d' : ''}`}
                   onClick={() => setMoreOpen((prev) => !prev)}
                   aria-expanded={moreOpen}
-                  aria-haspopup="menu"
                 >
                   <span>{moreLabel}</span>
                   <ChevronDown size={14} className={`nav-more-chevron ${moreOpen ? 'chevron-rotated' : ''}`} />
                 </button>
 
                 {moreOpen && (
-                  <div className="nav-more-menu" role="menu" aria-label={moreLabel}>
+                  <div className="nav-more-menu">
                     {moreLinks.map((link) => (
                       <NavLink
                         key={link.to}
                         to={link.to}
-                        role="menuitem"
                         viewTransition
                         data-hue={sectionHue(link.to)}
                         onClick={() => setMoreOpen(false)}
@@ -269,6 +266,11 @@ export function AppLayout() {
                     </div>
 
                     <div className="dropdown-menu-list">
+                      {staffPortal && (
+                        <NavLink to={staffPortal.to} className="dropdown-menu-item" onClick={() => setUserDropdown(false)}>
+                          {staffPortal.label}
+                        </NavLink>
+                      )}
                       <NavLink
                         to="/profile"
                         className="dropdown-menu-item"
@@ -411,6 +413,11 @@ export function AppLayout() {
 
               {user ? (
                 <>
+                  {staffPortal && (
+                    <NavLink to={staffPortal.to} className="mobile-nav-item" onClick={() => setOpen(false)}>
+                      {staffPortal.label}
+                    </NavLink>
+                  )}
                   <NavLink
                     to="/profile"
                     onClick={() => setOpen(false)}
