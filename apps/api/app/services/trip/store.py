@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from app.models.trip_entities import Trip as TripRow, TripGroupReview, TripItinerary, TripMessage, TripProposal
 from app.services.trip.domain import Hub, Itinerary, Trip
 from app.services.trip.places import get_places, list_destinations
-from app.services.trip.rules import BudgetExceeded, budget_problem
+from app.services.trip.rules import BLOCKING_CONFLICTS, BudgetExceeded, InvalidDraft, budget_problem
 
 
 def trip_row(db: Session, user_id: str, trip_id: int) -> TripRow | None:
@@ -23,8 +23,11 @@ def save_itinerary(db: Session, trip_id: int, itinerary: dict, places: dict, com
     spec = db.execute(select(TripRow.spec).where(TripRow.id == trip_id).with_for_update()).scalar_one()
     if problem := budget_problem(itinerary["total_cost"], spec["budget"]):
         raise BudgetExceeded(problem)
+    for conflict in itinerary.get("conflicts", []):
+        if conflict["kind"] in BLOCKING_CONFLICTS:
+            raise InvalidDraft(conflict["message"])
     version = (db.scalar(select(func.max(TripItinerary.version)).where(TripItinerary.trip_id == trip_id)) or 0) + 1
-    db.add(TripItinerary(trip_id=trip_id, version=version, data={"itinerary": itinerary, "places": places}))
+    db.add(TripItinerary(trip_id=trip_id, version=version, data={"itinerary": itinerary, "places": places, "spec": spec}))
     db.commit() if commit else db.flush()
     return version
 
@@ -49,6 +52,13 @@ def load_itinerary(db: Session, trip_id: int, version: int | None = None) -> tup
         for s in d.stops:
             s.pinned = s.place_id in pins
     return row.version, itin, row.data["places"]
+
+
+def version_spec(db: Session, trip_id: int, version: int) -> dict | None:
+    """Older rows may predate the versioned trip constraints."""
+    return db.scalar(select(TripItinerary.data["spec"]).where(
+        TripItinerary.trip_id == trip_id, TripItinerary.version == version,
+    ))
 
 
 def latest_itinerary(db: Session, trip_id: int) -> tuple[int, Itinerary] | None:

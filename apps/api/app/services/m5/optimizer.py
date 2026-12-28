@@ -10,9 +10,10 @@ from sqlalchemy.orm import Session
 
 from app.adapters.routing.provider import MockRoutingProvider
 from app.schemas.m5_planner import LocalText, M5Top5Response, StructuredTripRequest
-from app.services.m5.candidates import generate_m5_candidates
+from app.services.m5.candidates import activity_notices, generate_m5_candidates
 from app.services.m5.ranking import select_diverse_top_k
 from app.services.m5.scoring import DEFAULT_UTILITY_WEIGHTS, UtilityWeights
+from app.services.m5.cost import StopPricing
 from app.services.m5.simulator import (
     DESTINATION_NODE_ID,
     ORIGIN_NODE_ID,
@@ -86,6 +87,8 @@ def optimize_top5_from_candidates(
     if request.taste is not None:
         must_count = len({n.poi_id for n in candidates if _node_is_must(n, *_required_targets(request))})
         pace_min, pace_max = pace_stops(request.taste.pace, request.horizon_sec() / 3600, must_count)
+        # Leave room for an explicit meal and gallery alongside a locked workshop.
+        pace_max = max(pace_max, min(6, must_count + len(set(request.activity_roles))))
         request = request.model_copy(update={"min_stops": pace_min, "max_stops": pace_max})
     routes = FinalRouteLookup(db, request, candidates, matrix) if db is not None and request.verify_final_routes else None
 
@@ -116,10 +119,15 @@ def optimize_top5_from_candidates(
 
         if routes is not None and plans:
             scored_by_sig = {sc.canonical_signature: sc for sc in solved.scored_plans}
-            plans, reasons = verify_finalist_routes(routes, plans, scored_by_sig, runner_ups, attempt, **options)
-            if len(plans) < 5 and (fewer_reason is None or not plans):
+            plans, reasons = verify_finalist_routes(
+                routes, plans, scored_by_sig, runner_ups, attempt,
+                use_pareto=use_pareto, use_mmr=use_mmr, quality_blend=quality_blend, **options,
+            )
+            fewer_reason = None
+            if len(plans) < 5:
                 fewer_reason = (
-                    f"Sau kiểm tra tuyến đường thực M2 còn {len(plans)} phương án thỏa toàn bộ ràng buộc cứng."
+                    f"Sau khi tính lại thời gian di chuyển, còn {len(plans)} phương án khác nhau "
+                    "đáp ứng các ràng buộc và tiêu chí xếp hạng."
                 )
         if kept is None or not kept[0] or len(plans) > len(kept[0]):
             kept = plans, solved, reasons, pareto_count, dominated_count, fewer_reason
@@ -131,6 +139,7 @@ def optimize_top5_from_candidates(
     if routes is not None and routes.network_version != "v1":
         network_version = routes.network_version
     notices = list(notices or [])
+    notices.extend(activity_notices(request, candidates, plans))
     if any(len(plan.stops) < pace_min for plan in plans):
         notices.append(_FEWER_STOPS_THAN_PACE)
     if any(leg.status != "ok" for plan in plans for leg in plan.legs):
@@ -177,11 +186,12 @@ def optimize_top5_from_db(
     *,
     now: datetime | None = None,
     booked_slot_ids: frozenset[str] = frozenset(),
+    booked_prices: dict[str, StopPricing] | None = None,
 ) -> M5Top5Response:
     """End-to-end DB-backed M5 Top-5 optimizer over the M1 catalog; only the final plans ask M2 for routes."""
     notices: list[LocalText] = []
     candidates, diagnostics, data_version = generate_m5_candidates(
-        db, request, max_candidates=24, now=now, booked_slot_ids=booked_slot_ids, notices=notices
+        db, request, max_candidates=24, now=now, booked_slot_ids=booked_slot_ids, booked_prices=booked_prices, notices=notices
     )
     if not candidates:
         return M5Top5Response(

@@ -33,6 +33,7 @@ export type Day = {
 export type Conflict = { kind: string; message: string; day_index: number | null; place_id: number | null }
 export type Itinerary = {
   stay_place_id: number | null; days: Day[]; total_cost: number; conflicts: Conflict[]; summary: string
+  cost_breakdown?: Record<'an_uong' | 'tham_quan' | 'cho_o' | 'di_chuyen', number> | null
   intents?: Record<string, boolean>; retention?: number | null  // thiếu ở Itinerary lưu trước lát A
 }
 export type GroupReview = {
@@ -62,8 +63,13 @@ export const INTENT_LABELS: Record<string, string> = {
   'am-thuc': 'Ẩm thực', 'thien-nhien': 'Thiên nhiên', 'van-hoa': 'Văn hoá', 'thu-gian': 'Thư giãn', 'vui-choi': 'Vui chơi',
 }
 
-export function intentChips(it: Itinerary): { label: string; ok: boolean }[] {
-  return Object.entries(it.intents ?? {}).map(([k, ok]) => ({ label: INTENT_LABELS[k] ?? k, ok }))
+const INTENT_EN: Record<string, string> = {
+  'am-thuc': 'Food', 'thien-nhien': 'Nature', 'van-hoa': 'Culture', 'thu-gian': 'Relaxation', 'vui-choi': 'Fun',
+}
+
+export function intentChips(it: Itinerary, locale: 'vi' | 'en' = 'vi'): { label: string; ok: boolean }[] {
+  const labels = locale === 'en' ? INTENT_EN : INTENT_LABELS
+  return Object.entries(it.intents ?? {}).map(([k, ok]) => ({ label: labels[k] ?? k, ok }))
 }
 
 export type Clarify = { tripId: number; questions: Question[] }
@@ -223,7 +229,7 @@ export type TripView = {
   hub: Hub | null; itinerary: Itinerary | null; places: Record<string, Place>; versions: number[]; pinned_place_ids: number[]
 }
 export type Message = { role: 'user' | 'ai'; text: string; version: number | null }
-export type RestoreEvent = ItineraryEvent & { pinned_place_ids: number[] }
+export type RestoreEvent = ItineraryEvent & { pinned_place_ids: number[]; trip: ChatTripSpec }
 
 export const listTrips = () => request<TripSummary[]>('/trips')
 export const getTrip = (id: number, version?: number) =>

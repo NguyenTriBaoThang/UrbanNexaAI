@@ -20,6 +20,8 @@ class PlanRequest(BaseModel):
     end_at: datetime
     group_size: int = Field(ge=1, le=50)
     budget_vnd: int = Field(ge=0)
+    # Trips transferred from Chat require a balance. Existing direct requests use C <= B.
+    exclusive_budget: bool = False
     transport_mode: TravelMode = "driving"
     intent_weights: dict[str, float] = Field(default_factory=dict, max_length=20)
     locked_experience_ids: list[str] = Field(default_factory=list)

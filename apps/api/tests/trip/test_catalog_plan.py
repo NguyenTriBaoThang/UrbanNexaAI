@@ -21,6 +21,10 @@ WEEKEND = "Sài Gòn 2 ngày, 3 triệu, 2 người, thích cafe và lịch sử
     "message",
     [
         WEEKEND,
+        WEEKEND.replace("3 triệu", "3.000.000đ"),
+        WEEKEND.replace("3 triệu", "3000000"),
+        "Ho Chi Minh City, 2 days, 3,000,000 VND for 2 people, like coffee and history",
+        "Saigon 2 days, 3 million VND, 2 people, love coffee and history",
         "Sài Gòn 2 ngày ngân sách 3 triệu cho 2 người thích cà phê và lịch sử",
         WEEKEND + "\\",
         "Saigon 2 days, 3M VND, 2 people, love coffee and history",
@@ -44,6 +48,8 @@ def test_short_request(message):
         WEEKEND.replace("Sài Gòn", "Đà Nẵng"),
         WEEKEND.replace("2 ngày", "12 ngày"),
         WEEKEND.replace("3 triệu", "0 triệu"),
+        WEEKEND.replace("3 triệu", "3.000,000đ"),
+        WEEKEND.replace("3 triệu", "3.000.000đ/người"),
     ],
 )
 def test_ambiguous_or_extended_brief_stays_with_general_parser(message):
@@ -227,3 +233,14 @@ def test_existing_expensive_weekend_can_be_replanned_under_budget(client, db_ses
     assert 0 < total < 3_000_000
     assert client.get(url, headers=headers).json()["itinerary"]["total_cost"] == total
     assert client.get(url + "?version=1", headers=headers).json()["itinerary"]["total_cost"] == 3_833_080
+
+
+def test_no_budget_fit_offline_reports_limit_without_saving(client, db_session, weekend_places, monkeypatch):
+    monkeypatch.setattr(llm, "chat_client", lambda db: None)
+    headers = bearer_for(make_user(db_session, "traveler"))
+    message = WEEKEND.replace("3 triệu", "100000đ")
+    request = post_events(client, "/api/trips", {"message": message}, headers)
+    url = f"/api/trips/{request[-1]['trip_id']}"
+    events = post_events(client, url + "/plan", {}, headers)
+    assert events[-1]["type"] == "error" and "ngân sách nhóm" in events[-1]["message"]
+    assert client.get(url, headers=headers).json()["versions"] == []

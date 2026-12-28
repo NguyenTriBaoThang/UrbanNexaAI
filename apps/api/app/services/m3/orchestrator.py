@@ -490,7 +490,7 @@ _NOTHING_SAID = extract_vietnamese_slots("")
 # What an edit takes from the conversation. The rest of the stored request stays, such as its start point and its confirmed delays.
 _FROM_SLOTS = (
     "group_size", "budget_vnd", "travel_mode", "intent_weights", "taste", "prefer_poi_ids", "buffer_min", "require_wheelchair",
-    "indoor_only_if_rain", "dietary_tags",
+    "indoor_only_if_rain", "prefer_indoor", "activity_roles", "dietary_tags",
 )
 
 
@@ -512,6 +512,7 @@ def _slots_to_structured_request(
     req: M3ConciergeRequest,
     *,
     revision: int,
+    departure: POI | None = None,
 ) -> StructuredTripRequest | None:
     if slots.missing_required or slots.contradictions:
         return None
@@ -525,9 +526,14 @@ def _slots_to_structured_request(
     lat = req.origin_latitude if req.origin_latitude is not None else DEFAULT_CENTER[0]
     lon = req.origin_longitude if req.origin_longitude is not None else DEFAULT_CENTER[1]
     label = req.origin_label or "Trung tâm Quận 1"
+    point = GeoPoint(latitude=lat, longitude=lon, label=label)
+    if slots.departure_place:
+        if departure is None:
+            return None  # A named origin must never fall back to the default city centre.
+        point = GeoPoint(latitude=departure.latitude, longitude=departure.longitude, label=departure.name, poi_id=departure.id)
     return StructuredTripRequest(
-        origin=GeoPoint(latitude=lat, longitude=lon, label=label),
-        destination=GeoPoint(latitude=lat, longitude=lon, label=label),
+        origin=point,
+        destination=point,
         start_at=start_dt,
         end_at=end_dt,
         group_size=slots.group_size,
@@ -535,6 +541,7 @@ def _slots_to_structured_request(
         travel_mode=slots.travel_mode or "motorcycle",
         intent_weights=slots.intent_weights,
         taste=slots.taste or TripTaste(),
+        activity_roles=slots.activity_roles,
         must_visit_poi_ids=slots.must_visit_poi_ids,
         prefer_poi_ids=slots.prefer_poi_ids,
         buffer_min=slots.buffer_min if slots.buffer_min is not None else BUFFER_MIN,
@@ -620,10 +627,14 @@ def _cost_text(plan: M5PlanCandidate, language: str = "vi") -> str:
 
 
 def _format_plan_comparison(plans: list[M5PlanCandidate], fewer_reason: str | None, language: str = "vi") -> str:
+    missing_prices = any(p.unknown_price_count for p in plans)
     if language == "en":  # the planner words its strengths, trade-offs and reasons in Vietnamese only
         if not plans:
             return "No plan meets all of your conditions."
-        return "\n".join([f"I built {len(plans)} plans to compare. These are previews, no seats are held:", *(
+        lead = f"{len(plans)} suggested {'plan' if len(plans) == 1 else 'plans'}. No seats are held."
+        if missing_prices:
+            lead += " For plans with missing prices, I can't confirm the total fits your budget."
+        return "\n".join([lead, *(
             f"• Plan #{p.rank}: {' → '.join(s.poi_name for s in p.stops)} | Group: {_cost_text(p, language)} | "
             f"{round(p.total_travel_sec / 60)} min travel, {round(p.total_wait_sec / 60)} min waiting | "
             f"Back at {as_aware(p.estimated_return_at).astimezone(VN_TZ).strftime('%H:%M')}."
@@ -631,7 +642,9 @@ def _format_plan_comparison(plans: list[M5PlanCandidate], fewer_reason: str | No
         )])
     if not plans:
         return "Không tìm thấy phương án khả thi nào thỏa toàn bộ điều kiện hiện tại."
-    lines = [f"Mình đã tối ưu được {len(plans)} phương án khả thi (đây là bản dự kiến preview, chưa giữ chỗ):"]
+    lines = [f"Mình tìm được {len(plans)} phương án dự kiến, chưa giữ chỗ."]
+    if missing_prices:
+        lines.append("Với lịch còn thiếu giá, mình chưa thể xác nhận tổng chi phí nằm trong ngân sách.")
     for p in plans:
         stops_str = " → ".join(s.poi_name for s in p.stops)
         ret_str = as_aware(p.estimated_return_at).astimezone(VN_TZ).strftime("%H:%M")
@@ -977,7 +990,12 @@ def handle_concierge_turn(
     pending_edit_payload: dict | None = None
     no_class = False  # the class to keep has no session, so nothing is planned
 
-    structured_req = _slots_to_structured_request(slots, payload, revision=int(conv.request_revision or 1))
+    departure_name = fold_vn(slots.departure_place or "")
+    match = poi_aliases.get(departure_name)
+    departure = db.get(POI, match[0]) if match and len(names.get(departure_name, [])) <= 1 else None
+    structured_req = _slots_to_structured_request(
+        slots, payload, revision=int(conv.request_revision or 1), departure=departure,
+    )
     before = draft_slots or ExtractedSlots()
     moved_now = slots.trip_date != before.trip_date or names_a_start(trip_msg) or (slots.start_time or "") < (before.start_time or "")
     moved = bool(pending and pending.get("moved")) or moved_now
@@ -999,6 +1017,11 @@ def handle_concierge_turn(
 
     def clarify() -> tuple[str | None, list[ClarificationChip]]:
         question, chips = build_targeted_clarification(slots, language=language)
+        if not question and slots.departure_place and departure is None:
+            return (
+                "I couldn't identify the starting point. Use a place from the catalog, for example “from Chợ Bến Thành at 9am”."
+                if en else "Mình chưa xác định được điểm xuất phát. Bạn ghi lại tên trong danh mục, ví dụ “từ Chợ Bến Thành lúc 9 giờ” nhé."
+            ), []
         if question and asked_about and asked_field(chips) == asked_about and slots == draft_slots:  # nothing was read
             question = ask_again(question, chips, language=language)
         return question, chips
@@ -1044,22 +1067,34 @@ def handle_concierge_turn(
         reply_parts.append(clarif_question)
 
     # Weather forecast branch
-    if "weather_forecast" in intent.actions:
+    rain_preference = slots.prefer_indoor_if_rain and (planning or editing)
+    if (rain_preference and structured_req is not None) or (not rain_preference and "weather_forecast" in intent.actions):
         enforce_tool_allowlist("weather_forecast", {}, actor_user_id=actor_id)
         tools_invoked.append("weather_forecast")
         lat = payload.origin_latitude if payload.origin_latitude is not None else DEFAULT_CENTER[0]
         lon = payload.origin_longitude if payload.origin_longitude is not None else DEFAULT_CENTER[1]
         target_date = said.trip_date or slots.trip_date or now.date()
+        label = payload.origin_label or "TP. Hồ Chí Minh"
+        if rain_preference:
+            lat, lon, label = structured_req.origin.latitude, structured_req.origin.longitude, structured_req.origin.label
         try:
-            fc = daily_forecast(lat, lon, target_date, payload.origin_label or "TP. Hồ Chí Minh")
+            fc = daily_forecast(lat, lon, target_date, label)
+            # Same daily rain threshold as the itinerary planner. Keep outdoor alternatives eligible.
+            if rain_preference and (fc["precipitation_probability_pct"] >= 40 or fc["precipitation_sum_mm"] >= 1):
+                structured_req = structured_req.model_copy(update={"prefer_indoor": True})
             reply_parts.append(
+                f"Open-Meteo forecast for {target_date:%d/%m/%Y} · {fc['precipitation_probability_pct']}% chance of rain, "
+                f"{fc['precipitation_sum_mm']} mm." if en else
                 f"Dự báo Open-Meteo ngày {target_date.strftime('%d/%m/%Y')}: xác suất mưa {fc['precipitation_probability_pct']}%, "
                 f"lượng mưa {fc['precipitation_sum_mm']} mm (nguồn: {fc['source']})."
             )
         except OpenMeteoUnavailable:
             tool_error = True
             logger.warning("Open-Meteo forecast unavailable for conv=%s date=%s", conv.id, target_date, exc_info=True)
-            reply_parts.append("Hiện chưa lấy được dữ liệu thời tiết Open-Meteo, nên chưa khẳng định trời có mưa hay không.")
+            reply_parts.append(
+                "Open-Meteo has no forecast available for this date yet." if en
+                else "Hiện chưa lấy được dữ liệu thời tiết Open-Meteo, nên chưa khẳng định trời có mưa hay không."
+            )
 
     # M3-17 Tool: POI Search (M1 unified hybrid catalog)
     if "search_m1_pois" in intent.actions:
@@ -1259,6 +1294,7 @@ def handle_concierge_turn(
         else:
             updated_req = draft_req.model_copy(update={
                 **{name: getattr(structured_req, name) for name in _FROM_SLOTS},
+                **({"origin": structured_req.origin, "destination": structured_req.destination} if departure else {}),
                 "start_at": structured_req.start_at + timedelta(minutes=delay_m),
                 "end_at": structured_req.end_at,
                 "locked_slots": preserved_locks,
@@ -1448,14 +1484,19 @@ def handle_concierge_turn(
     # Selection sync event for M4 2D/3D Map
     sel_poi = payload.selected_poi_id or (poi_cards[0].poi_id if poi_cards else (plan_previews[0].stops[0].poi_id if plan_previews and plan_previews[0].stops else conv.selected_poi_id))
     sel_ent = (poi_cards[0].entrance_id if poi_cards else (plan_previews[0].stops[0].entrance_id if plan_previews and plan_previews[0].stops else conv.selected_entrance_id))
-    sel_plan = payload.selected_plan_id or (plan_previews[0].plan_id if plan_previews else conv.selected_plan_id)
-    sel_ver = payload.selected_plan_version or (plan_previews[0].version if plan_previews else conv.selected_plan_version)
+    # A recalculation replaces the preview IDs. Never combine a previous plan
+    # or a discovery card with the first leg of a newly ranked journey.
+    selected = next((p for p in plan_previews if p.plan_id == open_plan_id), plan_previews[0] if plan_previews else None)
+    sel_plan = selected.plan_id if selected else None
+    sel_ver = selected.version if selected else None
+    if selected and selected.stops and (requires_edit_confirmation or "optimize_top5_plans" in tools_invoked):
+        sel_poi, sel_ent = selected.stops[0].poi_id, selected.stops[0].entrance_id
     selection_event = {
         "selectedPOIId": sel_poi,
         "selectedEntranceId": sel_ent,
         "selectedPlanId": sel_plan,
         "planVersion": sel_ver,
-        "selectedLegId": plan_previews[0].legs[0].leg_id if plan_previews and plan_previews[0].legs else None,
+        "selectedLegId": selected.legs[0].leg_id if selected and selected.legs else None,
         "cursorTime": slots.query_time,
     }
 

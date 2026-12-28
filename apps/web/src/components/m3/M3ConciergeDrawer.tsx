@@ -14,7 +14,7 @@ import {
 import { getPOI } from '../../api/client'
 import { conciergeDraft } from '../trip/plannerTransfer'
 import { useTranslation } from '../../i18n'
-import { ASK_LIMIT, chatError, editFacts, liveCards, understood, type EditOutcome } from '../trip/chatFacts'
+import { ASK_LIMIT, chatError, editFacts, isMultiDayBrief, liveCards, understood, type EditOutcome } from '../trip/chatFacts'
 import { cautionText, priceText, reasonsText, trustText } from '../trip/stopFacts'
 import { tasteName } from '../planner/TastePicker'
 import { buildM4SelectionForPlan, emitM4SelectionEvent, formatDurationMin } from '../trip/m5Helpers'
@@ -35,8 +35,9 @@ interface Turn {
 // The two buttons are gone once the change is settled, so a keyboard user continues from the result.
 const focusWhenShown = (element: HTMLElement | null) => element?.focus({ preventScroll: true })
 
-export function M3ConciergeDrawer({ onOpenItinerary, onOpenPlanner, initialInput = '' }: {
+export function M3ConciergeDrawer({ onOpenItinerary, onOpenPlanner, onMultiDay, initialInput = '' }: {
   onOpenItinerary: (itineraryId: string) => void
+  onMultiDay: (message: string) => void
   onOpenPlanner: (...chat: Parameters<typeof conciergeDraft>) => void
   /** A question to read and send, never sent by itself. */
   initialInput?: string
@@ -117,6 +118,10 @@ export function M3ConciergeDrawer({ onOpenItinerary, onOpenPlanner, initialInput
   async function submitMessage(rawMessage: string) {
     const trimmed = rawMessage.trim()
     if (!trimmed || busy || saving) return
+    if (isMultiDayBrief(trimmed)) {
+      onMultiDay(trimmed)
+      return
+    }
     const turnId = `turn-${Date.now()}`
     setTurns((prev) => [...prev, { id: turnId, userText: trimmed }])
     setInput('')

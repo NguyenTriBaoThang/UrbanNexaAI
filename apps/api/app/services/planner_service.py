@@ -22,6 +22,7 @@ from app.services.explanation_service import ExplanationService
 from app.services.evidence_service import entity_is_operationally_verified
 from app.services.availability_service import AvailabilityService
 from app.repositories.catalog_capacity import held_seats_by_slot, remaining_seats
+from app.services.m5.cost import reaches_budget
 from app.services.m5.taste import diet_note, interests_met, taste_reasons
 from app.services.ml_ranker_service import MLRankerUnavailable, ranker_service
 from app.services.place_facts import slot_cost_basis, stop_cost, trip_cost
@@ -331,7 +332,8 @@ class PlannerService:
                     continue
                 locked = experience.id in remaining_locked or experience.poi_id in pending_pois
                 cost = experience.price_vnd * request.group_size if experience.price_basis == PriceBasis.PER_PERSON.value else experience.price_vnd
-                if total_cost + cost > request.budget_vnd:
+                projected = total_cost + cost
+                if projected > request.budget_vnd or (request.exclusive_budget and reaches_budget(projected, request.budget_vnd)):
                     rejection_counts["over_budget"] += len(experience.slots)
                     continue
                 score, reasons = self.recommender.score(experience, request.intent_weights, request.group_size, request.budget_vnd - total_cost)

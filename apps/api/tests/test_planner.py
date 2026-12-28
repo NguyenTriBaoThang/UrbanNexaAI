@@ -175,6 +175,15 @@ def test_planner_uses_versioned_rule_baseline_when_no_deployable_ml_model(db_ses
     assert "RULE_BASELINE_RANKER" in decision.reason_codes
 
 
+def test_chat_slot_requires_a_positive_balance(client, db_session, sample_experience):
+    slot = add_slot(db_session, sample_experience)
+    request = {**PLAN, "exclusive_budget": True, "required_slot_id": slot.id, "locked_experience_ids": [sample_experience.id]}
+    amount = sample_experience.price_vnd * request["group_size"]
+    for extra, expected in [(0, 422), (1, 200)]:
+        result = client.post("/api/itineraries/plan", json={**request, "budget_vnd": amount + extra})
+        assert result.status_code == expected, result.text
+
+
 def test_budget_too_low_returns_no_feasible_plan(client, db_session, sample_experience):
     add_slot(db_session, sample_experience)
     response = client.post("/api/itineraries/plan", json={**PLAN, "budget_vnd": 100_000})

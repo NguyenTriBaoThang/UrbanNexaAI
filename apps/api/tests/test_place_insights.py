@@ -411,12 +411,13 @@ def test_plan_total_leaves_unknown_prices_out(client, db_session, community_poi,
 
 
 def test_unknown_price_never_beats_a_known_one():
-    def plan(cost: int, unknown: tuple[str, ...] = ()) -> SimpleNamespace:
+    def plan(cost: int, unknown: tuple[str, ...] = (), *, status: str = "ok") -> SimpleNamespace:
         stops = [SimpleNamespace(poi_id=poi_id, cost_basis="unknown") for poi_id in unknown]
         return SimpleNamespace(utility=SimpleNamespace(fit_score=0.5), sim=SimpleNamespace(
-            stops=stops, total_cost_vnd=cost, total_travel_sec=60, total_wait_sec=0))
+            stops=stops, legs=[SimpleNamespace(status=status)], total_cost_vnd=cost, total_travel_sec=60, total_wait_sec=0))
 
     assert _dominates(plan(0), plan(100))
+    assert not _dominates(plan(0, status="fallback_haversine"), plan(100))
     assert not _dominates(plan(0, ("a",)), plan(100))
     assert _dominates(plan(0, ("a",)), plan(100, ("a", "b")))
 

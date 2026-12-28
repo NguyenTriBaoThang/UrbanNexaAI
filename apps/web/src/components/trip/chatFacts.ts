@@ -11,6 +11,16 @@ export const ASK_LIMIT = 1500
 /** The question a link carries, for the traveller to read and send. */
 export const readAsk = (params: URLSearchParams): string => (params.get('ask') ?? '').trim().slice(0, ASK_LIMIT)
 
+/** Route explicit multi-day briefs to the trip workspace. Keep single-date questions in Concierge. */
+export function isMultiDayBrief(message: string): boolean {
+  const text = message.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd')
+  if (/\b(?:thoi tiet|weather|du bao|forecast)\b/.test(text)) return false
+  const duration = /\b(?:[2-9]|1\d|hai|ba|bon|nam|sau|bay|two|three|four|five|six|seven)[ -]*(?:ngay|days?)\b/.exec(text)
+  if (!duration || /\bthu\s*$/.test(text.slice(0, duration.index))) return false
+  if (/^\s+(?:nua|truoc|sau|ago|later|from now)\b/.test(text.slice(duration.index + duration[0].length))) return false
+  return /\b(?:sai gon|saigon|hcmc?|ho chi minh|ngan sach|trieu|tr|vnd|nguoi|khach|lich|chuyen di|du lich|dem|plan|itinerary|trip|budget|people|nights?)\b/.test(text)
+}
+
 /** What the chat read out of the messages. It reads by rules and can be wrong, so the traveller must be able to see it. */
 export function understood(request: StructuredTripRequest, { locale, t, taste, place }: {
   locale: Locale

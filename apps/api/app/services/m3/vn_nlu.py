@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 
 from app.schemas.m3_chat import ExtractedSlots
 from app.schemas.m5_planner import TripTaste
-from app.services.m3.intents import fold_vn
+from app.services.m3.intents import CONDITIONAL_RAIN, fold_vn
 from app.services.chat_edits import ENGLISH_NUMBERS as _ENGLISH_NUMBERS, NUMBER_WORDS as _NUMBER_WORDS, blank_dates, names_class, parse_edit, without_class
 
 VN_TZ = ZoneInfo("Asia/Ho_Chi_Minh")
@@ -50,7 +50,7 @@ _TASTE_WORDS: dict[str, re.Pattern[str]] = {code: _phrases(*words) for code, wor
                     "acoustic"),
     "gu:lich_su": ("lịch sử", "di tích", "di sản", "bảo tàng", "văn hóa", "văn hoá", "history", "historic", "historical", "museum",
                    "museums", "heritage", "culture", "cultural"),
-    "gu:nghe_thuat": ("nghệ thuật", "mỹ thuật", "triển lãm", "phòng tranh", "xem kịch", "art", "arts", "gallery", "galleries",
+    "gu:nghe_thuat": ("nghệ thuật", "mỹ thuật", "triển lãm", "phòng tranh", "xem kịch", "xem ảnh", "art", "arts", "gallery", "galleries",
                       "exhibition", "theatre", "theater"),
     "gu:tam_linh": ("tâm linh", "chùa", "đi chùa", "ngôi chùa", "viếng chùa", "lễ chùa", "nhà thờ", "đền", "temple", "temples",
                     "pagoda", "pagodas", "church", "churches", "spiritual"),
@@ -958,9 +958,43 @@ def read_short_answer(message: str, field: str, *, known: ExtractedSlots, offere
     return message
 
 
+# "Từ chợ Bến Thành lúc 9 giờ" names both the start point and the clock.
+# Keep the place separate from point-to-point directions and visit requests.
+_TIMED_DEPARTURE = re.compile(
+    r"\b(?P<from>từ|tu|from)\s+(?P<place>(?!\d{1,2}\s*(?:h|giờ|gio|:))"
+    r"(?:(?!\b(?:đến|den|tới|to|until)\b)[\w'’ -]){2,90}?)\s+(?:vào lúc|vao luc|lúc|luc|at)\s*(?=\d)"
+)
+
+
+_ACTIVITIES = {
+    "an_sang": ("an_uong", r"(?:an|bua) sang|breakfast"),
+    "an_trua": ("an_uong", r"(?:an|bua) trua|lunch"),
+    "an_toi": ("an_uong", r"(?:an|bua) toi|dinner"),
+    "trien_lam": ("nghe_thuat", r"trien lam|xem anh|phong tranh|exhibition|galler(?:y|ies)"),
+}
+
+
+def _activity_roles(folded: str, taste: TripTaste | None, prior: ExtractedSlots | None) -> list[str]:
+    """Keep the specific activities behind broad food and art interests across follow-ups."""
+    roles = set(prior.activity_roles if prior else [])
+    for role, (interest, pattern) in _ACTIVITIES.items():
+        for match in re.finditer(rf"\b(?:{pattern})\b", folded):
+            if re.search(r"\b(?:khong|bo|bo qua|dung|skip|no|without) (?:muon )?$", folded[:match.start()]):
+                roles.discard(role)
+            else:
+                roles.add(role)
+        if not taste or interest not in taste.likes:
+            roles.discard(role)
+    return sorted(roles)
+
+
+def _departure_clock(spoken: str) -> str:
+    return _TIMED_DEPARTURE.sub(r"\g<from> ", spoken, count=1)
+
+
 def names_a_start(message: str) -> bool:
     """Whether the message says when to start, and not only until when."""
-    spoken = _spoken(without_class(message))
+    spoken = _departure_clock(_spoken(without_class(message)))
     return _extract_times(_plain_clocks(spoken, part_named=bool(_parts(spoken))))[0] is not None
 
 
@@ -1002,7 +1036,12 @@ def extract_vietnamese_slots(
 
     edit = parse_edit(message)
     # The hour of "giữ lớp gốm lúc 10 giờ sáng" is the hour of the class, not of the trip.
-    start_t, end_t, query_t, slot_locks, window_unclear = _time_window(_spoken(without_class(message)), prior)
+    journey = _spoken(without_class(message))
+    departure = _TIMED_DEPARTURE.search(journey)
+    departure_place = prior.departure_place if prior else None
+    if departure:
+        departure_place = " ".join(departure["place"].split())
+    start_t, end_t, query_t, slot_locks, window_unclear = _time_window(_departure_clock(journey), prior)
     if prior and not window_unclear:
         start_t, end_t = start_t or prior.start_time, end_t or prior.end_time
 
@@ -1043,8 +1082,9 @@ def extract_vietnamese_slots(
     is_must_context = bool(re.search(r"\b(?:bat buoc|nhat dinh|phai ghe|phai di|must visit|ghim)\b", folded))
     is_prefer_context = bool(re.search(r"\b(?:uu tien|thich|muon ghe|prefer)\b", folded))
 
+    visits = fold_vn(_departure_clock(spoken)) if departure else folded
     for alias_folded, (pid, canonical_name) in sorted(all_aliases.items(), key=lambda kv: -len(kv[0])):
-        if len(alias_folded) >= 4 and alias_folded in folded:
+        if len(alias_folded) >= 4 and alias_folded in visits:
             if is_must_context:
                 if canonical_name not in must_names:
                     must_names.append(canonical_name)
@@ -1067,7 +1107,12 @@ def extract_vietnamese_slots(
         require_wheelchair = True
 
     indoor_rain = prior.indoor_only_if_rain if prior else None
-    if re.search(r"\b(?:trong nha|tranh mua|indoor|troi mua)\b", folded):
+    prefer_indoor = prior.prefer_indoor_if_rain if prior else False
+    if CONDITIONAL_RAIN.search(folded) and re.search(
+        r"\b(?:uu tien|prefer)\b[^.!?]{0,64}\b(?:trong nha|indoors?)\b", folded
+    ):
+        prefer_indoor = True
+    elif re.search(r"\b(?:trong nha|tranh mua|indoor|troi mua)\b", folded):
         indoor_rain = True
 
     dietary = list(prior.dietary_tags) if prior else []
@@ -1142,6 +1187,7 @@ def extract_vietnamese_slots(
         travel_mode_confirmed=travel_mode_confirmed,
         intent_weights=dict(prior.intent_weights) if prior else {},  # from saved preferences only
         taste=taste,
+        activity_roles=_activity_roles(folded, taste, prior),
         must_visit_names=must_names,
         prefer_names=prefer_names,
         must_visit_poi_ids=must_ids,
@@ -1154,6 +1200,8 @@ def extract_vietnamese_slots(
         indoor_only_if_rain=indoor_rain,
         delay_min=delay_min,
         query_time=query_t,
+        departure_place=departure_place,
+        prefer_indoor_if_rain=prefer_indoor,
         origin_text=origin_text,
         destination_text=dest_text,
         contradictions=contradictions,

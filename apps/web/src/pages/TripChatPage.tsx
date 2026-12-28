@@ -5,7 +5,7 @@ import {
   ApiError, applyGroupReview, applyProposal, cancelGroupReview, clarifyAfter, confirmAfter, getMessages, getTrip,
   listTrips, optionPlaces, reportDisruption, restoreVersion, searchLine, setPin, streamGroupReview, streamPlan,
   streamReplan, streamTrip, tripLabel, viewingOld,
-  type AgentEvent, type Answers, type Clarify, type ConfirmReplan, type DisruptionReq, type GroupReview, type Itinerary,
+  type AgentEvent, type Answers, type ChatTripSpec, type Clarify, type ConfirmReplan, type DisruptionReq, type GroupReview, type Itinerary,
   type ItineraryEvent, type Place, type Proposal, type TripSummary,
 } from '../api/trips'
 import ChatPanel, { type ChatItem, type GroupReviewRetry } from '../components/trip/ChatPanel'
@@ -32,13 +32,14 @@ import { conciergeDraft } from '../components/trip/plannerTransfer'
 // Saved planner itineraries and numbered Chat trips use separate APIs and identifiers.
 const SavedItineraryChat = lazy(() => import('./ChatPage').then(({ ChatPage }) => ({ default: ChatPage })))
 
-function TripWorkspace() {
+function TripWorkspace({ submitted }: { submitted: string }) {
   const { user, setUser } = useAuth()
   const { t, formatCurrency, locale } = useTranslation()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const [initialPrompt, setInitialPrompt] = useState(() => searchParams.get('prompt') ?? searchParams.get('q') ?? '')
-  const resumeLast = useRef(!initialPrompt)
+  const resumeLast = useRef(!initialPrompt && !submitted)
+  const submittedOnce = useRef(false)
   const { syncChatTrip, syncChatItinerary } = useJourney()
   const [chat, setChat] = useState<ChatItem[]>([])
   const [busy, setBusy] = useState(false)
@@ -46,7 +47,8 @@ function TripWorkspace() {
   const [searchPins, setSearchPins] = useState<Place[]>([])
   const [itinerary, setItinerary] = useState<Itinerary | null>(null)
   const [places, setPlaces] = useState<Record<string, Place>>({})
-  const [budget, setBudget] = useState<number | null>(null)
+  const [viewSpec, setViewSpec] = useState<ChatTripSpec | null>(null)
+  const budget = viewSpec?.budget ?? null
   const [clarify, setClarify] = useState<Clarify | null>(null)
   const [confirm, setConfirm] = useState<ConfirmReplan | null>(null)  // đổi Trip chờ người dùng đồng ý lập lại
   const [tripId, setTripId] = useState<number | null>(null)  // Trip đang mở: tin nhắn sau thuộc Trip này
@@ -116,7 +118,7 @@ function TripWorkspace() {
         }
         syncChatTrip(e.trip_id, e.trip)
         setTripId(e.trip_id); setVersion(null); setProposal(null)
-        setCenter(e.center); setBudget(e.trip.budget); setItinerary(null)
+        setCenter(e.center); setViewSpec(e.trip); setItinerary(null)
         break
       case 'tool_call':
         add({ role: 'tool', text: searchLine(e), hue: categoryHue(e.agent) })
@@ -164,7 +166,8 @@ function TripWorkspace() {
     }
   }
 
-  function showView(v: { itinerary: Itinerary | null; places: Record<string, Place>; version: number | null }) {
+  function showView(v: { trip: ChatTripSpec; itinerary: Itinerary | null; places: Record<string, Place>; version: number | null }) {
+    setViewSpec(v.trip)
     setItinerary(v.itinerary); setPlaces(v.places); setVersion(v.version); setChanged([])
     setProposal(null); setSearchPins([]); setSelected(null)
     if (v.itinerary) openPanel('timeline', true)
@@ -173,7 +176,7 @@ function TripWorkspace() {
   function syncLatestTrip(t: Awaited<ReturnType<typeof getTrip>>) {
     syncChatTrip(t.trip_id, t.trip)
     syncChatItinerary(t.itinerary, t.places, t.hub)
-    setCenter(t.center); setBudget(t.trip.budget); setVersions(t.versions); setLatest(t.version); setPins(t.pinned_place_ids)
+    setCenter(t.center); setVersions(t.versions); setLatest(t.version); setPins(t.pinned_place_ids)
     showView(t)
   }
 
@@ -200,7 +203,7 @@ function TripWorkspace() {
     if (id !== tripId) {
       setGroupReview(null); setGroupReviewStale(false); setGroupReviewRetry(null)
     }
-    setTripId(id); setCenter(t.center); setBudget(t.trip.budget); setClarify(null); setConfirm(null)
+    setTripId(id); setCenter(t.center); setClarify(null); setConfirm(null)
     setVersions(t.versions); setLatest(t.version); setPins(t.pinned_place_ids)
     showView(t)
     if (withChat) {
@@ -211,13 +214,16 @@ function TripWorkspace() {
 
   const viewVersion = async (v: number) => {
     const t = await call(() => getTrip(tripId!, v))
-    if (t) showView(t)
+    if (t) { setCenter(t.center); showView(t) }
+    return Boolean(t)
   }
 
   const restore = async () => {
     const ev = await call(() => restoreVersion(tripId!, version!))
     if (!ev) return
     setVersions((vs) => [...vs, ev.version]); setLatest(ev.version); setPins(ev.pinned_place_ids)
+    syncChatTrip(tripId!, ev.trip)
+    syncChatItinerary(ev.itinerary, ev.places)
     showView(ev)
     add({ role: 'ai', text: t('tripChat.revertedTo', { from: version ?? 1, to: ev.version }) })
   }
@@ -338,19 +344,27 @@ function TripWorkspace() {
       setInitialPrompt('')
       navigate('/chat?mode=workspace', { replace: true })
     }
-    if (viewingOld(version, latest)) await viewVersion(latest!)
+    if (viewingOld(version, latest) && !(await viewVersion(latest!))) return
     add({ role: 'user', text: message })
     await run((on) => streamTrip(message, tripId, on))
     listTrips().then(setTrips).catch(() => {})
   }
+  // Only a message already submitted in Concierge may auto-send. A URL prompt remains a draft.
+  useEffect(() => {
+    if (!submitted || submittedOnce.current) return
+    submittedOnce.current = true
+    void send(submitted)
+  }, [submitted])
+
   const newTrip = () => {
     setTripId(null); setVersion(null); setProposal(null); setChat([]); setClarify(null); setConfirm(null)
-    setItinerary(null); setSearchPins([]); setBudget(null); setVersions([]); setLatest(null); setPins([]); setSelected(null)
+    setItinerary(null); setSearchPins([]); setViewSpec(null); setVersions([]); setLatest(null); setPins([]); setSelected(null)
     setGroupReview(null); setGroupReviewStale(false); setGroupReviewRetry(null)
   }
   const answer = (tripId: number, a: Answers) => run((on) => streamPlan(tripId, a, on))
 
-  const current = trips.find((t) => t.id === tripId)
+  const activeTrip = trips.find((t) => t.id === tripId)
+  const current = activeTrip && viewSpec ? { ...activeTrip, spec: viewSpec } : activeTrip
   async function openPlanner() {
     if (busy || tripId == null) return
     if (confirm || proposal || groupReview || viewingOld(version, latest)) {
@@ -405,7 +419,7 @@ function TripWorkspace() {
           <FloatingPanel side="right" title={t('tripChat.itineraryPanel')} open={panels.timeline}
             switchTo={narrow ? { label: unread ? `Chat (${unread})` : 'Chat', open: panels.chat, show: () => openPanel('chat', true) } : undefined}
             onToggle={() => openPanel('timeline', !panels.timeline)}>
-            <Timeline itinerary={itinerary} places={places} budget={budget} busy={busy} changed={changed}
+            <Timeline itinerary={itinerary} places={places} budget={budget} travelers={viewSpec?.travelers} busy={busy} changed={changed}
               onReplanUnderBudget={tripId != null && version != null && !proposal ? () => run((on) =>
                 streamReplan({ tripId, changes: {}, message: t('tripChat.replanUnderBudget') }, on)) : undefined}
               onDisrupt={tripId != null && version != null ? disrupt : undefined}
@@ -438,6 +452,7 @@ export default function TripChatPage() {
   useEffect(() => {
     if (askShown) setSearchParams((current) => { current.delete('ask'); return current }, { replace: true, state: location.state })
   }, [askShown])
+  const [submitted, setSubmitted] = useState('')
   const [chatMode, setChatMode] = useState<'concierge' | 'workspace'>(() =>
     searchParams.get('mode') === 'workspace' || searchParams.has('prompt') || searchParams.has('q') ? 'workspace' : 'concierge',
   )
@@ -452,27 +467,31 @@ export default function TripChatPage() {
       <div className="concierge-tabs">
         <button
           type="button"
-          aria-pressed={chatMode === 'concierge'} onClick={() => setChatMode('concierge')}
+          aria-pressed={chatMode === 'concierge'} onClick={() => { setSubmitted(''); setChatMode('concierge'); navigate('/chat', { replace: true }) }}
           className="chip"
         >
           {locale === 'en' ? 'Ask the assistant' : 'Hỏi trợ lý'}
         </button>
         <button
           type="button"
-          aria-pressed={chatMode === 'workspace'} onClick={() => setChatMode('workspace')}
+          aria-pressed={chatMode === 'workspace'} onClick={() => { setChatMode('workspace'); navigate('/chat?mode=workspace', { replace: true }) }}
           className="chip"
         >
           {locale === 'en' ? 'Multi-day trip' : 'Lịch trình nhiều ngày'}
         </button>
       </div>
       {chatMode === 'concierge' ? (
-        <M3ConciergeDrawer initialInput={ask} onOpenItinerary={(id) => navigate(`/itinerary/${id}`)}
+        <M3ConciergeDrawer onMultiDay={(message) => {
+          setSubmitted(message)
+          setChatMode('workspace')
+          navigate('/chat?mode=workspace', { replace: true })
+        }} initialInput={ask} onOpenItinerary={(id) => navigate(`/itinerary/${id}`)}
           onOpenPlanner={(...chat) => {
             setTrip(current => ({ ...current, ...conciergeDraft(...chat) }))
             navigate('/planner')
           }} />
       ) : (
-        <TripWorkspace key={user.id} />
+        <TripWorkspace key={user.id} submitted={submitted} />
       )}
     </div>
   )

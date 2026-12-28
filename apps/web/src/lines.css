@@ -240,7 +240,12 @@
 
 /* ---------- Multi-day workspace ---------- */
 .assistant { display: flex; flex-direction: column; }
-.trip-workspace { height: calc(100svh - var(--header) - 65px); min-height: 520px; background: var(--nx-paper); }
+/* Let the notice, verification banner and chat tabs take their actual height. */
+.main-content-3d:has(> .assistant > .trip-workspace) { display: flex; flex-direction: column; }
+.assistant:has(> .trip-workspace) { flex: 1 0 auto; }
+.assistant > .trip-workspace { flex: 1 0 520px; height: auto; min-height: 520px; background: var(--nx-paper); }
+.trip-workspace button.bg-emerald-700 { background: var(--nx-mark); color: var(--nx-mark-ink); }
+.trip-workspace button.bg-emerald-700:hover { filter: brightness(.94); }
 .trip-workspace > section[aria-label], .trip-workspace > nav { background: var(--nx-sheet); border: 0; box-shadow: var(--nx-shadow); }
 .trip-workspace > section[aria-label] > header { background: none; border-color: var(--nx-line); }
 .trip-workspace > section[aria-label] > header h2 { font: 700 semi-condensed 19px/1.3 var(--nx-sans); }
@@ -252,6 +257,17 @@
 .start-row { padding: 14px; background: var(--nx-soft); color: var(--nx-ink); border: 0; border-radius: var(--nx-control); font: 500 15px/1.75 var(--nx-sans); text-align: left; transition: transform .45s var(--nx-spring); }
 .start-row:hover { transform: translateX(5px); }
 .trip-thumb { display: grid; place-items: center; flex-shrink: 0; background: var(--nx-soft); color: var(--nx-accent); }
+.trip-workspace .journal-budget { display: block; width: 100%; height: 14px; margin: 8px 0; }
+.trip-workspace .journal-budget::-webkit-meter-optimum-value { background: var(--nx-mark); }
+.trip-workspace .journal-budget[data-within="false"]::-webkit-meter-optimum-value { background: var(--nx-accent); }
+.trip-transfers { margin: 6px 0; padding: 0; list-style: none; font-size: 14px; }
+.trip-transfers li { position: relative; padding: 6px 0 6px 18px; overflow-wrap: anywhere; }
+.trip-transfers li::before { content: ""; position: absolute; left: 0; top: 13px; width: 7px; height: 7px; border-radius: 50%; background: var(--nx-mark); }
+.trip-transfers li:not(:last-child)::after { content: ""; position: absolute; left: 3px; top: 23px; bottom: -10px; border-left: 1px solid var(--nx-line); }
+.trip-transfers span { color: var(--text-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.trip-offline { position: absolute; inset-block: 16px; overflow: auto; padding-inline: 8px; font-size: 14px; }
+.trip-offline > * { max-width: 600px; margin: 0 auto 20px; }
+.trip-offline h3 { font-size: 17px; font-weight: 700; }
 .trip-total { font: 750 condensed 32px/1.2 var(--nx-sans); }
 .trip-pin { border: 0; border-radius: 8px; box-shadow: inset 0 0 0 2px #fff, 0 3px 8px rgb(17 26 36 / .35); font: 750 condensed 16px/1 var(--nx-sans); }
 .trip-pin--searching { color: var(--nx-mark-ink); box-shadow: inset 0 0 0 2px var(--nx-mark-ink), 0 3px 8px rgb(17 26 36 / .35); }

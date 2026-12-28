@@ -341,6 +341,10 @@ def test_class_followup_keeps_time_and_reprices_without_losing_spec(client, db_s
     assert proposal["type"] == "confirm_replan"
     assert proposal["changes"] == {"travelers": 3}
     assert view()["trip"]["travelers"] == 2
+    inquiry = events_of(client, "/api/trips", {"trip_id": trip_id, "message": "Chi tiết chi phí?"}, h)
+    assert [ev["type"] for ev in inquiry] == ["answer", "confirm_replan"]
+    assert "2 người" in inquiry[0]["text"] and inquiry[1] == proposal
+    assert view()["versions"] == [1]
     body = {k: proposal[k] for k in ("changes", "message")}
     assert events_of(client, url + "/replan", body, h)[-1]["version"] == 2
     assert events_of(client, url + "/replan", body, h)[-1]["type"] == "error"
@@ -395,10 +399,25 @@ def test_two_days_followup_preserves_second_day_class_and_rolls_back_over_budget
 
     assert apply("Thêm 1 người, giữ lớp gốm lúc 10 giờ")["version"] == 2
     committed = client.get(url, headers=h).json()
+    for question, label in [("Chi tiết chi phí?", "Tạm tính cho 3 người"), ("How much per person?", "Average per person")]:
+        answer = events_of(client, "/api/trips", {"message": question, "trip_id": trip_id}, h)[-1]
+        assert answer["type"] == "answer" and label in answer["text"]
+        assert "1.800.000đ" in answer["text"]
+    assert client.get(url, headers=h).json()["versions"] == [1, 2]
+    original = client.get(url + "?version=1", headers=h).json()
+    assert original["trip"]["travelers"] == 2
+    assert original["itinerary"]["total_cost"] == first[-1]["itinerary"]["total_cost"]
+    for version in (original, committed):
+        assert sum(version["itinerary"]["cost_breakdown"].values()) == version["itinerary"]["total_cost"]
+    assert committed["itinerary"]["cost_breakdown"]["cho_o"] == original["itinerary"]["cost_breakdown"]["cho_o"] * 2
     assert committed["trip"]["fixed_visit"]["day"] == 2
     assert committed["itinerary"]["days"][1]["stops"][0]["start_time"] == "10:00"
     assert committed["trip"]["travelers"] == 3 and committed["trip"]["last_day_end"] == "16:00"
     assert committed["itinerary"]["total_cost"] < committed["trip"]["budget"] == 3_000_000
+    late = client.post(url + "/disruptions", headers=h, json={
+        "version": 2, "day_index": 1, "kind": "late", "stop_index": 0, "minutes": 30,
+    })
+    assert late.status_code == 422 and "10:00" in late.json()["error"]["message"]
     assert apply("Thêm 2 người")["type"] == "error"
     after = client.get(url, headers=h).json()
     for key in ("trip", "itinerary", "version"):
@@ -624,3 +643,15 @@ def test_edit_at_budget_limit_cannot_be_saved_or_previewed(
     assert events[-1]["type"] == "error" and "bằng ngân sách" in events[-1]["message"]
     assert not any(e["type"] in ("itinerary", "group_review_preview") for e in events)
     assert store.versions(db_session, trip_id) == [1]
+
+
+def test_reprice_does_not_claim_zero_cost_for_missing_prices(client, db_session, trip_places, monkeypatch):
+    trip_places["cf-1"].price = 0
+    db_session.commit()
+    h, tid, _ = trip_with_itinerary(client, db_session, monkeypatch, trip_places)
+    monkeypatch.setattr(llm, "chat_client", lambda db: None)
+    preview = events_of(client, "/api/trips", {"message": "Thêm 1 người", "trip_id": tid}, h)[-1]
+    result = events_of(client, f"/api/trips/{tid}/replan", {k: preview[k] for k in ("changes", "message")}, h)[-1]
+    assert result["type"] == "itinerary"
+    summary = result["itinerary"]["summary"]
+    assert "chưa rõ giá" in summary.lower() and " 0 ₫" not in summary

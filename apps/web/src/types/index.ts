@@ -412,6 +412,7 @@ export interface PlanRequest {
   end_at: string
   group_size: number
   budget_vnd: number
+  exclusive_budget?: boolean
   transport_mode: 'walking' | 'bicycling' | 'driving' | 'motorcycle' | 'car' | 'transit'
   intent_weights: Record<string, number>
   locked_experience_ids: string[]

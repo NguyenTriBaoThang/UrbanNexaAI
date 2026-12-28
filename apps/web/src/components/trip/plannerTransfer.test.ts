@@ -91,6 +91,23 @@ test('a chat trip opened in the planner asks for the same taste, places and kept
   assert.deepEqual(buildTripRequest({ ...draft, lockedPois: ['market'] }, null, null).excluded_poi_ids, [])
 })
 
+test('a round trip uses the market entrance and only the original day receives the rain preference', () => {
+  const point = { latitude: 10.78, longitude: 106.7 }
+  const market = { ...point, poi_id: 'market', entrance_id: 'east' }
+  const draft = conciergeDraft({
+    origin: market, destination: market, group_size: 2, budget_vnd: 500_000, travel_mode: 'walking',
+    start_at: '2030-12-21T02:00:00Z', end_at: '2030-12-21T05:00:00Z', prefer_indoor: true,
+    activity_roles: ['an_trua', 'trien_lam'], taste: { ...kept().taste, likes: ['an_uong', 'nghe_thuat'] },
+  })
+  const original = buildTripRequest(draft, point, point)
+  assert.deepEqual([original.origin, original.destination, original.prefer_indoor], [market, market, true])
+  assert.deepEqual(original.activity_roles, ['an_trua', 'trien_lam'])
+  assert.deepEqual(buildTripRequest({ ...draft, taste: { ...draft.taste, likes: ['an_uong'] } }, point, point).activity_roles, ['an_trua'])
+  const other = buildTripRequest({ ...draft, date: '2030-12-22' }, { ...point, latitude: 10.77 }, point)
+  assert.equal(other.origin.poi_id, undefined)
+  assert.equal(other.prefer_indoor, false)
+})
+
 const kept = () => {
   const point = { latitude: 10.78, longitude: 106.7 }
   return conciergeDraft({
@@ -115,6 +132,9 @@ test('another day drops the sessions nobody asked for and looks the class up aga
     start: `${date}T02:00:00Z`, end: `${date}T08:00:00Z`, group: 2, budget: 3_000_000, locale: 'vi', booked,
   }, load).then((locks) => locks.map((lock) => lock.slot_id))
   assert.deepEqual(await ask('2030-12-21'), ['gom-21', 've-21'])
+  assert.deepEqual(await ask('2030-12-21', [], {
+    ...draft, fixedVisit: { name: 'học làm gốm', start_time: '10:00' },
+  }), ['gom-21', 've-21'])
   assert.deepEqual(await ask('2030-12-22'), ['gom-22'])
   assert.deepEqual(await ask('2030-12-22', ['ve-21']), ['ve-21', 'gom-22'])  // booked, so it stays
   assert.deepEqual(await ask('2030-12-22', [], { ...draft, fixedVisit: null }), [])

@@ -20,7 +20,7 @@ def fake_embed(texts):
 
 def stops(*ids):
     return {"summary": "Lịch trình thử", "days": [{"stops": [
-        {"place_id": pid, "start_time": f"{9 + i:02d}:00", "duration_min": 60, "reason": "hợp sở thích"}
+        {"place_id": pid, "start_time": f"{9 + i:02d}:00", "duration_min": 45, "reason": "hợp sở thích"}
         for i, pid in enumerate(ids)]}]}
 
 
@@ -204,3 +204,13 @@ def test_run_search_event_and_result_shape(db_session, trip_places):
 
 def test_search_tool_description_has_no_other_city():
     assert "Đà Lạt" not in str(PLAN_TOOLS) and "đồi thông" not in str(PLAN_TOOLS)
+
+
+def test_repeated_impossible_drafts_are_not_published(db_session, trip_places):
+    a = trip_places["cf-1"].id
+    bad = stops(a)
+    bad["days"][0]["stops"][0]["start_time"] = "23:45"
+    _, events = run(db_session, [reply(("search_places", {"query": "cafe"})),
+                                 reply(("submit_itinerary", bad)), reply(("submit_itinerary", bad))])
+    assert events[-1]["type"] == "error" and "Ngày 1" in events[-1]["message"]
+    assert all(event["type"] != "itinerary" for event in events)
