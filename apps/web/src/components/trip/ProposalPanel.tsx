@@ -7,39 +7,36 @@ export default function ProposalPanel({ proposal, itinerary, busy, onApply, onCl
   proposal: Proposal; itinerary: Itinerary; busy: boolean; onApply: (option: number) => void; onClose: () => void
 }) {
   const { locale } = useTranslation()
+  const en = locale === 'en'
   const ref = useRef<HTMLElement>(null)
-  // Panel nằm đầu Timeline; nút sự cố thường ở giữa/cuối danh sách → cuộn tới để người dùng thấy kết quả
-  useEffect(() => { ref.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }) }, [proposal])
+  // The panel opens above the stops, while the button that asked for it is often far below.
+  useEffect(() => { ref.current?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }) }, [proposal])
   return (
-    <section ref={ref} aria-live="polite" className="mb-3 rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3 text-sm">
-      <div className="mb-2 flex items-center justify-between">
-        <h2 className="font-semibold">Phương án thay thế</h2>
-        <button type="button" onClick={onClose} className="text-xs text-[var(--text-muted)] hover:underline">Hủy</button>
+    <section ref={ref} aria-live="polite" className="ask-card proposal">
+      <div className="proposal-head">
+        <h3>{en ? 'Alternatives' : 'Phương án thay thế'}</h3>
+        <button type="button" onClick={onClose} className="link-btn">{en ? 'Close' : 'Đóng'}</button>
       </div>
-      {!!proposal.options?.length && <p className="mb-2 text-xs text-[var(--text-muted)]">{referenceHeading(locale)}</p>}
+      {!!proposal.options?.length && proposal.options.some((o) => o.itinerary.days.some((day) => day.stops.some((stop) => stop.est_cost > 0 && !stop.cost_basis))) && <p className="is-quiet">{referenceHeading(locale)}</p>}
       {proposal.no_feasible && (
-        <ul className="space-y-1 text-[var(--text-main)]">
-          {noFeasibleText(proposal.no_feasible).map((t) => <li key={t}>{t}</li>)}
+        <ul>
+          {noFeasibleText(proposal.no_feasible, locale).map((t) => <li key={t}>{t}</li>)}
         </ul>
       )}
-      <ol className="space-y-2">
+      <ol>
         {proposal.options?.map((o, i) => {
           const m = o.metrics
           return (
-            <li key={i} className="rounded-lg bg-[var(--bg-surface)] p-3 shadow-sm">
-              <div className="font-medium">{o.title}</div>
-              <p className="mt-1 text-xs text-[var(--text-muted)]">{o.explanation}</p>
-              <dl className="mt-2 grid grid-cols-3 gap-1 text-xs">
-                <div><dt className="text-[var(--text-muted)]">Chi phí</dt><dd>{deltaKnown(itinerary, o.itinerary) ? signed(m.cost_delta, (x) => moneyText(x, locale)) : referencePrice(0, '', locale)}</dd></div>
-                <div><dt className="text-[var(--text-muted)]">Di chuyển</dt><dd>{signed(m.travel_min_delta, (x) => `${x} phút`)}</dd></div>
-                <div>
-                  <dt className="text-[var(--text-muted)]">Giữ mục đích</dt>
-                  <dd>{m.retention_after == null ? 'Chưa rõ' : `${Math.round(m.retention_after * 100)}%`}</dd>
-                </div>
+            <li key={i}>
+              <h4>{en ? `Option ${i + 1}` : o.title}</h4>
+              <p className="is-quiet">{en ? (o.added.length ? `New: ${o.added.map((id) => o.places[id]?.name).filter(Boolean).join(', ')}` : 'Same places, new times') : o.explanation}</p>
+              <dl>
+                <div><dt>{en ? 'Cost' : 'Chi phí'}</dt><dd>{deltaKnown(itinerary, o.itinerary) ? signed(m.cost_delta, (x) => moneyText(x, locale), locale) : referencePrice(0, '', locale)}</dd></div>
+                <div><dt>{en ? 'Travel' : 'Di chuyển'}</dt><dd>{signed(m.travel_min_delta, (x) => `${x} ${en ? 'min' : 'phút'}`, locale)}</dd></div>
+                <div><dt>{en ? 'Day ends' : 'Xong lúc'}</dt><dd>{m.day_end_after}</dd></div>
               </dl>
-              <button type="button" disabled={busy} onClick={() => onApply(i)}
-                className="btn-plate mt-3">
-                Áp dụng
+              <button type="button" disabled={busy} onClick={() => onApply(i)} className="btn-mark">
+                {en ? 'Use this' : 'Dùng phương án này'}
               </button>
             </li>
           )

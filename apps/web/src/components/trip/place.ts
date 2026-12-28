@@ -1,35 +1,45 @@
 import type { Itinerary, Place } from '../../api/trips'
 
 const WEEKDAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']  // theo Date.getUTCDay(), khoá giống server
-const span = (h: [string, string]) => (h[0] === '00:00' && h[1] === '24:00' ? null : `${h[0]}–${h[1]}`)
+type Locale = 'vi' | 'en'
 
-/** Dòng giờ mở cho popup; null = không đủ dữ kiện, ẩn dòng. */
-export function openToday(hours: Place['open_hours'], date: string | null): string | null {
+/** "08:00 đến 11:00, 17:00 đến 22:00"; null = mở cả ngày. */
+function span(hours: string[], locale: Locale): string | null {
+  if (hours[0] === '00:00' && (hours[1] === '24:00' || hours[1] === '23:59')) return null
+  const windows = []
+  for (let i = 0; i + 1 < hours.length; i += 2) windows.push(`${hours[i]} ${locale === 'en' ? 'to' : 'đến'} ${hours[i + 1]}`)
+  return windows.join(', ')
+}
+
+/** Dòng giờ mở của một chỗ; null = không đủ dữ kiện, ẩn dòng. */
+export function openToday(hours: Place['open_hours'], date: string | null, locale: Locale = 'vi', known?: boolean): string | null {
+  const en = locale === 'en'
+  if (known === false) return en ? 'Hours unknown, ask the place first' : 'Chưa rõ giờ, nên hỏi quán trước'
   if (!hours) return null
-  if (Object.keys(hours).length === 0) return 'Mở cả ngày'
+  const allDay = en ? 'Open all day' : 'Mở cả ngày'
+  if (Object.keys(hours).length === 0) return allDay
   if (date) {
-    const h = hours[WEEKDAYS[new Date(date + 'T00:00:00Z').getUTCDay()]]
-    if (h === undefined) return null
-    if (h === null) return 'Hôm nay đóng cửa'
-    const s = span(h)
-    return s ? `Mở hôm nay ${s}` : 'Mở cả ngày'
+    const today = hours[WEEKDAYS[new Date(date + 'T00:00:00Z').getUTCDay()]]
+    if (today === undefined) return null
+    if (today === null) return en ? 'Closed that day' : 'Hôm đó đóng cửa'
+    const text = span(today, locale)
+    return text ? `${en ? 'Open' : 'Mở'} ${text}` : allDay
   }
-  const all = WEEKDAYS.map((d) => hours[d])
+  const all = WEEKDAYS.map((day) => hours[day])
   const first = all[0]
-  if (!first || all.some((h) => !h || h[0] !== first[0] || h[1] !== first[1])) return null
-  const s = span(first)
-  return s ? `Mở ${s}` : 'Mở cả ngày'
+  if (!first || all.some((other) => String(other) !== String(first))) return null
+  const text = span(first, locale)
+  return text ? `${en ? 'Open' : 'Mở'} ${text}` : allDay
 }
 
-const KINDS: Record<string, { label: string }> = {
-  cafe: { label: 'Cafe' },
-  'an-uong': { label: 'Ăn uống' },
-  'tham-quan': { label: 'Tham quan' },
-  'cho-o': { label: 'Chỗ ở' },
-  'giai-tri': { label: 'Giải trí' },
+const KINDS: Record<string, Record<Locale, string>> = {
+  cafe: { vi: 'Cà phê', en: 'Café' },
+  'an-uong': { vi: 'Ăn uống', en: 'Food' },
+  'tham-quan': { vi: 'Tham quan', en: 'Sightseeing' },
+  'cho-o': { vi: 'Chỗ ở', en: 'Stay' },
+  'giai-tri': { vi: 'Giải trí', en: 'Entertainment' },
 }
-const OTHER = { label: 'Địa điểm' }
-export const kindStyle = (kind: string) => KINDS[kind] ?? OTHER
+export const kindName = (kind: string, locale: Locale = 'vi') => KINDS[kind]?.[locale] ?? (locale === 'en' ? 'Place' : 'Địa điểm')
 
 export type Selected = { day: number; stop: number } | 'stay' | null
 

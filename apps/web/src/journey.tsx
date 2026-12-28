@@ -12,7 +12,7 @@ export type ChatTripRouteEndpoint = { name: string; latitude: number; longitude:
 export type ChatTripRouteStop = { day: number; date: string | null; placeId: number; name: string; kind: string; latitude: number; longitude: number; startTime: string; durationMin: number; costVnd: number; rankPosition: number | null; rankCandidateCount: number | null }
 export type ChatTripContext = {
   tripId: number; destination: string; destinationName: string; days: number; startDate: string | null
-  travelers: number; budget: number; interests: string[]; interestTags: string[]
+  travelers: number; budget: number | null; interests: string[]; interestTags: string[]
   requiredTags: string[]; preferredTags: string[]; avoidedTags: string[]
   pace: string; travelMode: string | null; originCity: string | null; arrivalMode: string | null
   arrivalTime: string | null; departureTime: string | null; lastDayEnd: string | null
@@ -56,6 +56,7 @@ const paceHours: Record<ChatTripSpec['pace'], [string, string]> = {
 }
 
 function plannerTransport(value: string | null): string | null {
+  if (value === 'di-bo') return 'walking'
   if (value === 'xe-may' || value === 'xe-may-rieng') return 'motorcycle'
   if (value === 'o-to-rieng' || value === 'grab') return 'car'
   return null
@@ -81,7 +82,7 @@ function isChatTripContext(value: unknown): value is ChatTripContext {
   return Number.isInteger(context.tripId) && typeof context.destination === 'string'
     && typeof context.destinationName === 'string' && Number.isInteger(context.days)
     && (context.startDate === null || typeof context.startDate === 'string')
-    && Number.isInteger(context.travelers) && typeof context.budget === 'number'
+    && Number.isInteger(context.travelers) && (context.budget === null || typeof context.budget === 'number')
     && Array.isArray(context.interests) && Array.isArray(context.interestTags)
     && Array.isArray(context.requiredTags) && Array.isArray(context.preferredTags) && Array.isArray(context.avoidedTags)
     && (context.routeStops == null || Array.isArray(context.routeStops))
@@ -197,7 +198,7 @@ export function JourneyProvider({ children, owner }: { children: ReactNode; owne
       date: spec.start_date ?? '', durationDays: spec.days,
       startTime,
       endTime,
-      groupSize: spec.travelers, budget: spec.budget,
+      groupSize: spec.travelers, budget: spec.budget ?? current.budget,
       transport: transport ?? current.transport,
       intents: interests,
       originId: '', destinationId: '', lockedPois: [], selected: [], demo: false,

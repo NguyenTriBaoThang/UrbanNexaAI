@@ -120,13 +120,14 @@ export interface SessionInfo {
 }
 
 export interface PlaceInsight {
-  summary: string
+  /** Null until somebody has written the place up: its labels and position still stand. */
+  summary: string | null
   tips: string[]
   cautions: string[]
   /** Full codes ("ai:mot_minh"): "ke" a visitor said so, "suy" inferred. */
   labels: Record<string, 'ke' | 'suy'>
   people_count: number
-  latest_month: string
+  latest_month: string | null
   diet_note: string | null
   position: { source: 'osm' | 'overture'; ref: string; license: string }
 }

@@ -376,82 +376,6 @@ textarea:focus-visible,
 .chat-trip-sidebar [class*='note'],
 .chat-trip-sidebar [class*='hint'] {
   font-size: max(12px, 0.8em);
-}/* Keep trip map controls readable while leaving most of the map canvas visible. */.trip-workspace {
-  height: calc(100dvh - 148px);
-  min-height: 520px;
-  font-family: var(--nx-sans);
-  background: var(--bg-deep);
-}.trip-workspace > section[aria-label] {
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--nx-radius);
-  background: rgba(var(--surface-rgb), 0.94);
-  box-shadow: none;
-}.trip-workspace > section[aria-label] > header {
-  min-height: 58px;
-  border-bottom-color: var(--border-subtle);
-  background: rgba(var(--surface-rgb), 0.56);
-}.trip-workspace > section[aria-label] > header button {
-  min-width: 44px;
-  min-height: 44px;
-  border-color: var(--border-subtle);
-  border-radius: var(--nx-control);
-  background: rgba(var(--fg-rgb), 0.035);
-  color: var(--text-secondary);
-}.trip-workspace [aria-label='Điều hướng'] {
-  border-right: 1px solid var(--border-subtle);
-  background: rgba(var(--surface-rgb), 0.94);
-}.trip-workspace [aria-label='Điều hướng'] > div:first-child {
-  border-radius: var(--nx-control);
-}.trip-workspace [aria-label='Điều hướng'] button {
-  min-width: 44px;
-  min-height: 44px;
-  border-radius: var(--nx-control);
-  transition: background-color 160ms ease, color 160ms ease;
-}.trip-workspace .shadow-xl,
-.trip-workspace .shadow-2xl {
-  box-shadow: none;
-}.trip-workspace form {
-  align-items: stretch;
-  gap: 8px;
-  border-top-color: var(--border-subtle);
-  background: rgba(var(--surface-rgb), 0.62);
-}.trip-workspace form input {
-  min-height: 44px;
-  border-color: var(--border-highlight);
-  border-radius: var(--nx-control);
-  background: var(--bg-surface);
-  font-size: 14px;
-}.trip-workspace form > button {
-  min-width: 52px;
-  min-height: 44px;
-  border: 1px solid transparent;
-  border-radius: var(--nx-control);
-  background: var(--brand-primary);
-  color: var(--brand-contrast);
-}.trip-workspace form > button:hover:not(:disabled) {
-  filter: brightness(1.06);
-}.trip-workspace :is(input, select, textarea):focus-visible {
-  outline: 2px solid var(--brand-primary);
-  outline-offset: 2px;
-  border-color: var(--brand-primary);
-}.trip-workspace .bg-emerald-700 {
-  background-color: var(--tx-emerald-deep);
-}.trip-workspace .text-emerald-700,
-.trip-workspace .text-emerald-600 {
-  color: var(--tx-emerald);
-}.trip-workspace .text-amber-700 {
-  color: var(--tx-amber);
-}.trip-workspace .trip-map-controls > *,
-.trip-workspace .trip-map-notice,
-.trip-workspace .trip-place-popup {
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--nx-control);
-  background: var(--surface-glass);
-  box-shadow: var(--nx-shadow);
-}.trip-workspace .trip-map-notice {
-  border-radius: 0 0 var(--nx-control) var(--nx-control);
-}.trip-workspace button:focus-visible {
-  outline-color: var(--brand-primary);
 }.timeline-stop-card-3d {
   border-radius: var(--nx-radius);
   box-shadow: none;
@@ -488,13 +412,9 @@ textarea:focus-visible,
 }.planner-page-3d :is(small),
 .explore-page-3d :is(small),
 .chat-page small,
-.trip-workspace small,
 .content-page small,
 .profile-page-3d small,
 .trip-history-page small {
-  font-size: 12px;
-}.trip-workspace > section[aria-label] [class*='text-[10px]'],
-.trip-workspace > section[aria-label] [class*='text-[11px]'] {
   font-size: 12px;
 }@media (max-width: 1080px) {
   .chat-workspace {
@@ -607,13 +527,7 @@ textarea:focus-visible,
   font-size: max(12px, 0.875em);
 }.status-badge-3d {
   min-height: 28px;
-}.trip-workspace {
-  font-family: var(--nx-sans);
 }@media (max-width: 960px) {
-  .trip-workspace > section[aria-label] {
-    max-width: min(400px, calc(50vw - 64px));
-  }
-
   .planner-chat-board {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -623,10 +537,6 @@ textarea:focus-visible,
     border-left: 0;
   }
 }@media (max-width: 760px) {
-  .trip-workspace > section[aria-label] {
-    max-width: calc(100vw - 96px);
-  }
-
   .page-wrap,
 .content-section {
     width: calc(100% - 32px);
@@ -695,10 +605,7 @@ textarea:focus-visible,
     padding: 11px 13px;
   }
 
-  .trip-workspace {
-    height: calc(100dvh - 118px);
-    min-height: 500px;
-  }
+
 }@media (max-width: 440px) {
   .page-wrap,
 .content-section {

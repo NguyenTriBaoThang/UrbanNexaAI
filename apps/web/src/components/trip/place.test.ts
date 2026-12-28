@@ -1,15 +1,15 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Itinerary } from '../../api/trips'
-import { kindStyle, openToday, selectedPlace, tourStops } from './place.ts'
+import { kindName, openToday, selectedPlace, tourStops } from './place.ts'
 
 const WEEK = { mon: ['07:00', '22:00'], tue: ['07:00', '22:00'], wed: ['07:00', '22:00'], thu: ['07:00', '22:00'],
-  fri: ['07:00', '22:00'], sat: ['07:00', '22:00'], sun: null } as Record<string, [string, string] | null>
+  fri: ['07:00', '22:00'], sat: ['07:00', '22:00'], sun: null } as Record<string, string[] | null>
 
 describe('openToday', () => {
   it('ngày cụ thể → giờ mở hôm đó (2026-10-18 là Chủ Nhật)', () => {
-    assert.deepEqual(openToday(WEEK, '2026-10-17'), 'Mở hôm nay 07:00–22:00')
-    assert.deepEqual(openToday(WEEK, '2026-10-18'), 'Hôm nay đóng cửa')
+    assert.deepEqual(openToday(WEEK, '2026-10-17'), 'Mở 07:00 đến 22:00')
+    assert.deepEqual(openToday(WEEK, '2026-10-18'), 'Hôm đó đóng cửa')
   })
   it('{} hoặc 00:00–24:00 → mở cả ngày', () => {
     assert.deepEqual(openToday({}, '2026-10-17'), 'Mở cả ngày')
@@ -17,19 +17,23 @@ describe('openToday', () => {
   })
   it('không có ngày: 7 ngày giống nhau thì hiện giờ, khác nhau thì ẩn', () => {
     const same = Object.fromEntries(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].map((d) => [d, ['08:00', '17:00']]))
-    assert.deepEqual(openToday(same as Record<string, [string, string]>, null), 'Mở 08:00–17:00')
+    assert.deepEqual(openToday(same as Record<string, string[]>, null), 'Mở 08:00 đến 17:00')
     assert.equal(openToday(WEEK, null), null)
+  })
+  it('nhiều khung trong ngày; giờ chưa rõ không bao giờ thành mở cả ngày', () => {
+    assert.equal(openToday({ sat: ['06:00', '10:00', '16:00', '21:00'] }, '2026-10-17', 'en'), 'Open 06:00 to 10:00, 16:00 to 21:00')
+    assert.equal(openToday({}, '2026-10-17', 'vi', false), 'Chưa rõ giờ, nên hỏi quán trước')
   })
   it('Itinerary lưu trước T4 không có open_hours → ẩn dòng', () => {
     assert.equal(openToday(undefined, '2026-10-17'), null)
   })
 })
 
-describe('kindStyle', () => {
+describe('kindName', () => {
   it('kind biết → nhãn tiếng Việt; kind lạ → mặc định', () => {
-    assert.deepEqual(kindStyle('cafe').label, 'Cafe')
-    assert.deepEqual(kindStyle('an-uong').label, 'Ăn uống')
-    assert.deepEqual(kindStyle('xyz').label, 'Địa điểm')
+    assert.deepEqual(kindName('cafe'), 'Cà phê')
+    assert.deepEqual(kindName('an-uong'), 'Ăn uống')
+    assert.deepEqual(kindName('xyz'), 'Địa điểm')
   })
 })
 

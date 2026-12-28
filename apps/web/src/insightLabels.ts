@@ -18,7 +18,7 @@ const filterCodes = new Set(filterGroups.flatMap((group) => group.labels.map((la
 /** The place's own description when it says something the visitor summary does not (an admin's edit, say); otherwise ''. */
 export function ownText(description: string | null | undefined, insight: Pick<PlaceInsight, 'summary'>): string {
   const text = description?.trim() ?? ''
-  return text === insight.summary.trim() ? '' : text
+  return text === insight.summary?.trim() ? '' : text
 }
 
 /** Selected labels from the URL (?label=…&label=…): known filter codes only, each once, in URL order. */

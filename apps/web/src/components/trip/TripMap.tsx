@@ -1,64 +1,66 @@
 import { getTheme } from '../../theme'
 import { GOONG_STYLES } from '../map/GoongTileLayer'
-import { api, getRoutingCapabilities } from '../../api/client'
-import { roadCoordinates, roadSegments, routeRequest } from './roadRoutes'
-import type { RouteResult } from '../../types/routing'
+import { api } from '../../api/client'
+import { journeyLegs, journeyTotal, plannedMode, roadText, type Road, type RoadMode } from './journey'
 import { GOONG_MAPTILES_KEY } from '../map/goongConfig'
-import { useEffect, useRef, useState } from 'react'
-import { X } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import axios from 'axios'
+import { Play, X } from 'lucide-react'
 import goongjs from '@goongmaps/goong-js'
 import '@goongmaps/goong-js/dist/goong-js.css'
 import type { Itinerary, Place } from '../../api/trips'
 import { selectedPlace, tourStops, type Selected } from './place'
 import PlacePopup from './PlacePopup'
 import LocationConditions from './LocationConditions'
-import { DEFAULT_CALIBRATIONS, sanitizeCalibration } from '../3d/landmark/types'
-import { createLandmarkLayer } from './landmarkLayer'
+import JourneyFilm from './JourneyFilm'
+import { VEHICLES } from './vehicles'
 import { installMissingStyleImageFallback } from '../map/missingStyleImages'
 import { useTranslation } from '../../i18n'
-import DayTransfers from './DayTransfers'
 
 // Một màu cho mỗi ngày, đọc được trên nền bản đồ sáng; số trên biển cũng ghi ngày.
 const COLORS = ['#2a639c', '#a5512e', '#2c7a55', '#a2455f', '#12707f', '#83548e']
 const duration = (ms: number) => matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : ms
-type Props = { travelMode?: string; center: [number, number]; searchPins: Place[]; itinerary: Itinerary | null; places: Record<string, Place>; selected: Selected; onSelect(s: Selected): void; padding: { left: number; right: number }; pins: number[]; onPin?(id: number, pinned: boolean): void }
+const GOONG_CREDIT = 'https://help.goong.io/kb/rest-api-v2/directions-rest-api-v2/directions-v2/'
+const OSM_CREDIT = 'https://www.openstreetmap.org/copyright'
+type Props = { center: [number, number]; searchPins: Place[]; itinerary: Itinerary | null; places: Record<string, Place>; selected: Selected; onSelect(s: Selected): void; pins: number[] }
 
 export default function TripMap(props: Props) {
   const { t, locale } = useTranslation()
+  const en = locale === 'en'
+  const stage = useRef<HTMLDialogElement>(null)
   const container = useRef<HTMLDivElement>(null)
   const map = useRef<any>(null)
   const [ready, setReady] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [roadStatus, setRoadStatus] = useState('')
-  const [roadCredit, setRoadCredit] = useState('')
-  const [walkingVersion, setWalkingVersion] = useState<string | null>()
-  const [walkingShown, setWalkingShown] = useState(false)
-
-  useEffect(() => {
-    let active = true
-    void getRoutingCapabilities().then(caps => {
-      if (active) setWalkingVersion(caps.supported_modes.includes('walking') ? caps.walking_network_version ?? null : null)
-    }).catch(() => { if (active) setWalkingVersion(null) })
-    return () => { active = false }
-  }, [])
+  const [waiting, setWaiting] = useState(0)
+  const [blocked, setBlocked] = useState(false)
+  const [chosen, setChosen] = useState<RoadMode | null>(null)
   const [mapPoint, setMapPoint] = useState<{ lat: number; lon: number } | null>(null)
   const [inspectSearchPin, setInspectSearchPin] = useState<Place | null>(null)
-  const [tour, setTour] = useState<number | null>(null)
-  const run = useRef(0)
-  const roadCache = useRef<Map<string, { at: number; coordinates: number[][]; credit: string }>>(new Map())
-  const { padding, onSelect, travelMode } = props
-  const stop = () => { run.current++; setTour(null) }
-  const latest = useRef({ center: props.center, onSelect })
-  latest.current = { center: props.center, onSelect }
+  const [film, setFilm] = useState<Itinerary | null>(null)
+  const opener = useRef<HTMLButtonElement>(null)
+  const roads = useRef<Map<string, Road | null>>(new Map()) // null: asked, and no road came back
+  const { onSelect, itinerary, places } = props
+  const filming = film != null && film === itinerary // another itinerary ends the one playing
+  const planned = plannedMode(itinerary)
+  const mode = chosen ?? planned
+  const legs = useMemo(() => journeyLegs(itinerary, places, mode), [itinerary, places, mode])
+  const stops = useMemo(() => itinerary ? tourStops(itinerary).filter(({ day, stop }) => places[itinerary.days[day].stops[stop].place_id]) : [], [itinerary, places])
+  const latest = useRef({ center: props.center, onSelect, legs, filming })
+  latest.current = { center: props.center, onSelect, legs, filming }
 
   function fit() {
     const pts = props.itinerary?.days.flatMap(d => d.stops).map(s => props.places[s.place_id]).filter(Boolean) ?? []
     if (!map.current || !pts.length) return
     const bounds = new goongjs.LngLatBounds(); pts.forEach(p => bounds.extend([p.lon, p.lat]))
-    const width = container.current?.clientWidth ?? 1000
-    const pad = width < 1100 ? { left: 80, right: 24 } : padding
-    map.current.fitBounds(bounds, { padding: { top: 80, bottom: 100, ...pad }, maxZoom: 15, duration: duration(1000) })
+    // A road can swing well outside the stops it joins.
+    latest.current.legs.forEach(({ key }) => roads.current.get(key)?.coordinates.forEach((point) => bounds.extend(point)))
+    // Hidden behind another tab the map has no size, and fitting it then would throw.
+    if (!container.current?.clientWidth) return
+    map.current.fitBounds(bounds, { padding: { top: 56, bottom: 190, left: 40, right: 40 }, maxZoom: 15, duration: duration(1000) })
   }
+  const refit = useRef(fit)
+  refit.current = fit
   useEffect(() => {
     const key = GOONG_MAPTILES_KEY
     if (!key) { setError(t('tripChat.goongApiKeyMissing')); return }
@@ -78,41 +80,37 @@ export default function TripMap(props: Props) {
     map.current = m
     const removeMissingImageFallback = installMissingStyleImageFallback(m)
     // Goong must track layout changes as well as browser window resizes.
-    const resizeObserver = new ResizeObserver(() => m.resize())
+    let hidden = false
+    const resizeObserver = new ResizeObserver(([entry]) => {
+      m.resize()
+      if (hidden && entry.contentRect.width) refit.current()
+      hidden = !entry.contentRect.width
+    })
     resizeObserver.observe(container.current!)
     m.on('load', () => {
       if (disposed) return
       setReady(true)
-      const defaults = Object.values(DEFAULT_CALIBRATIONS).filter(c => c.latitude > 10.6 && c.latitude < 11.2 && c.longitude < 107)
-      void Promise.all(defaults.map(async c => {
-        try {
-          const response = await fetch(`/api/models-3d/calibration/${encodeURIComponent(c.model_name)}`)
-          return response.ok ? sanitizeCalibration(await response.json(), c) : c
-        } catch { return c }
-      })).then(cals => { if (!disposed) m.addLayer(createLandmarkLayer('trip-landmarks', cals)) })
     })
-    m.on('dragstart', stop)
     m.on('click', (event: any) => {
+      if (latest.current.filming) return
       setInspectSearchPin(null)
       latest.current.onSelect(null)
       setMapPoint({ lat: event.lngLat.lat, lon: event.lngLat.lng })
     })
     m.on('error', () => setError(t('tripChat.mapLoadError')))
-    return () => { disposed = true; resizeObserver.disconnect(); run.current++; removeMissingImageFallback(); m.remove(); map.current = null }
+    return () => { disposed = true; resizeObserver.disconnect(); removeMissingImageFallback(); m.remove(); map.current = null }
   }, [t])
 
   useEffect(() => {
     if (!ready) return
-    stop()
     const m = map.current
     const markers: any[] = []
-    const { itinerary, places } = props
     itinerary?.days.forEach((d, day) => {
       d.stops.forEach((s, index) => {
         const p = places[s.place_id]; if (!p) return
-        const el = document.createElement('button'); el.type = 'button'; el.className = 'trip-pin'
+        const el = document.createElement('button'); el.type = 'button'; el.className = 'trip-pin'; el.dataset.stop = `${day}.${index}`
         el.textContent = `${day + 1}.${index + 1}`; el.style.backgroundColor = COLORS[day % COLORS.length]; el.title = p.name
-        el.addEventListener('click', event => { event.stopPropagation(); stop(); setMapPoint(null); setInspectSearchPin(null); latest.current.onSelect({ day, stop: index }) })
+        el.addEventListener('click', event => { event.stopPropagation(); if (latest.current.filming) return; setMapPoint(null); setInspectSearchPin(null); latest.current.onSelect({ day, stop: index }) })
         markers.push(new goongjs.Marker(el).setLngLat([p.lon, p.lat]).addTo(m))
       })
     })
@@ -123,7 +121,7 @@ export default function TripMap(props: Props) {
         ? p.name
         : `${p.name}, ${t('tripChat.rankPosition', { rank: p.rank_position, total: p.rank_candidate_count ?? '?' })}`
       el.setAttribute('aria-label', locale === 'en' ? `View ${el.title}` : `Xem thông tin ${el.title}`)
-      el.addEventListener('click', event => { event.stopPropagation(); stop(); setMapPoint(null); setInspectSearchPin(p); latest.current.onSelect(null) })
+      el.addEventListener('click', event => { event.stopPropagation(); if (latest.current.filming) return; setMapPoint(null); setInspectSearchPin(p); latest.current.onSelect(null) })
       markers.push(new goongjs.Marker(el).setLngLat([p.lon, p.lat]).addTo(m))
     })
     if (itinerary) fit()
@@ -132,87 +130,55 @@ export default function TripMap(props: Props) {
   }, [ready, props.itinerary, props.places, props.searchPins, props.center, t, locale])
 
   useEffect(() => {
-    if (!ready || !map.current || walkingVersion === undefined) return
+    if (!ready || !map.current) return
     const m = map.current
     const controller = new AbortController()
-    const features: any[] = []
-    const update = () => {
-      if (controller.signal.aborted) return
-      const data = { type: 'FeatureCollection', features: [...features] }
+    const known = roads.current
+    const missing = [...new Map(legs.filter(({ key }) => !known.get(key)).map((leg) => [leg.key, leg])).values()]
+    missing.forEach(({ key }) => known.delete(key))
+    const draw = () => {
+      const data = { type: 'FeatureCollection', features: legs.map(({ key, day, from, to }, leg) => {
+        const road = known.get(key)
+        // A leg without a road is joined by a straight dashed line, so the order of the stops still reads.
+        return { type: 'Feature', properties: { color: COLORS[day % COLORS.length], road: Boolean(road), leg },
+          geometry: { type: 'LineString', coordinates: road?.coordinates ?? [[from.lon, from.lat], [to.lon, to.lat]] } }
+      }) }
       if (m.getSource('trip-routes')) m.getSource('trip-routes').setData(data)
       else {
         m.addSource('trip-routes', { type: 'geojson', data })
-        m.addLayer({ id: 'trip-routes-line', type: 'line', source: 'trip-routes',
-          paint: { 'line-color': ['get', 'color'], 'line-width': 4, 'line-opacity': 0.85 } })
+        for (const road of [true, false]) m.addLayer({ id: `trip-routes-${road ? 'road' : 'straight'}`, type: 'line', source: 'trip-routes', filter: ['==', 'road', road],
+          layout: { 'line-join': 'round', 'line-cap': road ? 'round' : 'butt' },
+          paint: { 'line-color': ['get', 'color'], 'line-width': road ? 4 : 3, 'line-opacity': 0.85, ...(road ? {} : { 'line-dasharray': [2, 1.6] }) } })
       }
     }
-    // Clear the previous itinerary even if no new leg is routable or every request fails.
-    if (m.getSource('trip-routes')) update()
-    const segments = roadSegments(props.itinerary, props.places, travelMode, walkingVersion)
-    const previewTime = new Date().toISOString()
-    setRoadCredit('')
-    setWalkingShown(false)
-    setRoadStatus(segments.length ? t('tripChat.loadingRoute') : '')
-    let blocked = ''
-    let timedOut = false
-    let completed = 0; let failed = 0
-    let nextIndex = 0
+    draw()
+    setWaiting(missing.length)
+    setBlocked(false)
+    let refused = false
     const worker = async () => {
-      while (nextIndex < segments.length) {
-        if (controller.signal.aborted) return
-        const index = nextIndex++
-        const { origin, destination, day, mode, departureAt } = segments[index]
-        const key = `${segments[index].networkVersion ?? ''}:${departureAt ?? 'preview'}:${mode}:${origin.lat.toFixed(5)},${origin.lon.toFixed(5)}->${destination.lat.toFixed(5)},${destination.lon.toFixed(5)}`
+      for (let leg = missing.shift(); leg; leg = missing.shift()) {
         try {
-          let cached = roadCache.current.get(key)
-          if (!cached || Date.now() - cached.at >= 24 * 3600 * 1000) {
-            // Stop queuing new requests on quota or credential errors. Cached legs still apply.
-            if (blocked && mode !== 'walking') throw new Error(blocked)
-            const request = routeRequest(segments[index], previewTime)
-            const { data } = await api.post<RouteResult>('/routing/route', request, { signal: controller.signal })
-            if (controller.signal.aborted) return
-            if (data.reason_code === 'ROUTING_QUOTA_EXCEEDED') {
-              blocked = locale === 'en' ? 'Route request limit reached. Try again later.' : 'Đã chạm hạn mức tra cứu tuyến. Vui lòng thử lại sau.'
-            } else if (data.reason_code === 'ROUTING_ACCESS_DENIED' || data.reason_code === 'ROUTING_NOT_CONFIGURED') {
-              blocked = locale === 'en' ? 'Routing service is unavailable.' : 'Dịch vụ chỉ đường chưa khả dụng.'
-            } else if (data.reason_code === 'ROUTING_TIMEOUT') timedOut = true
-            if (mode === 'walking' && (data.source !== 'valhalla_pedestrian' || data.network_version !== walkingVersion)) {
-              throw new Error('Walking graph unavailable')
-            }
-            const coordinates = roadCoordinates(data)
-            const credit = data.source === 'goong_directions_v2' ? data.attribution || 'Goong Directions' : ''
-            cached = { at: Date.now(), coordinates, credit }
-            if (roadCache.current.size > 256) roadCache.current.clear()
-            roadCache.current.set(key, cached)
+          if (refused) throw new Error('No more roads for now')
+          const { data } = await api.get<Road>('/trips/road', { params: { origin: leg.from.id, destination: leg.to.id, mode: leg.mode }, signal: controller.signal })
+          known.set(leg.key, data)
+        } catch (failure) {
+          if (controller.signal.aborted) return
+          // One place without a road says nothing about the others. A spent quota or a missing key does.
+          const code = axios.isAxiosError(failure) ? failure.response?.data?.detail?.code : null
+          if (axios.isAxiosError(failure) && failure.response?.status === 429 || ['ROUTING_QUOTA_EXCEEDED', 'ROUTING_ACCESS_DENIED', 'ROUTING_NOT_CONFIGURED'].includes(code)) {
+            refused = true
+            setBlocked(true)
           }
-          const { coordinates, credit } = cached
-          if (credit) setRoadCredit(credit)
-          if (mode === 'walking') setWalkingShown(true)
-          features.push({ type: 'Feature', properties: { color: COLORS[day % COLORS.length] },
-            geometry: { type: 'LineString', coordinates } })
-          update()
-        } catch { if (controller.signal.aborted) return; failed++ }
-        completed++
-        if (completed < segments.length) {
-          setRoadStatus(locale === 'en'
-            ? `Loading route ${completed}/${segments.length}…`
-            : `Đang tải tuyến đường ${completed}/${segments.length}…`)
-        } else if (blocked) {
-          setRoadStatus(blocked)
-        } else if (timedOut) {
-          setRoadStatus(locale === 'en' ? 'Some route requests timed out.' : 'Một số chặng quá thời gian chờ.')
-        } else if (failed) {
-          setRoadStatus(locale === 'en'
-            ? `${failed}/${segments.length} legs failed to route.`
-            : `${failed}/${segments.length} chặng chưa lấy được đường đi.`)
-        } else {
-          setRoadStatus(t('tripChat.routeLoaded'))
+          known.set(leg.key, null)
         }
+        if (controller.signal.aborted) return
+        draw()
+        setWaiting((count) => count - 1)
       }
     }
-    void Promise.all(Array.from({ length: Math.min(3, segments.length) }, worker))
+    void Promise.all([worker(), worker(), worker()])
     return () => controller.abort()
-  }, [ready, props.itinerary, props.places, travelMode, walkingVersion, t, locale])
+  }, [ready, legs])
 
   const selectedId = selectedPlace(props.itinerary, props.selected)
   const selected = selectedId == null ? undefined : props.places[selectedId]
@@ -225,65 +191,63 @@ export default function TripMap(props: Props) {
     if (inspectSearchPin && !props.searchPins.some(place => place.id === inspectSearchPin.id)) setInspectSearchPin(null)
   }, [props.searchPins, inspectSearchPin])
   useEffect(() => {
-    if (ready && selected) map.current.flyTo({ center: [selected.lon, selected.lat], zoom: 16, pitch: 60, duration: duration(1800) })
+    // flyTo drops the offset when it does not animate, easeTo keeps it.
+    if (ready && selected) map.current[duration(1) ? 'flyTo' : 'easeTo']({ center: [selected.lon, selected.lat], zoom: 16, pitch: 60, duration: duration(1800),
+      offset: [0, -map.current.getContainer().clientHeight / 4] }) // the card about the place covers the lower half
   }, [ready, selected])
 
-  async function startTour() {
-    if (!props.itinerary) return
-    const id = ++run.current
-    const points = tourStops(props.itinerary)
-    for (let i = 0; i < points.length && run.current === id; i++) {
-      setTour(i); props.onSelect(points[i])
-      const p = props.places[props.itinerary.days[points[i].day].stops[points[i].stop].place_id]
-      if (p) map.current?.flyTo({ center: [p.lon, p.lat], pitch: 60, zoom: 16, bearing: 40 * (i + 1), duration: duration(1800) })
-      await new Promise(resolve => setTimeout(resolve, duration(1800) + 1200))
-    }
-    if (run.current === id) { setTour(null); fit() }
-  }
-  const tourPoint = tour != null && props.itinerary ? tourStops(props.itinerary)[tour] : null
+  // Once the roads are in, and once the journey is over, the whole itinerary is in view again.
+  useEffect(() => {
+    if (!ready || waiting || filming || props.selected) return
+    map.current.resize()
+    map.current.jumpTo({ pitch: 45, bearing: 0 })
+    fit()
+  }, [ready, waiting, filming])
+  const play = () => { setMapPoint(null); setInspectSearchPin(null); onSelect(null); setFilm(itinerary) }
+  const endFilm = () => { setFilm(null); requestAnimationFrame(() => opener.current?.focus()) }
 
-  return <>
+  const known = legs.map(({ key }) => roads.current.get(key))
+  const lost = known.filter((road) => road === null).length
+  const total = journeyTotal(legs, roads.current)
+  const credits = [...new Set(known.flatMap((road) => road?.credit || []))]
+  const vehicle = (id: RoadMode) => VEHICLES.find((item) => item.id === id)!
+  const notes = [
+    lost > 0 && (blocked ? (en ? 'The road service takes no more requests for now.' : 'Dịch vụ chỉ đường tạm thời không nhận thêm lượt tra.') : ''),
+    lost > 0 && (en ? `${lost} of ${legs.length} legs have no road yet. Dashed lines only join two places.` : `${lost} trong ${legs.length} chặng chưa có đường đi. Nét đứt chỉ nối thẳng hai chỗ.`),
+    known.some((road) => road?.by_vehicle) && (en ? 'Walks are measured along the motorbike road, so the real walk may be shorter.' : 'Chặng đi bộ đang đo theo đường xe máy, đi thật có thể ngắn hơn.'),
+    mode !== planned && (en ? `The times in the itinerary are still for ${vehicle(planned).en.toLowerCase()}.` : `Giờ trong lịch vẫn xếp theo ${vehicle(planned).vi.toLowerCase()}.`),
+  ].filter(Boolean)
+
+  return <dialog ref={stage} open className="trip-stage" aria-label={filming ? t('tripChat.startTour') : en ? 'Map' : 'Bản đồ'}>
     <div ref={container} className="trip-map-surface" />
-    {error && !ready && <div className="trip-offline" style={{ left: padding.left, right: padding.right }}>
-      <p role="status">{error}</p>
-      {props.itinerary?.days.map((day, i) => day.legs.length > 0 && (
-        <div key={i}>
-          <h3>{locale === 'en' ? 'Day' : 'Ngày'} {i + 1} · {locale === 'en' ? 'Estimated transfers' : 'Các chặng dự kiến'}</h3>
-          <DayTransfers day={day} places={props.places} />
-        </div>
-      ))}
-    </div>}
+    {error && !ready && <p role="status" className="trip-offline">{error}</p>}
     {error && ready && <p role="status" className="trip-map-notice">{error}</p>}
-    {(!error || ready) && <div className="trip-map-controls">
-      <small>
-        {roadCredit && <><a href="https://help.goong.io/kb/rest-api-v2/directions-rest-api-v2/directions-v2/"
-          target="_blank" rel="noopener noreferrer" className="underline">{roadCredit}</a>. </>}
-        {walkingShown && <><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer"
-          className="underline">© OpenStreetMap contributors, Valhalla</a>. </>}
-        {roadStatus || (props.itinerary
-          ? (locale === 'en' ? 'No route to display.' : 'Không có tuyến đường để hiển thị.')
-          : (locale === 'en' ? 'Select an itinerary to view routes.' : 'Chọn lịch trình để xem đường đi.'))}
-        {' '}{walkingVersion
-          ? (locale === 'en' ? 'Estimated travel times.' : 'Thời gian di chuyển là ước tính.')
-          : locale === 'en'
-          ? 'Walking routes are unavailable. Travel times are estimates.'
-          : 'Chưa có chỉ đường đi bộ. Thời gian di chuyển là ước tính.'}
-      </small>
-      {props.itinerary && <button className="btn-line" onClick={tour == null ? startTour : stop} disabled={!ready}>
-        {tour == null ? t('tripChat.startTour') : (locale === 'en' ? `Stop at day ${(tourPoint?.day ?? 0) + 1}: ${selected?.name ?? ''}` : `Dừng ở ngày ${(tourPoint?.day ?? 0) + 1}: ${selected?.name ?? ''}`)}
-      </button>}
+    {filming ? <JourneyFilm map={map} stage={stage} itinerary={film} places={places} legs={legs} roads={roads.current} colors={COLORS} onClose={endFilm} /> : <div className="trip-dock">
+      {(popupPlace || mapPoint) && <aside className="trip-place-popup">
+        <button aria-label={t('tripChat.closePlaceInfo')} onClick={() => { setMapPoint(null); setInspectSearchPin(null); props.onSelect(null) }}><X size={18} aria-hidden="true" /></button>
+        {popupPlace ? <PlacePopup place={popupPlace} date={props.selected && props.selected !== 'stay' ? props.itinerary?.days[props.selected.day]?.date ?? null : null}
+          pinned={!inspectSearchPin && props.pins.includes(popupPlace.id)} /> : (
+            <div className="grid max-h-[70vh] w-[min(22rem,calc(100vw-2rem))] gap-2 overflow-y-auto bg-[var(--bg-surface)] p-3 text-[var(--text-main)]">
+              <h3 className="text-sm font-bold">{t('tripChat.pointConditions')}</h3>
+              <p className="text-xs text-[var(--text-muted)]">{mapPoint!.lat.toFixed(5)}, {mapPoint!.lon.toFixed(5)}</p>
+              <LocationConditions latitude={mapPoint!.lat} longitude={mapPoint!.lon} />
+            </div>
+        )}
+      </aside>}
+      {ready && legs.length > 0 && <div className="journey" role="group" aria-label={t('tripChat.startTour')}>
+        <div className="journey-now">
+          <p><b>{total ? roadText(total.metres, total.seconds, locale) : waiting > 0 ? (en ? 'Measuring the roads' : 'Đang đo đường đi') : (en ? 'Total not known yet' : 'Chưa đủ đường để cộng')}</b><span>{en ? 'Whole itinerary, along real roads' : 'Cả lịch, tính theo đường thật'}</span></p>
+          {stops.length > 1 && <button ref={opener} type="button" className="btn-line" disabled={waiting > 0} onClick={play}><Play size={17} aria-hidden="true" />{t('tripChat.startTour')}</button>}
+        </div>
+        <div className="journey-by" role="group" aria-label={en ? 'Travel by' : 'Phương tiện'}>
+          {VEHICLES.map(({ id, Icon, ...label }) => <button key={id} type="button" aria-pressed={mode === id} onClick={() => setChosen(id)}><Icon size={18} aria-hidden="true" />{label[locale]}</button>)}
+        </div>
+        <small>
+          {notes.map((note) => <span key={String(note)}>{note} </span>)}
+          {credits.map((credit) => <a key={credit} href={credit.startsWith('Goong') ? GOONG_CREDIT : OSM_CREDIT} target="_blank" rel="noopener noreferrer">{credit}</a>)}{' '}
+          <a href="/cinema/credits.html#xe" target="_blank" rel="noopener noreferrer">{en ? '3D models' : 'Mô hình 3D'}</a>
+        </small>
+      </div>}
     </div>}
-    {(popupPlace || mapPoint) && <aside className="trip-place-popup">
-      <button aria-label={t('tripChat.closePlaceInfo')} onClick={() => { setMapPoint(null); setInspectSearchPin(null); props.onSelect(null) }}><X size={18} aria-hidden="true" /></button>
-      {popupPlace ? <PlacePopup place={popupPlace} date={props.selected && props.selected !== 'stay' ? props.itinerary?.days[props.selected.day]?.date ?? null : null}
-        pinned={!inspectSearchPin && props.pins.includes(popupPlace.id)}
-        onPin={!inspectSearchPin && props.onPin ? p => props.onPin!(popupPlace.id, p) : undefined} /> : (
-          <div className="grid max-h-[70vh] w-[min(22rem,calc(100vw-2rem))] gap-2 overflow-y-auto bg-[var(--bg-surface)] p-3 text-[var(--text-main)]">
-            <h3 className="text-sm font-bold">{t('tripChat.pointConditions')}</h3>
-            <p className="text-xs text-[var(--text-muted)]">{mapPoint!.lat.toFixed(5)}, {mapPoint!.lon.toFixed(5)}</p>
-            <LocationConditions latitude={mapPoint!.lat} longitude={mapPoint!.lon} />
-          </div>
-      )}
-    </aside>}
-  </>
+  </dialog>
 }

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cautionText, deltaKnown, keepOwnerNotes, multiDayTotal, onlyFreeVisits, priceText, proposalKey, proposalStop, reasonsText, referencePrice, ticketText, totalText, tripTotal, trustCounts, trustText, type StopFacts } from './stopFacts'
+import { legText, cautionText, deltaKnown, freeText, keepOwnerNotes, multiDayTotal, onlyFreeVisits, priceText, proposalKey, proposalStop, reasonsText, referencePrice, stopPrice, ticketText, totalText, tripTotal, trustCounts, trustText, type StopFacts } from './stopFacts'
 
 const s: StopFacts = { cost_basis: 'free', cost_vnd: 0, trust: 'verified' }
 
@@ -22,9 +22,17 @@ test('every price level reads as an estimate', () => {
 })
 
 test('English levels keep the limits of the levels', () => {
-  const en = (price_level: string) => priceText({ ...s, cost_basis: 'level', price_level, cost_vnd: 100000 }, 2, 'en')
-  assert.equal(en('binh_dan'), 'Budget, under about 60,000 VND per person')
-  assert.equal(en('thoai_mai'), 'Upscale, over about 300,000 VND per person')
+  const en = (price_level: string, cost_vnd: number | null) => priceText({ ...s, cost_basis: 'level', price_level, cost_vnd }, 2, 'en')
+  assert.equal(en('binh_dan', 100000), 'Budget, under about 60,000 VND per person')
+  assert.equal(en('thoai_mai', 800000), 'Upscale, over about 300,000 VND per person')
+  assert.equal(en('thoai_mai', null), 'Upscale, over about 300,000 VND per person')
+})
+
+test('a drink or a snack names its own estimate, not the range of a meal', () => {
+  const at = (price_level: string, cost_vnd: number) => priceText({ ...s, cost_basis: 'level', price_level, cost_vnd }, 2, 'vi')
+  assert.equal(at('thoai_mai', 200000), 'Thoải mái, khoảng 100.000đ/người')
+  assert.equal(at('vua', 120000), 'Vừa phải, khoảng 60.000đ/người')
+  assert.equal(at('binh_dan', 60000), 'Bình dân, khoảng dưới 60 nghìn/người')
 })
 
 test('a price nobody knows is never a number', () => {
@@ -123,6 +131,15 @@ test('a multi-day total counts the stops and the stay it leaves out', () => {
   assert.equal(totalText(multiDayTotal(plan(0, []), places), 'vi'), 'chưa rõ giá')
 })
 
+test('a stop of a chat trip tells free from unknown and listed from estimated', () => {
+  assert.equal(stopPrice({ est_cost: 0, cost_basis: 'free' }, 'tham-quan', 'vi'), 'Miễn phí')
+  assert.equal(stopPrice({ est_cost: 0, cost_basis: 'unknown' }, 'an-uong', 'vi'), 'Chưa rõ giá')
+  assert.equal(stopPrice({ est_cost: 90000, cost_basis: 'level' }, 'an-uong', 'vi'), 'khoảng 90.000đ')
+  assert.equal(stopPrice({ est_cost: 90000, cost_basis: 'listed' }, 'an-uong', 'en'), '90,000 VND')
+  const free = { total_cost: 0, stay_place_id: null, days: [{ stops: [{ est_cost: 0, cost_basis: 'free' }] }] }
+  assert.equal(totalText(multiDayTotal(free, {}), 'vi'), 'miễn phí')
+})
+
 test('a cost change is not known when a swapped stop has no price', () => {
   const plan = (...stops: [number, number][]) => ({ days: [{ stops: stops.map(([place_id, est_cost]) => ({ place_id, est_cost })) }] })
   assert.equal(deltaKnown(plan([1, 90000], [2, 0]), plan([3, 80000], [2, 0])), true)
@@ -135,4 +152,17 @@ test('a trip can be edited when one of its stops has a session', () => {
   assert.equal(onlyFreeVisits([{ slot_id: null }, { slot_id: null }]), true)
   assert.equal(onlyFreeVisits([{ slot_id: null }, { slot_id: 'slot' }]), false)
   assert.equal(onlyFreeVisits([]), false)
+})
+
+test('a long wait between two stops is named, the ride left out of it', () => {
+  const stop = { start_time: '12:45', duration_min: 90 }
+  assert.equal(freeText(stop, { start_time: '17:30' }, 12, 'vi'), 'trống khoảng 3 giờ')
+  assert.equal(freeText(stop, { start_time: '16:00' }, 5, 'en'), 'about 1 h 30 min free')
+  assert.equal(freeText(stop, { start_time: '15:15' }, 5, 'vi'), null)
+})
+
+test('a leg says when its distance is only an estimate', () => {
+  const leg = { mode: 'xe-may', distance_km: 2.34, duration_min: 8, cost: 0 }
+  assert.ok(!legText({ ...leg, measured: true }, 'vi').includes('ước tính') && !legText(leg, 'vi').includes('ước tính'))
+  assert.match(legText({ ...leg, measured: false }, 'vi'), /ước tính vì chưa lấy được đường đi$/)
 })
