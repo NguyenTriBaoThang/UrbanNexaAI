@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
-import { Activity, Bot, Box, Building2, CloudRain, FileText, Hexagon, History, KeyRound, Layers, LayoutDashboard, MapPinned, MessageSquare, PlugZap, Settings2, UserCog, Users } from 'lucide-react'
+import { Activity, Bot, Box, Building2, CloudRain, FileText, Hexagon, History, KeyRound, Layers, LayoutDashboard, MapPinned, MessageSquare, MessageSquareText, PlugZap, Settings2, UserCog, Users } from 'lucide-react'
 import { FileInput } from 'lucide-react'
 import { BrandLogo } from '../../components/Brand'
 import { MfaCard } from '../../components/MfaCard'
@@ -67,6 +67,7 @@ export function AdminLayout() {
             { to: '/admin/integrations', hue: 'orange', label: 'Tích hợp & API keys', icon: PlugZap, perm: 'admin:integrations' },
             { to: '/admin/site-settings', hue: 'pink', label: 'Cài đặt website', icon: Settings2, perm: 'admin:system' },
             { to: '/admin/ai-tools', hue: 'plum', label: 'Công cụ AI', icon: Bot, perm: 'admin:ai_tools' },
+            { to: '/admin/assistant-runs', hue: 'cobalt', label: 'Lượt trò chuyện AI', icon: MessageSquareText, perm: 'admin:ai_tools' },
             { to: '/admin/flood-risk', hue: 'teal', label: 'Rủi ro ngập', icon: CloudRain },
             { to: '/admin/module-hub', hue: 'gold', label: 'Trung tâm Tính năng GeoAI', icon: Layers },
             { to: '/admin/audit', hue: 'cobalt', label: 'Nhật ký hệ thống', icon: History, perm: 'admin:audit' },

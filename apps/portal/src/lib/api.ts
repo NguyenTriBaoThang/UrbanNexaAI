@@ -17,6 +17,8 @@ const MESSAGES: Record<string, string> = {
   PLACE_CHANGED: 'Địa điểm đã được chỉnh sửa ở nơi khác. Hãy sao chép phần bạn vừa sửa rồi tải lại trang để đối chiếu.',
   COMMUNITY_PLACE_KEPT: 'Địa điểm này có người kể nên không từ chối được. Hãy từ chối từng minh chứng.',
   NEWER_SOURCE_APPROVED: 'Đã duyệt một nguồn xem gần đây hơn cho cùng thông tin này. Hãy từ chối nguồn cũ.',
+  EVIDENCE_STALE_REVISION: 'Địa điểm đã được sửa sau khi nguồn này được gửi. Hãy từ chối rồi nhập lại nguồn.',
+  EVIDENCE_EXPIRED_OR_UNDATED: 'Nguồn đã hết hạn hoặc thiếu ngày xem. Hãy nhập lại nguồn với ngày xem mới.',
   SOURCE_REQUIRED: 'Cần đường dẫn nguồn HTTPS để xuất bản địa điểm.',
   REVIEW_NOT_ALLOWED: 'Chỉ đánh giá được sau khi đã tham gia booking đã xác nhận.',
   PROVIDER_NOT_APPROVED: 'Hồ sơ đối tác chưa được duyệt nên chưa thể thực hiện thao tác này.',

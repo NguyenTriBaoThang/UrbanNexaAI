@@ -35,6 +35,7 @@ const AdminImportsPage = lazy(() => import('./pages/admin/AdminImportsPage').the
 const AdminIntegrationsPage = lazy(() => import('./pages/admin/AdminIntegrationsPage').then(m => ({ default: m.AdminIntegrationsPage })))
 const AdminOperationsPage = lazy(() => import('./pages/admin/AdminOperationsPage').then(m => ({ default: m.AdminOperationsPage })))
 const AdminAiToolsPage = lazy(() => import('./pages/admin/AdminAiToolsPage').then(m => ({ default: m.AdminAiToolsPage })))
+const AdminAssistantRunsPage = lazy(() => import('./pages/admin/AdminAssistantRunsPage').then(m => ({ default: m.AdminAssistantRunsPage })))
 const AdminFloodRiskPage = lazy(() => import('./pages/admin/AdminFloodRiskPage').then(m => ({ default: m.AdminFloodRiskPage })))
 const H3Workspace = lazy(() => import('./pages/admin/h3/H3Workspace'))
 const AdminGeoCatalogPage = lazy(() => import('./pages/admin/AdminGeoCatalogPage').then(m => ({ default: m.AdminGeoCatalogPage })))
@@ -194,6 +195,7 @@ export function App() {
                   </Route>
                   <Route element={<RequirePermission permission="admin:ai_tools" />}>
                     <Route path="ai-tools" element={<AdminAiToolsPage />} />
+                    <Route path="assistant-runs" element={<AdminAssistantRunsPage />} />
                   </Route>
                   <Route path="flood-risk" element={<AdminFloodRiskPage />} />
                   <Route path="module-hub" element={<AdminModuleHubPage />} />

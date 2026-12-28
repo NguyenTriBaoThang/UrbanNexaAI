@@ -56,7 +56,7 @@ const PORTAL_MODULES: PortalModuleSpec[] = [
     contract: 'StructuredTripRequest, session_revision, Prompt Workflow',
     endpoints: ['/api/admin/ai/prompts', '/api/chat/status', '/api/ml/status'],
     icon: Sparkles,
-    links: { admin: ['/admin/ai-tools', 'Mở công cụ AI'], provider: ['/partner/slot-assistant', 'Mở trợ lý cập nhật ca'], operator: ['/operator/quotes/new', 'Soạn báo giá'] },
+    links: { admin: ['/admin/assistant-runs', 'Xem lượt trò chuyện'], provider: ['/partner/slot-assistant', 'Mở trợ lý cập nhật ca'], operator: ['/operator/quotes/new', 'Soạn báo giá'] },
   },
   {
     id: 'digital-twin-3d',
