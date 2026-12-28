@@ -20,7 +20,7 @@ PUBLIC_ROUTES = {
     ("auth", "POST", "/api/auth/claim-ticket"), ("auth", "POST", "/api/auth/login"), ("auth", "POST", "/api/auth/login/mfa"), ("auth", "POST", "/api/auth/logout"),
     ("auth", "POST", "/api/auth/refresh"), ("auth", "POST", "/api/auth/partner/register"), ("auth", "POST", "/api/auth/register"),
     # Phase 4: anonymous by nature; each is authenticated by a single-use emailed token or reveals nothing.
-    ("auth", "POST", "/api/auth/password/forgot"), ("auth", "POST", "/api/auth/password/reset"), ("auth", "POST", "/api/auth/email/verify"),
+    ("auth", "POST", "/api/auth/password/forgot"), ("auth", "POST", "/api/auth/password/reset"),
     # Portal platform: the traveler web reads published content and reviews, and sends anonymous page views.
     ("analytics", "POST", "/api/analytics/pageview"), ("reviews", "GET", "/api/experiences/{experience_id}/reviews"),
     ("site_content", "GET", "/api/content/home"), ("site_content", "GET", "/api/content/articles"), ("site_content", "GET", "/api/content/articles/{slug}"), ("site_content", "GET", "/api/site-config"),

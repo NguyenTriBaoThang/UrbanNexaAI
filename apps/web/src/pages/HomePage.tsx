@@ -4,7 +4,6 @@ import { Link, useNavigate } from 'react-router-dom'
 import { BedDouble, Box, Landmark, Leaf, Trees, Utensils } from 'lucide-react'
 import { getPOIs } from '../api/client'
 import { SiteNotice } from '../components/common/SiteNotice'
-import { EmailVerificationBanner } from '../components/account/EmailVerificationBanner'
 import { HomeContentSections } from '../components/content/HomeContentSections'
 import { useTranslation } from '../i18n'
 import { useJourney } from '../journey'
@@ -143,7 +142,6 @@ export function HomePage() {
       </Link>)}
     </nav>
     <SiteNotice />
-    <EmailVerificationBanner />
 
     <section id="heritage" className="home-street">
       <div className="home-wrap home-head">

@@ -59,7 +59,6 @@ const PartnerSlotAssistantPage = lazy(() => import('./pages/partner/PartnerSlotA
 const PartnerEvidencePage = lazy(() => import('./pages/partner/PartnerEvidencePage').then(m => ({ default: m.PartnerEvidencePage })))
 const ForgotPasswordPage = lazy(() => import('./pages/auth/AccountPages').then(m => ({ default: m.ForgotPasswordPage })))
 const ResetPasswordPage = lazy(() => import('./pages/auth/AccountPages').then(m => ({ default: m.ResetPasswordPage })))
-const VerifyEmailPage = lazy(() => import('./pages/auth/AccountPages').then(m => ({ default: m.VerifyEmailPage })))
 const LoginPage = lazy(() => import('./pages/auth/LoginPage').then(m => ({ default: m.LoginPage })))
 const RegisterPage = lazy(() => import('./pages/auth/RegisterPage').then(m => ({ default: m.RegisterPage })))
 const HomePage = lazy(() => import('./pages/HomePage').then(m => ({ default: m.HomePage })))
@@ -83,7 +82,6 @@ export function App() {
               <Route path="/forgot-password" element={<ForgotPasswordPage />} />
             </Route>
             <Route path="/reset-password" element={<ResetPasswordPage />} />
-            <Route path="/verify-email" element={<VerifyEmailPage />} />
 
             <Route element={<RequireAuth />}>
               <Route path="/" element={<HomePage />} />

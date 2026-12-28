@@ -39,7 +39,6 @@ class Settings(BaseSettings):
     app_env: str = "development"
     default_timezone: str = "Asia/Ho_Chi_Minh"
     spatial_srid: int = Field(default=4326, ge=1)
-    auto_verify_email: bool = False
     real_data_only: bool = True
     database_url: str = "sqlite:///./local_explorer.sqlite3"
     redis_url: str = "redis://localhost:6379/0"

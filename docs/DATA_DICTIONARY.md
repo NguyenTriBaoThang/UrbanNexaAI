@@ -205,7 +205,7 @@
 | Entity.Field | Status | Type | Nullable | Unit | Rule / Constraint | Source | Version | Owner |
 |---|---|---|---|---|---|---|---|---|
 | `bookings.id` | Existing DB | `VARCHAR(36)` | `NO` | — | PK | System | — | `M5` |
-| `bookings.user_id` | Existing DB | `VARCHAR(36)` | `NO` | — | FK → `users.id` (`RESTRICT`); requires verified email | Auth | — | `M0`/`M5` |
+| `bookings.user_id` | Existing DB | `VARCHAR(36)` | `NO` | — | FK → `users.id` (`RESTRICT`) | Auth | — | `M0`/`M5` |
 | `bookings.provider_id` | Existing DB | `VARCHAR(36)` | `NO` | — | FK → `providers.id` (`RESTRICT`) | Experience | — | `M5` |
 | `bookings.itinerary_id` / `itinerary_stop_id` | Existing DB | `VARCHAR(36)` | `YES` | — | FK → `itineraries.id` / `itinerary_stops.id` (`SET NULL`) | Request | — | `M5` |
 | `bookings.experience_id` / `slot_id` | Existing DB | `VARCHAR(36)` | `NO` | — | FK → `experiences.id` / `experience_slots.id` (`RESTRICT`) | Request | `slot.version` | `M5` |

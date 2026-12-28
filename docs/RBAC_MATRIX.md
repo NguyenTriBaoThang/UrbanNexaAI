@@ -43,7 +43,7 @@
 | `chat:use` | YES | NO | NO | NO | NO | Traveler AI concierge session |
 | `replan:advise` | YES | NO | NO | NO | NO | Owner `Itinerary.user_id == actor.id` |
 | `replan:accept` | YES | NO | NO | NO | NO | Owner `Itinerary.user_id == actor.id` |
-| `booking:create` | YES | NO | NO | NO | NO | Creates hold bound to `actor.id` (verified email required) |
+| `booking:create` | YES | NO | NO | NO | NO | Creates hold bound to `actor.id` |
 | `booking:cancel` | YES | NO | NO | NO | NO | Owner `Booking.user_id == actor.id` (`404` for foreign IDs) |
 | `booking:checkout` | YES | NO | NO | NO | NO | Owner `Booking.user_id == actor.id` (`404` for foreign IDs) |
 | `review:write` | YES | NO | NO | NO | NO | Traveler who attended confirmed experience/stop |

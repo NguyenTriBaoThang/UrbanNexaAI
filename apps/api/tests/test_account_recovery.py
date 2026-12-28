@@ -1,4 +1,4 @@
-"""Phase 4: password recovery, email verification, session management and the claim-ticket fix."""
+"""Phase 4: password recovery, session management and the claim-ticket fix."""
 
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
@@ -20,35 +20,17 @@ NEW_PASSWORD = "a-brand-new-passphrase"
 SHADOW_EMAIL = "zalo_555@localexplorer.site"
 
 
-def test_auto_verify_registration_without_email(client, db_session, monkeypatch):
-    monkeypatch.setattr(auth_routes.settings, 'auto_verify_email', True)
-    def no_mail(*args, **kwargs):
-        raise AssertionError('Automatic verification must not send an email')
-    monkeypatch.setattr(auth_routes, 'queue_account_link', no_mail)
-    response = client.post('/api/auth/register', json={
-        'email': 'automatic@example.test', 'password': PASSWORD, 'display_name': 'Automatic',
-    })
-    assert response.status_code == 201
-    user = db_session.scalar(select(User).where(User.email == 'automatic@example.test'))
-    assert user.email_verified_at is not None
-    assert user.role == 'traveler'
-
-
 @pytest.fixture
 def mailbox(monkeypatch):
     """Capture the raw single-use tokens that would be emailed (the outbox only stores rows when SMTP is configured)."""
     sent: list[SimpleNamespace] = []
 
-    def fake(db, user, *, purpose, token_id, raw_token):
-        sent.append(SimpleNamespace(purpose=purpose, email=user.email, token=raw_token))
+    def fake(db, user, *, token_id, raw_token):
+        sent.append(SimpleNamespace(email=user.email, token=raw_token))
         return True
 
     monkeypatch.setattr(auth_routes, "queue_account_link", fake)
     return sent
-
-
-def tokens_of(mailbox, purpose):
-    return [m for m in mailbox if m.purpose == purpose]
 
 
 def person(db, role="traveler", password=PASSWORD, **kw):
@@ -74,7 +56,7 @@ def test_forgot_password_does_not_reveal_whether_the_account_exists(client, db_s
     real = client.post("/api/auth/password/forgot", json={"email": known.email})
     assert unknown.status_code == real.status_code == 202
     assert unknown.json() == real.json() == {"accepted": True}
-    assert [m.email for m in tokens_of(mailbox, "reset_password")] == [known.email]
+    assert [m.email for m in mailbox] == [known.email]
     assert db_session.scalars(select(AuthToken)).all().__len__() == 1               # nothing was created for the stranger
 
 
@@ -82,7 +64,7 @@ def test_forgot_password_sends_at_most_one_email_a_minute(client, db_session, ma
     user = person(db_session)
     for _ in range(3):
         assert client.post("/api/auth/password/forgot", json={"email": user.email}).status_code == 202
-    assert len(tokens_of(mailbox, "reset_password")) == 1
+    assert len(mailbox) == 1
     assert len(db_session.scalars(select(AuthToken)).all()) == 1
 
 
@@ -97,7 +79,7 @@ def test_placeholder_and_disabled_accounts_never_get_reset_links(client, db_sess
 # ───────────────────────────── reset password ─────────────────────────────
 def _request_reset(client, mailbox, user):
     client.post("/api/auth/password/forgot", json={"email": user.email})
-    return tokens_of(mailbox, "reset_password")[-1].token
+    return mailbox[-1].token
 
 
 def test_reset_changes_the_password_and_signs_every_device_out(client, db_session, mailbox):
@@ -142,12 +124,9 @@ def test_expired_and_foreign_purpose_tokens_are_rejected(client, db_session, mai
     expired = client.post("/api/auth/password/reset", json={"token": token, "new_password": NEW_PASSWORD})
     assert expired.status_code == 400 and expired.json()["error"]["code"] == "TOKEN_INVALID"
 
-    _, verify_token = account_tokens.issue(db_session, user, account_tokens.VERIFY_EMAIL)
+    _, mfa_ticket = account_tokens.issue(db_session, user, account_tokens.MFA_LOGIN)
     db_session.commit()
-    assert client.post("/api/auth/password/reset", json={"token": verify_token, "new_password": NEW_PASSWORD}).status_code == 400
-    _, reset_token = account_tokens.issue(db_session, user, account_tokens.RESET_PASSWORD)
-    db_session.commit()
-    assert client.post("/api/auth/email/verify", json={"token": reset_token}).status_code == 400
+    assert client.post("/api/auth/password/reset", json={"token": mfa_ticket, "new_password": NEW_PASSWORD}).status_code == 400
     assert client.post("/api/auth/password/reset", json={"token": "x" * 43, "new_password": NEW_PASSWORD}).status_code == 400
 
 
@@ -168,44 +147,14 @@ def test_only_a_hash_of_each_token_is_stored(db_session):
     assert raw not in (row.token_hash or "") and len(row.token_hash) == 64
 
 
-# ───────────────────────────── registration & verification ─────────────────────────────
-def test_registration_sends_a_verification_email_and_blocks_booking_until_verified(client, db_session, mailbox):
+# ───────────────────────────── registration ─────────────────────────────
+def test_a_new_account_gets_no_email_and_can_book_at_once(client, mailbox):
     response = client.post("/api/auth/register", json={"email": "fresh@example.test", "display_name": "Fresh", "password": PASSWORD})
-    assert response.status_code == 201 and response.json()["email_verified_at"] is None
-    sent = tokens_of(mailbox, "verify_email")
-    assert [m.email for m in sent] == ["fresh@example.test"]
-    assert client.get("/api/auth/me").status_code == 200                                      # browsing and planning still work
-
-    body = {"itinerary_id": "nope", "itinerary_stop_id": "nope", "quantity": 1}
-    blocked = client.post("/api/bookings", json=body)
-    assert blocked.status_code == 403 and blocked.json()["error"]["code"] == "EMAIL_NOT_VERIFIED"
-    assert client.post("/api/bookings/anything/checkout").json()["error"]["code"] == "EMAIL_NOT_VERIFIED"
-
-    verified = client.post("/api/auth/email/verify", json={"token": sent[0].token})
-    assert verified.status_code == 200 and verified.json() == {"verified": True}
-    passed = client.post("/api/bookings", json=body)
-    assert passed.status_code != 403 or passed.json()["error"]["code"] != "EMAIL_NOT_VERIFIED"
-    assert passed.status_code == 404 and passed.json()["error"]["code"] == "ITINERARY_NOT_FOUND"   # now it reaches the real checks
-    assert client.post("/api/auth/email/verify", json={"token": sent[0].token}).status_code == 400  # one use only
-
-
-def test_resending_the_verification_email_is_rate_limited_and_idempotent(client, db_session, mailbox):
-    client.post("/api/auth/register", json={"email": "again@example.test", "display_name": "A", "password": PASSWORD})
-    too_soon = client.post("/api/auth/email/verify/resend")
-    assert too_soon.status_code == 429 and too_soon.json()["error"]["code"] == "VERIFICATION_RECENTLY_SENT"
-
-    db_session.execute(update(AuthToken).values(created_at=datetime.now(timezone.utc) - timedelta(minutes=2)))
-    db_session.commit()
-    again = client.post("/api/auth/email/verify/resend")
-    assert again.status_code == 202 and again.json() == {"email_queued": True}
-    first, second = tokens_of(mailbox, "verify_email")
-    assert client.post("/api/auth/email/verify", json={"token": first.token}).status_code == 400   # retired by the newer one
-    assert client.post("/api/auth/email/verify", json={"token": second.token}).status_code == 200
-    assert client.post("/api/auth/email/verify/resend").json() == {"already_verified": True}
-
-
-def test_resend_requires_a_signed_in_user(client):
-    assert client.post("/api/auth/email/verify/resend").status_code == 401
+    assert response.status_code == 201 and mailbox == []
+    booked = client.post("/api/bookings", json={"itinerary_id": "nope", "itinerary_stop_id": "nope", "quantity": 1})
+    assert (booked.status_code, booked.json()["error"]["code"]) == (404, "ITINERARY_NOT_FOUND")
+    paid = client.post("/api/bookings/anything/checkout")
+    assert (paid.status_code, paid.json()["error"]["code"]) == (404, "BOOKING_NOT_FOUND")
 
 
 def test_registration_enforces_the_password_policy_and_reserved_addresses(client, mailbox):
@@ -329,8 +278,8 @@ def test_claiming_with_a_new_email_creates_a_traveler_and_spends_the_token(clien
     assert response.status_code == 200 and response.json()["role"] == "traveler"
     created = db_session.scalar(select(User).where(User.email == "newcomer@example.test"))
     db_session.refresh(itinerary)
-    assert itinerary.user_id == created.id and created.email_verified_at is None
-    assert [m.email for m in tokens_of(mailbox, "verify_email")] == ["newcomer@example.test"]
+    assert itinerary.user_id == created.id
+    assert mailbox == []
     assert {"le_at", "le_rt"} <= {h.split("=", 1)[0] for h in response.headers.get_list("set-cookie")}
     db_session.refresh(shadow)
     assert shadow.email == SHADOW_EMAIL                                                      # the placeholder is never taken over
@@ -341,14 +290,13 @@ def test_claiming_with_a_new_email_creates_a_traveler_and_spends_the_token(clien
 def test_claiming_with_an_existing_account_only_signs_in_and_leaves_it_untouched(client, db_session, mailbox):
     _, itinerary, token = shadow_owned(db_session)
     account = person(db_session, password=PASSWORD)
-    naive = lambda value: value.replace(tzinfo=None)   # SQLite hands datetimes back without a timezone
-    before = (account.password_hash, account.display_name, naive(account.email_verified_at))
+    before = (account.password_hash, account.display_name)
     response = claim(client, token, account.email, PASSWORD, display_name="Hijack attempt")
     assert response.status_code == 200 and response.json()["id"] == account.id
     db_session.refresh(account)
     db_session.refresh(itinerary)
     assert itinerary.user_id == account.id
-    assert (account.password_hash, account.display_name, naive(account.email_verified_at)) == before
+    assert (account.password_hash, account.display_name) == before
     assert db_session.scalars(select(User).where(User.email == account.email)).all().__len__() == 1
     assert mailbox == []
 

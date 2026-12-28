@@ -161,13 +161,13 @@ In the [itinerary shown below](./assets/screenshots/readme/ai-itinerary.png), th
 ### Partner Operations, Booking & Payments
 
 - **Partner workspace** — Manage business profiles, place records, supporting evidence, experiences, weekly calendars and capacity. Review booking and cancellation requests, customer feedback and activity reports.
-- **Seat holds** — Creating an itinerary leaves inventory unchanged. A booking request checks verified email, catalog eligibility, current prices and remaining capacity. A hold lasts up to **15 minutes** and ends no later than the start of the session.
+- **Seat holds** — Creating an itinerary leaves inventory unchanged. A booking request checks catalog eligibility, current prices and remaining capacity. A hold lasts up to **15 minutes** and ends no later than the start of the session.
 - **Checkout and reviews** — Track booking status, cancellation decisions and payment history. VNPay and MoMo adapters handle checkout and signed callbacks when configured. Eligible travelers can review completed experiences.
 
 ### Identity, Access Control & Administration
 
 - **Separate sessions** — Open the traveler app on port `8080` and the staff portal on port `8081` in one browser. Each local app uses its own session cookies, so signing out of one preserves the other.
-- **Account protection** — Email verification, account recovery, Google sign-in when configured, device management, rotating refresh tokens and TOTP multi-factor authentication.
+- **Account protection** — Account recovery, Google sign-in when configured, device management, rotating refresh tokens and TOTP multi-factor authentication.
 - **Role-based access** — Providers manage their own operations, operators work within their organization, and administrators manage users, permissions, partner approvals, integrations, moderation and audit logs.
 - **Traveler interface** — Vietnamese and English language options, light and dark themes, reduced motion, public catalog caching and opt-in push notifications.
 
@@ -492,7 +492,7 @@ UrbanNexaAI/
 - **Catalog coverage** — The screenshots reflect one installation in Ho Chi Minh City. Place counts, opening hours and available seats change as providers and administrators update the catalog.
 - **AI availability** — Set `LLM_PROVIDER` and the corresponding `GEMINI_API_KEY` or `OPENAI_API_KEY`. [Chat status](http://localhost:8000/api/chat/status) reports whether a provider or a local fallback is available. The fallback covers a limited set of requests.
 - **Map coverage** — Goong directions use `GOONG_API_KEY`. A local API can read `GOONG_MAPTILES_API_KEY` for map display. Check [routing capabilities](http://localhost:8000/api/routing/capabilities) for supported modes and pedestrian graph availability. Travel times are estimates.
-- **Booking** — A trip estimate does not reserve seats or guarantee a price. Booking requires current inventory and a verified email. Configure SMTP for verification messages and follow the [payment setup guide](./docs/bookings-and-payments.md) before running sandbox transactions.
+- **Booking** — A trip estimate does not reserve seats or guarantee a price. Booking requires a signed-in account and current inventory. Configure SMTP for password-reset and booking emails, and follow the [payment setup guide](./docs/bookings-and-payments.md) before running sandbox transactions.
 - **Model evidence** — Weak and synthetic labels limit what the ranking and pricing experiments can establish. The flood research needs independently verified observations before it can support street-level routing decisions.
 
 ---

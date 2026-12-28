@@ -298,15 +298,6 @@ export async function resetPassword(token: string, new_password: string): Promis
   await api.post('/auth/password/reset', { token, new_password })
 }
 
-export async function verifyEmail(token: string): Promise<void> {
-  await api.post('/auth/email/verify', { token })
-}
-
-export async function resendVerification(): Promise<{ already_verified?: boolean; email_queued?: boolean }> {
-  const { data } = await api.post('/auth/email/verify/resend')
-  return data
-}
-
 export async function listSessions(): Promise<SessionInfo[]> {
   const { data } = await api.get<SessionInfo[]>('/auth/sessions')
   return data
@@ -523,7 +514,7 @@ const PASSWORD_REASONS: Array<[RegExp, string]> = [
   [/email name/, 'password.reason.email'],
 ]
 /** Error codes whose text is translated on the client (the server's messages are English). */
-const ERROR_CODES = new Set(['TOKEN_INVALID', 'INVALID_CREDENTIALS', 'EMAIL_IN_USE', 'EMAIL_RESERVED', 'VERIFICATION_RECENTLY_SENT', 'SESSION_NOT_FOUND', 'AUTH_REQUIRED', 'INVALID_SESSION', 'ACCOUNT_DISABLED', 'LOGIN_THROTTLED', 'MFA_CODE_INVALID', 'MFA_LOCKED', 'MFA_NOT_CONFIGURED', 'MFA_REQUIRED_FOR_ROLE', 'MFA_ALREADY_ENABLED', 'MFA_NOT_ENABLED', 'MFA_SETUP_REQUIRED', 'ADMIN_RESET_FORBIDDEN'])
+const ERROR_CODES = new Set(['TOKEN_INVALID', 'INVALID_CREDENTIALS', 'EMAIL_IN_USE', 'EMAIL_RESERVED', 'SESSION_NOT_FOUND', 'AUTH_REQUIRED', 'INVALID_SESSION', 'ACCOUNT_DISABLED', 'LOGIN_THROTTLED', 'MFA_CODE_INVALID', 'MFA_LOCKED', 'MFA_NOT_CONFIGURED', 'MFA_REQUIRED_FOR_ROLE', 'MFA_ALREADY_ENABLED', 'MFA_NOT_ENABLED', 'MFA_SETUP_REQUIRED', 'ADMIN_RESET_FORBIDDEN'])
 function weakPasswordMessage(serverMessage: string): string {
   const reasons = PASSWORD_REASONS.filter(([pattern]) => pattern.test(serverMessage)).map(([, key]) => t(key))
   return reasons.length ? `${t('password.weak')}: ${reasons.join('; ')}.` : t('password.weak')

@@ -228,21 +228,13 @@ def _booked_plan(client, base_poi, experience) -> dict:
     return {"plan": client.post(TOP5, json=body).json()["plans"][0], "trip_request": body, "idempotency_key": "idem-booked-plan"}
 
 
-@pytest.mark.parametrize("missing, status, code", [
-    ("email", 403, "EMAIL_NOT_VERIFIED"),
-    ("provider", 409, "PROVIDER_UNAVAILABLE"),
-])
-def test_top5_hold_and_booking_need_a_verified_email_and_an_active_provider(
-    client, db_session, sample_experience, monkeypatch, missing, status, code
-):
+def test_top5_hold_and_booking_need_an_active_provider(client, db_session, sample_experience, monkeypatch):
+    status, code = 409, "PROVIDER_UNAVAILABLE"
     monkeypatch.setattr(settings, "routing_provider", "mock")
     base_poi, _, _ = _seed_m5_catalog(db_session, sample_experience)
     payload = _booked_plan(client, base_poi, sample_experience)
     headers = _make_traveler(client, db_session, "who-may-hold@example.com")
-    if missing == "email":
-        db_session.query(User).filter_by(email="who-may-hold@example.com").one().email_verified_at = None
-    else:
-        sample_experience.provider.is_active = False
+    sample_experience.provider.is_active = False
     db_session.commit()
 
     held = client.post(f"{TOP5}/select-and-hold", json=payload, headers=headers)

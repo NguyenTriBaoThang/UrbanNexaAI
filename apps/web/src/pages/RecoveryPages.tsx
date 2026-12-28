@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { AlertCircle, CheckCircle2 } from 'lucide-react'
-import { apiErrorMessage, forgotPassword, resetPassword, verifyEmail } from '../api/client'
+import { apiErrorMessage, forgotPassword, resetPassword } from '../api/client'
 import { useAuth } from '../auth'
 import { LivingPhoto } from '../components/cinema/LivingPhoto'
 import { useTranslation } from '../i18n'
@@ -147,41 +147,6 @@ export function ResetPasswordPage() {
           <span>{t('recovery.resetBtn')}</span>
         </button>
       </form>
-    </Shell>
-  )
-}
-
-export function VerifyEmailPage() {
-  const { t } = useTranslation()
-  const [params] = useSearchParams()
-  const token = params.get('token') ?? ''
-  const { refresh, user } = useAuth()
-  const [state, setState] = useState<'working' | 'done' | 'failed'>(token ? 'working' : 'failed')
-  const started = useRef(false)
-
-  useEffect(() => {
-    // StrictMode runs effects twice in development, and the link is single-use: call the API exactly once.
-    if (!token || started.current) return
-    started.current = true
-    verifyEmail(token)
-      .then(async () => {
-        setState('done')
-        if (user) await refresh() // update the banner for a signed-in visitor
-      })
-      .catch(() => setState('failed'))
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token])
-
-  return (
-    <Shell title={t('verify.title')}>
-      {state === 'working' && <p className="auth-subtext" role="status">{t('verify.working')}</p>}
-      {state === 'done' && <Alert ok>{t('verify.done')}</Alert>}
-      {state === 'failed' && <Alert>{t('verify.failed')}</Alert>}
-      {state !== 'working' && (
-        <Link className="btn-auth-submit" to={user ? '/' : '/login'} style={{ textDecoration: 'none', marginTop: 16 }}>
-          <span>{user ? t('nav.explore') : t('recovery.backToLogin')}</span>
-        </Link>
-      )}
     </Shell>
   )
 }

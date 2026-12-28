@@ -1,4 +1,3 @@
-import { EmailVerificationBanner } from '../components/account/EmailVerificationBanner'
 import { Suspense, useState, useRef, useEffect } from 'react'
 import {
   Menu,
@@ -476,7 +475,7 @@ export function AppLayout() {
 
       {/* Main Content Area */}
       <main id="main-content" className="main-content-3d" data-hue={sectionHue(location.pathname)}>
-        {location.pathname !== '/' && <><SiteNotice /><EmailVerificationBanner /></>}
+        {location.pathname !== '/' && <SiteNotice />}
         <Suspense fallback={<div className="nx-skeleton nx-route-load" role="status" aria-label={locale === 'vi' ? 'Đang tải' : 'Loading'} />}>
           <Outlet />
         </Suspense>

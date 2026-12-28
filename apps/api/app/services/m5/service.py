@@ -183,8 +183,6 @@ def select_and_hold_plan(
 
     # 3. Lock all BOOKED_SLOT ExperienceSlots in deterministic order (prevents deadlocks & concurrent overbooking!)
     booked_stops = [stop for stop in payload.plan.stops if stop.stop_kind == "BOOKED_SLOT"]
-    if payload.confirm_hold and booked_stops:
-        require_verified_email(user)
     slot_ids = sorted({stop.slot_id for stop in booked_stops if stop.slot_id})
     _expire_holds(db, slot_ids, now)
 

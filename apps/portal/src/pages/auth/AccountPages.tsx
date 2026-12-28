@@ -1,8 +1,7 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { CheckCircle2, MailCheck, XCircle } from 'lucide-react'
 import { AuthLayout } from '../../components/AuthLayout'
-import { Alert, Button, Field, Input, Spinner } from '../../components/ui'
+import { Alert, Button, Field, Input } from '../../components/ui'
 import { authApi, errorMessage } from '../../lib/api'
 
 export function ForgotPasswordPage() {
@@ -80,41 +79,6 @@ export function ResetPasswordPage() {
           </Field>
           <Button type="submit" size="lg" loading={busy} className="w-full">Cập nhật mật khẩu</Button>
         </form>
-      )}
-    </AuthLayout>
-  )
-}
-
-export function VerifyEmailPage() {
-  const [params] = useSearchParams()
-  const [state, setState] = useState<'loading' | 'ok' | 'error'>('loading')
-  const [error, setError] = useState('')
-  const started = useRef(false)
-
-  useEffect(() => {
-    if (started.current) return  // the token is single-use; StrictMode would otherwise submit it twice
-    started.current = true
-    authApi.verifyEmail(params.get('token') ?? '')
-      .then(() => setState('ok'))
-      .catch((err) => { setError(errorMessage(err)); setState('error') })
-  }, [params])
-
-  return (
-    <AuthLayout title="Xác minh email">
-      {state === 'loading' && <Spinner label="Đang xác minh…" />}
-      {state === 'ok' && (
-        <div className="text-center">
-          <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-500" />
-          <p className="mt-4 font-medium text-slate-900">Email đã được xác minh</p>
-          <Link to="/" className="mt-6 inline-block"><Button icon={MailCheck}>Vào portal</Button></Link>
-        </div>
-      )}
-      {state === 'error' && (
-        <div className="text-center">
-          <XCircle className="mx-auto h-12 w-12 text-rose-500" />
-          <p className="mt-4 text-sm text-slate-600">{error}</p>
-          <Link to="/" className="mt-6 inline-block text-sm font-medium text-brand-600">Về trang chủ portal</Link>
-        </div>
       )}
     </AuthLayout>
   )

@@ -69,7 +69,6 @@ export function AccountPage() {
           <p className="text-sm text-slate-500">{user.email}</p>
           <div className="mt-3 flex justify-center gap-2">
             <Badge tone="brand">{ROLES[user.role]}</Badge>
-            {user.email_verified_at ? <Badge tone="green">Email đã xác minh</Badge> : <Badge tone="amber">Chưa xác minh email</Badge>}
           </div>
           <p className="mt-4 text-xs text-slate-400">Tham gia {formatDateTime(user.created_at)}</p>
         </Card>

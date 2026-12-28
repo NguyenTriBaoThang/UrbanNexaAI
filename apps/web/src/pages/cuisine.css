@@ -1,66 +1,945 @@
-.dish { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); gap: 20px clamp(24px, 3vw, 48px); padding-block: clamp(32px, 4vw, 56px); }
-.dish + .dish { border-top: 1px solid var(--nx-line); }
-.dish-stage { position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: #101418; border-radius: var(--nx-radius); }
-/* The source renders carry a corner mark; the crop keeps it out of frame. */
-.dish-photo { width: 100%; height: 100%; object-fit: cover; transform: scale(1.14); transform-origin: 40% 40%; transition: transform .5s var(--nx-ease); }
-.dish-stage .group:hover .dish-photo { transform: scale(1.18); }
-.dish-stage svg { position: absolute; inset: 0; z-index: 20; width: 100%; height: 100%; pointer-events: none; }
-.dish-stage path { fill: none; stroke: #ffffffb3; stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
-.dish-stage path.is-active { stroke: var(--nx-mark); stroke-width: 3px; }
-.dish-stage .plate { position: absolute; z-index: 30; max-width: 210px; border: 0; transform: translate(-50%, -50%); font-size: 15px; text-align: left; }
-.dish-stage .plate[aria-pressed="true"] { background: var(--nx-mark); color: var(--nx-mark-ink); box-shadow: inset 0 0 0 2px var(--nx-mark), inset 0 0 0 3.5px var(--nx-mark-ink); }
-.dish-side { display: grid; align-content: center; justify-items: start; gap: 14px; }
-.dish-side p, .dish-side h2, .dish-side h3 { margin: 0; }
-.dish-side h2 { font-size: clamp(2rem, 3.4vw, 3.25rem); }
-.dish-side > p { color: var(--nx-muted); font-size: 16px; }
-.dish-side .dish-price, .dish-price { color: var(--nx-ink); font-weight: 650; }
-.dish-layer { display: grid; gap: 6px; padding-left: 16px; border-left: 4px solid var(--nx-mark); }
-.dish-layer h3 { font-size: 18px; }
-.dish-notes { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 0 clamp(24px, 3vw, 48px); align-items: start; }
-.dish-notes summary { min-height: 44px; padding: 10px 0; color: var(--nx-accent); font-weight: 650; cursor: pointer; }
-.dish-notes p { max-width: 68ch; margin: 0 0 10px; }
-.dish-notes dl, .dish-layers { display: grid; gap: 8px; margin: 0 0 12px; }
-.dish-notes dl > div { display: grid; grid-template-columns: 130px 1fr; gap: 12px; }
-.dish-notes dt, .dish-layers dt { font-weight: 650; }
-.dish-notes dd, .dish-layers dd { margin: 0; color: var(--nx-muted); }
-.dish-notes .dish-taste { grid-template-columns: repeat(5, auto); justify-content: start; gap: 24px; }
-.dish-notes .dish-taste > div { display: block; }
-.dish-taste dd { color: var(--nx-ink); font: 700 condensed 28px/1.2 var(--nx-sans); }
-.dish-menu { display: grid; gap: 18px; padding-top: clamp(48px, 6vw, 80px); border-top: 1px solid var(--nx-line); }
-.dish-menu h2 { margin: 0; font-size: clamp(2rem, 3.4vw, 3.25rem); }
-.dish-menu .category-pills-strip { margin: 0; }
-.dish-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 32px 24px; }
-.dish-grid button { display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 0; background: none; border: 0; color: var(--nx-ink); text-align: left; }
-.dish-grid strong { font: 700 condensed 25px/1.2 var(--nx-sans); }
-.dish-grid button:hover strong { color: var(--nx-accent); }
-.dish-grid span, .dish-sub { color: var(--nx-muted); }
-.dish-grid small { font-size: 14px; font-weight: 600; }
-.dish-thumb { display: block; aspect-ratio: 16 / 10; margin-bottom: 8px; overflow: hidden; border-radius: var(--nx-radius); background: #101418; }
-.dish-thumb img { width: 100%; height: 100%; object-fit: cover; transform: scale(1.14); transform-origin: 40% 40%; }
+/* ==========================================================================
+   Vietnamese Cuisine Explorer (/cuisine)
+   Sticky 2.5D Scrollytelling + Animated Leader Lines + Horizontal Street Rail
+   Harmonized with UrbanNexaAI --nx-* design tokens (Light & Dark themes)
+   ========================================================================== */
 
-.dish-drawer { width: min(620px, 100%); max-width: none; height: 100dvh; max-height: none; margin: 0 0 0 auto; padding: 0; overflow-y: auto; background: var(--nx-sheet); color: var(--nx-ink); border: 0; }
-.dish-drawer::backdrop { background: rgb(17 26 36 / .65); }
-.dish-drawer > div { position: relative; padding: 32px clamp(20px, 4vw, 36px) 48px; }
-.dish-drawer h2 { margin: 0; padding-right: 52px; font-size: 40px; }
-.dish-drawer h3 { margin: 28px 0 10px; font-size: 19px; font-weight: 700; }
-.dish-drawer p { margin: 4px 0; }
-.dish-drawer .dish-notes { grid-template-columns: 1fr; margin-top: 20px; }
-.dish-close { position: absolute; top: 24px; right: 20px; display: grid; place-items: center; width: 44px; height: 44px; background: none; border: 0; border-radius: var(--nx-control); color: inherit; }
-.dish-close:hover { background: var(--nx-paper); }
-.dish-places { margin: 0 0 16px; padding: 0; list-style: none; }
-.dish-places li { display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: center; padding: 8px 0; }
-.dish-places li + li { border-top: 1px solid var(--nx-line); }
-.dish-places a:first-child { font-weight: 650; }
-.dish-places a:hover { color: var(--nx-accent); }
-.dish-places span { grid-row: 2; color: var(--nx-muted); font-size: 14px; }
-.dish-places a:last-child { grid-area: 1 / 2 / 3; display: grid; place-items: center; height: 44px; color: var(--nx-accent); }
-
-@media (max-width: 900px) {
-  .dish { grid-template-columns: 1fr; }
-  .dish-notes { grid-template-columns: 1fr; }
-  .dish-notes .dish-taste { gap: 16px; }
-  .dish-stage .plate { max-width: 132px; padding: 6px 9px; font-size: 13px; }
+.cuisine-head-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 8px;
 }
+
+.cuisine-mode-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cuisine-mode-switch .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.cuisine-mode-switch .chip.is-mode-active {
+  background: var(--nx-accent);
+  color: #fff;
+  border-color: var(--nx-accent);
+}
+
+/* ---------- Pinned Scrollytelling Runway ---------- */
+.dish-runway {
+  position: relative;
+  border-top: 1px solid var(--nx-line);
+}
+
+.dish-runway.is-pinned-runway {
+  min-height: 295vh;
+  padding-top: 18px;
+  padding-bottom: 32px;
+}
+
+.dish-runway.is-compact-runway {
+  padding-block: clamp(28px, 4vw, 52px);
+}
+
+.dish-sticky-frame {
+  position: sticky;
+  top: calc(var(--header, 72px) + 12px);
+  display: grid;
+  gap: 14px;
+  padding: 16px clamp(14px, 2vw, 22px) 18px;
+  background: var(--nx-sheet);
+  border: 1px solid var(--nx-line);
+  border-radius: calc(var(--nx-radius) + 4px);
+  box-shadow: 0 18px 42px rgb(15 23 42 / 0.06);
+}
+
+.dish-static-frame {
+  display: grid;
+  gap: 14px;
+}
+
+.dish-notes-wrap {
+  margin-top: 20px;
+}
+
+/* ---------- Story Progress Bar & Act Tabs ---------- */
+.dish-story-bar {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--nx-line);
+}
+
+.dish-story-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.dish-index-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--nx-mark);
+  color: var(--nx-mark-ink);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  flex-shrink: 0;
+}
+
+.dish-story-status {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--nx-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dish-act-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.dish-act-pill {
+  min-width: 34px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--nx-line);
+  background: var(--nx-paper);
+  color: var(--nx-ink);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+}
+
+.dish-act-pill:hover {
+  border-color: var(--nx-mark);
+}
+
+.dish-act-pill.is-active {
+  background: var(--nx-mark);
+  color: var(--nx-mark-ink);
+  border-color: var(--nx-mark);
+}
+
+.dish-progress-track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 3px;
+  background: transparent;
+  overflow: hidden;
+  border-radius: 999px;
+}
+
+.dish-progress-track > span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--nx-mark);
+  transform-origin: left center;
+  will-change: transform;
+}
+
+/* ---------- 2-Column Dish Stage ---------- */
+.dish {
+  display: grid;
+  grid-template-columns: minmax(0, 1.85fr) minmax(300px, 1fr);
+  gap: 20px clamp(20px, 3vw, 40px);
+  align-items: center;
+}
+
+.dish-stage-col {
+  display: grid;
+  gap: 10px;
+}
+
+.dish-stage {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: #101418;
+  border-radius: var(--nx-radius);
+}
+
+/* The source renders carry a corner mark; the crop keeps it out of frame. */
+.dish-photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.14);
+  transform-origin: 40% 40%;
+  transition: transform 0.5s var(--nx-ease);
+}
+
+/* Physically calibrated 16:9 hero photo (e.g. Pho Bo) aligned pixel-on-pixel with 5 RGBA PNG layers */
+.dish-photo-exact {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.dish-hover-tag {
+  position: absolute;
+  z-index: 34;
+  pointer-events: none;
+  display: grid;
+  gap: 1px;
+  max-width: 210px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 226, 150, 0.55);
+  background: rgba(14, 18, 22, 0.88);
+  backdrop-filter: blur(8px);
+  color: #fff;
+  font-size: 12px;
+  line-height: 1.25;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.36);
+}
+
+.dish-hover-tag strong {
+  font-weight: 750;
+  color: #ffe39e;
+}
+
+.dish-hover-tag span {
+  font-size: 10.5px;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.dish-precision-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding: 9px 12px;
+  border-radius: var(--nx-control);
+  border: 1px solid var(--nx-line);
+  background: var(--nx-paper);
+}
+
+.dish-precision-slider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 220px;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--nx-muted);
+}
+
+.dish-precision-slider strong {
+  color: var(--nx-ink);
+  min-width: 36px;
+  display: inline-block;
+}
+
+.dish-precision-slider input[type='range'] {
+  flex: 1;
+  accent-color: var(--nx-accent);
+  cursor: pointer;
+}
+
+.dish-precision-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.dish-stage .group:hover .dish-photo {
+  transform: scale(1.18);
+}
+
+/* ---------- Animated SVG Leader Lines & Street-Sign Pins ---------- */
+.dish-stage svg.dish-leaders {
+  position: absolute;
+  inset: 0;
+  z-index: 22;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.dish-stage svg.dish-leaders path {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.45);
+  stroke-width: 1.4px;
+  vector-effect: non-scaling-stroke;
+  transition: stroke 0.25s ease, stroke-width 0.25s ease, opacity 0.25s ease;
+}
+
+.dish-stage svg.dish-leaders path.is-active {
+  stroke: var(--nx-mark);
+  stroke-width: 3px;
+  stroke-dasharray: 120;
+  stroke-dashoffset: 0;
+  animation: leaderDraw 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.dish-stage svg.dish-leaders .leader-dot {
+  fill: rgba(255, 255, 255, 0.72);
+  transition: fill 0.2s ease, r 0.2s ease;
+}
+
+.dish-stage svg.dish-leaders .leader-dot.is-active {
+  fill: var(--nx-mark);
+  stroke: #fff;
+  stroke-width: 0.45;
+}
+
+@keyframes leaderDraw {
+  from {
+    stroke-dashoffset: 120;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.dish-stage .plate.dish-pin {
+  position: absolute;
+  z-index: 30;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 225px;
+  border: 0;
+  transform: translate(-50%, -50%);
+  font-size: 13.5px;
+  line-height: 1.25;
+  text-align: left;
+  opacity: 0.84;
+  transition: transform 0.22s var(--nx-ease), opacity 0.2s ease, box-shadow 0.2s ease;
+}
+
+.dish-stage .plate.dish-pin:hover {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1.04);
+}
+
+.dish-stage .plate.dish-pin[aria-pressed='true'] {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1.06);
+  background: var(--nx-mark);
+  color: var(--nx-mark-ink);
+  box-shadow: inset 0 0 0 2px var(--nx-mark), inset 0 0 0 3.5px var(--nx-mark-ink), 0 12px 24px rgba(0, 0, 0, 0.32);
+}
+
+.dish-pin-num {
+  font-size: 11px;
+  font-weight: 800;
+  opacity: 0.78;
+  flex-shrink: 0;
+}
+
+.dish-scroll-cue {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  z-index: 32;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(16, 20, 24, 0.78);
+  backdrop-filter: blur(8px);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.dish-scroll-cue:hover {
+  background: rgba(16, 20, 24, 0.94);
+  transform: translateX(-50%) translateY(-1px);
+}
+
+/* ---------- Editorial Side Column ---------- */
+.dish-side {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 12px;
+}
+
+.dish-side p,
+.dish-side h2,
+.dish-side h3 {
+  margin: 0;
+}
+
+.dish-sticker {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--nx-line);
+  background: var(--nx-paper);
+  color: var(--nx-accent);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.dish-side h2 {
+  font-size: clamp(1.85rem, 3vw, 2.9rem);
+  line-height: 1.08;
+}
+
+.dish-side .dish-tagline {
+  color: var(--nx-muted);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.dish-side .dish-price,
+.dish-price {
+  color: var(--nx-ink);
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.dish-intro-card {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: var(--nx-control);
+  border: 1px solid var(--nx-line);
+  background: var(--nx-paper);
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--nx-muted);
+}
+
+.dish-intro-card strong {
+  color: var(--nx-ink);
+}
+
+.dish-layer {
+  display: grid;
+  gap: 7px;
+  width: 100%;
+  padding: 12px 14px 12px 16px;
+  border-left: 4px solid var(--nx-mark);
+  border-radius: 0 var(--nx-control) var(--nx-control) 0;
+  background: var(--nx-paper);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.dish-layer-animate {
+  animation: actReveal 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes actReveal {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.dish-layer-kicker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--nx-accent);
+}
+
+.dish-layer h3 {
+  font-size: 18px;
+  line-height: 1.25;
+}
+
+.dish-flavor-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 2px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--nx-line);
+  color: var(--nx-accent);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.dish-flavor-note svg {
+  margin-top: 3px;
+  flex-shrink: 0;
+}
+
+/* ---------- Dish Notes Dossier ---------- */
+.dish-notes {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 clamp(24px, 3vw, 48px);
+  align-items: start;
+}
+
+.dish-notes summary {
+  min-height: 44px;
+  padding: 10px 0;
+  color: var(--nx-accent);
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.dish-notes p {
+  max-width: 68ch;
+  margin: 0 0 10px;
+}
+
+.dish-notes dl,
+.dish-layers {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+.dish-notes dl > div {
+  display: grid;
+  grid-template-columns: 130px 1fr;
+  gap: 12px;
+}
+
+.dish-notes dt,
+.dish-layers dt {
+  font-weight: 650;
+}
+
+.dish-notes dd,
+.dish-layers dd {
+  margin: 0;
+  color: var(--nx-muted);
+}
+
+.dish-notes .dish-taste {
+  grid-template-columns: repeat(5, auto);
+  justify-content: start;
+  gap: 24px;
+}
+
+.dish-notes .dish-taste > div {
+  display: block;
+}
+
+.dish-taste dd {
+  color: var(--nx-ink);
+  font: 700 condensed 28px/1.2 var(--nx-sans);
+}
+
+/* ---------- Horizontal Street-Food Rail ---------- */
+.dish-rail-section {
+  display: grid;
+  gap: 16px;
+  padding-block: clamp(40px, 5vw, 68px);
+  border-top: 1px solid var(--nx-line);
+}
+
+.dish-rail-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dish-rail-kicker {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--nx-accent);
+  margin-bottom: 4px;
+}
+
+.dish-rail-head h2 {
+  margin: 0;
+  font-size: clamp(1.7rem, 2.8vw, 2.5rem);
+}
+
+.dish-rail-controls {
+  display: inline-flex;
+  gap: 8px;
+}
+
+.dish-rail-btn {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  border: 1px solid var(--nx-line);
+  background: var(--nx-sheet);
+  color: var(--nx-ink);
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
+
+.dish-rail-btn:hover {
+  border-color: var(--nx-accent);
+  background: var(--nx-paper);
+}
+
+.dish-rail {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(290px, 340px);
+  gap: 16px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  padding-bottom: 10px;
+  scrollbar-width: thin;
+}
+
+.dish-rail-card {
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px;
+  border-radius: var(--nx-radius);
+  border: 1px solid var(--nx-line);
+  border-top: 5px solid var(--nx-mark);
+  background: var(--nx-sheet);
+  color: var(--nx-ink);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.2s var(--nx-ease), border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.dish-rail-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 14px 30px rgb(15 23 42 / 0.09);
+}
+
+.dish-rail-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dish-rail-num {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--nx-accent);
+}
+
+.dish-rail-sticker {
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--nx-muted);
+}
+
+.dish-rail-card h3 {
+  margin: 0;
+  font-size: 21px;
+  line-height: 1.2;
+}
+
+.dish-rail-tagline {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--nx-muted);
+}
+
+.dish-rail-ingredients {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dish-rail-ingredients li {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--nx-paper);
+  border: 1px solid var(--nx-line);
+  font-size: 11.5px;
+  color: var(--nx-ink);
+}
+
+.dish-rail-foot {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--nx-line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.dish-rail-foot span {
+  color: var(--nx-accent);
+  font-weight: 700;
+}
+
+.dish-rail-progress {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--nx-line);
+  overflow: hidden;
+}
+
+.dish-rail-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--nx-accent);
+  transition: width 120ms linear;
+}
+
+/* ---------- Full Searchable Menu & Drawer ---------- */
+.dish-menu {
+  display: grid;
+  gap: 18px;
+  padding-top: clamp(40px, 5vw, 72px);
+  border-top: 1px solid var(--nx-line);
+}
+
+.dish-menu h2 {
+  margin: 0;
+  font-size: clamp(2rem, 3.4vw, 3.25rem);
+}
+
+.dish-menu .category-pills-strip {
+  margin: 0;
+}
+
+.dish-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 32px 24px;
+}
+
+.dish-grid button {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--nx-ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.dish-grid strong {
+  font: 700 condensed 25px/1.2 var(--nx-sans);
+}
+
+.dish-grid button:hover strong {
+  color: var(--nx-accent);
+}
+
+.dish-grid span,
+.dish-sub {
+  color: var(--nx-muted);
+}
+
+.dish-grid small {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.dish-thumb {
+  display: block;
+  aspect-ratio: 16 / 10;
+  margin-bottom: 8px;
+  overflow: hidden;
+  border-radius: var(--nx-radius);
+  background: #101418;
+}
+
+.dish-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.14);
+  transform-origin: 40% 40%;
+}
+
+.dish-drawer {
+  width: min(620px, 100%);
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0 0 0 auto;
+  padding: 0;
+  overflow-y: auto;
+  background: var(--nx-sheet);
+  color: var(--nx-ink);
+  border: 0;
+}
+
+.dish-drawer::backdrop {
+  background: rgb(17 26 36 / 0.65);
+}
+
+.dish-drawer > div {
+  position: relative;
+  padding: 32px clamp(20px, 4vw, 36px) 48px;
+}
+
+.dish-drawer h2 {
+  margin: 0;
+  padding-right: 52px;
+  font-size: 40px;
+}
+
+.dish-drawer h3 {
+  margin: 28px 0 10px;
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.dish-drawer p {
+  margin: 4px 0;
+}
+
+.dish-drawer .dish-notes {
+  grid-template-columns: 1fr;
+  margin-top: 20px;
+}
+
+.dish-close {
+  position: absolute;
+  top: 24px;
+  right: 20px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  background: none;
+  border: 0;
+  border-radius: var(--nx-control);
+  color: inherit;
+  cursor: pointer;
+}
+
+.dish-close:hover {
+  background: var(--nx-paper);
+}
+
+.dish-places {
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.dish-places li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  align-items: center;
+  padding: 8px 0;
+}
+
+.dish-places li + li {
+  border-top: 1px solid var(--nx-line);
+}
+
+.dish-places a:first-child {
+  font-weight: 650;
+}
+
+.dish-places a:hover {
+  color: var(--nx-accent);
+}
+
+.dish-places span {
+  grid-row: 2;
+  color: var(--nx-muted);
+  font-size: 14px;
+}
+
+.dish-places a:last-child {
+  grid-area: 1 / 2 / 3;
+  display: grid;
+  place-items: center;
+  height: 44px;
+  color: var(--nx-accent);
+}
+
+/* ---------- Responsive & Reduced Motion ---------- */
+@media (max-width: 960px) {
+  .dish-runway.is-pinned-runway {
+    min-height: auto;
+  }
+  .dish-sticky-frame {
+    position: static;
+  }
+  .dish {
+    grid-template-columns: 1fr;
+  }
+  .dish-notes {
+    grid-template-columns: 1fr;
+  }
+  .dish-notes .dish-taste {
+    gap: 16px;
+  }
+  .dish-stage .plate.dish-pin {
+    max-width: 138px;
+    padding: 5px 8px;
+    font-size: 12px;
+  }
+}
+
 @media (max-width: 560px) {
-  .dish-stage { aspect-ratio: 4 / 3; margin-inline: calc(-1 * var(--gutter)); border-radius: 0; }
+  .dish-stage {
+    aspect-ratio: 4 / 3;
+    margin-inline: calc(-1 * var(--gutter));
+    border-radius: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dish-runway.is-pinned-runway {
+    min-height: auto;
+  }
+  .dish-sticky-frame {
+    position: static;
+  }
+  .dish-stage svg.dish-leaders path.is-active,
+  .dish-layer-animate {
+    animation: none;
+  }
 }

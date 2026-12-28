@@ -30,7 +30,6 @@ from app.models.entities import (
     User,
 )
 from app.schemas.booking import BookingCancelRequest, BookingCancellationDecisionRequest, BookingDecisionRequest, BookingHoldRequest
-from app.services.account_tokens import require_verified_email
 from app.services.evidence_service import slot_is_operationally_verified
 from app.repositories.catalog_capacity import HOLD_STATUSES, LIVE_STATUSES, held_seats_by_slot
 from app.repositories.experience_repository import ExperienceRepository
@@ -474,7 +473,6 @@ async def momo_ipn(request: Request, db: Session = Depends(get_db)):
 
 @router.post("/api/bookings", status_code=201)
 def request_booking(payload: BookingHoldRequest, user: User = Depends(require_user(P.BOOKING_CREATE)), db: Session = Depends(get_db)):
-    require_verified_email(user)
     now = _now()
     # Serialize booking creation with collaboration edits so an active booking
     # cannot be attached to a stop while an owner-approved proposal removes it.
@@ -582,7 +580,6 @@ def cancel_booking(booking_id: str, payload: BookingCancelRequest, user: User = 
 
 @router.post("/api/bookings/{booking_id}/checkout")
 def begin_checkout(booking_id: str, request: Request, user: User = Depends(require_user(P.BOOKING_CHECKOUT)), db: Session = Depends(get_db)):
-    require_verified_email(user)
     booking = db.scalar(select(Booking).where(Booking.id == booking_id).with_for_update())
     if booking is None or booking.user_id != user.id:
         raise HTTPException(status_code=404, detail={"code": "BOOKING_NOT_FOUND", "message": "Không tìm thấy yêu cầu đặt chỗ."})

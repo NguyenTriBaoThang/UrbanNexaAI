@@ -31,7 +31,6 @@ Nguồn [router.tsx](apps/web/src/router.tsx). Khung chung AppLayout, thanh đi�
 | `/collaborate/:token` | CollaborativeItineraryPage | Liên kết có token |
 | `/forgot-password` | ForgotPasswordPage | Công khai hoặc điều hướng theo phiên |
 | `/reset-password` | ResetPasswordPage | Công khai hoặc điều hướng theo phiên |
-| `/verify-email` | VerifyEmailPage | Công khai hoặc điều hướng theo phiên |
 | `/login` | AuthPage | Khách chưa đăng nhập |
 | `/register` | AuthPage | Khách chưa đăng nhập |
 | `/profile` | ProfilePage | Traveler, provider, admin |
@@ -51,7 +50,6 @@ Nguồn [App.tsx](apps/portal/src/App.tsx). Các trang trong PortalShell dùng t
 | `/register` | RegisterPage | Theo phiên hoặc chuyển hướng |
 | `/forgot-password` | ForgotPasswordPage | Theo phiên hoặc chuyển hướng |
 | `/reset-password` | ResetPasswordPage | Theo phiên hoặc chuyển hướng |
-| `/verify-email` | VerifyEmailPage | Theo phiên hoặc chuyển hướng |
 | `/` | HomePage | Theo phiên hoặc chuyển hướng |
 | `/partner` | PartnerOverviewPage | Provider và quyền tương ứng |
 | `/partner/experiences` | PartnerExperiencesPage | Provider và quyền tương ứng |
