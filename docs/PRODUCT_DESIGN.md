@@ -56,14 +56,14 @@ Real footage and photographs of Saigon carry the strong colour. The interface ar
 | `/planner`, `/itinerary/:id`, `/compare`, `/history` | Existing | Core (`M5`) | Slot-aware timeline, road legs (`m`/`s`), feasibility reasons, version diff |
 | `/map-3d` | Existing | Core (`M4`) | 3D Digital Twin GLB viewer synced with shared `selectedPOI` / `selectedEntrance` store |
 | `/shared/:token`, `/collaborate/:token`, `/q/:token`, `/q/result` | Existing | Core (`M5`) | Preserved public share, collaboration, and quote checkout routes |
-| `/guides`, `/guides/:slug`, `/provider`, `/about`, `/profile`, `/login`, `/register`, `/forgot-password`, `/reset-password`, `/verify-email` | Existing | Core (`M0`) | Preserved routes; apply UrbanNexaAI design tokens & responsive header/footer |
+| `/guides`, `/guides/:slug`, `/provider`, `/about`, `/profile`, `/login`, `/register`, `/forgot-password`, `/reset-password` | Existing | Core (`M0`) | Preserved routes; apply UrbanNexaAI design tokens & responsive header/footer |
 | `/m1-qa-preview` *(or Hub section)* / Module Status Drawer | **New (`M0-23`)** | Placeholder (`M1–M5`) | Clean placeholder cards/routes for upcoming M1 H3 Explorer, M2 Matrix Inspector, M3/M4/M5 integration hooks |
 
 ### 4.2 Partner, Operator & Admin Portal (`apps/portal :8081`)
 
 | Area / Route | Status | Classification | Scope |
 |---|---|---|---|
-| `/login`, `/register`, `/forgot-password`, `/reset-password`, `/verify-email`, `/account` | Existing | Core (`M0`) | Preserved auth/MFA flows with UrbanNexaAI branding |
+| `/login`, `/register`, `/forgot-password`, `/reset-password`, `/account` | Existing | Core (`M0`) | Preserved auth/MFA flows with UrbanNexaAI branding |
 | `/partner/*` (overview, experiences, bookings, calendar, places, reviews, slot-assistant, evidence, activity) | Existing | Core (`M5`/`M1`) | Preserved routes; unified sidebar shell |
 | `/operator/*` (overview, quotes, rate-cards, reconcile, margin, roi, settings) | Existing | Core (`M5`) | Preserved B2B quote copilot routes |
 | `/admin/*` (overview, partners, users, rbac, places, imports, reviews, content, site-settings, integrations, ops, ai-tools, flood-risk, meshy, landmark-stories, audit) | Existing | Core (`M0`/`M1`) | Preserved admin routes + unified navigation |

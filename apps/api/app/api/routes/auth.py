@@ -19,7 +19,7 @@ from app.models.entities import AuditLog, Itinerary, Provider, User
 from app.schemas.partner import PartnerApplicationUpdate, PartnerRegisterRequest, apply_application_fields
 from app.schemas.auth import (
     ClaimTicketRequest, ForgotPasswordRequest, LoginRequest, MfaChallenge, MfaLoginRequest, PasswordChangeRequest, ProfileUpdateRequest,
-    RegisterRequest, ResetPasswordRequest, SessionRead, UserRead, VerifyEmailRequest,
+    RegisterRequest, ResetPasswordRequest, SessionRead, UserRead,
 )
 from app.api.auth_cookies import REFRESH_NAMES, clear_auth_cookies, read_cookie, set_auth_cookies
 from app.api.authn import current_session_id
@@ -55,15 +55,6 @@ def _ip(request: Request) -> str | None:
 def _reject_reserved_email(email: str) -> None:
     if is_shadow_email(email):
         raise HTTPException(status_code=422, detail={"code": "EMAIL_RESERVED", "message": "This email address cannot be used."})
-
-
-def _send_verification(db: Session, user: User) -> bool:
-    if settings.auto_verify_email:
-        user.email_verified_at = user.email_verified_at or datetime.now(timezone.utc)
-        record_event(db, "email_auto_verified", user_id=user.id, detail={"source": "runtime_configuration"})
-        return False
-    row, raw = account_tokens.issue(db, user, account_tokens.VERIFY_EMAIL)
-    return queue_account_link(db, user, purpose=account_tokens.VERIFY_EMAIL, token_id=row.id, raw_token=raw)
 
 
 def _invalid_token() -> HTTPException:
@@ -126,7 +117,6 @@ def register(payload: RegisterRequest, request: Request, response: Response, db:
     user = User(email=email, display_name=payload.display_name.strip(), password_hash=hash_password(payload.password), role="traveler")
     db.add(user)
     db.flush()
-    _send_verification(db, user)  # browsing and planning work at once; booking waits for the verified email
     db.commit()
     db.refresh(user)
     _start_session(response, request, db, user)
@@ -242,7 +232,7 @@ def forgot_password(payload: ForgotPasswordRequest, request: Request, db: Sessio
         # At most one email a minute per account, so the endpoint cannot be used to flood someone's inbox.
         if not account_tokens.issued_recently(db, user, account_tokens.RESET_PASSWORD):
             row, raw = account_tokens.issue(db, user, account_tokens.RESET_PASSWORD)
-            queued = queue_account_link(db, user, purpose=account_tokens.RESET_PASSWORD, token_id=row.id, raw_token=raw)
+            queued = queue_account_link(db, user, token_id=row.id, raw_token=raw)
             record_event(db, "password_reset_requested", user_id=user.id, ip=_ip(request), user_agent=request.headers.get("user-agent"),
                          detail={"email_queued": queued})
             db.commit()
@@ -273,31 +263,6 @@ def reset_password(payload: ResetPasswordRequest, request: Request, response: Re
     invalidate_user_state(user.id)
     clear_auth_cookies(response, request)
     return {"reset": True}
-
-
-@router.post("/email/verify", dependencies=[Depends(public('authenticated by the single-use emailed token'))])
-def verify_email(payload: VerifyEmailRequest, request: Request, db: Session = Depends(get_db)):
-    try:
-        user = account_tokens.consume(db, payload.token, account_tokens.VERIFY_EMAIL)
-    except InvalidAccountToken:
-        db.rollback()
-        raise _invalid_token()
-    if user.email_verified_at is None:
-        user.email_verified_at = datetime.now(timezone.utc)
-        record_event(db, "email_verified", user_id=user.id, ip=_ip(request))
-    db.commit()
-    return {"verified": True}
-
-
-@router.post("/email/verify/resend", status_code=202)
-def resend_verification(user: User = Depends(require_user(P.ACCOUNT_UPDATE)), db: Session = Depends(get_db)):
-    if user.email_verified_at is not None:
-        return {"already_verified": True}
-    if account_tokens.issued_recently(db, user, account_tokens.VERIFY_EMAIL):
-        raise HTTPException(status_code=429, detail={"code": "VERIFICATION_RECENTLY_SENT", "message": "A verification email was sent recently; try again in a minute."})
-    queued = _send_verification(db, user)
-    db.commit()
-    return {"email_queued": queued}
 
 
 def _current_family(db: Session, request: Request) -> str | None:
@@ -480,7 +445,6 @@ def claim_ticket(payload: ClaimTicketRequest, request: Request, response: Respon
         account = User(email=email, display_name=display_name, password_hash=hash_password(payload.password), role="traveler")
         db.add(account)
         db.flush()
-        _send_verification(db, account)
 
     try:
         account_tokens.consume_claim_token(db, claim, account)
@@ -520,7 +484,6 @@ def register_partner(payload: PartnerRegisterRequest, request: Request, response
     db.add(user)
     db.flush()
     _open_partner_application(db, user, payload.application)
-    _send_verification(db, user)
     db.commit()
     db.refresh(user)
     _start_session(response, request, db, user)

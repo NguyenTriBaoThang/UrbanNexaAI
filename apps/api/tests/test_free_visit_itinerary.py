@@ -173,12 +173,6 @@ def test_reopened_trip_keeps_the_diet_note_and_the_caution(client, db_session, h
         assert DIET_NOTE not in json.dumps(seen, ensure_ascii=False)
 
 
-def test_free_visits_need_no_verified_email(client, db_session, free_plan):
-    unverified = bearer_for(make_user(db_session, "traveler", email_verified_at=None))
-    assert free_plan.get("confirm_hold", True) is True  # the default asks for a hold; there is nothing to hold
-    _save(client, free_plan, unverified)
-
-
 def test_saved_trip_survives_a_place_hidden_later(client, db_session, free_plan, headers):
     free_plan["trip_request"]["taste"] = {"companions": "cap_doi", "avoid": ["on"]}
     story = db_session.get(PlaceInsight, free_plan["plan"]["stops"][1]["poi_id"])

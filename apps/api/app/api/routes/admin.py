@@ -111,7 +111,7 @@ def _like(term: str) -> str:
 def _user_row(item: User, provider_names: dict[str, str]) -> dict:
     return {"id": item.id, "email": item.email, "display_name": item.display_name, "role": item.role,
             "provider_id": item.provider_id, "operator_org_id": item.operator_org_id, "provider_name": provider_names.get(item.provider_id or ""),
-            "phone": item.phone, "is_active": item.is_active, "email_verified_at": item.email_verified_at,
+            "phone": item.phone, "is_active": item.is_active,
             "mfa_enabled": item.mfa_enabled, "created_at": item.created_at}
 
 

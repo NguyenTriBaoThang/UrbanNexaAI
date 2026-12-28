@@ -133,7 +133,7 @@ Baseline trước khi thay đổi: `pytest` backend = **81 passed** (nhánh `mai
 
 ## 14. Quyết định cuối (đã chốt)
 1. **Phiên admin:** refresh 1 ngày, giới hạn tuyệt đối **7 ngày**.
-2. **Xác minh email:** bắt buộc trước khi đặt chỗ/thanh toán. Tài khoản có sẵn được coi là đã xác minh (migration 0011 backfill từ `created_at`).
+2. **Xác minh email:** *đã bỏ ngày 2026-12-28; đặt chỗ và thanh toán chỉ cần đăng nhập, cột `email_verified_at` được giữ lại.* Trước đó: bắt buộc trước khi đặt chỗ/thanh toán. Tài khoản có sẵn được coi là đã xác minh (migration 0011 backfill từ `created_at`).
 3. **MFA:** bắt buộc với admin. **Admin chỉ đăng nhập bằng email + mật khẩu (+ MFA), không dùng Google**: callback Google phải từ chối tài khoản admin và không được liên kết/nâng quyền thành admin.
 4. **Khóa RS256:** biến môi trường, PEM mã hóa base64 (`AUTH_JWT_PRIVATE_KEY_B64`, `AUTH_JWT_KEY_ID`); khóa cũ đã nghỉ giữ trong `AUTH_JWT_PUBLIC_KEYS_B64` cho tới khi token cuối cùng ký bằng nó hết hạn. Chu kỳ xoay khóa đề xuất 90 ngày (chưa được xác nhận).
 5. **Môi trường dev giống production:** không sinh khóa tạm. Mọi môi trường đều phải cấu hình khóa, sinh bằng `python -m scripts.generate_auth_keys`. Test tự sinh cặp khóa riêng trong fixture.

@@ -1,4 +1,4 @@
-"""Single-use emailed tokens (password reset, email verification) and itinerary claim tokens.
+"""Single-use emailed tokens (password reset) and itinerary claim tokens.
 
 Only SHA-256 hashes are stored. Consumption is an atomic ``UPDATE ... WHERE used_at IS NULL`` so a token can be used
 exactly once even when two requests race.
@@ -10,7 +10,6 @@ import hashlib
 import secrets
 from datetime import datetime, timedelta, timezone
 
-from fastapi import HTTPException
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
@@ -18,9 +17,8 @@ from app.models.auth_entities import AuthToken
 from app.models.entities import ItineraryClaimToken, User
 
 RESET_PASSWORD = "reset_password"
-VERIFY_EMAIL = "verify_email"
 MFA_LOGIN = "mfa_login"   # handed out after the password step, spent after the code step
-TTL_SECONDS = {RESET_PASSWORD: 30 * 60, VERIFY_EMAIL: 24 * 3600, MFA_LOGIN: 5 * 60}
+TTL_SECONDS = {RESET_PASSWORD: 30 * 60, MFA_LOGIN: 5 * 60}
 RESEND_INTERVAL_SECONDS = 60
 CLAIM_TTL_SECONDS = 7 * 24 * 3600
 
@@ -37,12 +35,6 @@ def _aware(value: datetime | None) -> datetime | None:
     if value is not None and value.tzinfo is None:
         return value.replace(tzinfo=timezone.utc)  # SQLite returns naive datetimes; everything is stored as UTC
     return value
-
-
-def require_verified_email(user: User) -> None:
-    """Every way to hold seats or pay asks here first."""
-    if user.email_verified_at is None:
-        raise HTTPException(status_code=403, detail={"code": "EMAIL_NOT_VERIFIED", "message": "Vui lòng xác minh email trước khi giữ chỗ hoặc thanh toán."})
 
 
 def hash_token(raw: str) -> str:

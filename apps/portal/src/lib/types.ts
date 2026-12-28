@@ -8,7 +8,6 @@ export type AuthUser = {
   provider_id: string | null
   phone: string | null
   is_active: boolean
-  email_verified_at: string | null
   mfa_enabled: boolean
   created_at: string
   /** Permissions of the signed-in role; only present on /auth/me. */
@@ -128,7 +127,6 @@ export type AdminUser = {
   provider_name: string | null
   phone: string | null
   is_active: boolean
-  email_verified_at: string | null
   mfa_enabled: boolean
   created_at: string
 }

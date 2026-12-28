@@ -324,7 +324,7 @@ def test_service_accounts_are_not_subject_to_the_administrator_gate(client, db_s
 @pytest.fixture
 def mailbox(monkeypatch):
     sent = []
-    monkeypatch.setattr(auth_routes, "queue_account_link", lambda db, user, *, purpose, token_id, raw_token: sent.append((purpose, user.email, raw_token)) or True)
+    monkeypatch.setattr(auth_routes, "queue_account_link", lambda db, user, *, token_id, raw_token: sent.append((user.email, raw_token)) or True)
     return sent
 
 
@@ -344,7 +344,7 @@ def test_an_administrator_with_mfa_can_reset_by_email_but_still_needs_the_code_t
     seed, _ = enrol(client, db_session, admin, clock)
     client.cookies.clear()
     client.post("/api/auth/password/forgot", json={"email": admin.email})
-    token = mailbox[-1][2]
+    token = mailbox[-1][1]
     assert client.post("/api/auth/password/reset", json={"token": token, "new_password": "a-brand-new-passphrase"}).status_code == 200
     step1 = client.post("/api/auth/login", json={"email": admin.email, "password": "a-brand-new-passphrase"})
     assert step1.json()["mfa_required"] is True                                                # email access alone is not enough
@@ -406,7 +406,7 @@ def test_with_the_switch_off_administrators_are_not_gated(client, db_session, mo
     assert client.get("/api/admin/dashboard", headers=password_only).status_code == 200
     assert client.get("/api/auth/mfa", headers=password_only).json()["required"] is False
     assert client.post("/api/auth/password/forgot", json={"email": admin.email}).status_code == 202
-    assert [m[1] for m in mailbox] == [admin.email]                                         # normal e-mail recovery returns
+    assert [m[0] for m in mailbox] == [admin.email]                                         # normal e-mail recovery returns
 
 
 def test_with_the_switch_off_an_administrator_may_turn_mfa_off_but_can_still_choose_to_use_it(client, db_session, clock, monkeypatch):

@@ -862,64 +862,6 @@
         }
       }
     },
-    "/api/auth/email/verify": {
-      "post": {
-        "tags": [
-          "authentication"
-        ],
-        "summary": "Verify Email",
-        "operationId": "verify_email_api_auth_email_verify_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/VerifyEmailRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/auth/email/verify/resend": {
-      "post": {
-        "tags": [
-          "authentication"
-        ],
-        "summary": "Resend Verification",
-        "operationId": "resend_verification_api_auth_email_verify_resend_post",
-        "responses": {
-          "202": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/auth/sessions": {
       "get": {
         "tags": [
@@ -32947,18 +32889,6 @@
             "type": "boolean",
             "title": "Is Active"
           },
-          "email_verified_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Email Verified At"
-          },
           "mfa_enabled": {
             "type": "boolean",
             "title": "Mfa Enabled",
@@ -33104,21 +33034,6 @@
           "type"
         ],
         "title": "ValidationError"
-      },
-      "VerifyEmailRequest": {
-        "properties": {
-          "token": {
-            "type": "string",
-            "maxLength": 128,
-            "minLength": 20,
-            "title": "Token"
-          }
-        },
-        "type": "object",
-        "required": [
-          "token"
-        ],
-        "title": "VerifyEmailRequest"
       },
       "VisitInfo": {
         "properties": {

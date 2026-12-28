@@ -23,6 +23,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Conv
 - `apps/web` styles split by screen, with the same CSS output.
 
 ### Removed
+- Email verification: the message sent at sign-up, `POST /api/auth/email/verify`, `POST /api/auth/email/verify/resend`, the `/verify-email` pages, `email_verified_at` in API responses, and `AUTO_VERIFY_EMAIL`. Booking and payment need only a signed-in account. The database column stays.
 - Duplicate datasets, one-off place scripts and an unused ported reference project.
 
 ### Fixed
