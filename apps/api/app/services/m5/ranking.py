@@ -259,11 +259,13 @@ def select_diverse_top_k(
             chosen = remaining.pop(best_idx)
             selected_scored.append((chosen, round(best_mmr, 6), round(best_max_j, 6)))
 
+    # The traveler can compare only the plans shown, never a discarded runner-up.
+    visible = [cand for cand, _, _ in selected_scored]
     plans: list[M5PlanCandidate] = []
     for rank_idx, (cand, mmr_val, max_j) in enumerate(selected_scored, start=1):
         plans.append(
             build_plan(
-                cand, working, request,
+                cand, visible, request,
                 plan_id=f"plan-{uuid4().hex[:12]}",
                 rank=rank_idx,
                 mmr_score=mmr_val,

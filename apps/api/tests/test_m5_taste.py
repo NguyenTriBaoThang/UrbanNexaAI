@@ -845,3 +845,15 @@ def test_request_for_lunch_and_exhibition_uses_hours_and_specific_tags(db_sessio
     cafe.structured_hours = {"days": {"tue": [{"open": "08:00", "close": "10:00"}]}}
     db_session.commit()
     assert cafe.id not in {node.poi_id for node in generate_m5_candidates(db_session, request)[0]}
+
+
+def test_cost_comparison_uses_the_cheapest_visible_plan():
+    nodes = [
+        replace(_liking(name, general=fit), pricing=StopPricing(price_per_person_vnd=price))
+        for name, fit, price in [("A", 1.0, 158_000), ("B", 0.95, 110_000), ("C", 0.1, 10_000)]
+    ]
+    result = _solve(nodes, "09:00", "12:00", "exhaustive", max_stops=1, intent_weights={"general": 1.0})
+    by_cost = {plan.total_cost_vnd: plan for plan in result.plans}
+    assert set(by_cost) == {316_000, 220_000}
+    assert any("96,000 ₫" in item for item in by_cost[316_000].trade_offs)
+    assert any("Tiết kiệm" in item for item in by_cost[220_000].strengths)
