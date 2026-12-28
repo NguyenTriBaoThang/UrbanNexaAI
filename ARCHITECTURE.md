@@ -374,7 +374,7 @@ sequenceDiagram
 
     User->>Web: Chọn điểm dừng & bấm Giữ chỗ (15 phút)
     Web->>API: POST /api/bookings (itinerary_id, stop_id, slot_id, quantity)
-    API->>Planner: Kiểm tra email xác minh & khóa lạc quan (slot.version)
+    API->>Planner: Khóa lạc quan (slot.version)
     Planner->>DB: Cập nhật available_reported, tạo Booking (hold 15m)
     Planner-->>Web: 201 Booking (awaiting_payment)
     User->>Web: Thanh toán Sandbox (VNPay / MoMo)

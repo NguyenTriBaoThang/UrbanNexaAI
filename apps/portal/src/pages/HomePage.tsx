@@ -110,15 +110,6 @@ export function HomePage() {
             )
           })}
         </div>
-
-        {!user.email_verified_at && (
-          <div className="mx-auto max-w-[1360px] px-4 pb-10 sm:px-14">
-            <Alert tone="amber" title="Email chưa được xác minh"
-              action={<Button size="sm" variant="secondary" onClick={() => authApi.resendVerification().then(() => toast.success('Đã gửi lại email xác minh.')).catch((err) => toast.error(errorMessage(err)))}>Gửi lại email</Button>}>
-              Kiểm tra hộp thư {user.email} để xác minh tài khoản.
-            </Alert>
-          </div>
-        )}
       </main>
 
       <Modal open={denied !== null} onClose={() => setDenied(null)} size="sm"

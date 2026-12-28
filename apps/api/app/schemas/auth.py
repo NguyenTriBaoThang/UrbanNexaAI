@@ -50,7 +50,6 @@ class UserRead(BaseModel):
     provider_id: str | None
     phone: str | None
     is_active: bool
-    email_verified_at: datetime | None = None
     mfa_enabled: bool = False
     created_at: datetime
     permissions: list[str] = []   # filled by GET /auth/me so a client can hide what the role may not do
@@ -89,10 +88,6 @@ class ForgotPasswordRequest(BaseModel):
 class ResetPasswordRequest(BaseModel):
     token: str = Field(min_length=20, max_length=128)
     new_password: str = Field(min_length=12, max_length=128)
-
-
-class VerifyEmailRequest(BaseModel):
-    token: str = Field(min_length=20, max_length=128)
 
 
 class SessionRead(BaseModel):

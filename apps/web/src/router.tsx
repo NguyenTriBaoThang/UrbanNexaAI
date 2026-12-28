@@ -23,7 +23,6 @@ const ChatPage = lazy(() => import('./pages/TripChatPage'))
 const Map3DPage = lazy(() => import('./pages/Map3DPage').then(m => ({ default: m.Map3DPage })))
 const ForgotPasswordPage = lazy(() => import('./pages/RecoveryPages').then(m => ({ default: m.ForgotPasswordPage })))
 const ResetPasswordPage = lazy(() => import('./pages/RecoveryPages').then(m => ({ default: m.ResetPasswordPage })))
-const VerifyEmailPage = lazy(() => import('./pages/RecoveryPages').then(m => ({ default: m.VerifyEmailPage })))
 const GuidePage = lazy(() => import('./pages/GuidesPage').then(m => ({ default: m.GuidePage })))
 const GuidesPage = lazy(() => import('./pages/GuidesPage').then(m => ({ default: m.GuidesPage })))
 const PlaceDetailPage = lazy(() => import('./pages/PlaceDetailPage').then(m => ({ default: m.PlaceDetailPage })))
@@ -66,7 +65,6 @@ export const router = createBrowserRouter([{
     { path: '/collaborate/:token', element: <CollaborativeItineraryPage /> },
     { path: '/forgot-password', element: <ForgotPasswordPage /> },
     { path: '/reset-password', element: <ResetPasswordPage /> },
-    { path: '/verify-email', element: <VerifyEmailPage /> },
     { element: <GuestRoute />, children: [
       { path: '/login', element: <AuthPage /> },
       { path: '/register', element: <AuthPage register /> },

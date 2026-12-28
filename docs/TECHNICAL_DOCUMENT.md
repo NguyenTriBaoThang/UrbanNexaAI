@@ -137,7 +137,7 @@ sequenceDiagram
 
     Traveler->>Web: Reserve slot in itinerary
     Web->>API: POST /api/bookings (itinerary_id, stop_id, slot_id, quantity)
-    API->>DB: Check verified email + slot available_reported >= quantity
+    API->>DB: Check slot available_reported >= quantity
     API->>DB: Decrement slot capacity (version check) & create 15m hold
     API-->>Web: 201 Booking (awaiting_payment / pending_provider)
     Traveler->>Web: Proceed to checkout

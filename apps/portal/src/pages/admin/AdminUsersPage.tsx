@@ -74,7 +74,6 @@ export function AdminUsersPage() {
                     <th className="px-5 py-3 font-medium">Người dùng</th>
                     <th className="px-5 py-3 font-medium">Vai trò</th>
                     <th className="px-5 py-3 font-medium">Đối tác</th>
-                    <th className="px-5 py-3 font-medium">Email</th>
                     <th className="px-5 py-3 font-medium">Ngày tạo</th>
                     <th className="px-5 py-3 font-medium">Trạng thái</th>
                   </tr>
@@ -93,7 +92,6 @@ export function AdminUsersPage() {
                       </td>
                       <td className="px-5 py-3"><Badge tone={ROLE_TONE[item.role]}>{ROLES[item.role]}</Badge></td>
                       <td className="max-w-[180px] truncate px-5 py-3 text-slate-600">{item.provider_name ?? '—'}</td>
-                      <td className="px-5 py-3">{item.email_verified_at ? <Badge tone="green">Đã xác minh</Badge> : <Badge>Chưa xác minh</Badge>}</td>
                       <td className="whitespace-nowrap px-5 py-3 text-slate-600">{formatDate(item.created_at)}</td>
                       <td className="px-5 py-3"><StatusBadge status={item.is_active ? 'active' : 'inactive'} /></td>
                     </tr>
@@ -173,7 +171,6 @@ function UserDrawer({ detail, isSelf, onClose, onChanged }: { detail: AdminUserD
           <h4 className="text-xs font-semibold text-slate-500">Thông tin</h4>
           <DescriptionList items={[
             ['Điện thoại', detail.phone],
-            ['Email', detail.email_verified_at ? `Đã xác minh ${formatDate(detail.email_verified_at)}` : 'Chưa xác minh'],
             ['Xác thực 2 lớp', detail.mfa_enabled ? <span className="inline-flex items-center gap-1 text-emerald-700"><ShieldCheck className="h-4 w-4" /> Đang bật</span> : 'Chưa bật'],
             ['Phiên đang hoạt động', String(detail.active_sessions)],
             ['Ngày tạo', formatDateTime(detail.created_at)],

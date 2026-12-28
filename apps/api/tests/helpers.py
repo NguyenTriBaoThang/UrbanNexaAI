@@ -31,11 +31,9 @@ def bearer_for(user, *, amr=None) -> dict:
 
 def make_user(db, role: str, **kw):
     """Create and commit a user. Any column (email, password_hash, is_active, ...) can be overridden through ``kw``."""
-    from datetime import datetime, timezone
     from uuid import uuid4
     from app.models.entities import User
-    fields = {"id": str(uuid4()), "email": f"{role}-{uuid4().hex[:8]}@example.test", "display_name": role.title(), "role": role,
-              "email_verified_at": datetime.now(timezone.utc)}  # most tests are about other rules; booking needs it
+    fields = {"id": str(uuid4()), "email": f"{role}-{uuid4().hex[:8]}@example.test", "display_name": role.title(), "role": role}
     fields.update(kw)
     user = User(**fields)
     db.add(user)
