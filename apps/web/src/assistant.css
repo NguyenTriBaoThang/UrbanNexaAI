@@ -7,16 +7,30 @@
 .note-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 
 /* ---------- Before the first message ---------- */
-.talk-start { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); min-height: calc(100dvh - var(--header) - 1px); }
-.talk-start > div:first-child { display: grid; align-content: center; gap: 18px; width: min(760px, 100% - 2 * var(--gutter)); margin-inline: auto; padding-block: 40px; }
-.talk-start h1 { max-width: 18ch; margin: 0; font-size: clamp(2.5rem, 4.6vw, 4.25rem); }
-.talk-start h1 + p { max-width: 52ch; margin: 0 0 6px; color: var(--nx-muted); font-size: 17px; line-height: 1.55; }
-.talk-photo { position: relative; overflow: hidden; }
-.talk-tries { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.talk-tries .chip { min-height: 44px; padding-block: 8px; white-space: normal; text-align: left; font-weight: 550; }
-.talk-recent { margin-top: 14px; }
-.talk-recent h2 { margin: 0; font: 700 semi-condensed 19px/1.3 var(--nx-sans); }
-.talk-recent ul { display: grid; margin: 0; padding: 0; list-style: none; }
+.talk-start { display: grid; grid-template: auto 1fr / minmax(0, 11fr) minmax(0, 14fr); gap: 28px clamp(32px, 4vw, 64px); max-width: 1560px; min-height: calc(100dvh - var(--header) - 1px); margin-inline: auto; padding: 28px var(--gutter); }
+.start-ask { display: grid; gap: 18px; padding-top: clamp(0px, 6vh, 64px); }
+/* No trips yet: the question stands next to the middle of the photos. */
+.start-ask:has(+ .start-kinds:last-child) { grid-row: span 2; align-content: center; padding-top: 0; }
+.start-ask h1 { max-width: 16ch; margin: 0; font-size: clamp(2.25rem, 3.9vw, 3.75rem); text-wrap: balance; }
+.start-ask h1 + p { max-width: 46ch; margin: 0 0 6px; color: var(--nx-muted); font-size: 17px; line-height: 1.55; }
+.start-kinds { display: grid; grid-area: 1 / 2 / 3; grid-template: repeat(3, minmax(190px, 1fr)) / repeat(6, minmax(0, 1fr)); gap: 18px; max-height: 900px; margin: 0; padding: 0; list-style: none; }
+.start-kinds li { display: grid; grid-column: span 2; min-width: 0; min-height: 0; }
+.start-kinds li:first-child { grid-area: span 2 / span 4; }
+.start-kinds li:nth-child(n + 4) { grid-column: span 3; }
+.start-kinds button { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 0; background: none; border: 0; border-radius: var(--nx-radius); color: var(--nx-muted); font: 450 14px/1.4 var(--nx-sans); text-align: left; }
+.start-kinds button > span:last-child { text-wrap: balance; }
+.start-kinds li:nth-child(n + 4) button > span:last-child { min-height: 2.8em; } /* two lines each, so the photos of the last row end level */
+.start-kinds b { margin-top: 9px; color: var(--nx-ink); font: 700 semi-condensed 18px/1.3 var(--nx-sans); }
+.start-kinds button:hover b { color: var(--nx-accent); }
+.start-photo { position: relative; flex: 1; min-height: 0; overflow: hidden; background: var(--nx-soft); border-radius: var(--nx-radius); }
+/* Out of the flow, so the size of a file never stretches its row past the window. */
+.start-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.start-recent h2 { margin: 0 0 6px; font: 700 semi-condensed 19px/1.3 var(--nx-sans); }
+.start-recent ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.start-recent button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 4px 0; background: none; border: 0; border-radius: var(--nx-control); color: var(--nx-ink); font: 600 16px/1.35 var(--nx-sans); text-align: left; }
+.start-recent button:hover { color: var(--nx-accent); }
+.start-recent img { flex: none; width: 64px; height: 48px; object-fit: cover; border-radius: var(--nx-control); }
+.start-recent img[hidden] { display: none; }
 
 /* ---------- Panes ---------- */
 .talk { display: grid; grid-template-columns: minmax(0, 1fr); height: calc(100dvh - var(--header) - 1px); min-height: 480px; background: var(--nx-paper); }
@@ -199,19 +213,25 @@ body:has(.talk) .main-content-3d { min-height: 0; }
 .talk-map .trip-offline { inset: 0; display: grid; place-content: center; margin: 0; padding: 24px; color: var(--nx-muted); font-size: 16px; text-align: center; }
 
 @media (max-width: 1099px) {
-  .talk-start { grid-template: 150px 1fr / minmax(0, 1fr); }
-  .talk-photo { grid-row: 1; }
-  .talk-start > div:first-child { align-content: start; padding-block: 24px 40px; }
+  .talk-start { grid-template: none / minmax(0, 1fr); align-content: start; }
+  .talk-start > .start-ask { grid-row: auto; padding-top: 0; }
+  .start-kinds { grid-area: auto; grid-template: none / repeat(2, minmax(0, 1fr)); max-height: none; gap: 20px 14px; }
+  .start-kinds li:nth-child(n) { grid-area: auto; }
+  .start-kinds li:first-child { grid-column: 1 / -1; }
+  .start-photo { flex: none; aspect-ratio: 3 / 2; }
+  .start-kinds li:first-child .start-photo { aspect-ratio: 2 / 1; }
 }
 @media (max-width: 720px) {
   .option + .option { border: 0; border-top: 1px solid var(--nx-line); }
-  .talk-tries li { width: 100%; }
-  .talk-tries .chip { width: 100%; justify-content: flex-start; }
 }
-/* A phone on its side: the conversation needs the height more than the photo does. */
-@media (max-height: 480px) and (max-width: 1099px) { .talk { min-height: 0; } .talk-start { grid-template-rows: 0 1fr; } .talk .composer { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; } .composer-read { display: none; } }
+/* A phone on its side: the conversation needs the height most. */
+@media (max-height: 480px) and (max-width: 1099px) { .talk { min-height: 0; } .talk .composer { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; } .composer-read { display: none; } }
 
 @media (prefers-reduced-motion: no-preference) {
+  /* The photos arrive one after another, so the eye goes from the question to the ways to answer it. */
+  .start-kinds li { animation: rise .5s var(--nx-ease) calc(var(--i) * 70ms) backwards; }
+  .start-photo img { transition: scale .6s var(--nx-ease); }
+  .start-kinds button:hover img { scale: 1.05; }
   .steps [data-status="running"] svg { animation: step-turn 1s linear infinite; }
   .steps li, .heard { animation: rise .35s var(--nx-ease) backwards; }
   .is-waiting i { animation: wait 1.4s ease-in-out infinite alternate; }

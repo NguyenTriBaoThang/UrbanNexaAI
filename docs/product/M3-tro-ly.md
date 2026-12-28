@@ -10,6 +10,10 @@ Trợ lý ở `/chat` nhận một câu nói bình thường, gọi công cụ v
 4. **AI hỏng thì nói là hỏng.** Không có bộ đọc từ khóa dự phòng. Khách được mời thử lại hoặc dùng bảng lên lịch.
 5. **Thiếu thì ghi là thiếu.** Chưa rõ giá không thành 0đ. Chưa rõ giờ thì ghi "Chưa rõ giờ, nên hỏi quán trước".
 
+## Màn mở đầu
+
+`StartScreen.tsx` hiện ô nhập, năm ảnh theo kiểu đi chơi và tối đa ba chuyến gần đây. Câu dưới mỗi ảnh là đúng câu được gửi đi khi bấm. Ảnh chuyến lấy từ `cover_url` của `GET /api/trips`: ảnh của chặng đầu tiên có ảnh trong bản mới nhất, không có thì là `null`. Ghi công năm ảnh kiểu đi chơi nằm ở `public/cinema/credits.html`.
+
 ## Một lượt chạy
 
 | Bước | Khách thấy | Code |

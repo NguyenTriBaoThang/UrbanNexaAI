@@ -71,6 +71,15 @@ def test_garbage_fields_are_dropped_one_by_one():
         from_tool(evening(phuong_an=[{"khe": []}]), SAID, NOW)
 
 
+@pytest.mark.parametrize("written, title", [
+    ("Ngày 1: Hương vị Bắc", "Hương vị Bắc"), ("Day 2 - Old town", "Old town"),  # the screen numbers the days itself
+    ("Ngày 8 tháng 3", "Ngày 8 tháng 3"), ("Ngày 1:", "Lịch đi chơi"),
+])
+def test_a_title_does_not_number_its_day(written, title):
+    plan = {"ten": written, "y": "", "bat_dau": "18:00", "khe": [{"vai": ["ca_phe"], "phut": 60, "lam_gi": "x"}]}
+    assert from_tool(evening(phuong_an=[plan]), SAID, NOW).plans[0].title == title
+
+
 @pytest.mark.parametrize("start, quote, date, begins", [
     ("18:00", None, dt.date(2026, 12, 28), 1080),  # later today still works
     ("08:00", None, dt.date(2026, 12, 29), 480),  # that hour has passed: tomorrow

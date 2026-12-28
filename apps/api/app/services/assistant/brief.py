@@ -120,6 +120,9 @@ def _texts(value: Any, count: int, limit: int) -> list[str]:
     return [text for item in value if (text := _text(item, limit))][:count] if isinstance(value, list) else []
 
 
+DAY_NUMBER = re.compile(r"^(?:ngày|day)\s+\d+\s*[:.\-–]\s*", re.IGNORECASE)  # the screen numbers the days itself
+
+
 def _plan(raw: Any, start: int | None) -> Plan | None:
     if not isinstance(raw, dict) or not isinstance(raw.get("khe"), list):
         return None
@@ -133,7 +136,7 @@ def _plan(raw: Any, start: int | None) -> Plan | None:
         ))
     begin = _clock(raw.get("bat_dau"))
     begin = begin if begin is not None else start
-    return Plan(title=_text(raw.get("ten"), 120) or "Lịch đi chơi", idea=_text(raw.get("y"), 300), start=begin, slots=slots) \
+    return Plan(title=DAY_NUMBER.sub("", _text(raw.get("ten"), 120)) or "Lịch đi chơi", idea=_text(raw.get("y"), 300), start=begin, slots=slots) \
         if slots and begin is not None else None
 
 

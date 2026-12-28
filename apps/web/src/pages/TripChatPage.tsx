@@ -10,10 +10,10 @@ import { saveTrip, streamTurn, type Action } from '../api/assistant'
 import { Composer } from '../components/agent/Composer'
 import { Conversation } from '../components/assistant/Conversation'
 import { OptionCards } from '../components/assistant/OptionCards'
+import { StartScreen } from '../components/assistant/StartScreen'
 import { TripPlan } from '../components/assistant/TripPlan'
-import { LivingPhoto } from '../components/cinema/LivingPhoto'
 import {
-  apply, askToSave, changePlan, emptySession, keepSession, openedTrip, openSession, pick, pinLocally, savedChoice, shownVersion,
+  apply, askToSave, changePlan, dayTitle, emptySession, keepSession, openedTrip, openSession, pick, pinLocally, savedChoice, shownVersion,
   startTurn, stopTurn, viewingOld, type Edits, type Option, type Session,
 } from '../components/trip/assistant'
 import { withTabStore } from '../components/trip/draftStore'
@@ -32,10 +32,6 @@ const TripMap = lazy(() => import('../components/trip/TripMap'))
 
 const CENTER: [number, number] = [106.7009, 10.7769]
 const NO_PLACES: Place[] = []
-const EXAMPLES = {
-  vi: ['Tối nay hai đứa hẹn hò, quán yên tĩnh, dưới 800k', 'Cuối tuần cả nhà 4 người, có bé nhỏ, tránh leo cầu thang', '2 ngày ăn đồ địa phương với xem kiến trúc cũ, đi xe máy'],
-  en: ['A quiet date night for two, under 800k VND', 'A weekend day for a family of 4 with a small child', 'Two days of local food and old buildings, by motorbike'],
-}
 type Tab = 'talk' | 'plan' | 'map'
 
 const wide = window.matchMedia('(min-width: 1100px)')
@@ -265,22 +261,8 @@ function Assistant({ owner }: { owner: string }) {
     placeholder={view === 'plan' && plan ? (en ? 'What should change?' : 'Bạn muốn đổi gì trong lịch này?') : (en ? 'Who is going, when, and what do you enjoy?' : 'Đi với ai, lúc nào, thích gì?')} />
   const myTrips = trips.length > 0 && <TripList trips={trips} current={session.trip?.id} busy={busy} onOpen={(id) => void act(() => openTrip(id))} />
 
-  if (!session.turns.length && !plan) return (
-    <div className="talk-start">
-      <div>
-        <h1>{en ? 'What kind of day out do you want?' : 'Hôm nay bạn muốn đi chơi kiểu gì?'}</h1>
-        <p>{en ? 'Say it your way. You get itineraries with real places, hours and routes to choose from.' : 'Cứ nói theo ý bạn. Trợ lý xếp sẵn lịch có chỗ thật, có giờ, có đường đi để bạn chọn.'}</p>
-        {composer}
-        {notice && <p className="ask-note is-bad" role="alert">{notice}</p>}
-        <ul className="talk-tries">{EXAMPLES[locale].map((text) => <li key={text}><button type="button" className="chip" disabled={busy} onClick={() => void send(text)}>{text}</button></li>)}</ul>
-        {trips.length > 0 && <section className="talk-recent">
-          <h2>{en ? 'Your recent trips' : 'Chuyến gần đây'}</h2>
-          <ul>{trips.slice(0, 4).map((trip) => <li key={trip.id}><button type="button" className="link-btn" disabled={busy} onClick={() => void act(() => openTrip(trip.id))}>{name(trip, locale)}</button></li>)}</ul>
-        </section>}
-      </div>
-      <div className="talk-photo"><LivingPhoto src="/cinema/saigon.webp" focus={[.55, .45]} /></div>
-    </div>
-  )
+  if (!session.turns.length && !plan) return <StartScreen composer={composer} notice={notice} trips={trips} busy={busy} name={(trip) => name(trip, locale)}
+    onAsk={(text) => void send(text)} onOpen={(id) => void act(() => openTrip(id))} />
 
   return <>
     <div className="talk app-shell" data-tab={currentTab} data-stage={hasStage || undefined} data-plan={hasPlan || undefined}
@@ -329,7 +311,8 @@ function Assistant({ owner }: { owner: string }) {
 function name(trip: TripSummary, locale: 'vi' | 'en'): string {
   const plans = trip.spec.brief?.plans
   const date = trip.spec.start_date?.split('-').slice(1).reverse().join('/')
-  return plans?.length ? [plans.length > 1 ? (locale === 'en' ? `${trip.spec.days} days: ${plans[0].title}` : `${trip.spec.days} ngày: ${plans[0].title}`) : plans[0].title, date].filter(Boolean).join(', ') : tripLabel(trip, locale)
+  const title = plans?.length ? dayTitle(plans[0].title) : ''
+  return plans?.length ? [plans.length > 1 ? `${trip.spec.days} ${locale === 'en' ? 'days' : 'ngày'}: ${title}` : title, date].filter(Boolean).join(', ') : tripLabel(trip, locale)
 }
 
 function TripList({ trips, current, busy, onOpen }: { trips: TripSummary[]; current?: number; busy: boolean; onOpen: (id: number) => void }) {
