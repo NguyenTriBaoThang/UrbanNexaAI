@@ -202,6 +202,12 @@ body { font-size: 15px; line-height: 1.55; letter-spacing: 0; background-image: 
 .nav-link-active-3d::after { transform: scaleX(1); }
 .nav-more-wrap { position: relative; display: flex; align-items: stretch; }
 .nav-more-menu, .user-dropdown-panel { top: calc(100% + 8px); padding: 6px; background: var(--nx-sheet); color: var(--nx-ink); border: 1px solid var(--nx-line); border-radius: var(--nx-radius); box-shadow: var(--nx-shadow); }
+.nav-more-menu {
+  position: absolute;
+  inset-inline-start: 0;
+  z-index: 1;
+  min-width: max-content;
+}
 .nav-more-item { display: block; padding: 10px 12px; border-radius: var(--nx-control); color: var(--nx-ink); font-size: 15px; font-weight: 550; }
 .nav-more-item:hover, .nav-more-item-active { background: var(--nx-paper); color: var(--nx-accent); }
 .header-actions-area { display: flex; align-items: center; gap: 12px; margin-left: auto; }
