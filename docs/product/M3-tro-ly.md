@@ -21,6 +21,8 @@ Trợ lý ở `/chat` nhận một câu nói bình thường, gọi công cụ v
 
 Đi một ngày thì có 2 lịch để chọn. Lịch soạn tay được đưa lên trước nếu hợp yêu cầu và mọi chặng đều qua bước `vet`. Đi 2 hoặc 3 ngày thì có một chuyến trọn vẹn, đổi được từng ngày. Mỗi lần lên lịch tối đa 3 ngày.
 
+Hai lịch chỉ dùng chung một chỗ khi chặng đó không còn chỗ nào khác. Nếu lịch thứ hai trùng hết địa điểm thì chỉ đưa một lịch và nói rõ. Khách nói một buổi hoặc một giờ của hôm nay mà đã qua ("chiều nay" lúc 23 giờ) thì lịch được dời sang ngày mai, kèm lời nhắn.
+
 Khi đã có lịch, tin nhắn tiếp theo đi qua `services/trip/followup.py`: trả lời câu hỏi, sửa đúng chặng được nhắc, hoặc xin xác nhận trước khi lập lại cả chuyến.
 
 ## API

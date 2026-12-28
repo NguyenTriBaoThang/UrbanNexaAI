@@ -16838,6 +16838,11 @@
             "title": "Asked Days",
             "default": 1
           },
+          "moved": {
+            "type": "boolean",
+            "title": "Moved",
+            "default": false
+          },
           "plans": {
             "items": {
               "$ref": "#/components/schemas/Plan"

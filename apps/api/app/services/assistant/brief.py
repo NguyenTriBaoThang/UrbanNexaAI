@@ -23,6 +23,8 @@ WANTS = {code for code in LABELS if code.split(":")[0] in ("an", "kk", "tn", "gx
 AVOIDS = {code for code in LABELS if code.startswith("ngai:")} | {"la:lan_dau", "kk:dong_vui"}
 MUSTS = WANTS | {code for code in LABELS if code.split(":")[0] in ("gu", "ai")}
 _GUESSED_COUNT = {"mot_minh": 1, "cap_doi": 2, "ban_be": 3, "gia_dinh": 3, "nguoi_lon": 3, "nhom_dong": 8}
+# Parts of today a visitor may name: when each is over and when it starts by default (minutes).
+_PARTS = {"sang nay": (660, 480), "this morning": (660, 480), "trua nay": (840, 690), "this noon": (840, 690), "chieu nay": (1080, 900), "this afternoon": (1080, 900)}
 Companions = Literal["mot_minh", "cap_doi", "ban_be", "gia_dinh", "nguoi_lon", "nhom_dong"]
 
 
@@ -78,6 +80,7 @@ class Brief(_Checked):
     # Fields the visitor stated or corrected. The rest are guesses and the screen says so.
     said: list[str] = Field(default=[], max_length=20)
     asked_days: int = Field(default=1, ge=1, le=60)
+    moved: bool = False  # the time they named today had passed, so this is for the next day
     plans: list[Plan] = Field(min_length=1, max_length=MAX_DAYS)
 
     @property
@@ -132,6 +135,14 @@ def _plan(raw: Any, start: int | None) -> Plan | None:
     begin = begin if begin is not None else start
     return Plan(title=_text(raw.get("ten"), 120) or "Lịch đi chơi", idea=_text(raw.get("y"), 300), start=begin, slots=slots) \
         if slots and begin is not None else None
+
+
+def _passed(quotes: str, plan: Plan, clock: int, start_said: bool) -> tuple[int, int] | None:
+    """(when it was over, when it starts by default) for a time of today that is already gone."""
+    if parts := [hours for words, hours in _PARTS.items() if words in quotes]:
+        return max(parts) if clock >= max(parts)[0] and "toi nay" not in quotes and "tonight" not in quotes else None
+    over = plan.start + sum(slot.minutes + 15 for slot in plan.slots)
+    return (1440, plan.start) if start_said and over <= clock else None
 
 
 def _one(codes) -> Callable[[Any], Any]:
@@ -194,7 +205,17 @@ def from_tool(args: dict, said_text: str, now: dt.datetime) -> Brief:
     first = plans[0]
     clock = now.hour * 60 + now.minute
     soon = clock + 20
-    if first.start < soon and values.get("date", now.date()) == now.date():
+    today = values.get("date", now.date()) == now.date()
+    heard_when = " ".join(fold(str(item.get("chu"))) for item in quotes if isinstance(item, dict) and item.get("truong") in proven & {"ngay", "bat_dau"})
+    if today and "date" in said and (gone := _passed(heard_when, first, clock, "start" in said)):
+        over, usual = gone
+        plans = [plan.model_copy(update={"start": usual}) if plan.start >= over and (days == 1 or not i) else plan for i, plan in enumerate(plans)]
+        first = plans[0]
+        if values.get("start", 0) >= over:
+            values["start"] = usual
+        values |= {"date": now.date() + dt.timedelta(days=1), "moved": True}
+        said.remove("date")
+    elif first.start < soon and today:
         if "date" in said or first.start >= clock:  # they mean today: leave as soon as they can
             start = min(1435, -(-soon // 15) * 15)
             plans = [plan.model_copy(update={"start": max(plan.start, start)}) if days == 1 or not i else plan for i, plan in enumerate(plans)]
@@ -236,6 +257,8 @@ def edited(brief: Brief, edits: Edits, today: dt.date) -> Brief:
     if (date := given.get("date")) and date < today:
         raise ValueError("Ngày đi đã qua, bạn chọn ngày khác nhé.")
     changes = {name: value for name, value in given.items() if value is not None or name in ("end", "budget_vnd")}
+    if "date" in changes:
+        brief = brief.model_copy(update={"moved": False})
     if "areas" in changes:
         changes["areas"] = _codes(changes["areas"], AREAS, len(AREAS))
     if (start := changes.get("start")) is not None:  # every day keeps its shape and moves with the first one

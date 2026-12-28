@@ -311,6 +311,13 @@ def _plan(turn: Turn, steps: _Steps, brief: Brief, said: list[str], *, avoid: fr
     notes = []
     if brief.asked_days > brief.days:
         notes.append({"vi": f"Mỗi lần mình lên lịch được tối đa 3 ngày, nên đây là {brief.days} ngày đầu.", "en": f"I can plan up to 3 days at a time, so these are the first {brief.days}."})
+    if brief.moved:
+        weekday = _WEEKDAYS[brief.date.weekday()]
+        notes.append({"vi": f"Giờ bạn nói hôm nay đã qua, nên mình xếp cho {weekday[0]} {brief.date.day}/{brief.date.month}. Muốn đi ngày khác thì bạn nói nhé.",
+                      "en": f"That part of today has passed, so this is for {weekday[1]} {brief.date.day}/{brief.date.month}. Tell me if you want another day."})
+    if brief.days == 1 and len(options) == 1 and len(sheets) > 1:
+        notes.append({"vi": "Kho chưa đủ chỗ hợp để ghép lịch thứ hai khác hẳn, nên mình chỉ đưa một lịch.",
+                      "en": "The catalog does not have enough suitable places for a second, different itinerary, so here is one."})
     yield {"type": "options", "options": options, "notes": notes, "vetted": vetted}
 
 
@@ -461,7 +468,10 @@ def _choices(trip: Trip, brief: Brief, sheets: list[_Sheet], weather: list, plac
             break
         if (settled := _settle(trip, brief, sheet, weather[0], places, spots, used, brief.budget_vnd)) is None:
             continue
-        used.update(visit.spot.id for visit in settled[1].visits)
+        ids = {visit.spot.id for visit in settled[1].visits}
+        if ids <= set(used):  # the same places again are not a choice
+            continue
+        used.update(ids)
         options.append(_option("AB"[len(options)], brief, [(sheet, *settled)], weather, places, spots))
     return options
 

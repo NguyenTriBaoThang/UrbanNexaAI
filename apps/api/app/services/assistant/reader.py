@@ -102,6 +102,6 @@ def keep_settled(brief: Brief, before: Brief | None) -> Brief:
     if before is None:
         return brief
     kept = {name: getattr(before, name) for name in before.said if name not in brief.said and name not in ("days", "start", "end")}
-    if kept.get("date", brief.date) < brief.date and "date" not in before.said:
-        kept.pop("date")
+    if brief.moved or kept.get("date", brief.date) < brief.date and "date" not in before.said:
+        kept.pop("date", None)
     return brief.model_copy(update={**kept, "said": list(dict.fromkeys([*brief.said, *kept]))})

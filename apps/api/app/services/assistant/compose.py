@@ -302,6 +302,7 @@ def compose(
         options.append(row)
     everything = list(range(len(plan.slots)))
     fresh = frozenset(spot_id for spot_id, count in used.items() if count)
+    only = frozenset(spot.id for spots in kept if fresh >= {spot.id for spot in spots} for spot in spots)  # a stop with nothing else to offer
 
     def attempt(chosen: list[int], leg_km: float, blocked: frozenset[int]) -> list[Day]:
         part = plan.model_copy(update={"slots": [plan.slots[i] for i in chosen]})
@@ -310,7 +311,7 @@ def compose(
             built.visits = [replace(visit, slot=chosen[visit.slot]) for visit in built.visits]  # the days share their visits
         return days
 
-    for blocked in ([fresh, frozenset()] if fresh else [frozenset()]):  # the other itinerary's places only when stuck
+    for blocked in dict.fromkeys([fresh, fresh - only, frozenset()]):  # the other itinerary's places only where stuck
         for leg_km in (_leg(brief), 6.5, 9.0):
             if days := attempt(everything, leg_km, blocked):
                 return days

@@ -9,7 +9,7 @@ from sqlalchemy import select
 from app.models.entities import POI
 from app.models.insight_entities import PlaceInsight
 from app.models.trip_entities import AssistantRun, Trip as TripRow, TripPlace
-from app.services.assistant import compose, llm, pool as pool_module
+from app.services.assistant import compose, llm, pipeline, pool as pool_module
 from app.services.assistant.brief import Brief, BriefError, Edits, edited, from_tool
 from app.services.m5.candidates import LOCAL_TZ
 from scripts.import_insights import import_bundle
@@ -82,6 +82,29 @@ def test_the_day_never_starts_in_the_past(start, quote, date, begins):
     proof = [{"truong": "ngay", "chu": quote}] if quote else []
     brief = from_tool(evening(ngay="2026-12-28", bang_chung=proof, phuong_an=[plan]), "đi chơi hôm nay", NOW)
     assert (brief.date, brief.plans[0].start) == (date, begins)
+
+
+@pytest.mark.parametrize("clock, quote, start, date, begins", [
+    ((23, 0), "chiều nay", "15:00", dt.date(2026, 12, 29), 900),  # the afternoon is over: tomorrow afternoon
+    ((23, 0), "Chiều nay", "23:15", dt.date(2026, 12, 29), 900),  # even when the model wrote down the present hour
+    ((23, 0), "tối nay", "19:00", dt.date(2026, 12, 28), 1410),  # the evening is not over
+    ((16, 0), "chiều nay", "15:00", dt.date(2026, 12, 28), 990),  # neither is the afternoon
+])
+def test_a_part_of_today_that_has_passed_moves_to_tomorrow(clock, quote, start, date, begins):
+    plan = {"ten": "A", "y": "", "bat_dau": start, "khe": [{"vai": ["ca_phe"], "phut": 60, "lam_gi": "x"}]}
+    brief = from_tool(evening(ngay="2026-12-28", bat_dau=start, bang_chung=[{"truong": "ngay", "chu": quote}], phuong_an=[plan, plan]),
+                      "chiều nay hay tối nay đi cà phê", NOW.replace(hour=clock[0], minute=clock[1]))
+    assert (brief.date, [plan.start for plan in brief.plans]) == (date, [begins, begins])
+    moved = date.day == 29
+    assert brief.moved == moved and ("date" in brief.said) != moved
+    assert not edited(brief, Edits(date=dt.date(2026, 12, 30)), NOW.date()).moved
+
+
+def test_an_hour_of_today_that_has_passed_moves_to_tomorrow():
+    plan = {"ten": "A", "y": "", "bat_dau": "15:00", "khe": [{"vai": ["ca_phe"], "phut": 60, "lam_gi": "x"}]}
+    proof = [{"truong": "ngay", "chu": "hôm nay"}, {"truong": "bat_dau", "chu": "3 giờ chiều"}]
+    brief = from_tool(evening(ngay="2026-12-28", bat_dau="15:00", bang_chung=proof, phuong_an=[plan]), "hôm nay 3 giờ chiều", NOW.replace(hour=22))
+    assert (brief.date, brief.plans[0].start, brief.moved) == (dt.date(2026, 12, 29), 900, True)
 
 
 def test_edits_move_the_whole_day_and_refuse_nonsense():
@@ -172,6 +195,27 @@ def test_guest_gets_two_itineraries_with_every_step_shown(client, pool, ai):
     assert (run.kind, run.status, run.user_id) == ("plan", "done", None) and run.guest_key and "testclient" not in run.guest_key
     assert [step["type"] for step in run.steps][-1] == "options"
     assert model.calls[0]["reasoning_effort"] == "medium" and SAID in model.calls[0]["messages"][1]["content"]
+
+
+def test_one_lone_cafe_does_not_make_the_dinners_the_same(client, pool, ai):
+    ai(reply(("lap_lich", evening())), lambda request: verdict(request, lambda name: name in ("Trà Gốc Me", "Quán Bến Nghé", "Đậu Hũ Lá Sen")))
+    first, second = last(ask(client), "options")["options"]
+    assert set(names(first)) & set(names(second)) == {"Trà Gốc Me"}
+
+
+def test_the_same_places_twice_are_one_itinerary(client, pool, ai):
+    ai(reply(("lap_lich", evening())), lambda request: verdict(request, lambda name: name in ("Trà Gốc Me", "Quán Bến Nghé")))
+    event = last(ask(client), "options")
+    assert len(event["options"]) == 1 and "một lịch" in event["notes"][0]["vi"]
+
+
+def test_the_visitor_is_told_when_the_day_moved(client, pool, ai, monkeypatch):
+    today, turn = dt.datetime.now(LOCAL_TZ).replace(hour=23, minute=0), pipeline.Turn
+    monkeypatch.setattr(pipeline, "Turn", lambda **sent: turn(**sent, now=today))
+    ai(reply(("lap_lich", evening(ngay=today.date().isoformat(), bang_chung=[{"truong": "ngay", "chu": "chiều nay"}]))), keep_all)
+    events = ask(client, "chiều nay đi ăn rồi cà phê")
+    assert "đã qua" in last(events, "options")["notes"][0]["vi"]
+    assert not next(fact for fact in last(events, "understood")["facts"] if fact["field"] == "date")["said"]
 
 
 def test_struck_out_places_never_appear_and_the_gap_is_named(client, pool, ai):
