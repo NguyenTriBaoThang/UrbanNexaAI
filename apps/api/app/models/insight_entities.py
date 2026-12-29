@@ -28,6 +28,7 @@ class PlaceInsight(Base):
     keywords: Mapped[list[str]] = mapped_column(JSON_DOC, default=list)  # dishes and things to do, for matching a named wish
     outdoor: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     photos: Mapped[list[dict]] = mapped_column(JSON_DOC, default=list, server_default="[]")  # scripts/import_place_photos.py; best one first
+    reference: Mapped[dict] = mapped_column(JSON_DOC, default=dict, server_default="{}")  # scripts/import_place_references.py; {about, links}
     position: Mapped[dict] = mapped_column(JSON_DOC, default=dict)
     diet_note: Mapped[str | None] = mapped_column(Text, nullable=True)
     # POI columns as last written by the import; one that is absent or differs now belongs to an admin and is left alone.

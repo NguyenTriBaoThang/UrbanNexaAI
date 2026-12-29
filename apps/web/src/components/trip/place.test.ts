@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Itinerary } from '../../api/trips'
-import { kindName, nextStop, openToday, selectedPlace, tourStops } from './place.ts'
+import { kindName, nextStop, openToday, references, selectedPlace, tourStops } from './place.ts'
 
 const WEEK = { mon: ['07:00', '22:00'], tue: ['07:00', '22:00'], wed: ['07:00', '22:00'], thu: ['07:00', '22:00'],
   fri: ['07:00', '22:00'], sat: ['07:00', '22:00'], sun: null } as Record<string, string[] | null>
@@ -73,5 +73,26 @@ describe('nextStop', () => {
     assert.deepEqual(nextStop(stops, null, 1, 2), { day: 2, stop: 0 })
     assert.equal(nextStop(stops, null, -1, 2), null)
     assert.equal(nextStop([], null, 1), null)
+  })
+})
+
+describe('references', () => {
+  it('names the visitors, the pages and the map each fact rests on', () => {
+    const found = references({ details: {
+      people: 42, month: '2026-12', position: { source: 'osm', ref: 'node/123' }, hours_from: 'map',
+      sources: [{ url: 'https://www.museum.vn/gio', label: null, seen_on: '2026-12-28' }],
+      links: [{ url: 'https://vi.wikipedia.org/wiki/A', label: 'Wikipedia', seen_on: null }],
+      photos: [{ url: 'https://a/1.jpg', source_url: 'https://commons.wikimedia.org/wiki/File:A', credit: 'An', license: 'CC BY 4.0', sample: true }],
+    } }, 'vi')
+    assert.deepEqual(found.map(({ term, url }) => [term, url]), [
+      ['Lời kể', null], ['Trang chính thức', 'https://www.museum.vn/gio'], ['Đọc thêm', 'https://vi.wikipedia.org/wiki/A'], ['Vị trí và giờ mở cửa', 'https://www.openstreetmap.org/node/123'],
+      ['Ảnh minh họa', 'https://commons.wikimedia.org/wiki/File:A']])
+    assert.equal(found[0].text, 'UrbanNexaAI tổng hợp từ 42 người đã tới, không nêu tên')
+    assert.equal(found[1].text, 'museum.vn, xem ngày 28/12/2026')
+  })
+  it('links nothing but web pages, and an older trip still says what it rests on', () => {
+    const trust = { code: 'community', vi: 'Có 3 người kể', en: '3 people told us about it' }
+    assert.deepEqual(references({ trust, details: { website: 'javascript:alert(1)' } }, 'en').map(({ text, url }) => [text, url]), [['3 people told us about it', null]])
+    assert.deepEqual(references({ details: {} }, 'vi'), [])
   })
 })

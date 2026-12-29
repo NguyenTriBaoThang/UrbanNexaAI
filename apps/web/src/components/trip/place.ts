@@ -65,3 +65,47 @@ export function nextStop(stops: { day: number; stop: number }[], selected: Selec
   const at = stops.findIndex((item) => item.day === selected.day && item.stop === selected.stop)
   return at < 0 ? null : stops[at + step] ?? null
 }
+
+const monthText = (month?: string | null): string => month?.split('-').reverse().join('/') ?? ''
+const dayText = (day?: string | null): string => day?.split('-').reverse().join('/') ?? ''
+
+/** "Có 42 người kể, mới nhất 12/2026"; empty when nobody has told anything. */
+export function toldBy({ details }: Pick<Place, 'details'>, locale: Locale): string {
+  const people = details?.people
+  if (!people) return ''
+  const month = monthText(details.month)
+  return locale === 'en' ? `${people} ${people === 1 ? 'person' : 'people'} told us about it${month && `, latest ${month}`}`
+    : `${people} người đã tới kể lại${month && `, mới nhất ${month}`}`
+}
+
+export type Reference = { term: string; text: string; url: string | null }
+
+/** Where each fact about a place can be checked. Only web pages are linked: a saved trip may hold anything. */
+export function references({ details, trust }: Pick<Place, 'details' | 'trust'>, locale: Locale): Reference[] {
+  const en = locale === 'en'
+  const { position, hours_from, sources, links, website, price_source, price_seen_on, photos } = details ?? {}
+  const seen = (day?: string | null) => day ? `, ${en ? 'seen' : 'xem ngày'} ${dayText(day)}` : ''
+  const osm = position?.source === 'osm'
+  const map = !position ? null : osm
+    ? { text: 'OpenStreetMap', url: /^(node|way|relation)\/\d+$/.test(position.ref) ? `https://www.openstreetmap.org/${position.ref}` : 'https://www.openstreetmap.org/copyright' }
+    : { text: 'Overture Maps', url: 'https://overturemaps.org' }
+  const pages = photos?.filter((photo, i) => onWeb(photo.source_url) && photos.findIndex((other) => other.source_url === photo.source_url) === i) ?? []
+  const all: (Reference | null | false)[] = [
+    toldBy({ details }, locale) !== '' && { term: en ? 'Stories' : 'Lời kể', text: en ? `summarised by UrbanNexaAI from ${details!.people} ${details!.people === 1 ? 'visitor' : 'visitors'}, no names given` : `UrbanNexaAI tổng hợp từ ${details!.people} người đã tới, không nêu tên`, url: null },
+    ...(sources ?? []).filter(({ url }) => onWeb(url)).map(({ url, label, seen_on }) => ({ term: en ? 'Official page' : 'Trang chính thức', text: `${label || hostOf(url)}${seen(seen_on)}`, url })),
+    ...(links ?? []).filter(({ url }) => onWeb(url)).map(({ url, label, seen_on }) => ({ term: en ? 'Read more' : 'Đọc thêm', text: `${label}${seen(seen_on)}`, url })),
+    onWeb(website) && { term: en ? 'Hotel website' : 'Trang của khách sạn', text: hostOf(website), url: website },
+    onWeb(price_source) && { term: en ? 'Room price' : 'Giá phòng', text: `${hostOf(price_source)}${seen(price_seen_on)}`, url: price_source },
+    map && { term: hours_from === 'map' ? (en ? 'Position and hours' : 'Vị trí và giờ mở cửa') : (en ? 'Position' : 'Vị trí'), ...map },
+    ...pages.map(({ source_url, credit, license, sample }) => ({ term: sample ? (en ? 'Sample photo' : 'Ảnh minh họa') : (en ? 'Photo' : 'Ảnh'), text: [credit, license].filter(Boolean).join(', ') || hostOf(source_url!), url: source_url })),
+  ]
+  const found = all.filter((item) => item !== null && item !== false)
+  // Trips saved before the sources were kept still say what their facts rest on.
+  return position || !trust ? found : [{ term: en ? 'Information' : 'Thông tin', text: trust[locale], url: null }, ...found]
+}
+
+const onWeb = (url?: string | null): url is string => /^https?:\/\//i.test(url ?? '')
+
+function hostOf(url: string): string {
+  try { return new URL(url).hostname.replace(/^www\./, '') } catch { return url }
+}

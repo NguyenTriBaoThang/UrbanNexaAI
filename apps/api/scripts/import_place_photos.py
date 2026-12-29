@@ -26,6 +26,7 @@ class Photo(StrictModel):
     source_url: Https  # the page the photo is on: every photo links back to it
     credit: Name
     license: Name | None = None
+    sample: bool = False  # shows the dish or the kind of place, not this place: the web says so on the photo
 
 
 class PlacePhotos(StrictModel):
@@ -47,7 +48,7 @@ class PhotoBundle(StrictModel):
 
 def import_photos(db: Session, bundle: PhotoBundle) -> dict[str, int]:
     """Set, change and clear. The caller commits."""
-    wanted = {item.key: [photo.model_dump() for photo in item.photos] for item in bundle.places}
+    wanted = {item.key: [photo.model_dump(exclude=None if photo.sample else {"sample"}) for photo in item.photos] for item in bundle.places}
     rows = list(db.scalars(select(PlaceInsight)))
     changed = 0
     for row in rows:

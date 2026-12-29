@@ -98,11 +98,16 @@ Trợ lý chỉ xếp những địa điểm có nhãn trong `place_insights`. G
 python -m scripts.import_insights <file> --dry-run
 python -m scripts.import_itineraries <file> --dry-run
 python -m scripts.import_place_photos <file> --dry-run
+python -m scripts.import_place_references <file> --dry-run
 ```
 
 Nhập địa điểm trước rồi mới nhập lịch soạn tay. Một lịch soạn tay chỉ được dùng khi mọi địa điểm của nó còn trong kho. Các gói này không được đưa vào git.
 
 Gói ảnh gắn tối đa 3 ảnh cho mỗi địa điểm, theo mã của điểm. Mỗi gói là danh sách đầy đủ, điểm vắng mặt sẽ mất ảnh. Mỗi ảnh phải có link `https` (hoặc ảnh sẵn trong `/images/places/`), trang gốc và tên người được ghi công, giấy phép thì ghi khi biết. Ảnh có giấy phép mở nên đứng trước. Web chỉ dẫn link tới ảnh, không chép về, và ảnh nào không tải được thì tự ẩn. Thẻ địa điểm còn hiện mẹo, điều cần lưu ý và món hay được nhắc, lấy từ gói địa điểm.
+
+Khi chưa có ảnh của đúng chỗ đó, gói được dùng ảnh minh họa cho món hoặc loại chỗ, với `"sample": true`. Thẻ ghi rõ "Ảnh minh họa, không chụp tại đây", và danh sách chặng không dùng ảnh này.
+
+Gói nguồn (`saigon-references-v1`) gắn cho mỗi địa điểm một đoạn giới thiệu tự viết và 1 tới 4 trang để đối chiếu, trang làm căn cứ cho đoạn giới thiệu đứng trước. Phần này tách khỏi lời kể: thẻ địa điểm để giới thiệu ở đầu, lời kể ở mục "Lời kể của khách", rồi tới "Nguồn tham khảo". Mục nguồn gồm số người kể, trang chính thức đã được duyệt, trang đọc thêm, giá phòng kèm ngày xem, vị trí trên bản đồ mở và ảnh. Nguồn đang chờ duyệt không hiện ra.
 
 Bộ ghép ưu tiên chỗ đã rõ giờ mở cửa. Chỗ chưa rõ giờ vẫn được xếp theo giờ gợi ý, và màn hình nhắc hỏi quán trước. Giờ được bổ sung bằng `scripts.import_official_places`, rồi quản trị viên duyệt ở portal. Nguồn hết hạn sau 90 ngày, khi đó giờ trở lại "chưa rõ". Cách làm ở [M1-dia-diem.md](M1-dia-diem.md), mục "Duyệt nguồn chính thức".
 

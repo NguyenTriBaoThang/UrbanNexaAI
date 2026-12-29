@@ -6,7 +6,8 @@ import axios from 'axios'
 const API = String(api.defaults.baseURL || '/api')
 
 /** `source_url` is the page the photo is on; `license` is null when its author gave none. */
-export type PlacePhoto = { url: string; source_url: string | null; credit: string | null; license: string | null }
+/** `sample` is a photo of the dish or the kind of place, not of the place itself. */
+export type PlacePhoto = { url: string; source_url: string | null; credit: string | null; license: string | null; sample?: boolean }
 export type Place = {
   id: number; name: string; kind: string; lat: number; lon: number
   photo_url: string | null; outdoor: boolean; price: number
@@ -15,7 +16,9 @@ export type Place = {
   trust?: { code: string; vi: string; en: string }
   address?: string  // details are empty or missing on older trips; the second line is for a place to stay, whose price is per room per night
   details?: { photos?: PlacePhoto[]; tips?: string[]; cautions?: string[]; dishes?: string[]
-    stars?: number | null; website?: string | null; near?: string[] }
+    about?: string | null; links?: { url: string; label: string; seen_on: string | null }[]; people?: number; month?: string | null; fits?: string[]; position?: { source: string; ref: string }; hours_from?: 'map' | null
+    sources?: { url: string; label: string | null; seen_on: string | null }[]
+    stars?: number | null; website?: string | null; near?: string[]; price_source?: string | null; price_seen_on?: string | null }
   reasons?: { vi: string; en: string }[]
   rank_position?: number | null; rank_candidate_count?: number | null
 }

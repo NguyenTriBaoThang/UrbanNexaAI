@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | **Document Version** | `1.0.0-m0` |
-| **Database Baseline** | PostgreSQL 16 + PostGIS 3.4 (SQLite in test/local dev), Alembic head `0038_place_photos` (frame schema `0031`: `docs/schema/frame_ddl.sql`) |
+| **Database Baseline** | PostgreSQL 16 + PostGIS 3.4 (SQLite in test/local dev), Alembic head `0039_place_references` (frame schema `0031`: `docs/schema/frame_ddl.sql`) |
 | **Canonical CRS & Spatial Index** | Geometry `SRID 4326` (WGS84), Geography (meters) for metric distance, H3 Resolution `9` (`h3_r9`) |
 | **Canonical Timezone & Currency** | `Asia/Ho_Chi_Minh` (`+07:00`, stored UTC `DateTime(timezone=True)`), `VND` (`BigInteger`, integer minorless) |
 | **Source Code Reference** | `apps/api/app/models/entities.py`, `apps/api/app/models/insight_entities.py`, `apps/api/app/schemas/` |

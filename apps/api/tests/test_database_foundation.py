@@ -178,7 +178,7 @@ def test_alembic_single_head_and_migration_on_db_copy(tmp_path: Path):
     cfg.set_main_option("script_location", str(API_ROOT / "migrations"))
     script = ScriptDirectory.from_config(cfg)
     heads = script.get_heads()
-    assert heads == ["0038_place_photos"]
+    assert heads == ["0039_place_references"]
 
     sqlite_seed = API_ROOT / "local_explorer.sqlite3"
     if not sqlite_seed.exists():

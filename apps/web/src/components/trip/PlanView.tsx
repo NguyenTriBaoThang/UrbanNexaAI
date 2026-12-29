@@ -98,7 +98,7 @@ export default function PlanView({ map, ready, stage, itinerary, places, stops, 
       {today.map((item, i) => {
         const next = today[i + 1]
         const leg = next && itinerary.days[day].legs?.find((part) => part.from_place_id === item.place.id && part.to_place_id === next.place.id)
-        const [photo] = photosOf(item.place)
+        const photo = photosOf(item.place).find(({ sample }) => !sample)
         return <li key={item.stop}>
           <button type="button" aria-current={item.stop === now?.stop ? 'step' : undefined} onClick={() => onSelect({ day, stop: item.stop })}>
             <time>{item.visit.start_time}</time>

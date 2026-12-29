@@ -1,6 +1,6 @@
 {
   "contract_version": "1.0.0-m0",
-  "schema_head_revision": "0038_place_photos",
+  "schema_head_revision": "0039_place_references",
   "fixtures_file": "docs/contracts/fixtures/m0_contracts.json",
   "breaking_change_policy": {
     "require_adr": true,

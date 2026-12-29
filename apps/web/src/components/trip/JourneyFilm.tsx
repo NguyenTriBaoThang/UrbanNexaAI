@@ -290,7 +290,7 @@ export default function JourneyFilm({ map, stage, itinerary, places, legs, roads
       <p>{label.charAt(0).toUpperCase() + label.slice(1)}</p>
     </div>
     <div className="film-card" aria-live="polite">
-      <PlaceCard key={scene.at} place={place} date={itinerary.days[day].date} why={visit.reason} top={
+      <PlaceCard key={scene.at} short place={place} date={itinerary.days[day].date} why={visit.reason} top={
         <p className="film-when"><b>{clockText(stay(visit)[0])} {en ? 'to' : 'đến'} {clockText(stay(visit)[1])}</b><span>{scene.moving ? (en ? 'On the way' : 'Đang tới') : (en ? 'You are here' : 'Đang ở đây')}</span></p>} />
     </div>
     <div className="film-bar" role="group" aria-label={en ? 'Playback' : 'Điều khiển hành trình'}>
