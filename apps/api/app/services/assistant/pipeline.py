@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.schemas.place_insights import AREAS
 from app.services.assistant import compose, reader, stays, vetter
-from app.services.assistant.brief import MEALS, ROLES, WHOLE_DAY_NOTE, Brief, BriefError, Edits, Plan, Slot, cut_short, edited, from_tool
+from app.services.assistant.brief import MEALS, ROLES, WHOLE_DAY_NOTE, Brief, BriefError, Edits, Plan, Slot, cut_short, edited, from_tool, named_areas
 from app.services.assistant.llm import AssistantError, Model, ai_busy, ai_down
 from app.services.assistant.pool import _TAGS, HCM_SLUG, Spot, curated, fold, load, norm, says
 from app.services.m5.candidates import LOCAL_TZ
@@ -169,7 +169,11 @@ def _read(turn: Turn, steps: _Steps, message: str, *, plan_only: bool = False) -
         if cut_short(brief, message, turn.now.date()):
             brief = _whole_day(turn, message, brief)
         turn.planning()
-        brief = reader.keep_settled(brief, turn.brief)
+        visit, dropped = named_areas(message)
+        visit = [area for area in visit if area not in brief.stay_areas]  # "khách sạn quận 7" is where they sleep
+        if visit and not brief.areas:  # the model may put the area in its summary and leave the field empty
+            brief = brief.model_copy(update={"areas": visit, "said": [*brief.said, "areas"]})
+        brief = reader.keep_settled(brief, turn.brief, dropped)
         if turn.brief:  # what they pressed about the room stands until this very message speaks of it
             quoted = {str(item.get("truong")) for item in args.get("bang_chung") or [] if isinstance(item, dict) and (quote := fold(str(item.get("chu") or ""))) and quote in fold(message)}
             brief = brief.model_copy(update={name: getattr(turn.brief, name) for name, source in (("stay", "cho_o"), ("stay_areas", "khu_o"), ("stay_level", "hang_phong"))
@@ -217,7 +221,7 @@ def _find(turn: Turn, steps: _Steps, args: dict) -> Iterator[dict]:
     today = turn.now.date()
     spots = load(turn.db, [today])
     roles = [role for role in args.get("vai") or [] if role in ROLES]
-    areas = [area for area in args.get("khu") or [] if area in AREAS]
+    areas = [area for area in args.get("khu") or [] if area in AREAS] or named_areas(turn.message)[0]
     words = [str(word)[:40] for word in args.get("tim") or []][:3]
     must = [code for code in args.get("can") or [] if code in LABELS]
     hits = [spot for spot in spots if (not areas or spot.area in areas) and (any(says(spot.text, word) for word in words) if words else set(roles) & set(spot.roles))]
@@ -236,7 +240,7 @@ def _find(turn: Turn, steps: _Steps, args: dict) -> Iterator[dict]:
 
 def _find_stay(turn: Turn, steps: _Steps, args: dict) -> Iterator[dict]:
     rooms = stays.load(turn.db)
-    areas, level = [area for area in args.get("khu") or [] if area in AREAS], args.get("muc_gia")
+    areas, level = [area for area in args.get("khu") or [] if area in AREAS] or named_areas(turn.message)[0], args.get("muc_gia")
     hits = [room for room in rooms if (not areas or room.details.get("area") in areas) and (level not in stays.LEVELS or room.details.get("tier") == level)]
     hits.sort(key=lambda room: (not room.price, haversine_km(room, Hub(name="", lat=CENTER[0], lon=CENTER[1]))))
     yield steps.end("find", f"Xem {len(rooms)} chỗ ở, {len(hits)} chỗ hợp", f"Checked {len(rooms)} places to stay, {len(hits)} match")
@@ -407,6 +411,7 @@ def _second_look(turn: Turn, steps: _Steps, brief: Brief, said: list[str], sheet
         return
     found = 0
     for sheet, wider in again:
+        sheet.offers = [[*row, *more] for row, more in zip(sheet.offers, wider.offers)]
         for i, row in enumerate(wider.kept):
             if row:
                 sheet.kept[i], found = [*row, *sheet.kept[i]], found + 1
@@ -580,10 +585,14 @@ def _shown(rooms: list[Place]) -> list[dict]:
 
 
 def _no_plan(sheets: list[_Sheet]) -> AssistantError:
-    lacking = list(dict.fromkeys(words for sheet in sheets if not sheet.source for i, slot in enumerate(sheet.plan.slots)
-                                 if (i >= len(sheet.kept) or not sheet.kept[i]) and (words := compose.wanted(slot))))[:3]
+    empty = [(slot, bool(sheet.offers[i])) for sheet in sheets if not sheet.source for i, slot in enumerate(sheet.plan.slots) if i >= len(sheet.kept) or not sheet.kept[i]]
+    struck = any(offered for _, offered in empty)  # there were places, and none of them was what the visitor meant
+    lacking = list(dict.fromkeys(words for slot, offered in empty if offered == struck and (words := compose.wanted(slot))))[:3]
+    names = ", ".join(lacking)
+    if struck:
+        return AssistantError("no_plan", f"Mình có tìm được chỗ{f' cho: {names}' if names else ''}, nhưng không chỗ nào đúng ý bạn nên chưa ghép được lịch. Bạn thử nói rõ khu muốn đi hoặc đổi khu khác nhé.",
+                              f"I found places{f' for: {names}' if names else ''}, but none matched your request, so I could not put an itinerary together. Try naming an area, or a different one.")
     if lacking:
-        names = ", ".join(lacking)
         return AssistantError("no_plan", f"Kho địa điểm chưa có chỗ hợp cho: {names}. Bạn thử đổi giờ, đổi khu hoặc bỏ bớt điều kiện này nhé.",
                               f"The catalog has nothing suitable for: {names}. Try another time or area, or drop that condition.")
     return AssistantError("no_plan", "Chưa ghép được lịch vừa giờ, vừa đường, vừa tiền. Bạn thử nới giờ về hoặc ngân sách nhé.",

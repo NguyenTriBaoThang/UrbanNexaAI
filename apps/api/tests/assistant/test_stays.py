@@ -227,6 +227,13 @@ def test_hotels_are_found_by_area_and_price(client, hotels, ai):
     assert "chưa có chỗ ở" in last(ask(client, "khách sạn củ chi"), "answer")["text"]
 
 
+def test_where_they_sleep_is_not_where_the_days_go(client, hotels, ai):
+    [trip] = plan(client, ai, "đi 3 ngày, khách sạn quận 7", khu_o=["q7"], bang_chung=[{"truong": "khu_o", "chu": "khách sạn quận 7"}])["options"]
+    assert (trip["brief"]["areas"], trip["brief"]["stay_areas"]) == ([], ["q7"]) and stay_of(trip) == "xa-vua"
+    ai(reply(("tim_cho", {"ngon_ngu": "vi", "vai": ["cho_o"]})))  # the model left the area out
+    assert [place["name"] for place in last(ask(client, "có khách sạn nào ở quận 7 không"), "places")["places"]] == ["Khách sạn xa-vua"]
+
+
 def test_a_list_of_stays_replaces_the_one_before_it(hotels):
     old = TripPlace(ext_id="cu-1", destination="tp-hcm", name="Cũ", kind="cho-o", lat=10.77, lon=106.7, price=1, source="x")
     hotels.add(old)
