@@ -47,7 +47,11 @@ export function AppLayout() {
     }
   }, [])
 
-  const isStaff = user?.role === 'admin' || user?.role === 'provider'
+  const staffPortal = user?.role === 'admin'
+    ? { to: '/admin', label: t('nav.admin') }
+    : user?.role === 'provider'
+      ? { to: '/provider-portal', label: t('nav.providerPortal') }
+      : null
   const isMapRoute = ['/map', '/map-3d', '/vietnam-map', '/directions', '/routing'].some(
     (prefix) => location.pathname === prefix || location.pathname.startsWith(`${prefix}/`),
   )
@@ -62,9 +66,8 @@ export function AppLayout() {
     { to: '/modules', label: t('nav.modules') },
     { to: '/provider', label: t('nav.provider') },
     { to: '/about', label: t('nav.about') },
-    ...(isStaff ? [{ to: user?.role === 'admin' ? '/admin' : '/provider-portal', label: user?.role === 'admin' ? t('nav.admin') : t('nav.providerPortal') }] : []),
   ]
-  const isMoreActive = ['/modules', '/m1-m5', '/provider', '/about', '/admin', '/provider-portal'].some(
+  const isMoreActive = ['/modules', '/m1-m5', '/provider', '/about'].some(
     (prefix) => location.pathname === prefix || location.pathname.startsWith(`${prefix}/`)
   )
   const moreLabel = locale === 'vi' ? 'Thêm' : 'More'
