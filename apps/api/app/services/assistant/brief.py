@@ -155,8 +155,8 @@ def _passed(quotes: str, plan: Plan, clock: int, start_said: bool) -> tuple[int,
 
 
 # How people refuse something, with the short forms used in chat. "Không gian" is a space, not a refusal.
-_REFUSAL = re.compile(r"\b(?:(?:không|khong)(?! gian)|ko|k|kg|hông|hong|đừng|dung|chẳng|tránh|ngại|sợ|ghét|khỏi|miễn|chán|ít|bớt|trừ|"
-                      r"no|not|don'?t|avoid|hate|dislike|without|never|skip|except|less)\b")
+_REFUSAL = re.compile(r"\b(?:(?:không|khong)(?! gian)|ko|(?<!\d )k|kg|hông|hong|đừng|dung|chẳng|tránh|ngại|sợ|ghét|khỏi|miễn|chán|ít|bớt|trừ|tru|"
+                      r"(?<!ăn )(?<!an )no|not|don'?t|avoid|hate|dislike|without|never|skip|except|less)\b")
 _QUIET = re.compile(r"\b(?:yen tinh|quiet)\b")
 
 
@@ -164,6 +164,48 @@ def _refused(quote: str, said_text: str) -> bool:
     quote, text = (" ".join(unicodedata.normalize("NFC", value).lower().replace("’", "'").split()) for value in (quote, said_text))
     before = text[:text.find(quote)].split()[-3:] if quote in text else []
     return _REFUSAL.search(" ".join([*before, quote])) is not None
+
+
+# Areas as visitors write them. The old Quận 2 and Quận 9 are gone from the map but not from speech.
+_NUMBERED = {name.split()[1]: [code] for code, name in AREAS.items() if name.startswith("Quận")} | {"2": ["thaodien", "thuthiem"], "9": ["thuduc"]}
+_CALLED = {name.lower(): [code] for code, name in AREAS.items() if not name.startswith("Quận")} | {"chợ lớn": ["cholon"], "phú mỹ hưng": ["q7"]}
+_CALLED |= {fold(name): codes for name, codes in _CALLED.items()}  # wholly without accents, never half: "cứ chỉ" is not Củ Chi
+_AREA = re.compile(rf"(?<!\w)(?!cần giờ (?:mở|đóng|giấc))(?:(quận|quan|q|district)[ .]{{0,2}}(\d{{1,2}})|({'|'.join(_CALLED)}))(?!\w)")
+# Typed without accents, "quan 4 nguoi" is a table for four, and these names are also everyday words.
+_COUNTED = {"nguoi", "ng", "dua", "ban", "khach", "mon", "sao", "tang", "gio", "tieng", "phut", "k"}
+_GOING = {"di", "o", "khu", "qua", "ra", "ve", "xuong", "len", "den", "gan", "quanh", "huyen", "dao"}
+_PLAIN = {"cu chi": _GOING, "can gio": _GOING, "nha be": _GOING, "cho lon": {"khu", "qua", "quanh", "vung"}}
+# Words that may stand between a refusal and the area: "đừng xếp lịch ở q7".
+_BETWEEN = set("di xep muon thich o qua toi den vao ra len xuong ve khu vuc lich cho minh chon ghe choi an tai trong co phai can to go in the want like visit".split())
+_DROPPED = re.compile(rf"(?:{_REFUSAL.pattern}|\b(?<!đừng )bỏ|\bthay(?: vì)?|\binstead of)$")
+_LISTED = re.compile(r"\s*(?:,|/|&|và|va|với|voi|hoặc|hay|and|or)\s*")
+# Where they live or stay is where they set out from: "mình ở q7", but not "lên lịch cho mình ở q7" or "gần nhà mình ở q7".
+_US = r"(?:cả|ca|nhà|nha|gia đình|nhóm|nhom|tụi|tui|bọn|bon|chúng|khách sạn|khach san|của|cua|mình|minh|tôi|em|tớ|t|my|our|hotel|house)"
+_AT = r"(?: (?:đang|dang|đều|hiện))? (?:ở|o|tại|tai)(?: (?:khu|bên|ben|phía|gần|gan))?$"
+_FOR_US = re.compile(rf"\b(?:cho|giúp|giup|giùm|dùm|với|voi|gần|gan|quanh|tìm|tim|kiếm|kiem|đặt|near)(?: {_US})+(?:{_AT}|$)")
+_FROM = re.compile(rf"\b{_US}{_AT}|\b(?:nhà|nha)(?: {_US})?$|(?:^|[,.;!?] )toi{_AT}|\b(?:sống|song|trọ|đang|dang){_AT}|\b(?:từ|tu|from)(?: (?:khu|phía|bên))?$"
+                   r"|(?:\b(?:live|living|staying|based|i am|we are|(?:hotel|home|house) is)|(?<!to )\bstay|'m|'re) (?:in|at|near)$")
+
+
+def named_areas(message: str) -> tuple[list[str], list[str]]:
+    """The areas a message asks to visit and those it turns down. Where the visitor sets out from is neither."""
+    text = " ".join(unicodedata.normalize("NFC", message).lower().replace("’", "'").split())
+    visit, avoid, end, listing = [], [], 0, False
+    for found in _AREA.finditer(text):
+        kind, number, name = found.groups()
+        before, after = text[:found.start()].strip(), fold(text[found.end():]).split()
+        if kind == "quan" and after and after[0].strip(",.!?") in _COUNTED:
+            continue
+        if name in _PLAIN and (not before or fold(before).split()[-1] not in _PLAIN[name]):
+            continue
+        words = before.split()
+        while words and fold(words[-1]) in _BETWEEN:
+            words.pop()
+        refused = _DROPPED.search(" ".join(words[-2:])) is not None or listing and _LISTED.fullmatch(text[end:found.start()]) is not None
+        end, listing = found.end(), refused
+        if refused or not _FROM.search(before) or _FOR_US.search(before):
+            (avoid if refused else visit).extend(_CALLED[name] if name else _NUMBERED.get(number, []))
+    return [code for code in dict.fromkeys(visit) if code not in avoid], list(dict.fromkeys(avoid))
 
 
 def _one(codes) -> Callable[[Any], Any]:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+from collections.abc import Collection
 
 from app.prompts.registry import catalog
 from app.schemas.place_insights import AREAS
@@ -100,11 +101,13 @@ def read(model: Model, history: list[str], message: str, now: dt.datetime, befor
     return model.call(system, "\n".join(lines), [PLAN, FIND, WEATHER, SAY, ASK], effort=effort)
 
 
-def keep_settled(brief: Brief, before: Brief | None) -> Brief:
-    """Facts settled earlier, on screen or in words, outlive a new reading that did not hear them again."""
+def keep_settled(brief: Brief, before: Brief | None, dropped: Collection[str] = ()) -> Brief:
+    """Facts settled earlier, on screen or in words, outlive a new reading that did not hear them again. `dropped` are areas just turned down."""
     if before is None:
         return brief
     kept = {name: getattr(before, name) for name in before.said if name not in brief.said and name not in ("days", "start", "end")}
     if brief.moved or kept.get("date", brief.date) < brief.date and "date" not in before.said:
         kept.pop("date", None)
+    if dropped and (areas := kept.pop("areas", None)) and (left := [area for area in areas if area not in dropped]):
+        kept["areas"] = left
     return brief.model_copy(update={**kept, "said": list(dict.fromkeys([*brief.said, *kept]))})
