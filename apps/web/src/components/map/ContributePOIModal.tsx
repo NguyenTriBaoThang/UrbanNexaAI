@@ -213,10 +213,12 @@ export function ContributePOIModal({
       })
       onSubmitted?.(ingestId)
     } catch (err: unknown) {
-      const msg =
-        (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ||
-        'Không gửi được đóng góp địa điểm. Vui lòng thử lại.'
-      setError(typeof msg === 'string' ? msg : 'Dữ liệu chưa hợp lệ, vui lòng kiểm tra lại các trường bắt buộc.')
+      const error = (err as { response?: { data?: { error?: { code?: string; message?: string } } } })?.response?.data?.error
+      setError(
+        error?.code === 'CONTRIBUTION_LIMIT' && error.message ? error.message
+          : error?.code === 'VALIDATION_ERROR' ? 'Dữ liệu chưa hợp lệ, vui lòng kiểm tra lại các trường bắt buộc.'
+            : 'Không gửi được đóng góp địa điểm. Vui lòng thử lại.',
+      )
     } finally {
       setSubmitting(false)
     }
