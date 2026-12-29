@@ -17,7 +17,7 @@ from app.schemas.place_insights import AREAS
 from app.services.assistant import compose, reader, vetter
 from app.services.assistant.brief import MEALS, ROLES, WHOLE_DAY_NOTE, Brief, BriefError, Edits, Plan, Slot, cut_short, edited, from_tool
 from app.services.assistant.llm import AssistantError, Model, ai_busy, ai_down
-from app.services.assistant.pool import _TAGS, HCM_SLUG, Spot, curated, load, says
+from app.services.assistant.pool import _TAGS, HCM_SLUG, Spot, curated, load, norm, says
 from app.services.m5.candidates import LOCAL_TZ
 from app.services.m5.taste import label_reasons
 from app.services.place_facts import trust_label
@@ -306,7 +306,7 @@ def _plan(turn: Turn, steps: _Steps, brief: Brief, said: list[str], *, avoid: fr
     by_id = {spot.id: spot for spot in spots}
     places = get_places(turn.db, {spot.id for sheet in sheets for row in sheet.kept for spot in row})
     if only_day is not None:
-        built = _settle(trip, brief, sheets[0], weather[only_day], places, by_id, Counter(), _share(brief))
+        built = _settle(trip, brief, sheets[0], weather[only_day], places, by_id, Counter(spot.dish for spot in spots if spot.id in avoid and spot.dish), _share(brief))
         if built is None:
             raise _no_plan(sheets)
         yield steps.end("build", f"Ngày này có {len(built[0].stops)} chặng", f"{len(built[0].stops)} stops for this day")
@@ -395,7 +395,7 @@ def _settle(trip: Trip, brief: Brief, sheet: _Sheet, weather: dict | None, place
         for built in compose.compose(plan, [sheet.kept[i] for i in filled], brief, sheet.day, used=used, limit=limit):
             if sheet.source and built.dropped:
                 continue
-            draft = _timed(one, DraftDay(stops=[_stop(visit, plan.slots[visit.slot], brief) for visit in built.visits]), weather, places, spots, sheet.day)
+            draft = _timed(one, DraftDay(stops=[_stop(visit, plan.slots[visit.slot], brief, noted=bool(sheet.source)) for visit in built.visits]), weather, places, spots, sheet.day)
             if draft is None:
                 continue
             itinerary = build_itinerary(one, Draft(days=[draft]), places, weather_forecasts=[weather])
@@ -413,10 +413,28 @@ def _settle(trip: Trip, brief: Brief, sheet: _Sheet, weather: dict | None, place
     return None
 
 
-def _stop(visit: compose.Visit, slot: Slot, brief: Brief) -> DraftStop:
+_DOING = {
+    "an_sang": ("Ăn sáng", "Breakfast"), "an_trua": ("Ăn trưa", "Lunch"), "an_toi": ("Ăn tối", "Dinner"), "an_vat": ("Ăn vặt", "Snacks"), "ca_phe": ("Cà phê", "Coffee"),
+    "nhau": ("Quán nhậu", "Beer and food"), "bar": ("Bar", "Bar"), "nhac": ("Nghe nhạc, xem diễn", "Live music or a show"), "karaoke": ("Karaoke", "Karaoke"),
+    "bao_tang": ("Xem bảo tàng", "Museum"), "trien_lam": ("Xem triển lãm", "Exhibition"), "tam_linh": ("Viếng chùa, nhà thờ, hội quán", "Place of worship"),
+    "tham_quan": ("Tham quan", "Sightseeing"), "cong_vien": ("Dạo công viên, bờ sông", "Park or riverside walk"), "cho": ("Đi chợ", "Market"), "mua_sam": ("Mua sắm", "Shopping"),
+    "vui_choi": ("Vui chơi", "Fun and games"), "the_thao": ("Thể thao", "Sports"), "rap_phim": ("Xem phim", "Cinema"), "thu_gian": ("Thư giãn", "Relaxing"),
+}
+
+
+def _doing(visit: compose.Visit, slot: Slot, english: bool) -> str:
+    """What to do there, from what is known of the place. The model wrote its own line before any place was chosen."""
+    doing, asked = _DOING[visit.role][english], compose.asks(slot)
+    known = [word for word in visit.spot.keywords if norm(word) not in norm(doing)]
+    known.sort(key=lambda word: not any(says(norm(word), words) for words in asked))
+    return doing + (f": {', '.join(known[:3])}" if known else "")
+
+
+def _stop(visit: compose.Visit, slot: Slot, brief: Brief, *, noted: bool) -> DraftStop:
+    """`noted`: the line was written by hand for this very place."""
     english = brief.language == "en"
     codes = [f"ai:{brief.companions}", *brief.wants, *brief.interests, *([f"la:{brief.identity}"] if brief.identity else [])]
-    parts = [slot.what.rstrip(". ")] + [(reason.en if english else reason.vi) for reason in label_reasons(codes, visit.spot.labels)[:1]]
+    parts = [slot.what.rstrip(". ") if noted else _doing(visit, slot, english)] + [(reason.en if english else reason.vi) for reason in label_reasons(codes, visit.spot.labels)[:1]]
     if brief.vegetarian and visit.role in MEALS:
         parts.append("Check with the place before ordering" if english else DIET_NOTE.rstrip("."))
     return DraftStop(place_id=visit.spot.id, start_time=_hour(visit.arrive), duration_min=visit.leave - visit.arrive, reason=". ".join(part for part in parts if part) + ".")
@@ -495,6 +513,7 @@ def _whole_trip(trip: Trip, brief: Brief, sheets: list[_Sheet], weather: list, p
         if settled is None:
             return []
         used.update(visit.spot.id for visit in settled[1].visits)
+        used.update(visit.spot.dish for visit in settled[1].visits if visit.spot.dish)
         days.append((sheet, *settled))
     return [_option("A", brief, days, weather, places, spots)]
 

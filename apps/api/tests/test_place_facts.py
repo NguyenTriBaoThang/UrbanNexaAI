@@ -78,7 +78,8 @@ def test_ticket_text_is_free_only_when_it_names_no_price(ticket_info, basis):
 
 def test_story_price_level_is_an_estimate():
     assert place_price(_poi(), _insight("tien:vua"), [], NOW) == PlacePrice("level", 150_000, "vua")
-    assert place_price(_poi(), _insight("tien:binh_dan", "tien:thoai_mai"), [], NOW) == PlacePrice("level", 400_000, "thoai_mai")
+    assert place_price(_poi(), _insight("tien:binh_dan", "tien:thoai_mai"), [], NOW) == PlacePrice("level", 150_000, "vua")  # people disagree: the middle
+    assert place_price(_poi(), _insight("tien:vua", "tien:thoai_mai"), [], NOW) == PlacePrice("level", 400_000, "thoai_mai")
     assert LEVEL_RESERVE_VND == {"binh_dan": 50_000, "vua": 150_000, "thoai_mai": 400_000}
 
 

@@ -1,5 +1,6 @@
 import datetime as dt
 import threading
+from collections import Counter
 
 import httpx
 import openai
@@ -11,7 +12,7 @@ from app.models.entities import POI
 from app.models.insight_entities import PlaceInsight
 from app.models.trip_entities import AssistantRun, Trip as TripRow, TripPlace
 from app.services.assistant import compose, llm, pipeline, pool as pool_module, reader, vetter
-from app.services.assistant.brief import WHOLE_DAY_NOTE, Brief, BriefError, Edits, cut_short, edited, from_tool
+from app.services.assistant.brief import ROLES, WHOLE_DAY_NOTE, Brief, BriefError, Edits, cut_short, edited, from_tool
 from app.services.m5.candidates import LOCAL_TZ
 from app.services.place_facts import PlacePrice
 from scripts.import_insights import import_bundle
@@ -492,6 +493,84 @@ def test_several_days_make_one_trip_and_one_day_can_be_redone(client, pool, ai):
     changed = last(ask(client, "", action="redo_day", day=1, brief=trip["brief"], draft=draft), "itinerary")
     assert names(changed, 0) == names(trip, 0) and names(changed, 2) == names(trip, 2)
     assert not set(names(changed, 1)) & set(names(trip, 1))
+
+
+def reasons(option, day=0) -> list[str]:
+    return [stop["reason"] for stop in option["itinerary"]["days"][day]["stops"]]
+
+
+def food(pool, places: dict[str, tuple[str, list[str]]]) -> None:
+    """Add places given as name: (role, dishes visitors mention)."""
+    import_bundle(pool, bundle([*PLACES, *((name, [role], {"gu:an_uong": "ke"}, None) for name, (role, _) in places.items())]))
+    for name, (_, dishes) in places.items():
+        pool.scalar(select(PlaceInsight).join(POI, POI.id == PlaceInsight.poi_id).where(POI.name == name)).keywords = dishes
+    pool.commit()
+
+
+def lunch(*stops, start="11:00", **over) -> dict:
+    """One plan whose stops are (role, what the model wrote)."""
+    plan = {"ten": "Ăn", "y": "", "bat_dau": start, "khe": [{"vai": [role], "phut": 45, "lam_gi": what} for role, what in stops]}
+    return evening(tien_vnd=None, uu_tien=[], tranh=[], bang_chung=[], di_voi="ban_be", gu=[], phuong_an=[plan], **over)
+
+
+def test_every_role_has_words_for_a_stop():
+    assert set(pipeline._DOING) == ROLES
+
+
+def test_a_stop_is_described_by_its_place_not_by_the_plan(client, pool, ai):
+    food(pool, {"Quán Cô Tư": ("an_trua", ["phá lấu", "khô bò"])})
+    ai(reply(("lap_lich", lunch(("an_trua", "Ăn trưa cơm tấm Sài Gòn đặc trưng"), ("ca_phe", "Cà phê vợt")))), lambda request: verdict(request, lambda name: name in ("Quán Cô Tư", "Trà Gốc Me")))
+    option = last(ask(client), "options")["options"][0]
+    assert names(option) == ["Quán Cô Tư", "Trà Gốc Me"]
+    assert reasons(option)[0].startswith("Ăn trưa: phá lấu, khô bò.") and "cơm tấm" not in reasons(option)[0] and "vợt" not in reasons(option)[1]
+
+
+def test_a_dish_the_model_names_is_served_there(client, pool, ai):
+    food(pool, {"Quán Cô Tư": ("an_trua", ["bò kho", "cơm tấm"]), **{f"Bếp Số {n}": ("an_trua", ["phá lấu"]) for n in range(8)}})
+    ai(reply(("lap_lich", lunch(("an_trua", "Ăn trưa cơm tấm"), ("ca_phe", "Cà phê")))), keep_all)
+    option = last(ask(client), "options")["options"][0]
+    assert names(option)[0] == "Quán Cô Tư" and reasons(option)[0].startswith("Ăn trưa: cơm tấm, bò kho")
+
+
+def test_a_plain_stop_leaves_the_named_dish_to_the_next_one(client, pool, ai):
+    food(pool, {f"Phá Lấu Số {n}": ("an_vat", ["phá lấu"]) for n in range(4)})
+    ai(reply(("lap_lich", lunch(("an_vat", "Ăn vặt"), ("ca_phe", "Cà phê"), ("an_vat", "Ăn phá lấu"), start="14:00"))),
+       lambda request: verdict(request, lambda name: "Phá Lấu" in name or name in ("Chè Bà Tám", "Trà Gốc Me")))
+    first, _, second = names(last(ask(client), "options")["options"][0])
+    assert first == "Chè Bà Tám" and "Phá Lấu" in second
+
+
+def test_one_dish_out_of_reach_does_not_cost_the_others(pool):
+    food(pool, {"Quán Cô Tư": ("an_trua", ["cơm tấm"]), "Quán Dì Sáu": ("an_vat", ["phá lấu"]), "Kem Ngõ Nhỏ": ("an_vat", ["kem"])})
+    brief = from_tool(lunch(("an_trua", "Ăn trưa cơm tấm"), ("an_vat", "Ăn phá lấu"), start="13:00"), "", NOW)
+    spots = {spot.name: spot for spot in pool_module.load(pool, [brief.date])}
+    spots["Cơm Nhà Vườn"].people = 5000  # far better known than the place that has the dish
+    spots["Quán Dì Sáu"].lat += 0.3
+    kept = [[spots["Cơm Nhà Vườn"], spots["Quán Cô Tư"]], [spots["Quán Dì Sáu"], spots["Kem Ngõ Nhỏ"]]]
+    built = compose.compose(brief.plans[0], kept, brief, brief.date, used=Counter())[0]
+    assert [visit.spot.name for visit in built.visits] == ["Quán Cô Tư", "Kem Ngõ Nhỏ"]
+
+
+def test_a_dish_of_another_day_returns_only_where_nothing_else_is_left(pool):
+    food(pool, {"Quán Cô Tư": ("an_trua", ["cơm"]), "Phá Lấu Số 1": ("an_vat", ["phá lấu"]), "Phá Lấu Số 2": ("an_trua", ["phá lấu"])})
+    brief = from_tool(lunch(("an_trua", "Ăn trưa"), ("an_vat", "Ăn vặt"), start="13:00"), "", NOW)
+    spots = {spot.name: spot for spot in pool_module.load(pool, [brief.date])}
+    kept = [[spots["Phá Lấu Số 2"], spots["Quán Cô Tư"]], [spots["Phá Lấu Số 1"]]]
+    built = compose.compose(brief.plans[0], kept, brief, brief.date, used=Counter({"phá lấu": 1}))[0]
+    assert [visit.spot.name for visit in built.visits] == ["Quán Cô Tư", "Phá Lấu Số 1"]
+
+
+def test_dim_sum_is_written_two_ways():
+    assert pool_module.dishes_in("Ăn sáng dim sum, bún bò") == ["dimsum", "bún bò"] and pool_module.says("tiệm dimsum", "dim sum")
+
+
+def test_a_dish_does_not_come_back_in_the_same_trip(client, pool, ai):
+    food(pool, {f"Phá Lấu Số {n}": ("an_vat", ["phá lấu"]) for n in range(6)} | {"Kem Ngõ Nhỏ": ("an_vat", ["kem"]), "Súp Cua Dì Ba": ("an_vat", ["súp cua"]), "Bánh Flan Cô Út": ("an_vat", ["bánh flan"])})
+    day = lunch(("an_vat", "Ăn vặt"), ("ca_phe", "Cà phê"), ("an_vat", "Ăn vặt nữa"), start="14:00")["phuong_an"][0]
+    offal = lambda request: verdict(request, lambda name: "Bà Tám" not in name and "Cầu Mống" not in name)  # noqa: E731
+    ai(reply(("lap_lich", lunch(so_ngay=2) | {"phuong_an": [day, day | {"ten": "Ngày sau"}]})), offal, offal)
+    [trip] = last(ask(client, "đi 2 ngày"), "options")["options"]
+    assert sum("Phá Lấu" in name for name in [*names(trip, 0), *names(trip, 1)]) == 1
 
 
 def test_a_corrected_fact_plans_again_without_reading_again(client, pool, ai):

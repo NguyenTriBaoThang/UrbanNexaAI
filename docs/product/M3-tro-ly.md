@@ -27,6 +27,8 @@ Trợ lý ở `/chat` nhận một câu nói bình thường, gọi công cụ v
 
 Hai lịch chỉ dùng chung một chỗ khi chặng đó không còn chỗ nào khác. Nếu lịch thứ hai trùng hết địa điểm thì chỉ đưa một lịch và nói rõ. Khách nói một buổi hoặc một giờ của hôm nay mà đã qua ("chiều nay" lúc 23 giờ) thì lịch được dời sang ngày mai, kèm lời nhắn.
 
+Dòng mô tả của một chặng lấy từ dữ liệu của chính địa điểm: việc làm ở đó và tối đa 3 món hoặc hoạt động khách hay nhắc. Câu AI viết cho khung không hiện ra, vì nó có trước khi chọn chỗ. Riêng lịch soạn tay giữ lời ghi của người soạn. Khung nào nêu tên món thì ưu tiên chỗ có món đó. Không có chỗ nào vừa giờ và vừa đường thì dùng chỗ khác, và mô tả vẫn nói đúng món của chỗ ấy. Một món như phá lấu, phở, cơm tấm không lặp trong một chuyến khi còn chỗ khác để chọn.
+
 Khi đã có lịch, tin nhắn tiếp theo đi qua `services/trip/followup.py`: trả lời câu hỏi, sửa đúng chặng được nhắc, hoặc xin xác nhận trước khi lập lại cả chuyến.
 
 ## API
@@ -102,7 +104,7 @@ Gói ảnh gắn tối đa 3 ảnh cho mỗi địa điểm, theo mã của đi�
 
 Bộ ghép ưu tiên chỗ đã rõ giờ mở cửa. Chỗ chưa rõ giờ vẫn được xếp theo giờ gợi ý, và màn hình nhắc hỏi quán trước. Giờ được bổ sung bằng `scripts.import_official_places`, rồi quản trị viên duyệt ở portal. Nguồn hết hạn sau 90 ngày, khi đó giờ trở lại "chưa rõ". Cách làm ở [M1-dia-diem.md](M1-dia-diem.md), mục "Duyệt nguồn chính thức".
 
-Chỗ chỉ có nhãn mức giá thì tiền được ước theo người, trong `app/services/place_facts.py`: bình dân, vừa, thoải mái là 50, 150, 400 nghìn. Quán ăn vặt, và quán cà phê không bán bữa trưa hay tối, được ước 30, 60, 100 nghìn. Đây là số ước, không phải giá quán niêm yết. Muốn đổi thì hỏi chủ dự án.
+Chỗ chỉ có nhãn mức giá thì tiền được ước theo người, trong `app/services/place_facts.py`: bình dân, vừa, thoải mái là 50, 150, 400 nghìn. Quán ăn vặt, và quán cà phê không bán bữa trưa hay tối, được ước 30, 60, 100 nghìn. Chỗ vừa có nhãn bình dân vừa có nhãn thoải mái thì tính mức vừa. Đây là số ước, không phải giá quán niêm yết. Muốn đổi thì hỏi chủ dự án.
 
 ## Chỗ để thử
 
