@@ -619,6 +619,20 @@ def test_a_dish_of_another_day_returns_only_where_nothing_else_is_left(pool):
     assert [visit.spot.name for visit in built.visits] == ["Quán Cô Tư", "Phá Lấu Số 1"]
 
 
+def test_one_dish_twice_a_day_only_for_the_visitor_who_named_it(pool):
+    food(pool, {"Cơm Tấm Cô Tư": ("an_sang", ["cơm tấm"]), "Quán Dì Sáu": ("an_trua", ["cơm tấm"]), "Bếp Cô Út": ("an_trua", ["bún chả"])})
+    brief = from_tool(lunch(("an_sang", "Ăn sáng cơm tấm"), ("an_trua", "Ăn trưa cơm tấm"), start="09:00"), "", NOW)
+    spots = {spot.name: spot for spot in pool_module.load(pool, [brief.date])}
+    kept = [[spots["Cơm Tấm Cô Tư"]], [spots["Quán Dì Sáu"], spots["Bếp Cô Út"]]]
+
+    def lunches() -> str:
+        return compose.compose(brief.plans[0], kept, brief, brief.date, used=Counter())[0].visits[1].spot.name
+
+    assert lunches() == "Bếp Cô Út"
+    brief.plans[0].slots[1].dish = "cơm tấm"
+    assert lunches() == "Quán Dì Sáu"
+
+
 def test_dim_sum_is_written_two_ways():
     assert pool_module.dishes_in("Ăn sáng dim sum, bún bò") == ["dimsum", "bún bò"] and pool_module.says("tiệm dimsum", "dim sum")
 

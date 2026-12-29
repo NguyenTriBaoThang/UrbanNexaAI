@@ -177,7 +177,7 @@ def build(
             for spot, role, bonus in options[i]:
                 if spot.id in taken or spot.id in blocked or not visits and area and spot.area != area:
                     continue
-                if (role in MEALS or role == "an_vat") and spot.dish in eaten and not serves(spot, slot):
+                if (role in MEALS or role == "an_vat") and spot.dish in eaten and not ((slot.dish or slot.find) and meets(spot, slot)):  # twice a day only for the visitor who named it
                     continue
                 cost = spent + (spot.price.per_person_vnd or 0)
                 if limit is not None and cost >= limit:

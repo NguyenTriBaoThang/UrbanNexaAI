@@ -177,7 +177,7 @@ def load(db: Session, dates: list[dt.date]) -> list[Spot]:
             roles=insight.roles, labels=insight.labels, people=insight.people_count, price=price, outdoor=outdoor, landmark=poi.is_landmark,
             keywords=insight.keywords or [], trust=place_trust(poi, insight, proof, now), hours=hours,
             text=" | ".join([name, *map(norm, poi.aliases or []), *map(norm, insight.keywords or [])]),
-            dish=next((dish for dish in _DISHES if says(name, dish)), ""),
+            dish=next((dish for text in (name, *map(norm, (insight.keywords or [])[:1])) for dish in _DISHES if says(text, dish)), ""),  # else what visitors mention most
         ))
         known = not expired and bool(_weekly(poi))
         mirror[EXT + poi.id] = _mirror(poi, insight, price, known, outdoor, current_sources(poi, proof, now))
