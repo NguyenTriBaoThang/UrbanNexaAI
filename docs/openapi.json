@@ -5882,6 +5882,257 @@
         }
       }
     },
+    "/api/poi-contributions": {
+      "post": {
+        "tags": [
+          "poi-contributions"
+        ],
+        "summary": "Submit Poi Contribution",
+        "description": "Allow any user to contribute a POI into SQL staging (pending admin verification).",
+        "operationId": "submit_poi_contribution_api_poi_contributions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/POIContributionCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/poi-contributions": {
+      "get": {
+        "tags": [
+          "poi-contributions"
+        ],
+        "summary": "List Poi Contributions",
+        "operationId": "list_poi_contributions_api_admin_poi_contributions_get",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "all",
+                "pending",
+                "approved",
+                "rejected"
+              ],
+              "type": "string",
+              "default": "all",
+              "title": "Status"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 120,
+              "default": "",
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/poi-contributions/export": {
+      "get": {
+        "tags": [
+          "poi-contributions"
+        ],
+        "summary": "Export Poi Contributions",
+        "description": "Export community POI contributions to JSON, styled Excel Sheet (.xlsx), or Google-Sheets CSV.",
+        "operationId": "export_poi_contributions_api_admin_poi_contributions_export_get",
+        "parameters": [
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "json",
+                "xlsx",
+                "csv"
+              ],
+              "type": "string",
+              "default": "xlsx",
+              "title": "Format"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "all",
+                "pending",
+                "approved",
+                "rejected"
+              ],
+              "type": "string",
+              "default": "all",
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/poi-contributions/import-verified": {
+      "post": {
+        "tags": [
+          "poi-contributions"
+        ],
+        "summary": "Import Verified Poi Sheet",
+        "description": "Import an admin-verified .xlsx / .csv / .json sheet (base64 JSON) and promote approved rows to live SQL POIs.",
+        "operationId": "import_verified_poi_sheet_api_admin_poi_contributions_import_verified_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifiedSheetUploadRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/poi-contributions/{candidate_id}/review": {
+      "post": {
+        "tags": [
+          "poi-contributions"
+        ],
+        "summary": "Review Single Contribution",
+        "operationId": "review_single_contribution_api_admin_poi_contributions__candidate_id__review_post",
+        "parameters": [
+          {
+            "name": "candidate_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Candidate Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/POIContributionReviewRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/dashboard": {
       "get": {
         "tags": [
@@ -27087,6 +27338,167 @@
         "type": "object",
         "title": "Overrides"
       },
+      "POIContributionCreate": {
+        "properties": {
+          "place_name_vi": {
+            "type": "string",
+            "maxLength": 180,
+            "minLength": 2,
+            "title": "Place Name Vi"
+          },
+          "place_category_l2": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 2,
+            "title": "Place Category L2"
+          },
+          "main_or_alley": {
+            "type": "string",
+            "enum": [
+              "mainstreet",
+              "alley"
+            ],
+            "title": "Main Or Alley",
+            "default": "mainstreet"
+          },
+          "house_number": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "House Number",
+            "default": ""
+          },
+          "street_alley_name": {
+            "type": "string",
+            "maxLength": 120,
+            "title": "Street Alley Name",
+            "default": ""
+          },
+          "main_street": {
+            "type": "string",
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Main Street"
+          },
+          "area": {
+            "type": "string",
+            "maxLength": 120,
+            "title": "Area",
+            "default": ""
+          },
+          "street_area_vi_post2025": {
+            "type": "string",
+            "maxLength": 180,
+            "title": "Street Area Vi Post2025",
+            "default": ""
+          },
+          "address_short_vi": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Address Short Vi",
+            "default": ""
+          },
+          "latitude": {
+            "type": "number",
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Longitude"
+          },
+          "entrance_lat": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 90.0,
+                "minimum": -90.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entrance Lat"
+          },
+          "entrance_lng": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 180.0,
+                "minimum": -180.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entrance Lng"
+          },
+          "opening_hours": {
+            "type": "string",
+            "maxLength": 160,
+            "title": "Opening Hours",
+            "default": ""
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 800,
+            "title": "Description",
+            "default": ""
+          },
+          "source_url": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Source Url",
+            "default": ""
+          },
+          "contributor_name": {
+            "type": "string",
+            "maxLength": 100,
+            "title": "Contributor Name",
+            "default": ""
+          },
+          "contributor_email": {
+            "type": "string",
+            "maxLength": 160,
+            "title": "Contributor Email",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "place_name_vi",
+          "place_category_l2",
+          "main_street",
+          "latitude",
+          "longitude"
+        ],
+        "title": "POIContributionCreate"
+      },
+      "POIContributionReviewRequest": {
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "approve",
+              "reject"
+            ],
+            "title": "Action"
+          },
+          "review_note": {
+            "type": "string",
+            "maxLength": 400,
+            "title": "Review Note",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "action"
+        ],
+        "title": "POIContributionReviewRequest"
+      },
       "POIDetailRead": {
         "properties": {
           "id": {
@@ -34251,6 +34663,27 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "VerifiedSheetUploadRequest": {
+        "properties": {
+          "filename": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Filename"
+          },
+          "content_base64": {
+            "type": "string",
+            "minLength": 4,
+            "title": "Content Base64"
+          }
+        },
+        "type": "object",
+        "required": [
+          "filename",
+          "content_base64"
+        ],
+        "title": "VerifiedSheetUploadRequest"
       },
       "VisitInfo": {
         "properties": {
