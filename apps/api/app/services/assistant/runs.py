@@ -97,12 +97,17 @@ def _stops(event: dict) -> list[list[str]]:
     return [[f"{stop['start_time']} {event['places'][str(stop['place_id'])]['name']}" for stop in day["stops"]] for day in event["itinerary"]["days"]]
 
 
+def _stay(event: dict) -> str | None:
+    stay = event["itinerary"]["stay_place_id"]
+    return None if stay is None else event["places"][str(stay)]["name"]
+
+
 def _kept(event: dict) -> dict:
     if event["type"] == "options":
-        return {"type": "options", "options": [{**{name: option[name] for name in ("title", "source", "missing", "checks")}, "stops": _stops(option)}
+        return {"type": "options", "options": [{**{name: option[name] for name in ("title", "source", "missing", "checks")}, "stops": _stops(option), "stay": _stay(option)}
                                                for option in event["options"]]}
     if event["type"] == "itinerary":
-        return {"type": "itinerary", "stops": _stops(event), "version": event.get("version")}
+        return {"type": "itinerary", "stops": _stops(event), "stay": _stay(event), "version": event.get("version")}
     if event["type"] == "places":
         return {"type": "places", "places": [place["name"] for place in event["places"]]}
     return event

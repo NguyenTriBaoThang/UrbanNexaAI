@@ -13,7 +13,9 @@ export type Place = {
   open_hours?: Record<string, string[] | null>; description?: string  // mỗi cặp là một khung giờ; thiếu ở Itinerary lưu trước T4
   hours_known?: boolean; price_basis?: string | null; poi_id?: string | null; area?: string | null
   trust?: { code: string; vi: string; en: string }
-  address?: string; details?: { photos?: PlacePhoto[]; tips?: string[]; cautions?: string[]; dishes?: string[] }  // empty or missing on older trips
+  address?: string  // details are empty or missing on older trips; the second line is for a place to stay, whose price is per room per night
+  details?: { photos?: PlacePhoto[]; tips?: string[]; cautions?: string[]; dishes?: string[]
+    stars?: number | null; website?: string | null; near?: string[] }
   reasons?: { vi: string; en: string }[]
   rank_position?: number | null; rank_candidate_count?: number | null
 }
@@ -195,7 +197,7 @@ export type TripView = {
   hub: Hub | null; itinerary: Itinerary | null; places: Record<string, Place>; versions: number[]; pinned_place_ids: number[]
 }
 export type Message = { role: 'user' | 'ai'; text: string; version: number | null }
-export type RestoreEvent = ItineraryEvent & { pinned_place_ids: number[]; trip: ChatTripSpec }
+export type RestoreEvent = ItineraryEvent & { pinned_place_ids: number[]; trip: ChatTripSpec; brief?: ChatTripSpec['brief'] }
 
 export const listTrips = () => request<TripSummary[]>('/trips')
 export const getTrip = (id: number, version?: number) =>

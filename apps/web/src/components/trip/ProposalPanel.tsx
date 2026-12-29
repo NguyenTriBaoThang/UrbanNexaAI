@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { noFeasibleText, signed, type Itinerary, type Proposal } from '../../api/trips'
 import { useTranslation } from '../../i18n'
-import { deltaKnown, moneyText, referenceHeading, referencePrice } from './stopFacts'
+import { deltaKnown, moneyText, referenceHeading, referencePrice, unchecked } from './stopFacts'
 
 export default function ProposalPanel({ proposal, itinerary, busy, onApply, onClose }: {
   proposal: Proposal; itinerary: Itinerary; busy: boolean; onApply: (option: number) => void; onClose: () => void
@@ -17,7 +17,7 @@ export default function ProposalPanel({ proposal, itinerary, busy, onApply, onCl
         <h3>{en ? 'Alternatives' : 'Phương án thay thế'}</h3>
         <button type="button" onClick={onClose} className="link-btn">{en ? 'Close' : 'Đóng'}</button>
       </div>
-      {!!proposal.options?.length && proposal.options.some((o) => o.itinerary.days.some((day) => day.stops.some((stop) => stop.est_cost > 0 && !stop.cost_basis))) && <p className="is-quiet">{referenceHeading(locale)}</p>}
+      {proposal.options?.some((o) => unchecked(o.itinerary, o.places)) && <p className="is-quiet">{referenceHeading(locale)}</p>}
       {proposal.no_feasible && (
         <ul>
           {noFeasibleText(proposal.no_feasible, locale).map((t) => <li key={t}>{t}</li>)}

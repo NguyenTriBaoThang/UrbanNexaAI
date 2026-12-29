@@ -1,6 +1,6 @@
 import { type GroupReview } from '../../api/trips'
 import { useTranslation } from '../../i18n'
-import { multiDayTotal, referenceNote, totalText } from './stopFacts'
+import { multiDayTotal, referenceNote, totalText, unchecked } from './stopFacts'
 
 export default function GroupReviewPanel({ review, busy, onApply, onCancel }: {
   review: GroupReview; busy: boolean; onApply: () => void; onCancel: () => void
@@ -13,7 +13,6 @@ export default function GroupReviewPanel({ review, busy, onApply, onCancel }: {
     return stop ? `${t('tripChat.dayTitle', { day: dayIndex + 1 })}, ${stop.start_time}: ${place?.name ?? t('tripChat.connectionPoint')}` : null
   }).filter((label): label is string => label != null)
 
-  const unchecked = review.itinerary.days.some((day) => day.stops.some((stop) => stop.est_cost > 0 && !stop.cost_basis))
   return (
     <section aria-label={t('tripChat.groupReviewTitle')} className="ask-card proposal">
       <h3>{t('tripChat.groupReviewTitle')}</h3>
@@ -27,7 +26,7 @@ export default function GroupReviewPanel({ review, busy, onApply, onCancel }: {
         <ul>{review.unresolved_feedback.map((item, index) => <li key={`${index}-${item}`}>{item}</li>)}</ul>
       </>}
       <h4>{t('tripChat.projectedTotalCost')}</h4>
-      <p>{totalText(multiDayTotal(review.itinerary, review.places), locale)}{unchecked && ` (${referenceNote(locale)})`}</p>
+      <p>{totalText(multiDayTotal(review.itinerary, review.places), locale)}{unchecked(review.itinerary, review.places) && ` (${referenceNote(locale)})`}</p>
       {review.itinerary.conflicts.length > 0 && <>
         <h4>{t('tripChat.conflicts')}</h4>
         <ul>{review.itinerary.conflicts.map((conflict, index) => <li key={`${index}-${conflict.message}`}>{conflict.message}</li>)}</ul>

@@ -1,11 +1,13 @@
 import { useTranslation } from '../../i18n'
-import { openToday } from './place'
-import { legText, referenceHeading, stopPrice, totalText } from './stopFacts'
+import { openToday, starsText } from './place'
+import { legText, referenceHeading, roomPrice, stayText, stopPrice, totalText } from './stopFacts'
 import type { TripPrintModel } from './tripPrint'
 
 export default function TripPrintView({ model }: { model: TripPrintModel }) {
   const { locale } = useTranslation()
   const tr = (vi: string, en: string) => locale === 'en' ? en : vi
+  const { stay } = model
+  const nights = stay && stayText(stay, model.days.length, model.travelers, locale)
   return (
     <article className="trip-print" aria-label={tr('Bản in lịch trình', 'Printable itinerary')}>
       <header className="print-trip-header">
@@ -16,9 +18,11 @@ export default function TripPrintView({ model }: { model: TripPrintModel }) {
       </header>
 
       <section className="print-trip-overview" aria-label={tr('Tổng quan chi phí', 'Cost overview')}>
-        {model.stayName && <p><strong>{tr('Chỗ ở', 'Accommodation')}:</strong> {model.stayName}</p>}
+        {stay && <p><strong>{tr('Chỗ ở', 'Accommodation')}:</strong> {[stay.name, starsText(stay, locale), stay.address || stay.area].filter(Boolean).join(', ')}</p>}
+        {nights?.rooms && <p>{[nights.rooms, roomPrice(stay!, locale), nights.total].filter(Boolean).join('. ')}</p>}
         <p><strong>{tr('Tổng chi phí', 'Total cost')}:</strong> {totalText(model.total, locale)}</p>
-        {model.days.some((day) => day.stops.some((stop) => stop.cost > 0 && !stop.basis)) && <p>{referenceHeading(locale)}</p>}
+        {!stay && model.days.length > 1 && <p>{tr('Tổng này chưa gồm tiền chỗ ở.', 'This total leaves out a place to stay.')}</p>}
+        {model.unchecked && <p>{referenceHeading(locale)}</p>}
       </section>
 
       {model.conflicts.length > 0 && (

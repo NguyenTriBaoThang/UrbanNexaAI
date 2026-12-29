@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
+import re
 import time
 from collections import Counter
 from collections.abc import Callable, Iterator
@@ -14,20 +15,21 @@ import openai
 from sqlalchemy.orm import Session
 
 from app.schemas.place_insights import AREAS
-from app.services.assistant import compose, reader, vetter
+from app.services.assistant import compose, reader, stays, vetter
 from app.services.assistant.brief import MEALS, ROLES, WHOLE_DAY_NOTE, Brief, BriefError, Edits, Plan, Slot, cut_short, edited, from_tool, named_areas
 from app.services.assistant.llm import AssistantError, Model, ai_busy, ai_down
-from app.services.assistant.pool import _TAGS, HCM_SLUG, Spot, curated, load, norm, says
+from app.services.assistant.pool import _TAGS, HCM_SLUG, Spot, curated, fold, load, norm, says
 from app.services.m5.candidates import LOCAL_TZ
 from app.services.m5.taste import label_reasons
 from app.services.place_facts import trust_label
 from app.services.place_insights import DIET_NOTE, LABELS
 from app.services.trip import forecast
 from app.services.trip.agent import itinerary_event, place_brief
-from app.services.trip.domain import Draft, DraftDay, DraftStop, Itinerary, Place, Trip
+from app.services.trip.domain import Draft, DraftDay, DraftStop, Hub, Itinerary, Place, Trip
 from app.services.trip.followup import followup
 from app.services.trip.places import get_places
-from app.services.trip.rules import RAIN_PCT, InvalidDraft, build_itinerary, push_back, schedule_problem
+from app.services.trip.replan import to_draft
+from app.services.trip.rules import RAIN_PCT, InvalidDraft, budget_problem, build_itinerary, haversine_km, push_back, schedule_problem
 
 logger = logging.getLogger(__name__)
 CENTER = (10.7769, 106.7009)
@@ -100,6 +102,8 @@ def _vouch(places: dict, spots: dict[int, Spot]) -> None:
     for place_id, place in places.items():
         if spot := spots.get(int(place_id)):
             place.update(_vouched(spot))
+        elif place["kind"] == "cho-o":
+            place.update(stays.vouched(place))
 
 
 def vouch(db: Session, trip: Trip, itinerary: Itinerary, *shown: dict) -> None:
@@ -136,6 +140,7 @@ def _facts(brief: Brief) -> list[dict]:
         *([("budget_vnd", f"Dưới {brief.budget_vnd:,}đ cả nhóm".replace(",", "."), f"Under {brief.budget_vnd:,} VND in total")] if brief.budget_vnd else []),
         *([("areas", ", ".join(AREAS[area] for area in brief.areas), ", ".join(AREAS[area] for area in brief.areas))] if brief.areas else []),
         *([("vegetarian", "Ăn chay", "Vegetarian")] if brief.vegetarian else []),
+        *([("stay", "Đã có chỗ ở", "Has a place to stay")] if brief.stay == "have" and brief.days > 1 else []),
     ]
     return [{"field": name, "vi": vi, "en": en, "said": name in brief.said} for name, vi, en in rows]
 
@@ -165,10 +170,21 @@ def _read(turn: Turn, steps: _Steps, message: str, *, plan_only: bool = False) -
         if cut_short(brief, message, turn.now.date()):
             brief = _whole_day(turn, message, brief)
         turn.planning()
-        visit, dropped = named_areas(message)
+        quotes = [(str(item.get("truong")), norm(str(item.get("chu") or "")).strip()) for item in args.get("bang_chung") or [] if isinstance(item, dict)]
+        spoken = norm(message)
+        for source, quote in quotes:
+            if source == "khu_o" and quote and brief.stay_areas:  # "khách sạn quận 7" is where they sleep
+                spoken = spoken.replace(quote, " ")
+        (visit, _), dropped = named_areas(spoken), named_areas(message)[1]
         if visit and not brief.areas:  # the model may put the area in its summary and leave the field empty
             brief = brief.model_copy(update={"areas": visit, "said": [*brief.said, "areas"]})
         brief = reader.keep_settled(brief, turn.brief, dropped)
+        if turn.brief:  # what they pressed about the room stands until this very message speaks of it
+            quoted = {source for source, quote in quotes if fold(quote) and fold(quote) in fold(message)}
+            brief = brief.model_copy(update={name: getattr(turn.brief, name) for name, source in (("stay", "cho_o"), ("stay_areas", "khu_o"), ("stay_level", "hang_phong"))
+                                             if source not in quoted and name in turn.brief.said})
+            if gone := set(dropped) & set(brief.stay_areas) - set(turn.brief.areas):  # not where the days go, so it is the room they turn down
+                brief = brief.model_copy(update={"stay_areas": [area for area in brief.stay_areas if area not in gone]})
         yield steps.end("read", brief.understood or "Đã đọc xong", brief.understood or "Done")
         yield _understood(brief)
         yield from _plan(turn, steps, brief, [*turn.history, message])
@@ -206,13 +222,17 @@ def _say(turn: Turn, vi: str, en: str) -> dict:
 
 def _find(turn: Turn, steps: _Steps, args: dict) -> Iterator[dict]:
     yield steps.start("find", "Tìm trong kho địa điểm", "Searching the catalog")
+    if "cho_o" in (args.get("vai") or []):
+        yield from _find_stay(turn, steps, args)
+        return
     today = turn.now.date()
     spots = load(turn.db, [today])
     roles = [role for role in args.get("vai") or [] if role in ROLES]
-    areas = [area for area in args.get("khu") or [] if area in AREAS] or named_areas(turn.message)[0]
+    named, avoid = named_areas(turn.message)
+    areas = [area for area in args.get("khu") or [] if area in AREAS] or named
     words = [str(word)[:40] for word in args.get("tim") or []][:3]
     must = [code for code in args.get("can") or [] if code in LABELS]
-    hits = [spot for spot in spots if (not areas or spot.area in areas) and (any(says(spot.text, word) for word in words) if words else set(roles) & set(spot.roles))]
+    hits = [spot for spot in spots if (not areas or spot.area in areas) and spot.area not in avoid and (any(says(spot.text, word) for word in words) if words else set(roles) & set(spot.roles))]
     if must:
         hits = [spot for spot in hits if any(code in spot.labels for code in must)]
     hits.sort(key=lambda spot: (-sum(code in spot.labels for code in must), spot.main not in roles, not spot.hours[today][1], -spot.people))
@@ -224,6 +244,21 @@ def _find(turn: Turn, steps: _Steps, args: dict) -> Iterator[dict]:
     codes = [*must, *(code for code in LABELS if code.split(":")[0] in ("gu", "kk", "ai"))]
     yield {"type": "places", "text": f"{len(chosen)} places from the catalog" if turn.language == "en" else f"{len(chosen)} chỗ trong kho hợp ý bạn", "places": [
         {**place_brief(places[spot.id]), **_vouched(spot), "reasons": [{"vi": reason.vi, "en": reason.en} for reason in label_reasons(codes, spot.labels)[:2]]} for spot in chosen]}
+
+
+def _find_stay(turn: Turn, steps: _Steps, args: dict) -> Iterator[dict]:
+    rooms = stays.load(turn.db)
+    named, avoid = named_areas(re.sub(r"khách sạn|khach san|hotels?", "", norm(turn.message)))  # here "khách sạn ở quận 7" is not where they set out from
+    areas, level = [area for area in args.get("khu") or [] if area in AREAS] or named, args.get("muc_gia")
+    hits = [room for room in rooms if (not areas or room.details.get("area") in areas) and room.details.get("area") not in avoid and (level not in stays.LEVELS or room.details.get("tier") == level)]
+    hits.sort(key=lambda room: (not room.price, haversine_km(room, Hub(name="", lat=CENTER[0], lon=CENTER[1]))))
+    yield steps.end("find", f"Xem {len(rooms)} chỗ ở, {len(hits)} chỗ hợp", f"Checked {len(rooms)} places to stay, {len(hits)} match")
+    if not hits:
+        yield _say(turn, "Kho của mình chưa có chỗ ở nào đúng khu và mức giá này. Bạn thử khu bên cạnh hoặc mức giá khác nhé.", "The catalog has no place to stay in that area at that price. Try a nearby area or another price.")
+        return
+    shown = [place_brief(room) for room in hits[:6]]
+    yield {"type": "places", "text": f"{len(shown)} places to stay. Prices are for reference, per room per night." if turn.language == "en" else
+           f"{len(shown)} chỗ ở hợp ý bạn. Giá để tham khảo, tính mỗi phòng mỗi đêm.", "places": [{**room, **stays.vouched(room), "reasons": []} for room in shown]}
 
 
 def _weather(turn: Turn, steps: _Steps, args: dict) -> Iterator[dict]:
@@ -265,6 +300,9 @@ def _wet(row: dict | None) -> bool:
 
 def _plan(turn: Turn, steps: _Steps, brief: Brief, said: list[str], *, avoid: frozenset[int] = frozenset(), only_day: int | None = None) -> Iterator[dict]:
     """Options for one day or one whole trip. `only_day` redoes a single day and yields nothing but its event "day"."""
+    whole, rooms = brief, stays.load(turn.db) if only_day is None and stays.wanted(brief) else []
+    if rooms and brief.budget_vnd:  # the days may only spend what the room leaves
+        brief = brief.model_copy(update={"budget_vnd": brief.budget_vnd - stays.set_aside(trip_of(brief), rooms)})
     trip = trip_of(brief)
     yield steps.start("find", "Tìm chỗ hợp giờ, hợp đường", "Finding places that fit the hours and the route")
     weather = weather_for(trip) or [None] * brief.days
@@ -278,6 +316,8 @@ def _plan(turn: Turn, steps: _Steps, brief: Brief, said: list[str], *, avoid: fr
         dry = not any(role in ("cong_vien", "the_thao") for slot in plan.slots for role in slot.roles)
         asked = brief.model_copy(update={"wants": [*brief.wants, "troi:mua"]}) if _wet(weather[i]) and dry else brief
         offers = compose.shortlist(spots, plan, asked, day, avoid, seen)
+        if asked.budget_vnd != whole.budget_vnd and only_day is None and not all(offers):  # better a trip without a room than no trip
+            offers = compose.shortlist(spots, plan, asked.model_copy(update={"budget_vnd": whole.budget_vnd}), day, avoid, seen)
         seen.update(spot.id for row in offers for spot in row[:4] if brief.days > 1)  # the other days should offer something else
         sheets.append(_Sheet(plan=plan, offers=offers, day=day))
     if brief.days == 1 and only_day is None:
@@ -315,9 +355,12 @@ def _plan(turn: Turn, steps: _Steps, brief: Brief, said: list[str], *, avoid: fr
         yield steps.end("build", f"Ngày này có {len(built[0].stops)} chặng", f"{len(built[0].stops)} stops for this day")
         yield {"type": "day", "day": built[0], "missing": _missing(sheets[0], built[1])}
         return
-    options = (_whole_trip(trip, brief, sheets, weather, places, by_id) if brief.days > 1 else _choices(trip, brief, sheets, weather, places, by_id))
+    options = (_whole_trip(trip, brief, whole, sheets, weather, places, by_id) or brief != whole and _whole_trip(trip_of(whole), whole, whole, sheets, weather, places, by_id) if brief.days > 1 else _choices(trip, brief, sheets, weather, places, by_id))
     if not options:
         raise _no_plan(sheets)
+    settled = turn.draft.stay_place_id if turn.draft and turn.brief and (turn.brief.stay_level, turn.brief.stay_areas) == (whole.stay_level, whole.stay_areas) else None
+    if rooms and _give_stay(options[0], whole, rooms, places, weather, settled) is None:
+        rooms = []
     vi, en = (f"{brief.days} ngày, {sum(len(day['stops']) for day in options[0]['itinerary']['days'])} chặng",
               f"{brief.days} days, {sum(len(day['stops']) for day in options[0]['itinerary']['days'])} stops") if brief.days > 1 else (
               f"Có {len(options)} lịch để chọn", f"{len(options)} itineraries to choose from" if len(options) > 1 else "1 itinerary")
@@ -325,6 +368,9 @@ def _plan(turn: Turn, steps: _Steps, brief: Brief, said: list[str], *, avoid: fr
     notes = []
     if brief.asked_days > brief.days:
         notes.append({"vi": f"Mỗi lần mình lên lịch được tối đa 3 ngày, nên đây là {brief.days} ngày đầu.", "en": f"I can plan up to 3 days at a time, so these are the first {brief.days}."})
+    if stays.wanted(whole) and not rooms:
+        notes.append({"vi": "Mình chưa tìm được chỗ ở vừa ngân sách này, nên tổng tiền chưa gồm tiền phòng." if whole.budget_vnd else "Kho chưa có chỗ ở phù hợp, nên tổng tiền chưa gồm tiền phòng.",
+                      "en": "I found no place to stay within this budget, so the total leaves the room out." if whole.budget_vnd else "The catalog has no suitable place to stay yet, so the total leaves the room out."})
     if brief.moved:
         weekday = _WEEKDAYS[brief.date.weekday()]
         notes.append({"vi": f"Giờ bạn nói hôm nay đã qua, nên mình xếp cho {weekday[0]} {brief.date.day}/{brief.date.month}. Muốn đi ngày khác thì bạn nói nhé.",
@@ -509,7 +555,7 @@ def _choices(trip: Trip, brief: Brief, sheets: list[_Sheet], weather: list, plac
     return options
 
 
-def _whole_trip(trip: Trip, brief: Brief, sheets: list[_Sheet], weather: list, places: dict[int, Place], spots: dict[int, Spot]) -> list[dict]:
+def _whole_trip(trip: Trip, brief: Brief, whole: Brief, sheets: list[_Sheet], weather: list, places: dict[int, Place], spots: dict[int, Spot]) -> list[dict]:
     used: Counter = Counter()
     days = []
     for sheet, row in zip(sheets, weather):
@@ -519,7 +565,32 @@ def _whole_trip(trip: Trip, brief: Brief, sheets: list[_Sheet], weather: list, p
         used.update(visit.spot.id for visit in settled[1].visits)
         used.update(visit.spot.dish for visit in settled[1].visits if visit.spot.dish)
         days.append((sheet, *settled))
-    return [_option("A", brief, days, weather, places, spots)]
+    return [_option("A", whole, days, weather, places, spots)]
+
+
+def _give_stay(option: dict, brief: Brief, rooms: list[Place], places: dict[int, Place], weather: list, settled: int | None) -> Place | None:
+    """Put the best stay into a finished trip, with two to swap to. The one they already had stays while it still fits."""
+    itinerary = Itinerary.model_validate(option["itinerary"])
+    trip, draft = trip_of(Brief.model_validate(option["brief"])), to_draft(itinerary)
+    chosen = stays.choose(trip, brief, draft, places, rooms, first=[settled] if settled else [], weather=weather)
+    if not chosen:
+        return None
+    new, _ = _with_stay(trip, draft, places, chosen, weather)
+    if budget_problem(new.total_cost, trip.budget):  # the road answered differently the second time
+        return None
+    event = present(new, {**places, chosen[0].id: chosen[0]}, {})
+    option["places"] |= {key: place for key, place in event["places"].items() if key not in option["places"]}
+    option |= {"itinerary": event["itinerary"], "stays": _shown(chosen)}
+    return chosen[0]
+
+
+def _with_stay(trip: Trip, draft: Draft, places: dict[int, Place], chosen: list[Place], weather: list | None) -> tuple[Itinerary, dict[int, Place]]:
+    places = {**places, **{room.id: room for room in chosen[:1]}}
+    return build_itinerary(trip, draft.model_copy(update={"stay_place_id": chosen[0].id if chosen else None}), places, weather_forecasts=weather), places
+
+
+def _shown(rooms: list[Place]) -> list[dict]:
+    return [{**room, **stays.vouched(room)} for room in map(place_brief, rooms)]
 
 
 def _no_plan(sheets: list[_Sheet]) -> AssistantError:
@@ -575,8 +646,12 @@ def redo_day(turn: Turn, number: int) -> Iterator[dict]:
     trip = turn.trip or trip_of(brief)
     itinerary, _ = rebuild(turn.db, trip, draft)
     if brief.budget_vnd:  # what the other days leave
-        spent = sum(stop.est_cost for i, day in enumerate(itinerary.days) if i != number for stop in day.stops)
-        spent += sum(leg.cost for i, day in enumerate(itinerary.days) if i != number for leg in day.legs)
+        day, room = itinerary.days[number], itinerary.stay_place_id
+        way = sum(leg.cost for leg in day.legs if room is not None and room in (leg.from_place_id, leg.to_place_id))
+        spent = itinerary.total_cost - sum(stop.est_cost for stop in day.stops) - sum(leg.cost for leg in day.legs)
+        # The new day counts its own parking again, and its way from and to the hotel may turn out longer than the old one.
+        fixed = itinerary.cost_breakdown["di_chuyen"] - sum(leg.cost for other in itinerary.days for leg in other.legs)
+        spent += 2 * way - fixed // len(itinerary.days)
         brief = brief.model_copy(update={"budget_vnd": max(1, brief.budget_vnd - spent) * brief.days})
     avoid = frozenset(stop.place_id for day in draft.days for stop in day.stops)
     for event in _plan(turn, _Steps(), brief, turn.history, avoid=avoid, only_day=number):
@@ -585,8 +660,56 @@ def redo_day(turn: Turn, number: int) -> Iterator[dict]:
             continue
         changed = draft.model_copy(update={"days": [event["day"] if i == number else day for i, day in enumerate(draft.days)]})
         new, places = rebuild(turn.db, trip, changed)
+        if budget_problem(new.total_cost, trip.budget):
+            raise AssistantError("no_plan", "Ngày mới làm cả chuyến vượt ngân sách nên mình giữ lịch cũ. Bạn thử khách sạn rẻ hơn hoặc nới ngân sách nhé.",
+                                 "The new day would take the trip over its budget, so I kept the old one. Try a cheaper place to stay or a larger budget.")
         spots = {spot.id: spot for spot in load(turn.db, turn.brief.dates)}
         yield {**present(new, places, spots), "changed": [(number, i) for i in range(len(new.days[number].stops))], "missing": event["missing"]}
+
+
+def change_stay(turn: Turn, to: int | str) -> Iterator[dict]:
+    """Another place to stay, or none. The days keep their stops, and no model is asked."""
+    brief, draft = turn.brief, turn.draft
+    if brief is None or draft is None or len(draft.days) < 2:
+        raise AssistantError("no_stay", "Lịch này đi về trong ngày nên không cần chỗ ở.", "This itinerary has no night in it, so it needs no place to stay.")
+    brief = brief.model_copy(update={"stay": "have" if to == "none" else "need", "said": list(dict.fromkeys([*brief.said, "stay"]))})
+    steps = _Steps()
+    yield steps.start("stay", "Tính lại đường đi và tiền phòng", "Working out the way and the room cost again")
+    trip = (turn.trip or trip_of(brief)).model_copy(update={"brief": brief.model_dump(mode="json")})
+    before = draft.stay_place_id
+    old, places = rebuild(turn.db, trip, draft.model_copy(update={"stay_place_id": None}))
+    weather = [day.weather_forecast for day in old.days]
+    chosen: list[Place] = []
+    if to != "none":
+        rooms = stays.load(turn.db)
+        first, skip = ([], [before]) if to == "other" else ([to, before], [])
+        chosen = stays.choose(trip, brief, draft, places, rooms, first=first, skip=skip, weather=weather)
+        if to != "other" and (not chosen or chosen[0].id != to):
+            raise _stay_too_dear()
+        if not chosen:
+            raise AssistantError("no_stay", "Mình chưa tìm được chỗ ở khác vừa ngân sách này.", "I found no other place to stay within this budget.")
+    new, places = _with_stay(trip, draft, places, chosen, weather)
+    en = turn.language == "en"
+    new.summary = (f"You now stay at {chosen[0].name}." if en else f"Đã đổi chỗ ở sang {chosen[0].name}.") if chosen else ("Your stay is left out of the itinerary." if en else "Đã bỏ chỗ ở khỏi lịch.")
+    spots = {spot.id: spot for spot in load(turn.db, brief.dates)}
+    yield steps.end("stay", new.summary, new.summary)
+    yield {**present(new, places, spots), "stays": _shown(chosen), "brief": brief.model_dump(mode="json"), "changed": []}
+
+
+def _stay_too_dear() -> AssistantError:
+    return AssistantError("no_stay", "Chỗ ở này chưa rõ giá hoặc không vừa ngân sách của chuyến nên mình giữ lịch cũ. Bạn chọn chỗ khác hoặc tăng ngân sách nhé.",
+                          "That place to stay has no known price or does not fit the budget of this trip, so I kept the itinerary. Pick another one or raise the budget.")
+
+
+def _stay_changed(turn: Turn, trip: Trip, itinerary: dict, places: dict[int, Place], now: int | None) -> dict:
+    """What goes along with a stay changed in words: the brief that asks for it, and the ones to swap to."""
+    brief = turn.brief.model_copy(update={"stay": "need" if now else "have", "said": list(dict.fromkeys([*turn.brief.said, "stay"]))})
+    draft = to_draft(Itinerary.model_validate(itinerary))
+    places = {**places, **get_places(turn.db, {stop.place_id for day in draft.days for stop in day.stops})}
+    rooms = stays.choose(trip, brief, draft, places, stays.load(turn.db), first=[place_id for place_id in (now, turn.draft.stay_place_id) if place_id]) if now else []
+    if now and (not rooms or rooms[0].id != now):
+        raise _stay_too_dear()
+    return {"brief": brief.model_dump(mode="json"), "stays": _shown(rooms)}
 
 
 def _follow_up(turn: Turn, steps: _Steps) -> Iterator[dict]:
@@ -615,6 +738,8 @@ def _follow_up(turn: Turn, steps: _Steps) -> Iterator[dict]:
             elif event["type"] == "itinerary":
                 spots = {spot.id: spot for spot in load(turn.db, [day.date for day in itinerary.days if day.date] or [turn.now.date()])}
                 _vouch(event["places"], spots)
+                if (now := event["itinerary"]["stay_place_id"]) != turn.draft.stay_place_id and turn.brief:
+                    event |= _stay_changed(turn, trip, event["itinerary"], places, now)
                 yield event
             elif event["type"] == "error":
                 raise AssistantError("edit_failed", event["message"], "I could not make that change. Please say which stop and what to change.")

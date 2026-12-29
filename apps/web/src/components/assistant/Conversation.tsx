@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom'
 import { useTranslation } from '../../i18n'
 import type { Place } from '../../api/trips'
 import type { Edits, Question, Session, Turn } from '../trip/assistant'
-import { kindName, openToday } from '../trip/place'
+import { kindName, openToday, starsText } from '../trip/place'
+import { roomPrice } from '../trip/stopFacts'
 import { StepList } from './StepList'
 import { Understood } from './Understood'
 
@@ -98,7 +99,8 @@ function PlaceCards({ places }: { places: Place[] }) {
   return (
     <ul className="ask-places">
       {places.map((place) => {
-        const hours = openToday(place.open_hours, null, locale, place.hours_known)
+        const room = place.kind === 'cho-o'
+        const hours = room ? [starsText(place, locale), roomPrice(place, locale)].filter(Boolean).join(', ') : openToday(place.open_hours, null, locale, place.hours_known)
         return (
           <li key={place.id}>
             <h3>{place.poi_id ? <Link to={`/places/${place.poi_id}`}>{place.name}</Link> : place.name}</h3>

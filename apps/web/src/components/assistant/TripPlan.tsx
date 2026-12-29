@@ -1,11 +1,12 @@
 import { useEffect, useRef, type ReactNode } from 'react'
-import { ArrowLeft, CloudRain, FileDown, GalleryVerticalEnd, Map as MapIcon, Pin, RefreshCw } from 'lucide-react'
+import { ArrowLeft, CloudRain, ExternalLink, FileDown, GalleryVerticalEnd, ImageOff, Map as MapIcon, Pin, RefreshCw } from 'lucide-react'
 import { useTranslation } from '../../i18n'
 import { mealOf, rainable, type Day, type DisruptionReq, type Place } from '../../api/trips'
 import { pinned, type Session } from '../trip/assistant'
 import DayTransfers from '../trip/DayTransfers'
-import { openToday, type Selected } from '../trip/place'
-import { freeText, legText, moneyText, multiDayTotal, referenceHeading, stopPrice, totalText } from '../trip/stopFacts'
+import { openToday, starsText, stayOf, type Selected } from '../trip/place'
+import { photosOf } from '../trip/PlaceCard'
+import { freeText, legText, moneyText, multiDayTotal, referenceHeading, roomPrice, stayText, stopPrice, totalText, unchecked } from '../trip/stopFacts'
 import { Fit } from './OptionCards'
 
 type Props = {
@@ -19,6 +20,8 @@ type Props = {
   onSwap: (day: number, stop: number) => void
   onDisrupt: (disruption: DisruptionReq) => void
   onRedoDay: (day: number) => void
+  /** Another of the known hotels, the next one that fits, or none. */
+  onStay: (stay: number | 'other' | 'none') => void
   onPrint: () => void
   onPlanner?: () => void
   onMap: () => void
@@ -41,8 +44,6 @@ export function TripPlan(props: Props) {
   const locked = busy || old
   const total = multiDayTotal(itinerary, places)
   const many = itinerary.days.length > 1
-  // Trips saved before the basis was recorded hold prices nobody checked.
-  const unchecked = itinerary.days.some((day) => day.stops.some((stop) => stop.est_cost > 0 && !stop.cost_basis))
   useEffect(() => {
     if (selected) root.current?.querySelector('[data-selected]')?.scrollIntoView({ block: 'nearest' })
   }, [selected])
@@ -53,7 +54,7 @@ export function TripPlan(props: Props) {
       <header className="plan-head">
         <h2 tabIndex={-1}>{many ? (en ? `${itinerary.days.length} days in Saigon` : `${itinerary.days.length} ngày ở Sài Gòn`) : plan.days[0]?.title || itinerary.summary || (en ? 'Your day' : 'Lịch của bạn')}</h2>
         {!many && plan.days[0]?.idea && <p>{plan.days[0].idea}</p>}
-        <p className="plan-cost"><b>{totalText(total, locale)}</b>{brief?.budget_vnd != null && <span>{en ? 'Limit' : 'Mức tối đa'} {moneyText(brief.budget_vnd, locale)}</span>}{unchecked && <span>{referenceHeading(locale)}</span>}</p>
+        <p className="plan-cost"><b>{totalText(total, locale)}</b>{brief?.budget_vnd != null && <span>{en ? 'Limit' : 'Mức tối đa'} {moneyText(brief.budget_vnd, locale)}</span>}{unchecked(itinerary, places) && <span>{referenceHeading(locale)}</span>}</p>
         <Fit checks={plan.checks} missing={plan.missing} />
         <div className="plan-tools">
           {!plan.saved && brief && <button type="button" className="btn-mark" disabled={saving === 'saving'} onClick={props.onSave}>
@@ -81,6 +82,7 @@ export function TripPlan(props: Props) {
       </div>}
       {itinerary.conflicts.length > 0 && <ul className="ask-note is-bad plan-conflicts">{itinerary.conflicts.map((conflict, i) => <li key={i}>{conflict.message}</li>)}</ul>}
       {children}
+      {many && <Stay {...props} locked={locked} />}
 
       {itinerary.days.map((day, i) => (
         <section key={i} className="plan-day" aria-label={en ? `Day ${i + 1}` : `Ngày ${i + 1}`}>
@@ -135,6 +137,48 @@ export function TripPlan(props: Props) {
       ))}
       {trip && <GroupFeedback busy={busy} text={props.feedback} onText={props.onFeedback} onSend={props.onGroup} />}
     </div>
+  )
+}
+
+/** Where the group sleeps. The price is one to go by: nothing is booked, and nobody has asked for a free room. */
+function Stay({ session, selected, locked, onSelect, onMap, onStay }: Props & { locked: boolean }) {
+  const { locale } = useTranslation()
+  const en = locale === 'en'
+  const { itinerary, places, brief, stays } = session.plan!
+  const stay = stayOf(itinerary, places)
+  if (!stay) return brief && <section className="plan-stay is-none" aria-label={en ? 'Place to stay' : 'Chỗ ở'}>
+    <p>{en ? 'This itinerary has no place to stay in it.' : 'Lịch này chưa gồm chỗ ở.'}</p>
+    <button type="button" className="btn-line btn-sm" disabled={locked} onClick={() => onStay('other')}>{en ? 'Add a hotel' : 'Thêm khách sạn'}</button>
+  </section>
+  const on = selected === 'stay'
+  const [photo] = photosOf(stay)
+  const { rooms, total } = stayText(stay, itinerary.days.length, brief?.travelers ?? null, locale)
+  const { near, website } = stay.details ?? {}
+  const others = stays?.filter(({ id }) => id !== stay.id) ?? []
+  return (
+    <section className="plan-stay" aria-label={en ? 'Place to stay' : 'Chỗ ở'} data-selected={on || undefined}>
+      <h3>{en ? 'Place to stay' : 'Chỗ ở'}<span>{rooms}</span></h3>
+      <div className="plan-room">
+        <span className="view-thumb"><ImageOff size={20} aria-hidden="true" />{photo && <img key={photo.url} src={photo.url} alt="" referrerPolicy="no-referrer" onError={(event) => { event.currentTarget.hidden = true }} />}</span>
+        <div className="plan-stop">
+          <button type="button" className="plan-name" aria-expanded={on} onClick={() => onSelect(on ? null : 'stay')}>{stay.name}</button>
+          <p className="plan-meta">{[starsText(stay, locale), stay.area].map((text) => text && <span key={text}>{text}</span>)}</p>
+          <p><b>{roomPrice(stay, locale)}</b></p>
+          {total && <p>{total}</p>}
+          {near && near.length > 0 && <p className="plan-near">{en ? 'Near' : 'Gần'} {near.slice(0, 3).join(', ')}</p>}
+          {website && /^https?:/i.test(website) && <a className="link-btn" href={website} target="_blank" rel="noreferrer">{en ? 'Hotel website' : 'Trang của khách sạn'}<ExternalLink size={15} aria-hidden="true" /></a>}
+        </div>
+      </div>
+      <div className="plan-acts">
+        {on && <button type="button" className="chip only-narrow" onClick={onMap}><MapIcon size={15} aria-hidden="true" />{en ? 'Map' : 'Bản đồ'}</button>}
+        {brief && <>
+          {others.map((other) => <button key={other.id} type="button" className="chip" disabled={locked} onClick={() => onStay(other.id)}>
+            <span>{en ? 'Change to' : 'Đổi sang'} <b>{other.name}</b>, {roomPrice(other, locale, false).replace(/^./, (c) => c.toLowerCase())}</span></button>)}
+          {!others.length && <button type="button" className="chip" disabled={locked} onClick={() => onStay('other')}>{en ? 'Another hotel' : 'Đổi khách sạn khác'}</button>}
+          <button type="button" className="chip" disabled={locked} onClick={() => onStay('none')}>{en ? 'I have a place to stay' : 'Tôi có chỗ ở rồi'}</button>
+        </>}
+      </div>
+    </section>
   )
 }
 

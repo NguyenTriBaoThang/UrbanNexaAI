@@ -19,11 +19,13 @@ Trợ lý ở `/chat` nhận một câu nói bình thường, gọi công cụ v
 | Bước | Khách thấy | Code |
 |---|---|---|
 | `read` | Đọc yêu cầu của bạn | `reader.py` gọi AI một lần để chọn công cụ: lên lịch, tìm chỗ, xem thời tiết, trả lời hoặc hỏi lại. `brief.py` kiểm từng trường. Một điều chỉ được tính là khách đã nói khi câu trích có thật trong tin nhắn. Điều cần tránh còn phải là lời từ chối ("không nhậu"), vì nó loại hẳn địa điểm. Khách nói cả ngày mà AI viết phương án vài tiếng thì đọc lại một lần. AI bỏ trống khu thì code tìm tên khu trong tin nhắn mới nhất, không tính khu khách từ chối và nơi khách xuất phát |
-| `find` | Tìm chỗ hợp giờ, hợp đường | `pool.py` nạp địa điểm còn được phép xếp, `compose.py` chọn khoảng chục chỗ cho mỗi khung. Chỗ mà riêng nó đã hết phần tiền của một người thì không đưa vào |
+| `find` | Tìm chỗ hợp giờ, hợp đường | `pool.py` nạp địa điểm còn được phép xếp, `compose.py` chọn khoảng chục chỗ cho mỗi khung. Ngày có tên khu ("Chợ Lớn") thì bắt đầu ở khu đó. Nơi có nhãn `la:lan_dau` được ưu tiên, trừ khi khách sống lâu ở đây. Chỗ mà riêng nó đã hết phần tiền của một người thì không đưa vào |
 | `vet` | Gạch những chỗ không đúng ý | `vetter.py`. Khung nào trống thì tìm rộng thêm một lần. Có chỗ mà bị gạch hết thì nói là không chỗ nào đúng ý và gợi ý đổi khu, không nói là kho thiếu |
 | `build` | Xếp giờ, tính đường đi và tiền | `compose.py` ghép, `pipeline.py` tính lại bằng đường đi, giờ mở cửa và ngân sách |
 
 Đi một ngày thì có 2 lịch để chọn. Lịch soạn tay được đưa lên trước nếu hợp yêu cầu, dài ít nhất hai phần ba phương án ngắn nhất AI viết và mọi chặng đều qua bước `vet`. Đi 2 hoặc 3 ngày thì có một chuyến trọn vẹn, đổi được từng ngày. Mỗi lần lên lịch tối đa 3 ngày.
+
+Đi từ 2 ngày thì chuyến có thêm một chỗ ở (`stays.py`), trừ khi khách nói đã có chỗ ở hoặc là người ở Sài Gòn lâu. Máy để dành tiền phòng trước khi ghép các ngày, rồi chọn khách sạn gần điểm đầu và điểm cuối mỗi ngày, đúng hạng phòng và vừa ngân sách. Mỗi chuyến đưa một chỗ kèm hai chỗ để đổi, không tốn lượt AI. Không có phòng nào vừa tiền thì vẫn đưa lịch và nói rõ tổng chưa gồm tiền phòng.
 
 Hai lịch chỉ dùng chung một chỗ khi chặng đó không còn chỗ nào khác. Nếu lịch thứ hai trùng hết địa điểm thì chỉ đưa một lịch và nói rõ. Khách nói một buổi hoặc một giờ của hôm nay mà đã qua ("chiều nay" lúc 23 giờ) thì lịch được dời sang ngày mai, kèm lời nhắn.
 
@@ -35,7 +37,7 @@ Khi đã có lịch, tin nhắn tiếp theo đi qua `services/trip/followup.py`:
 
 | Route | Quyền | Việc |
 |---|---|---|
-| `POST /api/assistant/messages` | Ai cũng gọi được, khách có giới hạn | Một lượt, trả về SSE. `action` là `message`, `replan`, `edit` hoặc `redo_day` |
+| `POST /api/assistant/messages` | Ai cũng gọi được, khách có giới hạn | Một lượt, trả về SSE. `action` là `message`, `replan`, `edit`, `redo_day` hoặc `stay` (đổi hay bỏ chỗ ở, không gọi AI) |
 | `POST /api/assistant/trips` | `trip:use` | Lưu lịch đã chọn. Máy chủ tính lại toàn bộ, không tin giá và giờ do trình duyệt gửi |
 | `GET /api/assistant/runs`, `/runs/{id}` | `admin:ai_tools` | Xem lại các lượt đã chạy |
 
@@ -105,6 +107,8 @@ Gói ảnh gắn tối đa 3 ảnh cho mỗi địa điểm, theo mã của đi�
 Bộ ghép ưu tiên chỗ đã rõ giờ mở cửa. Chỗ chưa rõ giờ vẫn được xếp theo giờ gợi ý, và màn hình nhắc hỏi quán trước. Giờ được bổ sung bằng `scripts.import_official_places`, rồi quản trị viên duyệt ở portal. Nguồn hết hạn sau 90 ngày, khi đó giờ trở lại "chưa rõ". Cách làm ở [M1-dia-diem.md](M1-dia-diem.md), mục "Duyệt nguồn chính thức".
 
 Chỗ chỉ có nhãn mức giá thì tiền được ước theo người, trong `app/services/place_facts.py`: bình dân, vừa, thoải mái là 50, 150, 400 nghìn. Quán ăn vặt, và quán cà phê không bán bữa trưa hay tối, được ước 30, 60, 100 nghìn. Chỗ vừa có nhãn bình dân vừa có nhãn thoải mái thì tính mức vừa. Đây là số ước, không phải giá quán niêm yết. Muốn đổi thì hỏi chủ dự án.
+
+Chỗ ở nhập riêng bằng `python -m scripts.import_stays <file>`, cũng chạy thử trước bằng `--dry-run`. Mỗi gói là danh sách đầy đủ, chỗ vắng mặt không được đề xuất nữa. Giá là giá một phòng một đêm: có trang của khách sạn làm nguồn thì là giá niêm yết, chỉ biết hạng thì được ước theo `LEVEL_VND` trong script, không biết gì thì ghi "Chưa rõ giá". Màn hình luôn gọi đó là giá tham khảo.
 
 ## Chỗ để thử
 

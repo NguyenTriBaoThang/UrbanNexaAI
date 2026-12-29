@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { legText, cautionText, deltaKnown, freeText, keepOwnerNotes, multiDayTotal, onlyFreeVisits, priceText, proposalKey, proposalStop, reasonsText, referencePrice, stopPrice, ticketText, totalText, tripTotal, trustCounts, trustText, type StopFacts } from './stopFacts'
+import { legText, cautionText, deltaKnown, freeText, keepOwnerNotes, multiDayTotal, onlyFreeVisits, priceText, proposalKey, proposalStop, reasonsText, referencePrice, roomPrice, stayText, stopPrice, ticketText, totalText, tripTotal, trustCounts, trustText, unchecked, type StopFacts } from './stopFacts'
 
 const s: StopFacts = { cost_basis: 'free', cost_vnd: 0, trust: 'verified' }
 
@@ -47,6 +47,7 @@ test('trust labels', () => {
   assert.equal(trustText({ ...s, trust: 'recheck', people_count: 3 }, 'vi'), 'Cần kiểm lại')
   assert.equal(trustText({ ...s, trust: 'simulated' }, 'vi'), 'Dữ liệu mẫu')
   assert.equal(trustText({ ...s, trust: 'community', people_count: null }, 'vi'), 'Cần kiểm lại') // the stories were withdrawn
+  assert.equal(trustText({ ...s, trust: 'community', people_count: 0 }, 'vi'), 'Theo bản đồ mở, chưa có người kể')
   assert.equal(trustText({ ...s, trust: 'community', people_count: 1 }, 'en'), '1 person told us about it')
 })
 
@@ -165,4 +166,29 @@ test('a leg says when its distance is only an estimate', () => {
   const leg = { mode: 'xe-may', distance_km: 2.34, duration_min: 8, cost: 0 }
   assert.ok(!legText({ ...leg, measured: true }, 'vi').includes('ước tính') && !legText(leg, 'vi').includes('ước tính'))
   assert.match(legText({ ...leg, measured: false }, 'vi'), /ước tính vì chưa lấy được đường đi$/)
+})
+
+test('a room is priced by the night, as a reference and never per person', () => {
+  const room = { price: 650000, price_basis: 'listed' }
+  assert.equal(roomPrice(room, 'vi'), 'Giá tham khảo 650.000đ/phòng/đêm')
+  assert.equal(roomPrice({ ...room, price_basis: 'level' }, 'vi'), 'Giá tham khảo khoảng 650.000đ/phòng/đêm')
+  assert.equal(roomPrice(room, 'en'), 'Reference price 650,000 VND per room per night')
+  for (const locale of ['vi', 'en'] as const) assert.doesNotMatch(roomPrice({ price: 0, price_basis: 'unknown' }, locale), /0|free|miễn phí/i)
+})
+
+test('a stay counts one night less than the days and two people to a room', () => {
+  const room = { price: 650000, price_basis: 'listed' }
+  assert.deepEqual(stayText(room, 3, 3, 'vi'), { rooms: '2 đêm, 2 phòng cho 3 người', total: 'Tiền phòng cả chuyến: 2.600.000đ' })
+  assert.deepEqual(stayText({ ...room, price_basis: 'level' }, 2, 1, 'en'), { rooms: '1 night, 1 room for 1 person', total: 'Rooms for the whole trip: about 650,000 VND' })
+  assert.equal(stayText({ price: 0, price_basis: 'unknown' }, 2, 2, 'vi').total, '')
+  assert.deepEqual(stayText(room, 2, null, 'vi'), { rooms: '1 đêm', total: '' }) // a trip saved without a brief
+  assert.deepEqual(stayText(room, 1, 2, 'vi'), { rooms: '', total: '' })
+})
+
+test('the note on unchecked prices looks at the stay too, when there is a night', () => {
+  const trip = (days: number) => ({ stay_place_id: 7, days: Array.from({ length: days }, () => ({ stops: [{ est_cost: 9, cost_basis: 'listed' }] })) })
+  assert.equal(unchecked(trip(2), { 7: { price: 5, price_basis: 'level' } }), false)
+  assert.equal(unchecked(trip(2), { 7: { price: 5 } }), true)
+  assert.equal(unchecked(trip(1), { 7: { price: 5 } }), false)
+  assert.equal(unchecked({ stay_place_id: null, days: [{ stops: [{ est_cost: 9 }] }] }, {}), true)
 })

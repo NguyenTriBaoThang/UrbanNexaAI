@@ -59,7 +59,7 @@ class Pending(BaseModel):
 
 
 class TurnIn(BaseModel):
-    action: Literal["message", "replan", "edit", "redo_day"] = "message"
+    action: Literal["message", "replan", "edit", "redo_day", "stay"] = "message"
     message: str = Field(default="", max_length=2000)
     trip_id: int | None = None
     # What is on screen and not saved yet. A saved trip is read from the database instead.
@@ -69,6 +69,7 @@ class TurnIn(BaseModel):
     pending: Pending | None = None
     facts: Edits | None = None
     day: int = Field(default=0, ge=0, le=6)
+    stay: int | Literal["other", "none"] = "other"
     language: Literal["vi", "en"] = "vi"
 
     _size = field_validator("draft")(_bounded)
@@ -134,7 +135,7 @@ def send(body: TurnIn, request: Request, db: Session = Depends(get_db), user: Us
         yield _sse({"type": "done"})
 
     def _events(run: Run) -> Iterator[dict]:
-        run.model = model = connect(db)
+        run.model = model = connect(db) if body.action != "stay" else None  # changing the hotel asks no model
         turn = pipeline.Turn(db=db, model=model, message=body.message, language=body.language, planning=run.planning, pending=body.pending.model_dump() if body.pending else None,
                              history=[line.text for line in body.conversation if line.role == "user"][-saving.HISTORY:], brief=body.brief, draft=body.draft)
         saved = row is not None and body.draft is None  # a draft sent along with a saved trip is a preview of its next version
@@ -143,12 +144,12 @@ def send(body: TurnIn, request: Request, db: Session = Depends(get_db), user: Us
             turn.history = list(row.user_messages or [])[-saving.HISTORY:]
             if saved:
                 turn.trip, turn.brief, turn.draft = trip, brief, draft
-        if turn.brief is None and body.action in ("edit", "redo_day"):
+        if turn.brief is None and body.action in ("edit", "redo_day", "stay"):
             raise AssistantError("no_brief", "Chuyến này lập từ bản cũ. Bạn nhắn điều muốn đổi để mình lập lại nhé.", "This trip was made with an older version. Send me what you want to change and I will plan it again.")
         if turn.draft is None and guest and not run.may_plan():
             run.planning()  # raises: the next step would cost a model call for nothing
         steps = {"message": lambda: pipeline.message(turn), "replan": lambda: pipeline.replan(turn), "edit": lambda: pipeline.edit(turn, body.facts),
-                 "redo_day": lambda: pipeline.redo_day(turn, body.day)}[body.action]()
+                 "redo_day": lambda: pipeline.redo_day(turn, body.day), "stay": lambda: pipeline.change_stay(turn, body.stay)}[body.action]()
         return saving.keep(db, row, body.message, steps) if saved else steps
 
     # The request's session stays open until the stream ends. No-buffering keeps proxies from holding the steps back.

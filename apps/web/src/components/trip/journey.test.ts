@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { clockText, dayMarks, journeyLegs, journeyTotal, pathOf, plannedMode, playMs, roadText, skyAt, trip as travel, turn, type Road } from './journey.ts'
+import { nextStop, stayOf, tourStops } from './place.ts'
 import type { Itinerary, Place } from '../../api/trips'
 
 const places = Object.fromEntries([1, 2, 3].map(id => [id, { id, lat: 10 + id, lon: 106 + id } as Place]))
@@ -70,4 +71,18 @@ test('the marks of a day stand at their real hours and never on top of each othe
   assert.ok(close[0] >= 0 && close[4] <= 1)
   // More stops than the bar has room for, and stops at the same minute, are spread evenly.
   assert.deepEqual(dayMarks([600, 600, 600], .9), [0, .5, 1])
+})
+
+test('legs from and to the hotel do not shift the stops', () => {
+  const known = { ...places, 9: { id: 9, lat: 10, lon: 106 } as Place }
+  const legs = [[9, 1, 'xe-may'], [1, 2, 'xe-may'], [2, 3, 'walk'], [3, 9, 'xe-may']] as [number, number, string][]
+  const plan = trip(legs, 9)
+  plan.days.push(plan.days[0])
+  const between = journeyLegs(plan, known, 'motorcycle').filter(leg => leg.from.id !== 9 && leg.to.id !== 9)
+  assert.deepEqual(between.map(leg => [leg.day, leg.from.id, leg.to.id]), [[0, 1, 2], [0, 2, 3], [1, 1, 2], [1, 2, 3]])
+  assert.deepEqual(tourStops(plan).length, 6)
+  assert.deepEqual(nextStop(tourStops(plan), 'stay', 1, 1), { day: 1, stop: 0 })
+  // A hotel nobody sent the facts of is no hotel: its legs go, the others stay.
+  assert.equal(stayOf(plan, places), undefined)
+  assert.equal(journeyLegs(plan, places, 'motorcycle').length, 4)
 })

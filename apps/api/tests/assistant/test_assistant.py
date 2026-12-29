@@ -1,6 +1,7 @@
 import datetime as dt
 import threading
 from collections import Counter
+from dataclasses import replace
 
 import httpx
 import openai
@@ -280,6 +281,19 @@ def test_a_place_that_takes_a_whole_share_is_never_offered(pool):
     assert dear.id in offered(brief.model_copy(update={"budget_vnd": 1_200_000})) and dear.id in offered(brief.model_copy(update={"budget_vnd": None}))
 
 
+def test_a_day_named_after_an_area_starts_there(pool, monkeypatch):
+    began = []
+    build = compose.build
+    monkeypatch.setattr(compose, "build", lambda *args, **over: began.append(over["area"]) or build(*args, **over))
+    brief, spots = from_tool(evening(ngay="2026-12-29"), SAID, NOW), pool_module.load(pool, [dt.date(2026, 12, 29)])
+
+    def areas(title: str) -> set[str]:
+        began.clear()
+        compose.shortlist(spots, brief.plans[0].model_copy(update={"title": title}), brief, brief.date)
+        return set(began)
+    assert areas("Một tối ở Quận 3") == {"q3"} and areas("Tối nhẹ nhàng") == areas("Củ Chi") == set(compose.CENTRAL)  # nobody asked to go that far
+
+
 def test_known_hours_win_between_equals_and_closed_days_are_out(pool):
     monday, tuesday = dt.date(2026, 12, 28), dt.date(2026, 12, 29)
     spots = {spot.name: spot for spot in pool_module.load(pool, [monday, tuesday])}
@@ -289,6 +303,11 @@ def test_known_hours_win_between_equals_and_closed_days_are_out(pool):
     twin = compose.score(museum, "bao_tang", brief, compose.Counter(), tuesday)
     museum.hours[tuesday] = (museum.hours[tuesday][0], False)
     assert twin > compose.score(museum, "bao_tang", brief, compose.Counter(), tuesday)
+    # A sight every first visit is about beats a plain one, except for people who live here.
+    sight, home = replace(museum, labels={"la:lan_dau": "suy"}), brief.model_copy(update={"identity": "o_lau"})
+    plain = replace(museum, labels={})
+    gain = lambda who: compose.score(sight, "bao_tang", who, compose.Counter(), tuesday) - compose.score(plain, "bao_tang", who, compose.Counter(), tuesday)  # noqa: E731
+    assert gain(brief) > 0 == gain(home)
 
 
 def test_a_free_afternoon_before_dinner_is_not_a_failure(pool):

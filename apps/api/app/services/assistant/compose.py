@@ -10,7 +10,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
 
 from app.db.spatial import geodesic_distance_meters
-from app.services.assistant.brief import MEALS, Brief, Plan, Slot, length
+from app.services.assistant.brief import MEALS, Brief, Plan, Slot, length, named_areas
 from app.services.assistant.pool import Spot, dishes_in, norm, says
 
 CENTRAL = ["q1", "q3", "phunhuan", "binhthanh", "cholon", "q7", "thaodien", "tanbinh"]
@@ -148,6 +148,8 @@ def score(spot: Spot, role: str, brief: Brief, used: Counter, day: dt.date) -> f
     for code in [*brief.wants, *brief.interests, *([f"la:{brief.identity}"] if brief.identity else [])]:
         value += {"ke": 2.2, "suy": 1.3}.get(labels.get(code), 0.0)
     value += 0.9 if f"ai:{brief.companions}" in labels else 0.0
+    if brief.identity != "o_lau" and role not in MEALS and role != "an_vat":  # the sights a city is known for need nobody's story
+        value += 2.5 if "la:lan_dau" in labels else 0.0
     value -= 2.5 * sum(code in labels for code in brief.avoid)
     value -= 0.4 if spot.main != role else 0.0
     if brief.price_level and (role in MEALS or role in ("an_vat", "bar", "nhau")):
@@ -259,7 +261,8 @@ def shortlist(pool: list[Spot], plan: Plan, brief: Brief, day: dt.date, avoid: f
     """About a dozen places per slot that suit the hour, the route and the brief, for the model to judge.
 
     `avoid` is never offered; `seen` counts how often other days of the trip were already offered a place."""
-    clock, areas = slot_clock(plan), brief.areas or CENTRAL
+    titled = [area for area in named_areas(f"{plan.title}. {plan.idea}")[0] if area not in FAR]  # a day called "Chợ Lớn" starts there
+    clock, areas = slot_clock(plan), brief.areas or titled or CENTRAL
     allowed = [spot for spot in pool if spot.id not in avoid and not banned(spot, brief) and (not brief.areas or spot.area in brief.areas)]
     chosen: list[dict[int, Spot]] = [{} for _ in plan.slots]
     strict, loose = [], []
