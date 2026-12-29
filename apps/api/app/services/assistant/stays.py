@@ -11,13 +11,15 @@ from app.models.trip_entities import TripPlace
 from app.schemas.place_insights import AREAS
 from app.services.assistant.brief import Brief
 from app.services.assistant.pool import HCM_SLUG
-from app.services.trip.domain import Draft, Place, Trip
-from app.services.trip.rules import budget_problem, build_itinerary, haversine_km, stay_cost
+from app.services.trip import distance
+from app.services.trip.domain import DEFAULT_TRAVEL_MODE, Draft, Place, Trip
+from app.services.trip.rules import budget_problem, build_itinerary, haversine_km, make_leg, stay_cost
 
 EXT = "stay:"
 LEVELS = ("binh_dan", "vua", "thoai_mai")
 SHOWN = 3
-_ROOM_SHARE, _ROOM_LIMIT, _WAY_SHARE = 0.4, 0.6, 0.05  # of the budget: for a room, at the very most for a room, for the way there and back
+_MEASURED = 12  # stays whose real roads are asked for, all in one request each way
+_ROOM_SHARE, _ROOM_LIMIT, _WAY_SHARE = 0.4, 0.75, 0.05  # of the budget: for a room, at the very most for a room, for the way there and back
 _LEVEL_KM = 3.0  # a room one level off is worth this many km a day
 
 
@@ -31,11 +33,11 @@ def wanted(brief: Brief) -> bool:
     return brief.days > 1 and (brief.stay == "need" or brief.stay is None and brief.identity != "o_lau")
 
 
-def set_aside(trip: Trip, stays: list[Place]) -> int | None:
-    """What to keep for the room before the days are filled. None when no room fits the budget."""
+def set_aside(trip: Trip, stays: list[Place]) -> int:
+    """What to keep for the room before the days are filled. Nothing when a room would eat up the trip."""
     costs = [stay_cost(trip, stay) for stay in stays if stay.price]
     if not costs or min(costs) > trip.budget * _ROOM_LIMIT:
-        return None
+        return 0
     return round(max((cost for cost in costs if cost <= trip.budget * _ROOM_SHARE), default=min(costs)) + trip.budget * _WAY_SHARE)
 
 
@@ -61,17 +63,25 @@ def choose(trip: Trip, brief: Brief, draft: Draft, places: dict[int, Place], sta
     bare = draft.model_copy(update={"stay_place_id": None})
     spent = build_itinerary(trip, bare, places, weather_forecasts=weather).total_cost if trip.budget else 0
 
+    order = [stay for stay in ranked(brief, draft, places, stays) if stay.id not in skip and (not trip.budget or stay.price and spent + stay_cost(trip, stay) < trip.budget)]
+    lead = [stay for place_id in first for stay in order if stay.id == place_id]
+    rest = [stay for stay in order if stay not in lead]
+    if trip.budget and not brief.stay_level:  # the cheapest near ones too, or a tight budget would never see them
+        rest = list({stay.id: stay for stay in [*rest[:_MEASURED // 2], *(stay for stay in rest if not _level(stay))]}.values())
+    mode = trip.travel_mode or DEFAULT_TRAVEL_MODE
+    if trip.budget:
+        rest = rest[:_MEASURED]
+        starts, ends = ([places[day.stops[i].place_id] for day in draft.days] for i in (0, -1))
+        if order:
+            distance.prefetch([*lead, *rest], starts, mode)
+            distance.prefetch(ends, [*lead, *rest], mode)
+
     def fits(stay: Place) -> bool:
         if not trip.budget:
             return True
-        if not stay.price or spent + stay_cost(trip, stay) >= trip.budget:
-            return False
-        whole = build_itinerary(trip, bare.model_copy(update={"stay_place_id": stay.id}), {**places, stay.id: stay}, weather_forecasts=weather)
-        return budget_problem(whole.total_cost, trip.budget) is None
+        way = sum(make_leg(stay, start, mode, trip.travelers).cost + make_leg(end, stay, mode, trip.travelers).cost for start, end in zip(starts, ends))
+        return budget_problem(spent + stay_cost(trip, stay) + way, trip.budget) is None
 
-    order = [stay for stay in ranked(brief, draft, places, stays) if stay.id not in skip]
-    lead = [stay for place_id in first for stay in order if stay.id == place_id]
-    rest = [stay for stay in order if stay not in lead]
     chosen = [stay for stay in lead if fits(stay)][:SHOWN]
     if not chosen and (best := next(filter(fits, rest), None)):
         chosen = [best]

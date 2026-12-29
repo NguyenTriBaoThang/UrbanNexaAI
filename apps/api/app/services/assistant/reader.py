@@ -77,8 +77,9 @@ def _now(now: dt.datetime) -> str:
 def known(brief: Brief) -> str:
     """What the visitor already settled, so a later message changes only what it speaks of."""
     names = {"travelers": "số người", "companions": "đi với", "date": "ngày đầu", "days": "số ngày", "start": "giờ bắt đầu", "end": "giờ về", "budget_vnd": "tiền cho cả nhóm",
-             "price_level": "mức giá", "transport": "đi bằng", "areas": "khu", "identity": "là", "vegetarian": "ăn chay"}
+             "price_level": "mức giá", "transport": "đi bằng", "areas": "khu", "identity": "là", "vegetarian": "ăn chay", "stay": "chỗ ở"}
     values = brief.model_dump(mode="json")
+    values["stay"] = {"have": "đã có", "need": "cần tìm"}.get(values["stay"])
     for name in ("start", "end"):
         if values[name] is not None:
             values[name] = f"{values[name] // 60 % 24:02d}:{values[name] % 60:02d}"

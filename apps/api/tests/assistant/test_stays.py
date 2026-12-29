@@ -4,9 +4,11 @@ import pytest
 from pydantic import ValidationError
 from sqlalchemy import select
 
+from app.models.insight_entities import PlaceInsight
 from app.models.trip_entities import Trip as TripRow, TripPlace
-from app.services.assistant import stays
+from app.services.assistant import pipeline, stays
 from app.services.assistant.brief import from_tool
+from app.services.trip.rules import CAR_PARKING_PER_DAY
 from scripts.import_stays import LEVEL_VND, StayBundle, import_stays
 from tests.assistant.conftest import keep_all
 from tests.assistant.test_assistant import NOW, ask, evening, last, names, weekend
@@ -87,7 +89,7 @@ def test_the_room_and_the_days_stay_below_the_budget_together(client, hotels, ai
 
 
 def test_when_no_room_fits_the_trip_still_comes_and_says_so(client, hotels, ai):
-    payload = plan(client, ai, "đi 3 ngày, 900000", **money(900_000))
+    payload = plan(client, ai, "đi 3 ngày, 500000", **money(500_000))
     assert payload["options"][0]["itinerary"]["stay_place_id"] is None and "chưa gồm tiền phòng" in payload["notes"][0]["vi"]
 
 
@@ -132,6 +134,89 @@ def test_the_chosen_stay_outlives_a_new_day_a_correction_and_saving(client, hote
     assert last(ask(client, "", action="stay", stay="none", trip_id=trip_id), "itinerary")["version"] == 3
     hotels.expire_all()
     assert hotels.get(TripRow, trip_id).spec["brief"]["stay"] == "have"
+
+
+def sent_of(trip) -> dict:
+    return {"brief": trip["brief"], "draft": {"days": trip["itinerary"]["days"], "stay_place_id": trip["itinerary"]["stay_place_id"], "summary": ""}}
+
+
+def test_a_budget_too_small_for_a_room_never_costs_them_the_trip(client, hotels, ai):
+    """The money left beside a room would shut out every place of the pool; without one the trip is easy."""
+    import_stays(hotels, rooms([("dat", "q1", "vua", 330_000, 1)]))
+    for place in hotels.scalars(select(PlaceInsight)):
+        place.labels = {"tien:vua": "ke"} if "an_trua" in place.roles else {}
+    hotels.commit()
+    payload = plan(client, ai, "đi 3 ngày, 1200000", **money(1_200_000))
+    [trip] = payload["options"]
+    assert trip["itinerary"]["stay_place_id"] is None and "chưa gồm tiền phòng" in payload["notes"][0]["vi"]
+    assert trip["itinerary"]["total_cost"] < 1_200_000 and all(len(day["stops"]) == 3 for day in trip["itinerary"]["days"])
+
+
+def test_a_room_over_the_usual_share_is_offered_when_the_days_are_cheap(client, hotels, ai):
+    import_stays(hotels, rooms([("dat", "q1", "vua", 1_600_000, 1)]))
+    hotels.commit()
+    [trip] = plan(client, ai, "đi 3 ngày, 4000000", **money(4_000_000))["options"]
+    assert stay_of(trip) == "dat" and trip["itinerary"]["total_cost"] < 4_000_000
+
+
+def test_parking_is_counted_once_when_a_day_is_redone(client, hotels, ai):
+    [trip] = plan(client, ai, "đi 3 ngày, 5000000", **money(5_000_000), di_bang="o_to")["options"]
+    ai(keep_all)
+    seen = []
+    real = pipeline._settle
+    pipeline._settle, before = lambda *args, **kw: (seen.append(args[-1]), real(*args, **kw))[1], real
+    try:
+        ask(client, "", action="redo_day", day=0, **sent_of(trip))
+    finally:
+        pipeline._settle = before
+    day, room = trip["itinerary"]["days"][0], trip["itinerary"]["stay_place_id"]
+    way = sum(leg["cost"] for leg in day["legs"] if room in (leg["from_place_id"], leg["to_place_id"]))
+    own = sum(stop["est_cost"] for stop in day["stops"]) + sum(leg["cost"] for leg in day["legs"])
+    assert seen == [5_000_000 - (trip["itinerary"]["total_cost"] - own - CAR_PARKING_PER_DAY + 2 * way)]
+
+
+def test_a_redone_day_that_breaks_the_budget_is_refused(client, hotels, ai, monkeypatch):
+    [trip] = plan(client, ai, "đi 3 ngày, 5000000", **money(5_000_000))["options"]
+    ai(keep_all)
+    monkeypatch.setattr(pipeline, "budget_problem", lambda total, budget: "vượt")
+    assert last(ask(client, "", action="redo_day", day=0, **sent_of(trip)), "error")["code"] == "no_plan"
+
+
+def test_a_stay_changed_in_words_is_remembered(client, hotels, ai):
+    [trip] = plan(client, ai)["options"]
+    dropped = last(ask(client, "", action="stay", stay="none", **sent_of(trip)), "itinerary")
+    new = trip["stays"][1]
+    ai(reply(("search_places", {"query": "khách sạn", "kind": "cho-o"})), reply(("edit_itinerary", {"summary": "Thêm khách sạn", "ops": [{"op": "change_stay", "place_id": new["id"]}]})))
+    back = last(ask(client, "tìm lại khách sạn đi", **{**sent_of(trip | {"brief": dropped["brief"], "itinerary": dropped["itinerary"]})}), "itinerary")
+    assert back["itinerary"]["stay_place_id"] == back["stays"][0]["id"] == new["id"] and back["brief"]["stay"] == "need"
+
+
+def test_a_stay_picked_elsewhere_survives_a_correction(client, hotels, ai):
+    [trip] = plan(client, ai, "đi 3 ngày, ngủ quận 1", khu_o=["q1"], bang_chung=[{"truong": "khu_o", "chu": "ngủ quận 1"}])["options"]
+    far = hotels.scalar(select(TripPlace).where(TripPlace.ext_id == "stay:xa-vua")).id
+    moved = last(ask(client, "", action="stay", stay=far, **sent_of(trip)), "itinerary")
+    ai(keep_all, keep_all, keep_all)
+    [again] = last(ask(client, "", action="edit", facts={"travelers": 4}, **sent_of(moved)), "options")["options"]
+    assert again["itinerary"]["stay_place_id"] == far
+
+
+def test_a_dropped_stay_does_not_come_back_from_an_old_message(client, hotels, ai):
+    old = {"cho_o": "can", "bang_chung": [{"truong": "cho_o", "chu": "tìm khách sạn"}]}
+    [trip] = plan(client, ai, "đi chơi 3 ngày, tìm khách sạn giúp mình", **old)["options"]
+    dropped = last(ask(client, "", action="stay", stay="none", **sent_of(trip)), "itinerary")
+    ai(reply(("lap_lich", weekend(3) | old)), keep_all, keep_all, keep_all)
+    again = last(ask(client, "lập lại cho mình 3 ngày khác", action="replan", brief=dropped["brief"], draft=sent_of(dropped)["draft"],
+                     conversation=[{"role": "user", "text": "đi chơi 3 ngày, tìm khách sạn giúp mình"}]), "options")
+    assert again["options"][0]["itinerary"]["stay_place_id"] is None
+
+
+def test_roads_are_asked_for_in_bulk_not_per_hotel(client, hotels, ai, monkeypatch):
+    import_stays(hotels, rooms([(f"ks-{n}", "q1", "vua", 500_000 + n, n % 9) for n in range(80)]))
+    hotels.commit()
+    asked = []
+    monkeypatch.setattr(stays.distance, "prefetch", lambda origins, destinations, mode, client=None: asked.append((len(origins), len(destinations))))
+    plan(client, ai, "đi 3 ngày, 6000000", **money(6_000_000))
+    assert sum(12 >= size > 6 for pair in asked for size in pair) <= 2 and len(asked) < 40 and max(max(pair) for pair in asked) <= 12
 
 
 def test_hotels_are_found_by_area_and_price(client, hotels, ai):
