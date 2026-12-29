@@ -38,6 +38,8 @@ def keep(db: Session, row: TripRow, message: str, events: Iterator[dict]) -> Ite
         if event["type"] == "itinerary":
             text = event["itinerary"]["summary"]
             version = store.save_itinerary(db, row.id, event["itinerary"], event["places"], commit=False)
+            if event.get("brief"):
+                row.spec = {**row.spec, "brief": event["brief"]}
             if message:
                 row.user_messages = [*(row.user_messages or []), message][-HISTORY:]
             store.log_message(db, row.id, "ai", text, version)

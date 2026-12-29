@@ -73,6 +73,9 @@ class Brief(_Checked):
     areas: list[str] = Field(default=[], max_length=len(AREAS))
     identity: Literal["lan_dau", "moi_toi", "o_lau"] | None = None
     vegetarian: bool = False
+    stay: Literal["need", "have"] | None = None  # a place to sleep; None is nobody said, so a longer trip gets one
+    stay_areas: list[str] = Field(default=[], max_length=len(AREAS))
+    stay_level: Literal["binh_dan", "vua", "thoai_mai"] | None = None
     interests: list[str] = Field(default=[], max_length=12)
     wants: list[str] = Field(default=[], max_length=20)
     avoid: list[str] = Field(default=[], max_length=10)
@@ -202,6 +205,10 @@ def from_tool(args: dict, said_text: str, now: dt.datetime) -> Brief:
     no_meat = any(re.search(r"\b(?:chay|vegetarian|vegan)", fold(quote)) for quote in proven.get("an_chay", []))
     if args.get("an_chay") is True or args.get("an_chay") is None and no_meat:
         take("vegetarian", "an_chay", True)
+    for name, source, value in (("stay", "cho_o", {"can": "need", "co_roi": "have"}.get(str(args.get("cho_o")))), ("stay_areas", "khu_o", _codes(args.get("khu_o"), AREAS, len(AREAS))),
+                                ("stay_level", "hang_phong", _one(("binh_dan", "vua", "thoai_mai"))(args.get("hang_phong")))):
+        if source in proven:  # a guess about their room would change the money without a word
+            take(name, source, value)
     try:
         date = dt.date.fromisoformat(str(args.get("ngay") or "")[:10])
     except ValueError:

@@ -13,7 +13,7 @@ from app.services.place_insights import LABELS
 EFFORT = "low"  # picked with scripts/check_assistant.py
 _WEEKDAYS = ("thứ Hai", "thứ Ba", "thứ Tư", "thứ Năm", "thứ Sáu", "thứ Bảy", "Chủ nhật")
 _GU = sorted(code[3:] for code in LABELS if code.startswith("gu:"))
-_QUOTED = ["so_nguoi", "di_voi", "ngay", "so_ngay", "bat_dau", "ket_thuc", "tien_vnd", "tien_cho", "muc_gia", "di_bang", "khu", "la", "an_chay", "tranh", "tranh_vai"]
+_QUOTED = ["so_nguoi", "di_voi", "ngay", "so_ngay", "bat_dau", "ket_thuc", "tien_vnd", "tien_cho", "muc_gia", "di_bang", "khu", "la", "an_chay", "tranh", "tranh_vai", "cho_o", "khu_o", "hang_phong"]
 
 
 def _text(description: str) -> dict:
@@ -46,7 +46,8 @@ PLAN = _tool("lap_lich", "Gửi đề bài cho máy tìm địa điểm thật v
     "ngon_ngu": _one(["vi", "en"]), "so_nguoi": {"type": "integer"}, "di_voi": _one(_GUESSED_COUNT), "ngay": _text("YYYY-MM-DD, ngày đầu"),
     "so_ngay": {"type": "integer"}, "bat_dau": _text("HH:MM"), "ket_thuc": _text("HH:MM"), "tien_vnd": {"type": "integer"},
     "tien_cho": _one(["moi_nguoi", "ca_nhom"]), "muc_gia": _one(["binh_dan", "vua", "thoai_mai"]), "di_bang": _one([*TRANSPORT, "metro"]),
-    "khu": _many(AREAS), "la": _one(["lan_dau", "moi_toi", "o_lau"]), "an_chay": {"type": "boolean"}, "gu": _many(_GU),
+    "khu": _many(AREAS), "la": _one(["lan_dau", "moi_toi", "o_lau"]), "an_chay": {"type": "boolean"},
+    "cho_o": _one(["can", "co_roi"]), "khu_o": _many(AREAS, "Khu khách muốn ngủ lại"), "hang_phong": _one(["binh_dan", "vua", "thoai_mai"]), "gu": _many(_GU),
     "uu_tien": _many(sorted(WANTS)), "tranh": _many(sorted(AVOIDS)), "tranh_vai": _many(sorted(ROLES), "Loại chỗ khách nói không muốn"),
     "luu_y": {"type": "array", "items": {"type": "string"}},
     "phuong_an": {"type": "array", "minItems": 1, "maxItems": 3, "description": "Hai phương án cho một ngày, hoặc từng ngày của chuyến nhiều ngày", "items": {
@@ -55,7 +56,7 @@ PLAN = _tool("lap_lich", "Gửi đề bài cho máy tìm địa điểm thật v
 }, ["hieu", "ngon_ngu", "gu", "uu_tien", "tranh", "tranh_vai", "luu_y", "di_voi", "ngay", "phuong_an", "bang_chung"])
 
 FIND = _tool("tim_cho", "Tìm vài chỗ đúng ý khách, không xếp giờ.", {
-    "ngon_ngu": _one(["vi", "en"]), "vai": _many(sorted(ROLES)), "khu": _many(AREAS), "can": _many(sorted(MUSTS)),
+    "ngon_ngu": _one(["vi", "en"]), "vai": _many([*sorted(ROLES), "cho_o"]), "khu": _many(AREAS), "muc_gia": _one(["binh_dan", "vua", "thoai_mai"]), "can": _many(sorted(MUSTS)),
     "tim": {"type": "array", "maxItems": 3, "items": {"type": "string"}, "description": "Chữ tiếng Việt có trong tên, món hoặc loại chỗ"},
 }, ["ngon_ngu", "vai"])
 WEATHER = _tool("xem_thoi_tiet", "Xem dự báo thời tiết ở Sài Gòn.", {
