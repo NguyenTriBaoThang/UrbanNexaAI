@@ -19,7 +19,7 @@ Trợ lý ở `/chat` nhận một câu nói bình thường, gọi công cụ v
 | Bước | Khách thấy | Code |
 |---|---|---|
 | `read` | Đọc yêu cầu của bạn | `reader.py` gọi AI một lần để chọn công cụ: lên lịch, tìm chỗ, xem thời tiết, trả lời hoặc hỏi lại. `brief.py` kiểm từng trường. Một điều chỉ được tính là khách đã nói khi câu trích có thật trong tin nhắn. Điều cần tránh còn phải là lời từ chối ("không nhậu"), vì nó loại hẳn địa điểm. Khách nói cả ngày mà AI viết phương án vài tiếng thì đọc lại một lần. AI bỏ trống khu thì code tìm tên khu trong tin nhắn mới nhất, không tính khu khách từ chối và nơi khách xuất phát |
-| `find` | Tìm chỗ hợp giờ, hợp đường | `pool.py` nạp địa điểm còn được phép xếp, `compose.py` chọn khoảng chục chỗ cho mỗi khung. Chỗ mà riêng nó đã hết phần tiền của một người thì không đưa vào |
+| `find` | Tìm chỗ hợp giờ, hợp đường | `pool.py` nạp địa điểm còn được phép xếp, `compose.py` chọn khoảng chục chỗ cho mỗi khung. Ngày có tên khu ("Chợ Lớn") thì bắt đầu ở khu đó. Nơi có nhãn `la:lan_dau` được ưu tiên, trừ khi khách sống lâu ở đây. Chỗ mà riêng nó đã hết phần tiền của một người thì không đưa vào |
 | `vet` | Gạch những chỗ không đúng ý | `vetter.py`. Khung nào trống thì tìm rộng thêm một lần. Có chỗ mà bị gạch hết thì nói là không chỗ nào đúng ý và gợi ý đổi khu, không nói là kho thiếu |
 | `build` | Xếp giờ, tính đường đi và tiền | `compose.py` ghép, `pipeline.py` tính lại bằng đường đi, giờ mở cửa và ngân sách |
 
