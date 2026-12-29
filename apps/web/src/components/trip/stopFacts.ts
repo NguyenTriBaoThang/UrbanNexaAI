@@ -131,6 +131,7 @@ export function trustText(stop: Pick<StopFacts, 'trust' | 'people_count'>, local
   if (stop.trust === 'verified') return en ? 'Verified' : 'Đã xác minh'
   if (stop.trust === 'simulated') return en ? 'Sample data' : 'Dữ liệu mẫu'
   // A community place whose stories were withdrawn has nobody left to count.
+  if (stop.trust === 'community' && stop.people_count === 0) return en ? 'On the open map, no stories yet' : 'Theo bản đồ mở, chưa có người kể'
   if (stop.trust === 'recheck' || !stop.people_count) return en ? 'Needs rechecking' : 'Cần kiểm lại'
   if (!en) return `Có ${stop.people_count} người kể`
   return stop.people_count === 1 ? '1 person told us about it' : `${stop.people_count} people told us about it`

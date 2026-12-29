@@ -21,7 +21,7 @@ from app.services.assistant.stays import EXT
 from scripts.import_place_photos import Https, Photo
 
 # Set aside for a room whose price nobody lists, per night. An estimate by level, never shown as the hotel's own price.
-LEVEL_VND = {"binh_dan": 450_000, "vua": 1_100_000, "thoai_mai": 2_800_000}
+LEVEL_VND = {"binh_dan": 550_000, "vua": 1_000_000, "thoai_mai": 2_900_000}  # medians of the prices hotels listed on 29/12/2026
 Line = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=255)]
 
 

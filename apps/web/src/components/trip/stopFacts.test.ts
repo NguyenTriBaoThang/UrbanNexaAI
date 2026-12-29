@@ -47,6 +47,7 @@ test('trust labels', () => {
   assert.equal(trustText({ ...s, trust: 'recheck', people_count: 3 }, 'vi'), 'Cần kiểm lại')
   assert.equal(trustText({ ...s, trust: 'simulated' }, 'vi'), 'Dữ liệu mẫu')
   assert.equal(trustText({ ...s, trust: 'community', people_count: null }, 'vi'), 'Cần kiểm lại') // the stories were withdrawn
+  assert.equal(trustText({ ...s, trust: 'community', people_count: 0 }, 'vi'), 'Theo bản đồ mở, chưa có người kể')
   assert.equal(trustText({ ...s, trust: 'community', people_count: 1 }, 'en'), '1 person told us about it')
 })
 

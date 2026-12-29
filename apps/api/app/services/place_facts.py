@@ -153,6 +153,8 @@ def trust_label(trust: Trust, people_count: int | None, *, en: bool = False) -> 
         return "Verified" if en else "Đã xác minh"
     if trust == "simulated":
         return "Sample data" if en else "Dữ liệu mẫu"
+    if trust == "community" and people_count == 0:
+        return "On the open map, no stories yet" if en else "Theo bản đồ mở, chưa có người kể"
     if trust == "recheck" or not people_count:  # a community place whose stories were withdrawn has nobody left to count
         return "Needs rechecking" if en else "Cần kiểm lại"
     if en:
