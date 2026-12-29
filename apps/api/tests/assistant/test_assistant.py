@@ -170,6 +170,36 @@ def test_a_fact_quoted_under_its_neighbour_still_counts():
     assert from_tool(evening(bang_chung=whose), "Lên lịch cho cả nhóm", NOW).budget_vnd is None
 
 
+def test_an_area_the_model_missed_is_taken_from_the_message(client, pool, ai):
+    ai(reply(("lap_lich", evening())), keep_all)
+    understood = last(ask(client, "tối mai đi ăn ở quận 1"), "understood")
+    assert understood["brief"]["areas"] == ["q1"] and {"field": "areas", "vi": "Quận 1", "en": "Quận 1", "said": True} in understood["facts"]
+    ai(reply(("lap_lich", evening(khu=["q1"]))), keep_all)  # what the model did hear stands
+    assert last(ask(client, "tối mai đi ăn ở quận 1 hoặc quận 3"), "understood")["brief"]["areas"] == ["q1"]
+
+
+def test_only_the_latest_message_names_an_area(client, pool, ai):
+    before = [{"role": "user", "text": "mai đi thủ đức chơi"}, {"role": "user", "text": "à mà thôi"}]
+    ai(reply(("lap_lich", evening())), keep_all)
+    assert last(ask(client, "tối mai đi ăn đâu cũng được", conversation=before), "understood")["brief"]["areas"] == []
+
+
+def test_a_settled_area_goes_when_the_message_turns_it_down():
+    before = from_tool(evening(khu=["q1", "q3"], bang_chung=[{"truong": "khu", "chu": "quận 1, quận 3"}]), "đi quận 1, quận 3", NOW)
+    now = from_tool(evening(), SAID, NOW)
+    assert reader.keep_settled(now, before).areas == ["q1", "q3"]
+    assert reader.keep_settled(now, before, ["q1"]).areas == ["q3"]
+    none_left = reader.keep_settled(now, before, ["q1", "q3"])
+    assert none_left.areas == [] and "areas" not in none_left.said
+
+
+def test_a_search_hears_the_area_too(client, pool, ai):
+    ai(reply(("tim_cho", {"vai": ["ca_phe"]})))
+    assert "chưa có chỗ nào" in last(ask(client, "tìm quán cà phê ở thủ đức"), "answer")["text"]  # every café here is in Quận 1
+    ai(reply(("tim_cho", {"vai": ["ca_phe"]})))
+    assert last(ask(client, "tìm quán cà phê ở quận 1"), "places")["places"]
+
+
 def test_a_wish_is_never_also_a_thing_to_avoid():
     brief = from_tool(evening(tranh=["la:lan_dau"], uu_tien=["la:lan_dau"], bang_chung=[{"truong": "tranh", "chu": "không rành"}]), "Tụi mình không rành Sài Gòn", NOW)
     assert (brief.wants, brief.avoid) == (["la:lan_dau"], [])
@@ -450,11 +480,20 @@ def test_the_trace_names_the_models_that_answered(client, pool, ai, monkeypatch)
     assert pool.get(AssistantRun, ask(client)[0]["id"]).model == "gemini-3.1-flash-lite, gemini-3.5-flash-lite"
 
 
-def test_nothing_left_is_said_plainly(client, pool, ai):
+@pytest.mark.parametrize("areas", [[], ["thuduc"]])  # nothing is there in Thủ Đức, so only the wider search finds places
+def test_nothing_left_is_said_plainly(client, pool, ai, areas):
     nothing = lambda request: verdict(request, lambda name: False)  # noqa: E731
-    ai(reply(("lap_lich", evening())), nothing, nothing)
+    ai(reply(("lap_lich", evening(khu=areas))), nothing, nothing)
     error = last(ask(client), "error")
     assert error["code"] == "no_plan" and "Ăn tối" in error["vi"]
+    assert "đổi khu" in error["vi"] and "Kho" not in error["vi"] and "catalog" not in error["en"]  # there were places, so the catalog is not to blame
+
+
+def test_an_empty_catalog_is_named_as_the_cause(client, pool, ai):
+    sing = {"ten": "Hát", "y": "", "bat_dau": "19:00", "khe": [{"vai": ["karaoke"], "phut": 90, "lam_gi": "Hát karaoke"}]}  # nobody here has one
+    ai(reply(("lap_lich", evening(phuong_an=[sing]))), keep_all)
+    error = last(ask(client), "error")
+    assert error["code"] == "no_plan" and "Kho địa điểm chưa có chỗ hợp cho: Hát karaoke" in error["vi"]
 
 
 def test_a_silent_vetter_is_admitted(client, pool, ai):
