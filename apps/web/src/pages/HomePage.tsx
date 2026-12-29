@@ -22,7 +22,7 @@ const kinds = [
   { to: '/places?category=nature', photo: 'taodan', Icon: Trees, name: ['Thiên nhiên', 'Nature'] },
   { to: '/places?category=relaxation', photo: 'phin', Icon: Leaf, name: ['Thư giãn', 'Unwind'] },
   { to: '/places?category=cho-o', photo: 'continental', Icon: BedDouble, name: ['Lưu trú', 'Stays'] },
-  { to: '/map-3d', photo: 'landmark81', Icon: Box, name: ['Bản đồ 3D', '3D map'] },
+  { to: '/map?tab=3d', photo: 'landmark81', Icon: Box, name: ['Bản đồ 3D', '3D map'] },
 ]
 // `match` finds the record by name, because POI ids differ between catalog imports.
 const facades = [
@@ -157,7 +157,7 @@ export function HomePage() {
       <div className="home-wrap">
         <div className="home-head">
           <h2>{tr('Xoay thử một công trình', 'Turn a landmark around')}</h2>
-          <Link className="btn-line" to={'/map-3d?landmark=' + model}>{tr('Mở bản đồ 3D', 'Open 3D map')}</Link>
+          <Link className="btn-line" to={'/map?tab=3d&landmark=' + model}>{tr('Mở bản đồ 3D', 'Open 3D map')}</Link>
         </div>
         <div className="models-grid">
           <div className="signpost" role="group" aria-label={tr('Chọn công trình', 'Choose a landmark')}>
@@ -190,7 +190,7 @@ export function HomePage() {
         <h2>{tr('Viết một câu là đủ', 'One sentence is enough')}</h2>
         <Link to={route(sample)} className="ask-line"><BriefText text={sample} /></Link>
         <p>{tr('Mỗi màu là một chi tiết trợ lý đọc được: ngày, ngân sách, số người, sở thích. Bấm để thử câu này.', 'Each colour is a detail the assistant can read: days, budget, people, interests. Tap to try it.')}</p>
-        <Link to="/directions" className="btn-line">{tr('Hoặc chỉ cần tìm đường', 'Or just get directions')}</Link>
+        <Link to="/map?tab=directions" className="btn-line">{tr('Hoặc chỉ cần tìm đường', 'Or just get directions')}</Link>
       </div>
     </section>
 

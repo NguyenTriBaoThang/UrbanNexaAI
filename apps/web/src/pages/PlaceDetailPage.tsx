@@ -271,7 +271,7 @@ export function PlaceDetailPage() {
                 {isVi ? 'Xem không gian 3D bên trong' : 'Explore 3D interior'}
               </button>
             )}
-            <Link className={interiorScene ? 'btn-line' : 'btn-mark'} to={`/directions?dest=${encodeURIComponent(place.id)}`}>{isVi ? 'Chỉ đường tới đây' : 'Directions here'}</Link>
+            <Link className={interiorScene ? 'btn-line' : 'btn-mark'} to={`/map?tab=directions&dest=${encodeURIComponent(place.id)}`}>{isVi ? 'Chỉ đường tới đây' : 'Directions here'}</Link>
             <Link className="btn-line" to={`/planner?poi=${encodeURIComponent(id)}`}>{t('placeDetail.planTrip')}</Link>
             <Link className="btn-line" to={`/chat?ask=${encodeURIComponent(t('placeDetail.askAiQuestion', { name: place.name }))}`}>{t('placeDetail.askAi')}</Link>
           </div>

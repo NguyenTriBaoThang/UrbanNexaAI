@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import { ChevronDown, ChevronRight, Copy, FileSpreadsheet, GitMerge } from 'lucide-react'
+import { CheckCircle2, ChevronDown, ChevronRight, Copy, Download, ExternalLink, FileJson, FileSpreadsheet, GitMerge, Upload } from 'lucide-react'
 import {
   Alert, Badge, Button, Card, CardHeader, EmptyState, Field, Input, Modal, PageHeader, Select, Spinner, Tabs, useToast,
 } from '../../components/ui'
@@ -7,30 +7,53 @@ import { useAuth } from '../../auth/AuthContext'
 import { errorMessage } from '../../lib/api'
 import { isSafeHttpsUrl } from '../../lib/format'
 import {
-  adminImportsApi, type DuplicatePair, type PlaceImportBatch, type PlaceImportCandidate,
+  adminImportsApi,
+  type CommunityContributionItem,
+  type DuplicatePair,
+  type PlaceImportBatch,
+  type PlaceImportCandidate,
+  type VerifiedSheetImportResult,
 } from '../../lib/adminImports'
 
-type Tab = 'imports' | 'duplicates'
+type Tab = 'contributions' | 'imports' | 'duplicates'
 
 export function AdminImportsPage() {
   const { can } = useAuth()
+  const canPlaces = can('admin:places')
   const canImports = can('admin:place_import')
   const canDuplicates = can('admin:duplicates')
-  const [selected, setTab] = useState<Tab>('imports')
-  // Fall back to the one section the role may use.
-  const tab: Tab = selected === 'imports' && !canImports ? 'duplicates' : selected === 'duplicates' && !canDuplicates ? 'imports' : selected
+  const [selected, setTab] = useState<Tab>(canPlaces ? 'contributions' : canImports ? 'imports' : 'duplicates')
+  const tab: Tab =
+    selected === 'contributions' && !canPlaces
+      ? (canImports ? 'imports' : 'duplicates')
+      : selected === 'imports' && !canImports
+        ? (canPlaces ? 'contributions' : 'duplicates')
+        : selected === 'duplicates' && !canDuplicates
+          ? (canPlaces ? 'contributions' : 'imports')
+          : selected
   const [dupCount, setDupCount] = useState<number | undefined>(undefined)
+  const [pendingContribCount, setPendingContribCount] = useState<number | undefined>(undefined)
   return (
     <>
-      <PageHeader title="Nhập địa điểm & Trùng lặp" description="Bổ sung bằng chứng cho địa điểm nhập từ file nguồn và gộp các địa điểm trùng nhau." />
+      <PageHeader
+        title="Nhập địa điểm, Đóng góp & Trùng lặp"
+        description="Xuất Sheet (Excel/Google Sheets/JSON) để kiểm chứng đóng góp POI cộng đồng, nạp lại để xuất bản và xử lý trùng lặp."
+      />
       <div className="mb-6">
         <Tabs value={tab} onChange={setTab} items={[
+          ...(canPlaces ? [{ value: 'contributions' as const, label: 'Đóng góp POI & Xuất Sheet', count: pendingContribCount }] : []),
           ...(canImports ? [{ value: 'imports' as const, label: 'Nhập địa điểm' }] : []),
           ...(canDuplicates ? [{ value: 'duplicates' as const, label: 'Trùng lặp', count: dupCount }] : []),
         ]} />
       </div>
-      {tab === 'imports' ? <PlaceImports /> : <Duplicates onCount={setDupCount} />}
-      {tab === 'imports' && canDuplicates && <DuplicateCountLoader onCount={setDupCount} />}
+      {tab === 'contributions' ? (
+        <CommunityContributions onPendingCount={setPendingContribCount} />
+      ) : tab === 'imports' ? (
+        <PlaceImports />
+      ) : (
+        <Duplicates onCount={setDupCount} />
+      )}
+      {tab !== 'duplicates' && canDuplicates && <DuplicateCountLoader onCount={setDupCount} />}
     </>
   )
 }
@@ -523,5 +546,194 @@ function Duplicates({ onCount }: { onCount: (count: number) => void }) {
         )}
       </Modal>
     </>
+  )
+}
+
+/* ---------- Community POI Contributions & Sheet Verify ---------- */
+
+function readAsBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => {
+      const s = String(reader.result || '')
+      const idx = s.indexOf(',')
+      resolve(idx >= 0 ? s.slice(idx + 1) : s)
+    }
+    reader.onerror = () => reject(new Error('Không đọc được file tải lên.'))
+    reader.readAsDataURL(file)
+  })
+}
+
+function CommunityContributions({ onPendingCount }: { onPendingCount: (n: number) => void }) {
+  const toast = useToast()
+  const [status, setStatus] = useState<'all' | 'pending' | 'approved' | 'rejected'>('all')
+  const [counts, setCounts] = useState({ total: 0, pending: 0, approved: 0, rejected: 0 })
+  const [items, setItems] = useState<CommunityContributionItem[] | null>(null)
+  const [error, setError] = useState('')
+  const [busyId, setBusyId] = useState<string | null>(null)
+  const [uploading, setUploading] = useState(false)
+  const [report, setReport] = useState<VerifiedSheetImportResult | null>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  const load = useCallback(() => {
+    setError('')
+    adminImportsApi
+      .contributions(status)
+      .then((res) => {
+        setCounts(res.counts)
+        setItems(res.items)
+        onPendingCount(res.counts.pending)
+      })
+      .catch((err) => {
+        setError(errorMessage(err))
+        setItems([])
+      })
+  }, [status, onPendingCount])
+
+  useEffect(load, [load])
+
+  const exportSheet = (format: 'xlsx' | 'csv' | 'json') => {
+    window.open(`/api/admin/poi-contributions/export?format=${format}&status=${status}`, '_blank', 'noopener')
+  }
+
+  const onUpload = async (file?: File) => {
+    if (!file) return
+    setUploading(true)
+    setError('')
+    setReport(null)
+    try {
+      const b64 = await readAsBase64(file)
+      const res = await adminImportsApi.importVerifiedSheet(file.name, b64)
+      setReport(res)
+      toast.success(`Đã nạp Sheet: +${res.approved_promoted} POI mới, ${res.updated_existing} cập nhật.`)
+      load()
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setUploading(false)
+      if (inputRef.current) inputRef.current.value = ''
+    }
+  }
+
+  const quickReview = async (item: CommunityContributionItem, action: 'approve' | 'reject') => {
+    setBusyId(item.id)
+    try {
+      await adminImportsApi.reviewContribution(item.id, action)
+      toast.success(action === 'approve' ? `Đã duyệt “${item.record.place_name_vi}” lên bản đồ.` : 'Đã từ chối bản ghi.')
+      load()
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  if (!items) return <Spinner />
+
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardHeader
+          title="Xuất Sheet Verify & Nạp lại POI đã duyệt"
+          description="Xuất toàn bộ đóng góp POI cộng đồng ra Excel (.xlsx đúng cột xanh–vàng), CSV Google Sheets hoặc JSON; sửa cột verify_status = approved rồi tải lên lại."
+        />
+        <div className="flex flex-wrap items-center gap-2 p-5">
+          <Button size="sm" icon={FileSpreadsheet} onClick={() => exportSheet('xlsx')}>
+            Xuất Excel Sheet (.xlsx)
+          </Button>
+          <Button size="sm" variant="secondary" icon={Download} onClick={() => exportSheet('csv')}>
+            Xuất CSV (Google Sheets)
+          </Button>
+          <Button size="sm" variant="secondary" icon={FileJson} onClick={() => exportSheet('json')}>
+            Xuất JSON
+          </Button>
+          <input
+            ref={inputRef}
+            type="file"
+            accept=".xlsx,.csv,.json"
+            className="hidden"
+            onChange={(e) => void onUpload(e.target.files?.[0])}
+          />
+          <Button size="sm" variant="primary" icon={Upload} loading={uploading} onClick={() => inputRef.current?.click()}>
+            Tải lên Sheet / JSON đã Verify
+          </Button>
+        </div>
+        {report && (
+          <div className="px-5 pb-5">
+            <Alert tone="green" title={`Đã nạp ${report.filename} (${report.total_rows} dòng)`}>
+              Duyệt mới: {report.approved_promoted} · Cập nhật: {report.updated_existing} · Từ chối: {report.rejected} · Chờ duyệt: {report.skipped_pending}
+              {report.errors.length > 0 ? ` · Lỗi: ${report.errors.join('; ')}` : ''}
+            </Alert>
+          </div>
+        )}
+      </Card>
+
+      {error && <Alert tone="red" title="Lỗi xử lý đóng góp POI">{error}</Alert>}
+
+      <Card>
+        <CardHeader
+          title={`Danh sách POI cộng đồng (${counts.total})`}
+          description={`Chờ duyệt: ${counts.pending} · Đã lên App: ${counts.approved} · Từ chối: ${counts.rejected}`}
+        />
+        <div className="flex flex-wrap gap-2 border-b border-slate-100 px-5 py-3">
+          {(['all', 'pending', 'approved', 'rejected'] as const).map((st) => (
+            <Button
+              key={st}
+              size="sm"
+              variant={status === st ? 'primary' : 'secondary'}
+              onClick={() => setStatus(st)}
+            >
+              {st === 'all' ? 'Tất cả' : st === 'pending' ? 'Chờ duyệt' : st === 'approved' ? 'Đã duyệt' : 'Từ chối'}
+            </Button>
+          ))}
+        </div>
+        {items.length === 0 ? (
+          <EmptyState icon={FileSpreadsheet} title="Chưa có đóng góp POI nào trong mục này." />
+        ) : (
+          <div className="divide-y divide-slate-100">
+            {items.map((item) => (
+              <div key={item.id} className="flex flex-wrap items-center justify-between gap-4 px-5 py-4 text-sm">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-semibold text-slate-900">{item.record.place_name_vi}</span>
+                    <Badge tone="gray">{item.record.place_category_l2}</Badge>
+                    <Badge tone={item.record.main_or_alley === 'alley' ? 'amber' : 'brand'}>
+                      {item.record.main_or_alley === 'alley' ? 'Trong hẻm' : 'Mặt tiền'}
+                    </Badge>
+                    <Badge tone={item.review_status === 'approved' ? 'green' : item.review_status === 'rejected' ? 'red' : 'amber'}>
+                      {item.review_status}
+                    </Badge>
+                  </div>
+                  <p className="mt-1 text-xs text-slate-600">
+                    {item.record.address_text_vi_post2025 || item.record.address_short_vi} ·{' '}
+                    <span className="font-mono">{item.record.latitude.toFixed(5)}, {item.record.longitude.toFixed(5)}</span>
+                    {item.record.map_url && (
+                      <>
+                        {' · '}
+                        <a href={item.record.map_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 text-brand-700 underline">
+                          Bản đồ <ExternalLink className="h-3 w-3" />
+                        </a>
+                      </>
+                    )}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  {item.review_status !== 'approved' && (
+                    <Button size="sm" icon={CheckCircle2} loading={busyId === item.id} onClick={() => void quickReview(item, 'approve')}>
+                      Duyệt lên App
+                    </Button>
+                  )}
+                  {item.review_status !== 'rejected' && (
+                    <Button size="sm" variant="secondary" disabled={busyId === item.id} onClick={() => void quickReview(item, 'reject')}>
+                      Từ chối
+                    </Button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+    </div>
   )
 }

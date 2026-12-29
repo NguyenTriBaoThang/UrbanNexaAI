@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { GeoJSON, MapContainer, useMap } from 'react-leaflet'
 import L, { type Layer, type PathOptions } from 'leaflet'
 import type { Feature, FeatureCollection, Geometry } from 'geojson'
-import { Box, Eye, EyeOff, Layers, MapPin, RotateCcw, Search, Sparkles, X } from 'lucide-react'
+import { Box, Eye, EyeOff, Layers, MapPin, Navigation, RotateCcw, Search, Sparkles, X } from 'lucide-react'
 import { api } from '../api/client'
 import { GoongTileLayer, type GoongStyleKey } from '../components/map/GoongTileLayer'
 import { Walkthrough3D } from '../components/3d/Walkthrough3D'
@@ -117,7 +117,12 @@ function MapFlyController({
   return null
 }
 
-export function Vietnam34MapPage() {
+export interface Vietnam34MapPageProps {
+  embedded?: boolean
+  onNavigateDirections?: (poiId: string) => void
+}
+
+export function Vietnam34MapPage({ embedded = false, onNavigateDirections }: Vietnam34MapPageProps = {}) {
   const { locale } = useTranslation()
   const isVi = locale === 'vi'
 
@@ -294,7 +299,8 @@ export function Vietnam34MapPage() {
   }
 
   return (
-    <div className="vn34-page">
+    <div className={embedded ? 'vn34-page vn34-embedded' : 'vn34-page'}>
+      {!embedded && (
       <header className="vn34-head">
         <div>
           <h1>
@@ -328,6 +334,7 @@ export function Vietnam34MapPage() {
           </div>
         </div>
       </header>
+      )}
 
       {/* Toolbar: Search + Region + Coloring + Goong Style + Boundary Toggle */}
       <div className="vn34-toolbar">
@@ -594,6 +601,17 @@ export function Vietnam34MapPage() {
                               >
                                 <Box size={12} className="inline mr-1" />
                                 Xem 3D bên trong
+                              </button>
+                            )}
+                            {onNavigateDirections && (
+                              <button
+                                type="button"
+                                className="vn34-pill"
+                                style={{ padding: '3px 9px', fontSize: '0.72rem' }}
+                                onClick={() => onNavigateDirections(poi.id)}
+                              >
+                                <Navigation size={11} className="inline mr-1" />
+                                {isVi ? 'Chỉ đường' : 'Directions'}
                               </button>
                             )}
                             <Link

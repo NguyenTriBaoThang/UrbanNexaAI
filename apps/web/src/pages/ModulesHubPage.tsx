@@ -42,7 +42,7 @@ const MODULES: ModuleCardSpec[] = [
     summaryEn: 'Real street route geometry, travel time by mode, and low-detour stop discovery along your path.',
     contract: 'RouteRequest · RouteResult · MatrixRequest (distance_m, duration_sec, status, network_version)',
     endpoints: ['POST /api/routing/detailed', 'GET /api/routing/capabilities', 'POST /api/routing/corridor'],
-    ctaTo: '/directions',
+    ctaTo: '/map?tab=directions',
     ctaLabelVi: 'Mở trang Chỉ đường',
     ctaLabelEn: 'Open Directions',
     icon: Navigation,
@@ -68,7 +68,7 @@ const MODULES: ModuleCardSpec[] = [
     summaryEn: 'Interactive 3D GLB landmarks, building footprints, and curated architectural heritage stories.',
     contract: 'Shared Selection Store · GeoJSON / GLB Registry · Calibration API',
     endpoints: ['GET /api/models-3d/calibration', 'GET /api/landmark-stories/{model_id}', 'GET /api/journey/pilot'],
-    ctaTo: '/map-3d',
+    ctaTo: '/map?tab=3d',
     ctaLabelVi: 'Mở Bản đồ 3D',
     ctaLabelEn: 'Launch 3D Map',
     icon: Box,
@@ -112,7 +112,7 @@ export function ModulesHubPage() {
           activeLayer={layer}
           onLayerChange={setLayer}
           rightControls={
-            <Link to="/map-3d" className="ui-btn ui-btn-primary ui-btn-sm">
+            <Link to="/map?tab=3d" className="ui-btn ui-btn-primary ui-btn-sm">
               <Compass size={14} />
               <span>{t('home.bannerCtaMap')}</span>
             </Link>

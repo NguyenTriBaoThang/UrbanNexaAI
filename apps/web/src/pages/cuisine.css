@@ -13,6 +13,26 @@
   margin-top: 8px;
 }
 
+/* Let the bespoke Nano Banana Vietnamese culinary spread on the right glow cleanly while keeping left copy razor-sharp */
+.cuisine > .page-head.cuisine-head::before {
+  background-position: 78% 50%;
+}
+
+.cuisine > .page-head.cuisine-head::after {
+  background:
+    linear-gradient(90deg, rgb(17 26 36 / 0.86) 0%, rgb(17 26 36 / 0.62) 42%, rgb(17 26 36 / 0.14) 68%, rgb(17 26 36 / 0.04) 100%),
+    linear-gradient(0deg, rgb(17 26 36 / 0.44) 0%, transparent 45%);
+}
+
+@media (max-width: 860px) {
+  .cuisine > .page-head.cuisine-head::before {
+    background-position: 86% 52%;
+  }
+  .cuisine > .page-head.cuisine-head::after {
+    background: linear-gradient(0deg, rgb(17 26 36 / 0.88) 0%, rgb(17 26 36 / 0.52) 60%, rgb(17 26 36 / 0.22) 100%);
+  }
+}
+
 .cuisine-mode-switch {
   display: inline-flex;
   align-items: center;
