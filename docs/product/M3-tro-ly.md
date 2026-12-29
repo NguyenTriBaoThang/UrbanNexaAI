@@ -18,12 +18,12 @@ Trợ lý ở `/chat` nhận một câu nói bình thường, gọi công cụ v
 
 | Bước | Khách thấy | Code |
 |---|---|---|
-| `read` | Đọc yêu cầu của bạn | `reader.py` gọi AI một lần để chọn công cụ: lên lịch, tìm chỗ, xem thời tiết, trả lời hoặc hỏi lại. `brief.py` kiểm từng trường. Một điều chỉ được tính là khách đã nói khi câu trích có thật trong tin nhắn |
-| `find` | Tìm chỗ hợp giờ, hợp đường | `pool.py` nạp địa điểm còn được phép xếp, `compose.py` chọn khoảng chục chỗ cho mỗi khung |
+| `read` | Đọc yêu cầu của bạn | `reader.py` gọi AI một lần để chọn công cụ: lên lịch, tìm chỗ, xem thời tiết, trả lời hoặc hỏi lại. `brief.py` kiểm từng trường. Một điều chỉ được tính là khách đã nói khi câu trích có thật trong tin nhắn. Điều cần tránh còn phải là lời từ chối ("không nhậu"), vì nó loại hẳn địa điểm. Khách nói cả ngày mà AI viết phương án vài tiếng thì đọc lại một lần |
+| `find` | Tìm chỗ hợp giờ, hợp đường | `pool.py` nạp địa điểm còn được phép xếp, `compose.py` chọn khoảng chục chỗ cho mỗi khung. Chỗ mà riêng nó đã hết phần tiền của một người thì không đưa vào |
 | `vet` | Gạch những chỗ không đúng ý | `vetter.py`. Khung nào trống thì tìm rộng thêm một lần |
 | `build` | Xếp giờ, tính đường đi và tiền | `compose.py` ghép, `pipeline.py` tính lại bằng đường đi, giờ mở cửa và ngân sách |
 
-Đi một ngày thì có 2 lịch để chọn. Lịch soạn tay được đưa lên trước nếu hợp yêu cầu và mọi chặng đều qua bước `vet`. Đi 2 hoặc 3 ngày thì có một chuyến trọn vẹn, đổi được từng ngày. Mỗi lần lên lịch tối đa 3 ngày.
+Đi một ngày thì có 2 lịch để chọn. Lịch soạn tay được đưa lên trước nếu hợp yêu cầu, dài ít nhất hai phần ba phương án ngắn nhất AI viết và mọi chặng đều qua bước `vet`. Đi 2 hoặc 3 ngày thì có một chuyến trọn vẹn, đổi được từng ngày. Mỗi lần lên lịch tối đa 3 ngày.
 
 Hai lịch chỉ dùng chung một chỗ khi chặng đó không còn chỗ nào khác. Nếu lịch thứ hai trùng hết địa điểm thì chỉ đưa một lịch và nói rõ. Khách nói một buổi hoặc một giờ của hôm nay mà đã qua ("chiều nay" lúc 23 giờ) thì lịch được dời sang ngày mai, kèm lời nhắn.
 
@@ -57,15 +57,34 @@ Khách chat, nhận lịch và sửa lịch được. Lịch nằm trong thẻ t
 
 ## Xem lại một lượt
 
-Mỗi lượt là một dòng trong `assistant_runs`, ghi từ trước khi gọi AI nên lượt bị sập vẫn còn dấu vết. Quản trị viên xem ở `/admin/assistant-runs`: trợ lý hiểu gì, làm bước nào, mất bao lâu, dùng bao nhiêu token. Nội dung tin nhắn được giữ 30 ngày rồi xóa.
+Mỗi lượt là một dòng trong `assistant_runs`, ghi từ trước khi gọi AI nên lượt bị sập vẫn còn dấu vết. Quản trị viên xem ở `/admin/assistant-runs`: trợ lý hiểu gì, làm bước nào, mất bao lâu, model nào trả lời, dùng bao nhiêu token. Nội dung tin nhắn được giữ 30 ngày rồi xóa.
 
 ## Cấu hình
 
 | Biến | Mặc định | Ý nghĩa |
 |---|---|---|
 | `ASSISTANT_MODEL` | trống | Model riêng cho trợ lý. Trống thì dùng model của `LLM_PROVIDER` |
+| `ASSISTANT_FALLBACK_MODEL` | trống | Model thứ hai, cùng nhà cung cấp và cùng khóa. Được gọi ngay khi model chính quá tải hoặc hết lượt, và chạy song song khi model chính im quá 4 giây. Câu dùng được về trước thì lấy. Cả hai cùng im hoặc model thứ hai cũng hỏng thì gọi lại model chính một lần nữa. Trống thì chỉ thử lại model chính |
 | `ASSISTANT_GUEST_PLANS_PER_DAY` | 5 | Số lần lên lịch mỗi ngày cho khách chưa đăng nhập |
 | `ASSISTANT_TRACE_DAYS` | 30 | Số ngày giữ các lượt đã chạy |
+
+## Tốc độ và mức suy nghĩ
+
+Bước đọc và bước lọc đều chạy ở mức "low" (`EFFORT` trong `reader.py` và `vetter.py`). Mức này chọn bằng `python -m scripts.check_assistant`, một bộ câu tự đặt với các điều phải đúng, gọi AI thật. Đo ngày 29/12/2026 trên gói miễn phí:
+
+| Bước | Mức | `gemini-3.5-flash-lite` | `gemini-3.1-flash-lite` |
+|---|---|---|---|
+| Đọc | minimal | chưa đo ở bản cuối | đúng 90%, 2,1 giây |
+| Đọc | low | đúng 96%, 4,2 giây | đúng 94%, 6,1 giây |
+| Đọc | medium | đúng 94%, 9,2 giây | chưa đo ở bản cuối |
+| Lọc | low | đúng hết, 1,3 tới 4,5 giây | đúng hết, 1,6 giây |
+| Lọc | medium | đúng hết, 6,7 giây | chưa đo |
+
+Bộ câu cho bước lọc còn dễ: mức nào cũng đúng hết, nên nó chỉ cho biết mức thấp không làm hỏng việc rõ ràng.
+
+Mười một lịch một ngày chạy thật với 3.1 làm model chính: số giữa 7,2 giây, chậm nhất 14,9 giây. Thời gian phụ thuộc nhiều vào lúc nhà cung cấp đông.
+
+Gói miễn phí cho mỗi model 15 lượt mỗi phút và 500 lượt mỗi ngày. Một lịch một ngày tốn 2 tới 4 lượt, chạy hết bộ câu một mức tốn 32 lượt.
 
 ## Dữ liệu
 

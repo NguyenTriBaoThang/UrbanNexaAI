@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime as dt
 import re
+import unicodedata
 from collections.abc import Callable
 from typing import Any, Literal
 
@@ -140,12 +141,29 @@ def _plan(raw: Any, start: int | None) -> Plan | None:
         if slots and begin is not None else None
 
 
+def length(slots: list[Slot]) -> int:
+    """Minutes the stops take, with a quarter of an hour on the way after each."""
+    return sum(slot.minutes + 15 for slot in slots)
+
+
 def _passed(quotes: str, plan: Plan, clock: int, start_said: bool) -> tuple[int, int] | None:
     """(when it was over, when it starts by default) for a time of today that is already gone."""
     if parts := [hours for words, hours in _PARTS.items() if words in quotes]:
         return max(parts) if clock >= max(parts)[0] and "toi nay" not in quotes and "tonight" not in quotes else None
-    over = plan.start + sum(slot.minutes + 15 for slot in plan.slots)
+    over = plan.start + length(plan.slots)
     return (1440, plan.start) if start_said and over <= clock else None
+
+
+# How people refuse something, with the short forms used in chat. "Không gian" is a space, not a refusal.
+_REFUSAL = re.compile(r"\b(?:(?:không|khong)(?! gian)|ko|k|kg|hông|hong|đừng|dung|chẳng|tránh|ngại|sợ|ghét|khỏi|miễn|chán|ít|bớt|trừ|"
+                      r"no|not|don'?t|avoid|hate|dislike|without|never|skip|except|less)\b")
+_QUIET = re.compile(r"\b(?:yen tinh|quiet)\b")
+
+
+def _refused(quote: str, said_text: str) -> bool:
+    quote, text = (" ".join(unicodedata.normalize("NFC", value).lower().replace("’", "'").split()) for value in (quote, said_text))
+    before = text[:text.find(quote)].split()[-3:] if quote in text else []
+    return _REFUSAL.search(" ".join([*before, quote])) is not None
 
 
 def _one(codes) -> Callable[[Any], Any]:
@@ -156,7 +174,10 @@ def from_tool(args: dict, said_text: str, now: dt.datetime) -> Brief:
     """Turn the tool call into a brief. A fact counts as said only when its quote stands in the visitor's own words."""
     heard = fold(said_text)
     quotes = args.get("bang_chung") if isinstance(args.get("bang_chung"), list) else []
-    proven = {item.get("truong") for item in quotes if isinstance(item, dict) and (quote := fold(str(item.get("chu") or ""))) and quote in heard}
+    proven: dict[str, list[str]] = {}  # field -> its quotes that the visitor really wrote
+    for item in quotes:
+        if isinstance(item, dict) and (quote := fold(str(item.get("chu") or ""))) and quote in heard:
+            proven.setdefault(str(item.get("truong")), []).append(str(item["chu"]))
     values: dict[str, Any] = {}
     said: list[str] = []
 
@@ -177,7 +198,9 @@ def from_tool(args: dict, said_text: str, now: dt.datetime) -> Brief:
     take("identity", "la", _one(("lan_dau", "moi_toi", "o_lau"))(args.get("la")))
     moves = {**{mode: mode for mode in TRANSPORT}, "metro": "grab"}  # ponytail: metro rides are not computed, a ride-hail estimate stands in
     take("transport", "di_bang", moves.get(str(args.get("di_bang"))))
-    if args.get("an_chay") is True:
+    # The model often quotes "ăn chay" and leaves the box empty, and sometimes quotes something else there.
+    no_meat = any(re.search(r"\b(?:chay|vegetarian|vegan)", fold(quote)) for quote in proven.get("an_chay", []))
+    if args.get("an_chay") is True or args.get("an_chay") is None and no_meat:
         take("vegetarian", "an_chay", True)
     try:
         date = dt.date.fromisoformat(str(args.get("ngay") or "")[:10])
@@ -195,7 +218,7 @@ def from_tool(args: dict, said_text: str, now: dt.datetime) -> Brief:
     money = _int(args.get("tien_vnd"), 1_000, 1_000_000_000)
     if money is not None:
         # A budget the visitor never named would silently bind the plan, so a guess is dropped instead of shown.
-        if "tien_vnd" in proven:
+        if "tien_vnd" in proven or any(re.search(r"\d", quote) for quote in proven.get("tien_cho", [])):
             values["budget_vnd"] = money * (values["travelers"] if args.get("tien_cho") == "moi_nguoi" else 1)
             said.append("budget_vnd")
 
@@ -209,7 +232,7 @@ def from_tool(args: dict, said_text: str, now: dt.datetime) -> Brief:
     clock = now.hour * 60 + now.minute
     soon = clock + 20
     today = values.get("date", now.date()) == now.date()
-    heard_when = " ".join(fold(str(item.get("chu"))) for item in quotes if isinstance(item, dict) and item.get("truong") in proven & {"ngay", "bat_dau"})
+    heard_when = " ".join(fold(quote) for name in ("ngay", "bat_dau") for quote in proven.get(name, []))
     if today and "date" in said and (gone := _passed(heard_when, first, clock, "start" in said)):
         over, usual = gone
         plans = [plan.model_copy(update={"start": usual}) if plan.start >= over and (days == 1 or not i) else plan for i, plan in enumerate(plans)]
@@ -232,13 +255,31 @@ def from_tool(args: dict, said_text: str, now: dt.datetime) -> Brief:
         if values["end"] is None:
             values.pop("end")
             said = [name for name in said if name != "end"]
+    wants = _codes(args.get("uu_tien"), WANTS, 20)
+    # What to avoid shuts places out, so it needs the visitor's own words, and words that refuse something.
+    refused = {name for name, found in proven.items() if any(_refused(quote, said_text) for quote in found)}
+    if any(_QUIET.search(fold(quote)) for quote in proven.get("tranh", [])):
+        refused.add("tranh")  # wanting quiet is refusing noise, but no kind of place
+    avoid = [code for code in _codes(args.get("tranh"), AVOIDS, 10) if "tranh" in refused and code not in wants]
+    planned = {slot.roles[0] for plan in plans for slot in plan.slots}
     return Brief(
         understood=_text(args.get("hieu"), 400), language="en" if args.get("ngon_ngu") == "en" else "vi",
         interests=_codes([f"gu:{code}" for code in args.get("gu") or [] if isinstance(code, str)], LABELS, 12),
-        wants=_codes(args.get("uu_tien"), WANTS, 20), avoid=_codes(args.get("tranh"), AVOIDS, 10),
-        avoid_roles=_codes(args.get("tranh_vai"), ROLES, 20), notes=_texts(args.get("luu_y"), 6, 200),
+        wants=wants, avoid=avoid,
+        avoid_roles=[role for role in _codes(args.get("tranh_vai"), ROLES, 20) if "tranh_vai" in refused and role not in planned], notes=_texts(args.get("luu_y"), 6, 200),
         said=list(dict.fromkeys(said)), days=days, asked_days=asked, plans=plans, **values,
     )
+
+
+_WHOLE_DAY = re.compile(r"\b(?:(?:mot|1) ngay(?! (?:nao|khac|nua|truoc|sau))|ca ngay|(?:tron|nguyen) (?:mot |1 )?ngay|(?:full|whole|entire|one) day|all day|(?:spend|for) a day)\b")
+WHOLE_DAY_NOTE = "Khách nói đi cả ngày. Cả hai phương án đều phải trọn ngày: bắt đầu buổi sáng, 6 tới 8 chặng, có an_trua và an_toi. Không chia thành phương án buổi sáng và phương án buổi chiều."
+
+
+def cut_short(brief: Brief, message: str, today: dt.date) -> bool:
+    """Whether they asked for a whole day and got an option of a few hours, usually a morning one and an afternoon one."""
+    if brief.days > 1 or brief.date == today or {"start", "end"} & set(brief.said) or not _WHOLE_DAY.search(fold(message)):
+        return False
+    return any(length(plan.slots) < 300 for plan in brief.plans)
 
 
 class Edits(_Checked):

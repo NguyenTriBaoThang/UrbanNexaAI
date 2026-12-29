@@ -11,6 +11,7 @@ from app.services.assistant.llm import Model
 from app.services.assistant.pool import Spot
 from app.services.place_insights import LABELS
 
+EFFORT = "low"  # picked with scripts/check_assistant.py
 _ROLE_NAMES = {
     "an_sang": "quán ăn sáng", "an_trua": "quán ăn trưa", "an_toi": "quán ăn tối", "an_vat": "ăn vặt", "ca_phe": "cà phê", "nhau": "quán nhậu", "bar": "bar",
     "nhac": "nhạc sống, sân khấu", "karaoke": "karaoke", "bao_tang": "bảo tàng", "trien_lam": "triển lãm", "tam_linh": "chùa, nhà thờ, hội quán", "tham_quan": "tham quan",
@@ -75,9 +76,9 @@ def _message(said: list[str], brief: Brief, sheets: list[Sheet], again: bool) ->
     return "\n".join(lines)
 
 
-def vet(model: Model, said: list[str], brief: Brief, sheets: list[Sheet], *, again: bool = False) -> None:
+def vet(model: Model, said: list[str], brief: Brief, sheets: list[Sheet], *, again: bool = False, effort: str = EFFORT) -> None:
     """Fill `kept` of every sheet, best match first. A slot the model did not speak of counts as struck out."""
-    _, answer = model.call(catalog.get("ASSISTANT_VETTER").system_prompt, _message(said, brief, sheets, again), [TOOL], "duyet_cho")
+    _, answer = model.call(catalog.get("ASSISTANT_VETTER").system_prompt, _message(said, brief, sheets, again), [TOOL], "duyet_cho", effort=effort)
     verdicts = {}
     for row in answer.get("chang") if isinstance(answer.get("chang"), list) else []:
         if isinstance(row, dict) and isinstance(row.get("giu"), list):
