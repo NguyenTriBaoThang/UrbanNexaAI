@@ -13,7 +13,9 @@ export type Place = {
   open_hours?: Record<string, string[] | null>; description?: string  // mỗi cặp là một khung giờ; thiếu ở Itinerary lưu trước T4
   hours_known?: boolean; price_basis?: string | null; poi_id?: string | null; area?: string | null
   trust?: { code: string; vi: string; en: string }
-  address?: string; details?: { photos?: PlacePhoto[]; tips?: string[]; cautions?: string[]; dishes?: string[] }  // empty or missing on older trips
+  address?: string  // details are empty or missing on older trips; the second line is for a place to stay, whose price is per room per night
+  details?: { photos?: PlacePhoto[]; tips?: string[]; cautions?: string[]; dishes?: string[]
+    stars?: number | null; website?: string | null; near?: string[] }
   reasons?: { vi: string; en: string }[]
   rank_position?: number | null; rank_candidate_count?: number | null
 }

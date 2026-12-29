@@ -15,7 +15,7 @@ test('print uses the selected snapshot and does not invent missing places', () =
   const itinerary: Itinerary = { stay_place_id: 9, total_cost: 45000, summary: '', conflicts: [], days: [{ date: null, rain_chance: null, legs: [], stops: [{ place_id: 1, start_time: '09:00', duration_min: 60, reason: 'Cafe', pinned: false, est_cost: 45000 }] }] }
   const model = buildTripPrintModel('TP.HCM', 2, itinerary, {}, '2026-10-17T00:00:00Z')
   assert.equal(model.version, 2)
-  assert.equal(model.stayName, null)
+  assert.equal(model.stay, null)
   assert.equal(model.days[0].stops[0].placeName, 'Địa điểm không xác định')
   assert.deepEqual(model.total, { vnd: 45000, estimated: true, unknown: 0 })
 })

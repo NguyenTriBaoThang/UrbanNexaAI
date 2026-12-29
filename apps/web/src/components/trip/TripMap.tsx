@@ -5,11 +5,12 @@ import { journeyLegs, journeyTotal, plannedMode, roadText, type Road, type RoadM
 import { GOONG_MAPTILES_KEY } from '../map/goongConfig'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import axios from 'axios'
-import { GalleryVerticalEnd, Play, X } from 'lucide-react'
+import { createPortal } from 'react-dom'
+import { BedDouble, GalleryVerticalEnd, Play, X } from 'lucide-react'
 import goongjs from '@goongmaps/goong-js'
 import '@goongmaps/goong-js/dist/goong-js.css'
 import type { Itinerary, Place } from '../../api/trips'
-import { selectedPlace, tourStops, type Selected } from './place'
+import { kindName, selectedPlace, stayOf, tourStops, type Selected } from './place'
 import PlacePopup from './PlacePopup'
 import LocationConditions from './LocationConditions'
 import JourneyFilm from './JourneyFilm'
@@ -44,6 +45,8 @@ export default function TripMap(props: Props) {
   const opener = useRef<HTMLButtonElement>(null)
   const roads = useRef<Map<string, Road | null>>(new Map()) // null: asked, and no road came back
   const { onSelect, itinerary, places } = props
+  const stay = stayOf(itinerary, places)
+  const [stayPin] = useState(() => Object.assign(document.createElement('button'), { type: 'button', className: 'trip-pin trip-pin--stay' }))
   const filming = film != null && film === itinerary // another itinerary ends the one playing
   const planned = plannedMode(itinerary)
   const mode = chosen ?? planned
@@ -57,7 +60,7 @@ export default function TripMap(props: Props) {
   latest.current = { center: props.center, onSelect, legs, filming, viewing }
 
   function fit() {
-    const pts = props.itinerary?.days.flatMap(d => d.stops).map(s => props.places[s.place_id]).filter(Boolean) ?? []
+    const pts = [...props.itinerary?.days.flatMap(d => d.stops).map(s => props.places[s.place_id]) ?? [], stay].filter((p) => p !== undefined)
     if (!map.current || !pts.length) return
     const bounds = new goongjs.LngLatBounds(); pts.forEach(p => bounds.extend([p.lon, p.lat]))
     // A road can swing well outside the stops it joins.
@@ -121,6 +124,13 @@ export default function TripMap(props: Props) {
         markers.push(new goongjs.Marker(el).setLngLat([p.lon, p.lat]).addTo(m))
       })
     })
+    if (stay) {
+      stayPin.dataset.stop = 'stay'
+      stayPin.title = `${kindName(stay.kind, locale)}: ${stay.name}`
+      stayPin.setAttribute('aria-label', stayPin.title)
+      stayPin.onclick = (event) => { event.stopPropagation(); if (latest.current.filming) return; setMapPoint(null); setInspectSearchPin(null); latest.current.onSelect('stay') }
+      markers.push(new goongjs.Marker(stayPin).setLngLat([stay.lon, stay.lat]).addTo(m))
+    }
     props.searchPins.forEach(p => {
       const el = document.createElement('button'); el.type = 'button'; el.className = 'trip-pin trip-pin--searching';
       el.textContent = p.rank_position == null ? '' : String(p.rank_position)
@@ -188,13 +198,13 @@ export default function TripMap(props: Props) {
     return () => controller.abort()
   }, [ready, legs])
 
-  // The plan view shows one day, with the chosen stop lit. The film marks its own pins and roads.
+  // The plan view shows one day and the stay, with the chosen one lit. The film marks its own pins and roads.
   useEffect(() => {
     if (!ready || filming) return
-    const chosen = viewing && props.selected && props.selected !== 'stay' ? `${props.selected.day}.${props.selected.stop}` : ''
+    const chosen = !viewing || !props.selected ? '' : props.selected === 'stay' ? 'stay' : `${props.selected.day}.${props.selected.stop}`
     stage.current!.querySelectorAll<HTMLElement>('.trip-pin').forEach((pin) => {
       pin.toggleAttribute('data-now', pin.dataset.stop === chosen)
-      pin.toggleAttribute('data-off', viewing && !pin.dataset.stop?.startsWith(`${day}.`))
+      pin.toggleAttribute('data-off', viewing && pin.dataset.stop !== 'stay' && !pin.dataset.stop?.startsWith(`${day}.`))
     })
     for (const id of ['trip-routes-road', 'trip-routes-straight']) if (map.current.getLayer(id)) map.current.setPaintProperty(id, 'line-opacity', viewing ? ['case', ['==', ['get', 'day'], day], .9, 0] : .85)
   }, [ready, itinerary, places, props.searchPins, props.selected, viewing, filming, day, t, locale])
@@ -242,6 +252,7 @@ export default function TripMap(props: Props) {
   return <dialog ref={stage} open className="trip-stage" data-mode={filming ? 'film' : viewing ? 'view' : undefined} aria-label={filming ? t('tripChat.startTour') : viewing ? (en ? 'Itinerary' : 'Xem lịch') : en ? 'Map' : 'Bản đồ'}
     onKeyDown={(event) => { if (event.key === 'Escape' && (filming || viewing)) event.stopPropagation() }}>{/* it closes the dialog and leaves the chosen stop alone */}
     <div ref={container} className="trip-map-surface" />
+    {stay && createPortal(<BedDouble size={19} aria-hidden="true" />, stayPin)}
     {error && !ready && <p role="status" className="trip-offline">{error}</p>}
     {error && ready && <p role="status" className="trip-map-notice">{error}</p>}
     {filming ? <JourneyFilm map={map} stage={stage} itinerary={film} places={places} legs={legs} roads={roads.current} colors={COLORS} onClose={endFilm} /> : viewing ? <PlanView map={map} ready={ready} stage={stage} itinerary={itinerary} places={places} stops={stops} day={day} selected={props.selected} onSelect={onSelect}

@@ -4,6 +4,7 @@ import { parseSSE } from '../components/trip/sse'
 import { lines, toDraft, turnBody, type AssistantEvent, type Edits, type Failure, type Plan, type Session } from '../components/trip/assistant'
 
 export type Action = { action: 'message' | 'replan'; message: string } | { action: 'edit'; facts: Edits } | { action: 'redo_day'; day: number }
+  | { action: 'stay'; stay: number | 'other' | 'none' }
 
 const LOST: Failure = { code: 'offline', vi: 'Mất kết nối giữa chừng. Bạn gửi lại giúp mình nhé.', en: 'The connection was lost. Please send that again.' }
 const REFUSED: Record<number, Failure> = {

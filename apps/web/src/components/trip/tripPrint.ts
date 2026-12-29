@@ -1,9 +1,10 @@
 import type { Itinerary, Leg, Place } from '../../api/trips'
-import { multiDayTotal } from './stopFacts'
+import { stayOf } from './place'
+import { multiDayTotal, unchecked } from './stopFacts'
 
 export type TripPrintModel = {
-  destination: string; version: number | null; exportedAt: string; stayName: string | null
-  total: ReturnType<typeof multiDayTotal>; conflicts: string[]
+  destination: string; version: number | null; exportedAt: string; stay: Place | null; travelers: number | null
+  total: ReturnType<typeof multiDayTotal>; unchecked: boolean; conflicts: string[]
   days: Array<{
     date: string | null
     stops: Array<{ startTime: string; placeName: string; reason: string; cost: number; basis?: string | null; kind: string; minutes: number; place?: Place }>
@@ -21,14 +22,16 @@ function placeLabel(placeId: number | null, places: Record<string, Place>): stri
 
 export function buildTripPrintModel(
   destination: string, version: number | null, itinerary: Itinerary, places: Record<string, Place>,
-  exportedAt: string,
+  exportedAt: string, travelers: number | null = null,
 ): TripPrintModel {
   return {
     destination,
     version,
     exportedAt,
-    stayName: itinerary.stay_place_id == null ? null : places[itinerary.stay_place_id]?.name ?? null,
+    stay: stayOf(itinerary, places) ?? null,
+    travelers,
     total: multiDayTotal(itinerary, places),
+    unchecked: unchecked(itinerary, places),
     conflicts: itinerary.conflicts.map((conflict) => conflict.message),
     days: itinerary.days.map((day) => ({
       date: day.date,

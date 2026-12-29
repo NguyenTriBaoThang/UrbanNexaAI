@@ -61,15 +61,50 @@ export function stopPrice(stop: { est_cost: number; cost_basis?: string | null }
   return stop.cost_basis === 'level' ? `${locale === 'en' ? 'about' : 'khoảng'} ${moneyText(stop.est_cost, locale)}` : moneyText(stop.est_cost, locale)
 }
 
+type Priced = { price: number; price_basis?: string | null }
+
+/** What a room costs for a night. `note` says that nobody has asked the hotel, and is off where that is already said. */
+export function roomPrice(stay: Priced, locale: Locale, note = true): string {
+  const en = locale === 'en'
+  if (!stay.price) return en ? 'Price unknown' : 'Chưa rõ giá'
+  const price = `${stay.price_basis === 'level' ? (en ? 'about ' : 'khoảng ') : ''}${moneyText(stay.price, locale)}${en ? ' per room per night' : '/phòng/đêm'}`
+  return note ? `${en ? 'Reference price' : 'Giá tham khảo'} ${price}` : price
+}
+
+/** The nights and rooms of a trip, two people to a room as the API counts them, and what they come to. A trip of one day has no night. */
+export function stayText(stay: Priced, days: number, travelers: number | null, locale: Locale): { rooms: string; total: string } {
+  const en = locale === 'en'
+  const nights = days - 1
+  if (nights < 1) return { rooms: '', total: '' }
+  const slept = en ? `${nights} ${nights === 1 ? 'night' : 'nights'}` : `${nights} đêm`
+  if (!travelers) return { rooms: slept, total: '' }
+  const rooms = Math.ceil(travelers / 2)
+  const sum = `${stay.price_basis === 'level' ? (en ? 'about ' : 'khoảng ') : ''}${moneyText(stay.price * rooms * nights, locale)}`
+  return {
+    rooms: `${slept}, ${rooms} ${en ? `${rooms === 1 ? 'room' : 'rooms'} for ${travelers} ${travelers === 1 ? 'person' : 'people'}` : `phòng cho ${travelers} người`}`,
+    total: stay.price ? (en ? `Rooms for the whole trip: ${sum}` : `Tiền phòng cả chuyến: ${sum}`) : '',
+  }
+}
+
+type PricedTrip = { stay_place_id: number | null; days: { stops: { est_cost: number; cost_basis?: string | null }[] }[] }
+/** The stay that is paid for. One day holds no night. */
+const paidStay = <T,>(trip: PricedTrip, places: Record<string, T>): T | undefined =>
+  trip.days.length > 1 && trip.stay_place_id != null ? places[trip.stay_place_id] : undefined
+
+/** Trips saved before the basis was recorded hold prices nobody checked. */
+export function unchecked(trip: PricedTrip, places: Record<string, Priced>): boolean {
+  const stay = paidStay(trip, places)
+  return Boolean(stay?.price && !stay.price_basis) || trip.days.some((day) => day.stops.some((stop) => stop.est_cost > 0 && !stop.cost_basis))
+}
+
 /** For totalText: the trip total, and how many stops and stays it has no price for. */
 export function multiDayTotal(
-  trip: { total_cost: number; stay_place_id: number | null; days: { stops: { est_cost: number; cost_basis?: string | null }[] }[] },
+  trip: PricedTrip & { total_cost: number },
   places: Record<string, { price: number }>,
 ) {
   const stops = trip.days.flatMap((day) => day.stops)
   const unknown = stops.filter((stop) => !priced(stop)).length
-    // One day holds no night: the total has no stay in it to leave out.
-    + (trip.days.length > 1 && trip.stay_place_id != null && places[trip.stay_place_id]?.price === 0 ? 1 : 0)
+    + (paidStay(trip, places)?.price === 0 ? 1 : 0)
   // A total of 0 holds no known price at all, so it must not read as free, unless every stop is known to be.
   return { vnd: trip.total_cost, estimated: true, unknown: trip.total_cost || stops.length ? unknown : 1 }
 }

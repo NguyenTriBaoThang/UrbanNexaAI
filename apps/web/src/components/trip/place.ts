@@ -41,6 +41,13 @@ const KINDS: Record<string, Record<Locale, string>> = {
 }
 export const kindName = (kind: string, locale: Locale = 'vi') => KINDS[kind]?.[locale] ?? (locale === 'en' ? 'Place' : 'Địa điểm')
 
+export const starsText = ({ details }: Pick<Place, 'details'>, locale: Locale): string =>
+  details?.stars ? `${details.stars} ${locale === 'vi' ? 'sao' : details.stars === 1 ? 'star' : 'stars'}` : ''
+
+/** The place to stay, when the trip has one. */
+export const stayOf = (it: Itinerary | null, places: Record<string, Place>): Place | undefined =>
+  it?.stay_place_id == null ? undefined : places[it.stay_place_id]
+
 export type Selected = { day: number; stop: number } | 'stay' | null
 
 export function selectedPlace(it: Itinerary | null, sel: Selected): number | null {

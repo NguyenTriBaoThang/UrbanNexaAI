@@ -92,3 +92,24 @@ test('a day is numbered once, also in a trip saved earlier', () => {
   const view = { trip_id: 7, version: 1, versions: [1], pinned_place_ids: [], trip: { brief: { ...brief, plans: [{ title: 'Ngày 1: Phố cũ', idea: '', start: 540 }] } }, itinerary: itinerary(1), places: {} } as never
   assert.equal(openedTrip(view, []).plan?.days[0].title, 'Phố cũ')
 })
+
+test('the hotels and the brief change only when the event carries them', () => {
+  const trip = { ...option('A', 1), stays: [place(90), place(91)] }
+  const opened = follow(startTurn(emptySession(), 'đi 2 ngày'), { type: 'options', options: [trip], notes: [], vetted: true })
+  assert.deepEqual(opened.plan?.stays?.map(({ id }) => id), [90, 91])
+  const event = { type: 'itinerary', itinerary: { ...itinerary(1), stay_place_id: 90 }, places: { 1: place(1), 90: place(90) } }
+  const kept = follow(opened, event)
+  assert.deepEqual([kept.plan?.stays?.length, kept.plan?.brief?.note, turnBody(kept).draft?.stay_place_id], [2, 'A', 90])
+  const none = follow(kept, { ...event, itinerary: itinerary(1), stays: [], brief: { ...brief, stay: 'have' } })
+  assert.deepEqual([none.plan?.stays, turnBody(none).brief?.stay, none.heard?.stay, turnBody(none).draft?.stay_place_id], [[], 'have', 'have', null])
+  const saved = savedChoice(kept, { trip_id: 7, version: 1, pinned_place_ids: [], itinerary: itinerary(1) as never, places: {} })
+  assert.equal(saved.plan?.stays?.length, 2)
+})
+
+test('a session kept by this tab before hotels existed still opens and changes', () => {
+  const old = JSON.parse(JSON.stringify(pick(twoOptions(), option('A', 1)))) as Session
+  assert.equal('stays' in old.plan!, false)
+  const store = { getItem: () => JSON.stringify(old), setItem: () => undefined, removeItem: () => undefined }
+  const after = follow(openSession(store, 'guest').session, { type: 'itinerary', itinerary: itinerary(1), places: { 1: place(1) } })
+  assert.deepEqual([after.plan?.stays, after.plan?.brief?.note], [undefined, 'A'])
+})

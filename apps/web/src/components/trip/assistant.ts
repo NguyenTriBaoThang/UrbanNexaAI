@@ -15,17 +15,25 @@ export type Check = Said & { ok: boolean }
 export type Option = {
   id: string; title: string; idea: string; days: { title: string; idea: string }[]; source: 'curated' | 'assistant'
   brief: Brief; missing: string[]; checks: Check[]; itinerary: Itinerary; places: Record<string, Place>
+  /** Places to stay that fit the trip, the chosen one first. */
+  stays?: Place[]
 }
 export type Question = { text: string; options: string[] }
 export type Pending = { text: string; message: string; changes: Record<string, unknown> }
 export type Failure = Said & { code: string }
+
+/** A changed itinerary. `stays` and `brief` are only there when they changed too. */
+export type Change = {
+  itinerary: Itinerary; places: Record<string, Place>; changed?: [number, number][]; missing?: string[]; version?: number; trip_id?: number
+  stays?: Place[]; brief?: Brief
+}
 
 export type AssistantEvent =
   | { type: 'run'; id: string }
   | ({ type: 'step' } & Step)
   | { type: 'understood'; text: string; facts: Fact[]; brief: Brief }
   | { type: 'options'; options: Option[]; notes: Said[]; vetted: boolean }
-  | { type: 'itinerary'; itinerary: Itinerary; places: Record<string, Place>; changed?: [number, number][]; missing?: string[]; version?: number; trip_id?: number }
+  | ({ type: 'itinerary' } & Change)
   | { type: 'answer'; text: string }
   | { type: 'places'; text: string; places: Place[] }
   | { type: 'ask'; questions: Question[] }
@@ -40,7 +48,7 @@ export type Turn = {
 /** The itinerary on screen. `saved` is false while it lives in this browser only. */
 export type Plan = {
   brief: Brief | null; itinerary: Itinerary; places: Record<string, Place>; days: { title: string; idea: string }[]
-  source?: Option['source']; option?: string; missing: string[]; checks: Check[]; changed: [number, number][]; saved: boolean
+  source?: Option['source']; option?: string; missing: string[]; checks: Check[]; changed: [number, number][]; saved: boolean; stays?: Place[]
 }
 export type Saved = { id: number; version: number; versions: number[]; latest: number; pins: number[] }
 export type Session = {
@@ -62,7 +70,7 @@ const lastTurn = (session: Session, change: (turn: Turn) => Partial<Turn>): Sess
 
 export const planOf = (option: Option): Plan => ({
   brief: option.brief, itinerary: option.itinerary, places: option.places, days: option.days, source: option.source, option: option.id,
-  missing: option.missing, checks: option.checks, changed: [], saved: false,
+  missing: option.missing, checks: option.checks, changed: [], saved: false, stays: option.stays,
 })
 
 export const pick = (session: Session, option: Option): Session => ({ ...session, view: 'plan', plan: planOf(option), heard: option.brief })
@@ -71,14 +79,15 @@ export const pick = (session: Session, option: Option): Session => ({ ...session
 const withTrust = (next: Record<string, Place>, known: Record<string, Place> = {}): Record<string, Place> =>
   Object.fromEntries(Object.entries(next).map(([id, place]) => [id, { ...place, trust: place.trust ?? known[id]?.trust, area: place.area ?? known[id]?.area }]))
 
-export function changePlan(session: Session, event: { itinerary: Itinerary; places: Record<string, Place>; changed?: [number, number][]; missing?: string[]; version?: number; trip_id?: number }): Session {
+export function changePlan(session: Session, event: Change): Session {
   const { plan, trip } = session
   if (!plan) return session
   const version = event.version
   return {
-    ...session, view: 'plan',
+    ...session, view: 'plan', heard: event.brief ?? session.heard,
     // The points checked against the request belong to the itinerary as it was built, so a change drops them.
-    plan: { ...plan, itinerary: event.itinerary, places: withTrust(event.places, plan.places), changed: event.changed ?? [], missing: event.missing ?? [], checks: [], saved: version != null },
+    plan: { ...plan, itinerary: event.itinerary, places: withTrust(event.places, plan.places), changed: event.changed ?? [], missing: event.missing ?? [], checks: [], saved: version != null,
+      brief: event.brief ?? plan.brief, stays: event.stays ?? plan.stays },
     trip: trip && version != null ? { ...trip, version, latest: version, versions: [...new Set([...trip.versions, version])] } : trip,
   }
 }

@@ -157,7 +157,11 @@ function Assistant({ owner }: { owner: string }) {
     return run({ action: 'message', message }, message)
   }
   const edit = (facts: Edits) => run({ action: 'edit', facts }, en ? 'I corrected the details. Plan it again.' : 'Mình đã sửa thông tin, bạn lên lại lịch nhé.')
+  const stayName = (id: number) => live.current.plan?.stays?.find((place) => place.id === id)?.name ?? ''
   const redoDay = (day: number) => run({ action: 'redo_day', day }, en ? `Change day ${day + 1}.` : `Đổi ngày ${day + 1} giúp mình.`)
+  const changeStay = (stay: number | 'other' | 'none') => run({ action: 'stay', stay }, stay === 'none' ? (en ? 'I already have a place to stay.' : 'Mình có chỗ ở rồi.')
+    : typeof stay === 'number' ? (en ? `Change the hotel to ${stayName(stay)}.` : `Đổi khách sạn sang ${stayName(stay)} giúp mình.`)
+      : live.current.plan?.itinerary.stay_place_id == null ? (en ? 'Add a hotel.' : 'Thêm khách sạn giúp mình.') : (en ? 'Find another hotel.' : 'Đổi khách sạn khác giúp mình.'))
   const confirm = (yes: boolean) => {
     const { pending } = live.current
     if (yes && pending) return run({ action: 'replan', message: pending.message }, en ? 'Yes, plan it again.' : 'Ừ, lập lại lịch đi.')
@@ -244,7 +248,7 @@ function Assistant({ owner }: { owner: string }) {
   const print = () => {
     const { plan, trip } = live.current
     const title = plan!.days.length === 1 ? plan!.days[0].title : en ? 'Trip in Saigon' : 'Chuyến đi Sài Gòn'
-    setPrinting(buildTripPrintModel(title, plan!.saved ? trip?.version ?? null : null, plan!.itinerary, plan!.places, new Date().toISOString()))
+    setPrinting(buildTripPrintModel(title, plan!.saved ? trip?.version ?? null : null, plan!.itinerary, plan!.places, new Date().toISOString(), plan!.brief?.travelers))
   }
 
   const watch = (open: boolean) => {
@@ -314,7 +318,7 @@ function Assistant({ owner }: { owner: string }) {
           : <TripPlan session={session} busy={busy} guest={guest} saving={saving} selected={selected} onSelect={setSelected}
             onSave={guest ? signInToSave : () => void save()} onBack={options.length > 1 && plan?.option ? () => { clearSide(); update((current) => ({ ...current, view: 'options' })); focusOn('.option h2') } : undefined}
             onView={(version) => void viewVersion(version)} onRestore={() => void restore()} onPin={(id, on) => void pin(id, on)} onSwap={(day, stop) => void swap(day, stop)}
-            onDisrupt={(disruption) => void disrupt(disruption)} onRedoDay={(day) => void redoDay(day)} onPrint={print} onPlanner={() => void openPlanner()} onMap={() => setTab('map')} onWatch={() => watch(true)}
+            onDisrupt={(disruption) => void disrupt(disruption)} onRedoDay={(day) => void redoDay(day)} onStay={(stay) => void changeStay(stay)} onPrint={print} onPlanner={() => void openPlanner()} onMap={() => setTab('map')} onWatch={() => watch(true)}
             feedback={feedback} onFeedback={setFeedback} onGroup={() => void previewGroup()}>
             {proposal && <ProposalPanel proposal={proposal} itinerary={plan!.itinerary} busy={busy} onApply={(index) => void applyOption(index)} onClose={() => setProposal(null)} />}
             {review && <GroupReviewPanel review={review} busy={busy} onApply={() => void applyGroup()} onCancel={() => void cancelGroup()} />}

@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from 'react'
 import type { Place, PlacePhoto } from '../../api/trips'
 import { useTranslation } from '../../i18n'
-import { kindName, openToday } from './place'
-import { stopPrice } from './stopFacts'
+import { kindName, openToday, starsText } from './place'
+import { roomPrice, stopPrice } from './stopFacts'
 
 export const photosOf = (place: Place): PlacePhoto[] =>
   place.details?.photos?.length ? place.details.photos : place.photo_url ? [{ url: place.photo_url, source_url: null, credit: null, license: null }] : []
@@ -30,7 +30,7 @@ export default function PlaceCard({ place, date, why, top, children, gallery, fo
   const credits = photos.filter((photo, i) => photo.source_url && photos.findIndex((other) => other.source_url === photo.source_url) === i)
   const facts = [
     [en ? 'Hours' : 'Giờ', place.kind === 'cho-o' ? null : openToday(place.open_hours, date, locale, place.hours_known)],
-    [en ? 'Price' : 'Giá', stopPrice({ est_cost: place.price, cost_basis: place.price_basis }, place.kind, locale) + (place.price > 0 ? (en ? ' per person' : '/người') : '')],
+    place.kind === 'cho-o' ? [place.price > 0 ? (en ? 'Reference price' : 'Giá tham khảo') : (en ? 'Price' : 'Giá'), roomPrice(place, locale, false)] : [en ? 'Price' : 'Giá', stopPrice({ est_cost: place.price, cost_basis: place.price_basis }, place.kind, locale) + (place.price > 0 ? (en ? ' per person' : '/người') : '')],
   ]
   // Visitors' words are only kept in Vietnamese. Without a street the catalog repeats the district.
   const notes = [
@@ -48,7 +48,7 @@ export default function PlaceCard({ place, date, why, top, children, gallery, fo
       <div className="stop-text">
         {top}
         <h2>{place.name}</h2>
-        <p className="stop-kind">{[kindName(place.kind, locale), place.outdoor ? (en ? 'outdoors' : 'ngoài trời') : (en ? 'indoors' : 'trong nhà'), place.area].filter(Boolean).join(', ')}</p>
+        <p className="stop-kind">{[kindName(place.kind, locale), place.kind === 'cho-o' ? starsText(place, locale) : place.outdoor ? (en ? 'outdoors' : 'ngoài trời') : (en ? 'indoors' : 'trong nhà'), place.area].filter(Boolean).join(', ')}</p>
         {why && <p>{why}</p>}
         {place.description && <p lang="vi">{place.description}</p>}
         <dl>
