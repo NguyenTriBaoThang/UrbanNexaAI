@@ -34,12 +34,14 @@ _TAGS = {
     "tien:thoai_mai": "sang-trong", "an:chay": "an-chay", "tn:ban_dia": "an-dia-phuong",
 }
 # A dish that would be dull twice in one day.
-_DISHES = ("cơm tấm", "hủ tiếu", "bánh mì", "bánh canh", "dimsum", "phở", "bún", "lẩu", "cháo", "chè", "ốc", "mì")
+_DISHES = ("phá lấu", "cơm tấm", "hủ tiếu", "bánh mì", "bánh canh", "dimsum", "phở", "bún", "lẩu", "cháo", "chè", "ốc", "mì")
+# Dishes recognised in what the model wrote for a stop, longest first: "bún bò" is not also "bún".
+_NAMED = re.compile(rf"(?<!\w)(?:{'|'.join(sorted({*_DISHES, 'bún bò', 'bún chả', 'bún đậu', 'bún mắm', 'bún riêu', 'bún cá', 'bún thịt nướng', 'mì quảng', 'lẩu mắm', 'bò kho', 'bánh xèo', 'bánh khọt', 'bánh cuốn', 'bánh bèo', 'bánh tráng', 'gỏi cuốn', 'nem nướng', 'súp cua', 'xôi', 'kem', 'hoành thánh', 'sủi cảo', 'há cảo', 'vịt quay', 'cơm gà', 'cơm niêu', 'sushi', 'ramen', 'pizza', 'trà sữa', 'cà phê vợt', 'cà phê muối'}, key=len, reverse=True))})(?!\w)")
 OUTDOOR_ROLES = {"cong_vien", "the_thao"}
 
 
 def norm(text: str | None) -> str:
-    return unicodedata.normalize("NFC", text or "").lower()
+    return unicodedata.normalize("NFC", text or "").lower().replace("dim sum", "dimsum")
 
 
 def fold(text: str | None) -> str:
@@ -51,6 +53,10 @@ def says(text: str, words: str) -> bool:
     """Whether a whole word or phrase stands in the text. Accents count: "ốc" is not "óc"."""
     words = norm(words).strip()
     return bool(words) and re.search(rf"(?<!\w){re.escape(words)}(?!\w)", text) is not None
+
+
+def dishes_in(text: str) -> list[str]:
+    return list(dict.fromkeys(_NAMED.findall(norm(text))))
 
 
 @dataclass(eq=False)

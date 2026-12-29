@@ -11,7 +11,7 @@ from dataclasses import dataclass, field, replace
 
 from app.db.spatial import geodesic_distance_meters
 from app.services.assistant.brief import MEALS, Brief, Plan, Slot
-from app.services.assistant.pool import Spot, norm, says
+from app.services.assistant.pool import Spot, dishes_in, norm, says
 
 CENTRAL = ["q1", "q3", "phunhuan", "binhthanh", "cholon", "q7", "thaodien", "tanbinh"]
 FAR = {"cuchi", "cangio", "namsg", "thuduc", "q12", "binhtan"}
@@ -173,7 +173,7 @@ def build(
             for spot, role, bonus in options[i]:
                 if spot.id in taken or spot.id in blocked or not visits and area and spot.area != area:
                     continue
-                if role in MEALS and spot.dish in eaten and not slot.dish:
+                if (role in MEALS or role == "an_vat") and spot.dish in eaten and not serves(spot, slot):
                     continue
                 cost = spent + (spot.price.per_person_vnd or 0)
                 if limit is not None and cost >= limit:
@@ -217,11 +217,22 @@ def _phrases(text: str) -> set[str]:
 def _named(slot: Slot, spots: Iterable[Spot]) -> list[Spot]:
     """Places whose name or known dishes and activities hold the words of the slot. Words that fit dozens say nothing."""
     out: dict[int, Spot] = {}
-    for words in {*slot.find, *([slot.dish] if slot.dish else []), *_phrases(slot.what)}:
+    dishes = {slot.dish, *dishes_in(slot.what)} - {""}
+    for words in {*slot.find, *dishes, *_phrases(slot.what)}:
         hits = [spot for spot in spots if says(spot.text, words)]
-        if 1 <= len(hits) <= 25:
+        if words in dishes or len(hits) <= 25:
             out.update((spot.id, spot) for spot in hits)
     return list(out.values())
+
+
+def asks(slot: Slot) -> list[str]:
+    """What the place must have: the words of the visitor, else the dishes the model wrote into the stop."""
+    return [*slot.find, *([slot.dish] if slot.dish else [])] or dishes_in(slot.what)
+
+
+def serves(spot: Spot, slot: Slot) -> bool:
+    """Whether the slot names something and the place has it."""
+    return any(says(spot.text, words) for words in asks(slot))
 
 
 def meets(spot: Spot, slot: Slot) -> bool:
@@ -254,7 +265,7 @@ def shortlist(pool: list[Spot], plan: Plan, brief: Brief, day: dt.date, avoid: f
         fits = [(spot, role, 0.0) for spot in allowed if (role := _role(spot, slot)) and _suits(spot, role, i, *clock[i], day)]
         ranked = lambda spots: sorted(spots, key=lambda spot: -score(spot, spot.main, brief, Counter(), day))  # noqa: E731
         named = [spot for spot in _named(slot, allowed) if _suits(spot, _role(spot, slot) or slot.roles[0], i, *clock[i], day)]
-        chosen[i].update((spot.id, spot) for spot in ranked(named)[:10 if slot.dish or slot.find else 4])
+        chosen[i].update((spot.id, spot) for spot in ranked(named)[:10 if slot.dish or slot.find else 7 if asks(slot) else 4])
         loose.append(fits)
         strict.append([option for option in fits if any(code in option[0].labels for code in slot.must)] or fits if slot.must else fits)
     used = Counter(seen)
@@ -264,7 +275,8 @@ def shortlist(pool: list[Spot], plan: Plan, brief: Brief, day: dt.date, avoid: f
             for built in build(loose if turn % 2 else strict, plan, brief, day, leg_km=_leg(brief), area=area, used=used):
                 found.append((built.score, area))
                 for visit in built.visits:
-                    if len(chosen[visit.slot]) < SHORTLIST:
+                    alike = sum(spot.dish == visit.spot.dish != "" for spot in chosen[visit.slot].values())
+                    if len(chosen[visit.slot]) < SHORTLIST and (alike < 3 or serves(visit.spot, plan.slots[visit.slot])):  # leave room for other dishes
                         chosen[visit.slot].setdefault(visit.spot.id, visit.spot)
                     used[visit.spot.id] += 1
         if not turn and len(found) > 3:
@@ -298,13 +310,20 @@ def compose(
         for rank, spot in enumerate(spots):
             meal = next((role for role in slot.roles if role in MEALS and set(spot.roles) & (MEALS | {"nhau"})), None)
             role = _role(spot, slot) or next((role for role in slot.roles if role in spot.roles), None) or meal or slot.roles[0]
-            row.append((spot, role, (3.0 - rank if rank < 3 else 0.0) + (4.0 if (slot.dish or slot.find) and meets(spot, slot) else 0.0)))
+            row.append((spot, role, (3.0 - rank if rank < 3 else 0.0) + (4.0 if serves(spot, slot) else 0.0)))
         options.append(row)
+    # A stop that names a dish goes to a place that has it; the others leave alone the dishes named here or eaten on another day.
+    # Where no route allows that, one stop gives way before all do, what the visitor named last.
+    dishes = {words for slot in plan.slots for words in asks(slot)} | set(used)
+    named = [[option for option in row if serves(option[0], slot)] or [option for option in row if option[0].dish not in dishes] or row
+             for slot, row in zip(plan.slots, options, strict=True)]
+    gives = sorted((i for i, row in enumerate(named) if len(row) < len(options[i])), key=lambda i: bool(plan.slots[i].dish or plan.slots[i].find))
+    choices = [named, *([*named[:i], options[i], *named[i + 1:]] for i in gives), *([options] if len(gives) > 1 else [])]
     everything = list(range(len(plan.slots)))
     fresh = frozenset(spot_id for spot_id, count in used.items() if count)
     only = frozenset(spot.id for spots in kept if fresh >= {spot.id for spot in spots} for spot in spots)  # a stop with nothing else to offer
 
-    def attempt(chosen: list[int], leg_km: float, blocked: frozenset[int]) -> list[Day]:
+    def attempt(chosen: list[int], leg_km: float, blocked: frozenset[int], options: list = options) -> list[Day]:
         part = plan.model_copy(update={"slots": [plan.slots[i] for i in chosen]})
         days = build([options[i] for i in chosen], part, brief, day, leg_km=leg_km, blocked=blocked, width=60, limit=limit, keep=keep)
         for built in days:
@@ -313,8 +332,9 @@ def compose(
 
     for blocked in dict.fromkeys([fresh, fresh - only, frozenset()]):  # the other itinerary's places only where stuck
         for leg_km in (_leg(brief), 6.5, 9.0):
-            if days := attempt(everything, leg_km, blocked):
-                return days
+            for rows in choices:
+                if days := attempt(everything, leg_km, blocked, rows):
+                    return days
     # Leave one stop out, never a main meal or something the visitor named.
     best: list[Day] = []
     for i in everything if len(everything) > 2 else []:

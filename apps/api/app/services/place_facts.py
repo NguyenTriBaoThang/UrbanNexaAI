@@ -89,7 +89,8 @@ def place_price(poi: POI, insight: PlaceInsight | None, evidence: list[Evidence]
     if insight and insight.active:
         levels = [level for level in LEVEL_RESERVE_VND if insight.labels.get(f"tien:{level}") == "ke"]
         if levels:
-            level = max(levels, key=LEVEL_RESERVE_VND.__getitem__)
+            # Called both cheap and dear: people disagree, so take the middle, not the dearest.
+            level = "vua" if {"binh_dan", "thoai_mai"} <= set(levels) else max(levels, key=LEVEL_RESERVE_VND.__getitem__)
             return PlacePrice("level", level_reserves(insight.roles or [])[level], level)
     return PlacePrice("unknown")
 
