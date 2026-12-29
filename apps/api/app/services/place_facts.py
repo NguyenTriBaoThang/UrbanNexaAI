@@ -25,12 +25,22 @@ LEVEL_RESERVE_VND: dict[PriceLevel, int] = {"binh_dan": 50_000, "vua": 150_000, 
 # A drink or a snack costs less than a meal at the same level: one dear coffee must not use up a whole day's budget.
 SNACK_RESERVE_VND: dict[PriceLevel, int] = {"binh_dan": 30_000, "vua": 60_000, "thoai_mai": 100_000}
 
+# "Dear" said of a bowl of phở means dear for phở, not the bill of a fine restaurant.
+BOWL_RESERVE_VND: dict[PriceLevel, int] = {"binh_dan": 50_000, "vua": 90_000, "thoai_mai": 150_000}
+_BOWL = re.compile(r"\b(?:phở|bún|cơm tấm|bánh mì|bánh cuốn|bánh canh|hủ tiếu|hủ tíu|mì quảng|mì vịt tiềm|cháo|xôi)\b")
+# What people call dear at a temple, a park or a market is the parking or the stalls, never a price of going in.
+_NO_BILL = {"tam_linh", "cong_vien", "tham_quan", "bao_tang", "cho", "mua_sam"}
+_FEAST = re.compile(r"\b(?:nhà hàng|restaurant|buffet|lẩu|hải sản)\b")
 
-def level_reserves(roles: list[str]) -> dict[PriceLevel, int]:
-    """Snack places, and cafés that do not serve lunch or dinner. A restaurant listed as a café keeps the price of a meal."""
-    main = roles[0] if roles else None
-    snack = main == "an_vat" or main == "ca_phe" and not {"an_trua", "an_toi"} & set(roles)
+
+def level_reserves(roles: list[str], name: str = "", dish: str = "") -> dict[PriceLevel, int]:
+    """Shops of one dish, then snack places, cinemas and cafés that serve no lunch or dinner. A restaurant listed as a café keeps the price of a meal."""
+    said, main = unicodedata.normalize("NFC", name).casefold(), roles[0] if roles else None
+    if main in ("an_sang", "an_trua", "an_toi") and (_BOWL.search(said) or _BOWL.match(dish)) and not _FEAST.search(said):
+        return BOWL_RESERVE_VND
+    snack = main in ("an_vat", "rap_phim") or main == "ca_phe" and not {"an_trua", "an_toi"} & set(roles)
     return SNACK_RESERVE_VND if snack else LEVEL_RESERVE_VND
+
 
 # Free entry is read only from wording recognised as a whole; anything else is unknown.
 _FREE_ENTRY = re.compile(
@@ -86,12 +96,13 @@ def place_price(poi: POI, insight: PlaceInsight | None, evidence: list[Evidence]
         return PlacePrice("unknown")
     if poi.ticket_price_vnd is None and _says_free(poi.ticket_info or ""):  # once a source priced the ticket, only a source may call it free
         return PlacePrice("free", 0)
-    if insight and insight.active:
+    roles = insight.roles or [] if insight else []
+    if insight and insight.active and not (roles and roles[0] in _NO_BILL):
         levels = [level for level in LEVEL_RESERVE_VND if insight.labels.get(f"tien:{level}") == "ke"]
         if levels:
             # Called both cheap and dear: people disagree, so take the middle, not the dearest.
             level = "vua" if {"binh_dan", "thoai_mai"} <= set(levels) else max(levels, key=LEVEL_RESERVE_VND.__getitem__)
-            return PlacePrice("level", level_reserves(insight.roles or [])[level], level)
+            return PlacePrice("level", level_reserves(roles, poi.name or "", (insight.keywords or [""])[0])[level], level)
     return PlacePrice("unknown")
 
 
