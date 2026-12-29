@@ -86,7 +86,7 @@ class Run:
             self.db.rollback()
             self.row.status, self.row.steps, self.row.duration_ms = status, self.events, self.elapsed
             if model:
-                self.row.model, self.row.tokens_in, self.row.tokens_out = model.name, model.tokens_in, model.tokens_out
+                self.row.model, self.row.tokens_in, self.row.tokens_out = ", ".join(sorted(set(model.answered))) or model.name, model.tokens_in, model.tokens_out
             self.db.commit()
         except Exception:  # the visitor's answer matters more than its trace
             self.db.rollback()

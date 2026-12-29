@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { ChevronLeft, ChevronRight, Pause, Play, RotateCcw, X } from 'lucide-react'
 import goongjs from '@goongmaps/goong-js'
@@ -6,13 +6,13 @@ import type { Itinerary, Place } from '../../api/trips'
 import { useTranslation } from '../../i18n'
 import { clockText, eased, pathOf, playMs, roadText, skyAt, stay, trip, turn, type JourneyLeg, type Road } from './journey'
 import { tourStops } from './place'
-import PlaceCard, { photosOf } from './PlaceCard'
+import PlaceCard, { loadPhotos } from './PlaceCard'
+import { hideLabels, useStage } from './useStage'
 import { VEHICLES } from './vehicles'
 import type { Vehicle } from './vehicle3d'
 
 const DWELL_MS = 5200
 const QUIET_MS = 1800
-const HIDDEN_LABELS = /^(poi-(?!tree)|place-(village|neighbourhood|town|suburb))/
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 const line = (coordinates: [number, number][]) => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates } })
 
@@ -40,8 +40,6 @@ export default function JourneyFilm({ map, stage, itinerary, places, legs, roads
   const vehicle = useRef<Vehicle | null>(null)
   const offRoad = useRef<(() => void) | null>(null) // takes the vehicle off the map
   const [riderElement] = useState(() => Object.assign(document.createElement('div'), { className: 'trip-rider' }))
-  const close = useRef(onClose)
-  close.current = onClose
 
   const legTo = (at: number) => {
     const [a, b] = [stops[at - 1], stops[at]]
@@ -194,22 +192,18 @@ export default function JourneyFilm({ map, stage, itinerary, places, legs, roads
   const act = useRef({ toggle, pause })
   act.current = { toggle, pause }
 
-  // The browser's own modal dialog: above the whole page, the rest of it out of reach, Escape closes.
-  useLayoutEffect(() => {
-    const dialog = stage.current!
-    dialog.close()
-    dialog.showModal()
-    main.current?.focus({ preventScroll: true })
-    const closed = () => { if (!dialog.matches(':modal')) close.current() }
-    dialog.addEventListener('close', closed)
-    return () => { dialog.removeEventListener('close', closed); dialog.close(); dialog.open = true }
-  }, [stage])
+  useStage(stage, main, onClose, (event) => {
+    if (event.key === 'ArrowRight') jump(scene.at + 1)
+    else if (event.key === 'ArrowLeft') jump(scene.at - 1)
+    else if (event.key === ' ' && !(event.target as HTMLElement).closest('button, a')) toggle()
+    else return false
+    return true
+  })
 
   useEffect(() => {
     const m = map.current
     m.resize()
-    const labels: string[] = m.getStyle().layers.filter((layer: any) => layer.type === 'symbol' && HIDDEN_LABELS.test(layer.id) && layer.layout?.visibility !== 'none').map((layer: any) => layer.id)
-    labels.forEach((id) => m.setLayoutProperty(id, 'visibility', 'none'))
+    const showLabels = hideLabels(m)
     m.addSource('journey', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
     const layout = { 'line-cap': 'round', 'line-join': 'round' }
     m.addLayer({ id: 'journey-glow', type: 'line', source: 'journey', layout, paint: { 'line-width': 20, 'line-blur': 14, 'line-opacity': .5 } })
@@ -240,7 +234,7 @@ export default function JourneyFilm({ map, stage, itinerary, places, legs, roads
       m.stop()
       for (const id of ['journey-line', 'journey-edge', 'journey-glow']) m.removeLayer(id)
       m.removeSource('journey')
-      labels.forEach((id) => m.setLayoutProperty(id, 'visibility', 'visible'))
+      showLabels()
     }
   }, []) // one film from opening to closing
 
@@ -277,25 +271,8 @@ export default function JourneyFilm({ map, stage, itinerary, places, legs, roads
   }, [quiet, stage])
 
   useEffect(() => { // the photos of the next stop, before one leaves for it
-    const next = stops[scene.at + 1]
-    if (next) photosOf(next.place).forEach(({ url }) => { Object.assign(new Image(), { referrerPolicy: 'no-referrer', src: url }) })
+    loadPhotos(stops[scene.at + 1]?.place)
   }, [scene.at, stops])
-
-  const keys = useRef((_event: KeyboardEvent) => {})
-  keys.current = (event) => {
-    if (event.key === 'ArrowRight') jump(scene.at + 1)
-    else if (event.key === 'ArrowLeft') jump(scene.at - 1)
-    else if (event.key === ' ' && !(event.target as HTMLElement).closest('button, a')) toggle()
-    else return
-    event.preventDefault()
-    event.stopPropagation() // the map moves with the arrows too
-  }
-  useEffect(() => {
-    const dialog = stage.current!
-    const press = (event: KeyboardEvent) => keys.current(event)
-    dialog.addEventListener('keydown', press, true)
-    return () => dialog.removeEventListener('keydown', press, true)
-  }, [stage])
 
   const road = leg && roads.get(leg.key)
   const by = leg && VEHICLES.find(({ id }) => id === leg.mode)!

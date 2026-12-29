@@ -19,7 +19,7 @@ def reply(*calls, content=None):
         for i, (name, args) in enumerate(calls)
     ]
     msg = ChatCompletionMessage.model_validate({"role": "assistant", "content": content, "tool_calls": tool_calls})
-    return SimpleNamespace(choices=[SimpleNamespace(message=msg)])
+    return SimpleNamespace(choices=[SimpleNamespace(message=msg, finish_reason="stop")])
 
 
 class FakeClient:

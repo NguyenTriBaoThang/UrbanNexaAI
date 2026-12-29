@@ -10,7 +10,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
 
 from app.db.spatial import geodesic_distance_meters
-from app.services.assistant.brief import MEALS, Brief, Plan, Slot
+from app.services.assistant.brief import MEALS, Brief, Plan, Slot, length
 from app.services.assistant.pool import Spot, dishes_in, norm, says
 
 CENTRAL = ["q1", "q3", "phunhuan", "binhthanh", "cholon", "q7", "thaodien", "tanbinh"]
@@ -137,6 +137,8 @@ def banned(spot: Spot, brief: Brief) -> bool:
         return True
     if brief.vegetarian and roles & MEALS and spot.main not in ("cho", "mua_sam") and spot.main.startswith("an_") and "an:chay" not in spot.labels:
         return True
+    if brief.budget_vnd and (spot.price.per_person_vnd or 0) >= brief.budget_vnd // brief.days / brief.travelers:
+        return True  # it alone takes one person's share of the day, so no itinerary could hold it
     return "troi:mua" in brief.wants and spot.outdoor
 
 
@@ -374,6 +376,8 @@ def matching(days: list[dict], brief: Brief, day: dt.date) -> list[tuple[dict, P
         plan = Plan(title=item["title"], idea=item["idea"], start=item["start_min"], slots=[
             Slot(roles=[stop["role"]], minutes=max(15, stop["minutes"]), what=stop["note"][:120]) for stop in item["stops"]
         ])
+        if length(plan.slots) < min(length(asked.slots) for asked in brief.plans) * 2 / 3:  # half a day is no answer to a whole one
+            continue
         overlap = len({code[3:] for code in brief.interests} & set(item["interests"])) + (brief.identity in item["identity"])
         found.append((overlap, -abs(item["start_min"] - start), item, plan, spots))
     found.sort(key=lambda row: (-row[0], -row[1], row[2]["key"]))

@@ -179,6 +179,8 @@ export const signed = (n: number, unit: (x: number) => string, locale: 'vi' | 'e
 
 export type TripSummary = {
   id: number; spec: ChatTripSpec; created_at: string; destination_name: string | null
+  /** The first photo in the latest version. */
+  cover_url: string | null
 }
 export type ChatTripSpec = {
   fixed_visit?: import('../types').ClassRequest | null

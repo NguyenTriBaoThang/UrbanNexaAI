@@ -10,9 +10,10 @@ from app.services.assistant.brief import _GUESSED_COUNT, AVOIDS, MUSTS, ROLES, T
 from app.services.assistant.llm import Model
 from app.services.place_insights import LABELS
 
+EFFORT = "low"  # picked with scripts/check_assistant.py
 _WEEKDAYS = ("thứ Hai", "thứ Ba", "thứ Tư", "thứ Năm", "thứ Sáu", "thứ Bảy", "Chủ nhật")
 _GU = sorted(code[3:] for code in LABELS if code.startswith("gu:"))
-_QUOTED = ["so_nguoi", "di_voi", "ngay", "so_ngay", "bat_dau", "ket_thuc", "tien_vnd", "tien_cho", "muc_gia", "di_bang", "khu", "la", "an_chay"]
+_QUOTED = ["so_nguoi", "di_voi", "ngay", "so_ngay", "bat_dau", "ket_thuc", "tien_vnd", "tien_cho", "muc_gia", "di_bang", "khu", "la", "an_chay", "tranh", "tranh_vai"]
 
 
 def _text(description: str) -> dict:
@@ -47,11 +48,11 @@ PLAN = _tool("lap_lich", "Gửi đề bài cho máy tìm địa điểm thật v
     "tien_cho": _one(["moi_nguoi", "ca_nhom"]), "muc_gia": _one(["binh_dan", "vua", "thoai_mai"]), "di_bang": _one([*TRANSPORT, "metro"]),
     "khu": _many(AREAS), "la": _one(["lan_dau", "moi_toi", "o_lau"]), "an_chay": {"type": "boolean"}, "gu": _many(_GU),
     "uu_tien": _many(sorted(WANTS)), "tranh": _many(sorted(AVOIDS)), "tranh_vai": _many(sorted(ROLES), "Loại chỗ khách nói không muốn"),
-    "luu_y": {"type": "array", "items": {"type": "string"}}, "tu_doan": {"type": "array", "items": {"type": "string"}},
+    "luu_y": {"type": "array", "items": {"type": "string"}},
     "phuong_an": {"type": "array", "minItems": 1, "maxItems": 3, "description": "Hai phương án cho một ngày, hoặc từng ngày của chuyến nhiều ngày", "items": {
         "type": "object", "properties": {"ten": _text("Tên ngắn"), "y": _text("Một câu về ý tưởng"), "bat_dau": _text("HH:MM"), "khe": {"type": "array", "items": _STOP}},
         "required": ["ten", "y", "bat_dau", "khe"]}},
-}, ["hieu", "ngon_ngu", "gu", "uu_tien", "tranh", "tranh_vai", "luu_y", "tu_doan", "di_voi", "ngay", "phuong_an", "bang_chung"])
+}, ["hieu", "ngon_ngu", "gu", "uu_tien", "tranh", "tranh_vai", "luu_y", "di_voi", "ngay", "phuong_an", "bang_chung"])
 
 FIND = _tool("tim_cho", "Tìm vài chỗ đúng ý khách, không xếp giờ.", {
     "ngon_ngu": _one(["vi", "en"]), "vai": _many(sorted(ROLES)), "khu": _many(AREAS), "can": _many(sorted(MUSTS)),
@@ -83,7 +84,7 @@ def known(brief: Brief) -> str:
     return "; ".join(f"{names[name]}: {values[name]}" for name in brief.said if name in names and values[name] is not None)
 
 
-def read(model: Model, history: list[str], message: str, now: dt.datetime, before: Brief | None, *, plan_only: bool = False) -> tuple[str, dict]:
+def read(model: Model, history: list[str], message: str, now: dt.datetime, before: Brief | None, *, plan_only: bool = False, note: str = "", effort: str = EFFORT) -> tuple[str, dict]:
     system = catalog.get("ASSISTANT_READER").system_prompt.replace("{{NOW}}", _now(now))
     lines = []
     if history:
@@ -92,9 +93,11 @@ def read(model: Model, history: list[str], message: str, now: dt.datetime, befor
     if before and (settled := known(before)):
         lines.append(f"Đã chốt với khách: {settled}. Giữ nguyên, trừ điều câu mới đổi.")
     lines.append(f'Câu mới: "{message}"' if lines else message)
+    if note:
+        lines.append(f"({note})")
     if plan_only:
-        return model.call(system, "\n".join(lines), [PLAN], "lap_lich")
-    return model.call(system, "\n".join(lines), [PLAN, FIND, WEATHER, SAY, ASK])
+        return model.call(system, "\n".join(lines), [PLAN], "lap_lich", effort=effort)
+    return model.call(system, "\n".join(lines), [PLAN, FIND, WEATHER, SAY, ASK], effort=effort)
 
 
 def keep_settled(brief: Brief, before: Brief | None) -> Brief:

@@ -1,3 +1,8 @@
+import datetime as dt
+from zoneinfo import ZoneInfo
+
+import pytest
+
 from app.core.config import settings
 from app.services import open_meteo_service
 
@@ -64,3 +69,34 @@ def test_current_conditions_rejects_invalid_coordinates():
         assert "coordinates" in str(error)
     else:
         raise AssertionError("invalid coordinates should be rejected")
+
+
+def test_one_forecast_request_covers_the_following_days(monkeypatch):
+    calls = []
+    today = dt.datetime.now(ZoneInfo("Asia/Ho_Chi_Minh")).date()
+
+    class FakeClient:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def get(self, url, params):
+            calls.append(url)
+            return FakeResponse({"daily": {
+                "time": [(today + dt.timedelta(days=n)).isoformat() for n in range(4)],
+                "precipitation_probability_max": [10, 20, 30, None],
+                "precipitation_sum": [0, 1.5, 3, None],
+                "temperature_2m_max": [33, 32, 31, None],
+            }})
+
+    monkeypatch.setattr(open_meteo_service.httpx, "Client", lambda **_kwargs: FakeClient())
+    monkeypatch.setattr(open_meteo_service, "_FORECAST_CACHE", {})
+    rows = [open_meteo_service.daily_forecast(10.77, 106.7, today + dt.timedelta(days=n), "TP. Hồ Chí Minh") for n in range(3)]
+    assert [row["precipitation_probability_pct"] for row in rows] == [10, 20, 30]
+    assert [row["forecast_date"] for row in rows] == [(today + dt.timedelta(days=n)).isoformat() for n in range(3)]
+    assert len(calls) == 1
+    # A day the provider has no numbers for is still an error, and is never remembered.
+    with pytest.raises(open_meteo_service.OpenMeteoUnavailable):
+        open_meteo_service.daily_forecast(10.77, 106.7, today + dt.timedelta(days=3))

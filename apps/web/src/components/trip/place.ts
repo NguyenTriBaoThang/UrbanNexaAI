@@ -51,3 +51,10 @@ export function selectedPlace(it: Itinerary | null, sel: Selected): number | nul
 
 export const tourStops = (it: Itinerary) =>
   it.days.flatMap((d, day) => d.stops.map((_, stop) => ({ day, stop })))
+
+/** The stop before or after the chosen one, across days. With none chosen it is the first stop of `day`. */
+export function nextStop(stops: { day: number; stop: number }[], selected: Selected, step: 1 | -1, day = 0): { day: number; stop: number } | null {
+  if (!selected || selected === 'stay') return (step > 0 && stops.find((item) => item.day === day)) || null
+  const at = stops.findIndex((item) => item.day === selected.day && item.stop === selected.stop)
+  return at < 0 ? null : stops[at + step] ?? null
+}

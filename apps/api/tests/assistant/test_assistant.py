@@ -1,4 +1,5 @@
 import datetime as dt
+import threading
 from collections import Counter
 
 import httpx
@@ -10,15 +11,16 @@ from sqlalchemy import select
 from app.models.entities import POI
 from app.models.insight_entities import PlaceInsight
 from app.models.trip_entities import AssistantRun, Trip as TripRow, TripPlace
-from app.services.assistant import compose, llm, pipeline, pool as pool_module
-from app.services.assistant.brief import ROLES, Brief, BriefError, Edits, edited, from_tool
+from app.services.assistant import compose, llm, pipeline, pool as pool_module, reader, vetter
+from app.services.assistant.brief import ROLES, WHOLE_DAY_NOTE, Brief, BriefError, Edits, cut_short, edited, from_tool
 from app.services.m5.candidates import LOCAL_TZ
+from app.services.place_facts import PlacePrice
 from scripts.import_insights import import_bundle
 from scripts.import_itineraries import CuratedBundle, import_itineraries
 from scripts.import_place_photos import Photo, PhotoBundle, import_photos
 from tests.assistant.conftest import PLACES, bundle, events_of, keep_all, verdict
 from tests.helpers import make_user, sign_in
-from tests.trip.conftest import reply
+from tests.trip.conftest import FakeClient, reply
 
 NOW = dt.datetime(2026, 12, 28, 10, 0, tzinfo=LOCAL_TZ)
 SAID = "tối mai dắt người yêu đi ăn rồi cà phê yên tĩnh, 800k"
@@ -27,8 +29,8 @@ SAID = "tối mai dắt người yêu đi ăn rồi cà phê yên tĩnh, 800k"
 def evening(**over) -> dict:
     return {
         "hieu": "Tối mai hai người đi ăn và cà phê yên tĩnh.", "ngon_ngu": "vi", "di_voi": "cap_doi", "so_nguoi": 2, "tien_vnd": 800_000, "tien_cho": "ca_nhom",
-        "bang_chung": [{"truong": "di_voi", "chu": "dắt người yêu"}, {"truong": "tien_vnd", "chu": "800k"}], "gu": ["ca_phe"], "uu_tien": ["kk:yen_tinh"],
-        "tranh": ["ngai:on"], "tranh_vai": [], "luu_y": [], "tu_doan": [], "phuong_an": [
+        "bang_chung": [{"truong": "di_voi", "chu": "dắt người yêu"}, {"truong": "tien_vnd", "chu": "800k"}, {"truong": "tranh", "chu": "yên tĩnh"}], "gu": ["ca_phe"], "uu_tien": ["kk:yen_tinh"],
+        "tranh": ["ngai:on"], "tranh_vai": [], "luu_y": [], "phuong_an": [
             {"ten": "Ăn rồi cà phê", "y": "Tối nhẹ nhàng.", "bat_dau": "18:00", "khe": [{"vai": ["an_toi"], "phut": 70, "lam_gi": "Ăn tối"}, {"vai": ["ca_phe"], "phut": 60, "lam_gi": "Cà phê"}]},
             {"ten": "Cà phê rồi ăn", "y": "Nói chuyện trước.", "bat_dau": "17:30", "khe": [{"vai": ["ca_phe"], "phut": 60, "lam_gi": "Cà phê"}, {"vai": ["an_toi"], "phut": 70, "lam_gi": "Ăn tối"}]},
         ],
@@ -70,6 +72,15 @@ def test_garbage_fields_are_dropped_one_by_one():
     assert [(slot.roles, slot.minutes) for slot in brief.plans[0].slots] == [(["an_toi"], 240)]
     with pytest.raises(BriefError):
         from_tool(evening(phuong_an=[{"khe": []}]), SAID, NOW)
+
+
+@pytest.mark.parametrize("written, title", [
+    ("Ngày 1: Hương vị Bắc", "Hương vị Bắc"), ("Day 2 - Old town", "Old town"),  # the screen numbers the days itself
+    ("Ngày 8 tháng 3", "Ngày 8 tháng 3"), ("Ngày 1:", "Lịch đi chơi"),
+])
+def test_a_title_does_not_number_its_day(written, title):
+    plan = {"ten": written, "y": "", "bat_dau": "18:00", "khe": [{"vai": ["ca_phe"], "phut": 60, "lam_gi": "x"}]}
+    assert from_tool(evening(phuong_an=[plan]), SAID, NOW).plans[0].title == title
 
 
 @pytest.mark.parametrize("start, quote, date, begins", [
@@ -117,6 +128,92 @@ def test_edits_move_the_whole_day_and_refuse_nonsense():
             edited(brief, wrong, NOW.date())
 
 
+@pytest.mark.parametrize("said, quote, avoid", [
+    ("Tối mai đi ăn", None, []),
+    ("Tối mai đi ăn, đừng ồn quá", "đừng ồn", ["nhau"]),
+    ("Tối mai đi ăn, không nhậu nha", "nhậu", ["nhau"]),  # the refusal stands right before the quote
+    ("Tối mai đi ăn, ko nhậu", "ko nhậu", ["nhau"]),
+    ("Dinner tomorrow, no bars please", "no bars", ["nhau"]),
+    ("Tối mai đi ăn", "không nhậu", []),  # never said
+    ("Có 800k, đi ăn rồi nhậu", "ăn rồi nhậu", []),
+    ("Tối mai đi ăn rồi nhậu", "đi ăn rồi nhậu", []),  # said, but nothing is refused
+    ("Mai cà phê với xem tranh, quán có không gian rộng", "xem tranh", []),
+    ("Mai cà phê ở quán có không gian rộng", "không gian rộng", []),
+])
+def test_what_to_avoid_needs_a_refusal_in_the_words_of_the_visitor(said, quote, avoid):
+    proof = [{"truong": name, "chu": quote} for name in ("tranh", "tranh_vai")] if quote else []
+    brief = from_tool(evening(tranh=["ngai:ket_xe"], tranh_vai=["nhau"], bang_chung=proof), said, NOW)
+    assert (brief.avoid_roles, bool(brief.avoid)) == (avoid, bool(avoid))
+
+
+def test_a_quiet_place_shuts_out_noise_but_no_kind_of_place():
+    said, everything = "Chiều mai ngồi quán yên tĩnh đọc sách", ["nhau", "bar", "karaoke", "cho"]
+    proof = [{"truong": name, "chu": "yên tĩnh"} for name in ("tranh", "tranh_vai")]
+    brief = from_tool(evening(tranh=["ngai:on"], tranh_vai=everything, bang_chung=proof), said, NOW)
+    assert (brief.avoid, brief.avoid_roles) == (["ngai:on"], [])
+
+
+def test_a_kind_of_place_in_the_plan_is_not_shut_out():
+    proof = [{"truong": "tranh_vai", "chu": "không nhậu"}]
+    brief = from_tool(evening(tranh_vai=["nhau", "ca_phe", "an_toi"], bang_chung=proof), "Tối mai đi ăn, cà phê, không nhậu", NOW)
+    assert brief.avoid_roles == ["nhau"]
+
+
+def test_a_fact_quoted_under_its_neighbour_still_counts():
+    said = "Nhóm 10 người đi ăn, mỗi người 300k, tụi mình ăn chay"
+    proof = [{"truong": "so_nguoi", "chu": "10 người"}, {"truong": "tien_cho", "chu": "mỗi người 300k"}, {"truong": "an_chay", "chu": "ăn chay"}]
+    brief = from_tool(evening(so_nguoi=10, tien_vnd=300_000, tien_cho="moi_nguoi", bang_chung=proof), said, NOW)
+    assert brief.budget_vnd == 3_000_000 and brief.vegetarian and {"budget_vnd", "vegetarian"} <= set(brief.said)
+    assert not from_tool(evening(an_chay=False, bang_chung=proof), said, NOW).vegetarian
+    snacks = [{"truong": "an_chay", "chu": "ăn vặt"}]  # quoted, but it says nothing about meat
+    assert not from_tool(evening(bang_chung=snacks), "Mai đi ăn vặt", NOW).vegetarian
+    whose = [{"truong": "tien_cho", "chu": "cho cả nhóm"}]  # says whose money it is, not how much
+    assert from_tool(evening(bang_chung=whose), "Lên lịch cho cả nhóm", NOW).budget_vnd is None
+
+
+def test_a_wish_is_never_also_a_thing_to_avoid():
+    brief = from_tool(evening(tranh=["la:lan_dau"], uu_tien=["la:lan_dau"], bang_chung=[{"truong": "tranh", "chu": "không rành"}]), "Tụi mình không rành Sài Gòn", NOW)
+    assert (brief.wants, brief.avoid) == (["la:lan_dau"], [])
+
+
+def halves(**over) -> dict:
+    """A morning option and an afternoon option."""
+    half = lambda start: {"ten": start, "y": "", "bat_dau": start, "khe": [{"vai": ["ca_phe"], "phut": 60, "lam_gi": "x"}, {"vai": ["an_trua", "an_toi"], "phut": 60, "lam_gi": "y"}]}  # noqa: E731
+    return evening(**{"ngay": "2026-12-29", "bang_chung": [], "tien_vnd": None, "uu_tien": [], "tranh": [], "phuong_an": [half("10:30"), half("17:00")]} | over)
+
+
+@pytest.mark.parametrize("said, over, short", [
+    ("Mai hai đứa đi chơi một ngày ở quận 1", {}, True),
+    ("We have one day in Saigon", {}, True),
+    ("Mai đi sáng hoặc chiều đều được", {}, False),  # half a day is what they asked for
+    ("Hôm nào đó một ngày nào rảnh thì đi", {}, False),
+    ("Mai đi chơi cả ngày, từ 2 giờ chiều", {"bat_dau": "14:00", "bang_chung": [{"truong": "bat_dau", "chu": "2 giờ chiều"}]}, False),
+    ("Hôm nay đi chơi cả ngày", {"ngay": "2026-12-28", "bang_chung": [{"truong": "ngay", "chu": "hôm nay"}]}, False),  # part of it is gone
+    ("Đi chơi cả ngày hai ngày liền", {"so_ngay": 2}, False),
+])
+def test_a_whole_day_is_told_from_half_of_one(said, over, short):
+    assert cut_short(from_tool(halves(**over), said, NOW), said, NOW.date()) == short
+
+
+def tomorrow() -> str:
+    return (dt.datetime.now(LOCAL_TZ).date() + dt.timedelta(days=1)).isoformat()
+
+
+def test_half_days_for_a_whole_day_are_read_once_more(client, pool, ai):
+    whole = weekend(1)["phuong_an"][0]
+    whole["khe"] += [{"vai": ["ca_phe"], "phut": 60, "lam_gi": "Cà phê"}, {"vai": ["an_toi"], "phut": 60, "lam_gi": "Ăn tối"}]
+    fake = ai(reply(("lap_lich", halves(ngay=tomorrow()))), reply(("lap_lich", halves(ngay=tomorrow(), phuong_an=[whole]))), keep_all)
+    understood = last(ask(client, "Mai hai đứa đi chơi một ngày"), "understood")
+    assert WHOLE_DAY_NOTE in fake.calls[1]["messages"][1]["content"] and len(understood["brief"]["plans"][0]["slots"]) == 5
+
+
+@pytest.mark.parametrize("second", [openai.APITimeoutError(request=httpx.Request("POST", "https://x")), reply(("lap_lich", {"phuong_an": []}))])
+def test_the_first_reading_stands_when_the_second_fails(client, pool, ai, second):
+    ai(reply(("lap_lich", halves(ngay=tomorrow()))), second, keep_all)
+    events = ask(client, "Mai hai đứa đi chơi một ngày")
+    assert [plan["title"] for plan in last(events, "understood")["brief"]["plans"]] == ["10:30", "17:00"] and last(events, "options")
+
+
 # The composer
 
 
@@ -141,6 +238,16 @@ def test_vegetarians_only_get_places_known_for_it(pool):
     spots = pool_module.load(pool, [dt.date(2026, 12, 29)])
     _, _, offers = day_of(spots, an_chay=True)
     assert {spot.name for spot in offers[0]} == {"Bếp Chay An Nhiên", "Đậu Hũ Lá Sen"}
+
+
+def test_a_place_that_takes_a_whole_share_is_never_offered(pool):
+    spots = pool_module.load(pool, [dt.date(2026, 12, 29)])
+    dear = next(spot for spot in spots if "an_toi" in spot.roles)
+    dear.price = PlacePrice("level", 400_000, "thoai_mai")
+    offered = lambda brief: {spot.id for row in compose.shortlist(spots, brief.plans[0], brief, brief.date) for spot in row}  # noqa: E731
+    brief = from_tool(evening(ngay="2026-12-29"), SAID, NOW)
+    assert brief.budget_vnd == 800_000 and dear.id not in offered(brief)
+    assert dear.id in offered(brief.model_copy(update={"budget_vnd": 1_200_000})) and dear.id in offered(brief.model_copy(update={"budget_vnd": None}))
 
 
 def test_known_hours_win_between_equals_and_closed_days_are_out(pool):
@@ -195,7 +302,14 @@ def test_guest_gets_two_itineraries_with_every_step_shown(client, pool, ai):
     run = pool.get(AssistantRun, events[0]["id"])
     assert (run.kind, run.status, run.user_id) == ("plan", "done", None) and run.guest_key and "testclient" not in run.guest_key
     assert [step["type"] for step in run.steps][-1] == "options"
-    assert model.calls[0]["reasoning_effort"] == "medium" and SAID in model.calls[0]["messages"][1]["content"]
+    assert [call["reasoning_effort"] for call in model.calls] == [reader.EFFORT, vetter.EFFORT] and SAID in model.calls[0]["messages"][1]["content"]
+
+
+@pytest.mark.parametrize("name, sent", [("gemini-3.5-flash-lite", "minimal"), ("gpt-5", "low"), ("gpt-4o-mini", None)])
+def test_each_model_gets_an_effort_it_knows(name, sent):
+    client = FakeClient([reply(("tra_loi", {"tra_loi": "x"}))])
+    llm.Model(client, name).call("", "", [reader.SAY], effort="minimal")
+    assert client.calls[0].get("reasoning_effort") == sent
 
 
 def test_one_lone_cafe_does_not_make_the_dinners_the_same(client, pool, ai):
@@ -245,9 +359,96 @@ def test_a_stop_too_far_from_the_rest_is_looked_for_again(client, pool, ai):
 
 def test_a_crowded_provider_gets_a_third_try(client, pool, ai, monkeypatch):
     monkeypatch.setattr(llm.time, "sleep", lambda seconds: None)
-    crowded = openai.InternalServerError("busy", response=httpx.Response(503, request=httpx.Request("POST", "https://x")), body=None)
-    ai(crowded, crowded, reply(("lap_lich", evening())), keep_all)
+    ai(crowded(), crowded(), reply(("lap_lich", evening())), keep_all)
     assert last(ask(client), "options")["vetted"] is True
+
+
+def crowded(status=503):
+    kind = openai.RateLimitError if status == 429 else openai.InternalServerError
+    return kind("busy", response=httpx.Response(status, request=httpx.Request("POST", "https://x")), body=None)
+
+
+class TwoModels(FakeClient):
+    """Each model has its own answers. An answer is an error, a reply, or (event to wait for, reply)."""
+
+    def __init__(self, **answers):
+        super().__init__([])
+        self.answers = {name: list(given) for name, given in answers.items()}
+
+    def _create(self, **request):
+        self.calls.append(request["model"])
+        answer = self.answers[request["model"]].pop(0)
+        if isinstance(answer, tuple):
+            answer[0].wait(5)
+            answer = answer[1]
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+
+HELLO = reply(("tra_loi", {"tra_loi": "từ chính"}))
+SPARE = reply(("tra_loi", {"tra_loi": "từ dự phòng"}))
+
+
+@pytest.mark.parametrize("status", [503, 429])
+def test_the_spare_model_steps_in_at_once(monkeypatch, status):
+    monkeypatch.setattr(llm.time, "sleep", lambda seconds: pytest.fail("nobody should wait"))
+    model = llm.Model(TwoModels(main=[crowded(status)], spare=[SPARE]), "main", "spare")
+    assert model.call("", "", [reader.SAY]) == ("tra_loi", {"tra_loi": "từ dự phòng"}) and model.answered == ["spare"]
+
+
+def test_a_slow_model_races_the_spare_one(monkeypatch):
+    monkeypatch.setattr(llm, "HEDGE_S", 0.02)
+    late = threading.Event()
+    model = llm.Model(TwoModels(main=[(late, HELLO)], spare=[SPARE]), "main", "spare")
+    assert model.call("", "", [reader.SAY])[1] == {"tra_loi": "từ dự phòng"}
+    late.set()
+
+
+def test_an_unusable_spare_answer_waits_for_the_first_model(monkeypatch):
+    monkeypatch.setattr(llm, "HEDGE_S", 0.02)
+    late = threading.Event()
+    client = TwoModels(main=[(late, HELLO)] * 2, spare=[reply(content="")])
+    model = llm.Model(client, "main", "spare")
+    threading.Timer(0.1, late.set).start()
+    assert model.call("", "", [reader.SAY])[1] == {"tra_loi": "từ chính"} and client.calls == ["main", "spare", "main"] and model.answered == ["main"]
+
+
+@pytest.mark.parametrize("spare", [crowded(429), "silent"])
+def test_a_request_that_hangs_is_sent_again_when_the_spare_model_is_no_help(monkeypatch, spare):
+    monkeypatch.setattr(llm, "HEDGE_S", 0.02)
+    late = threading.Event()
+    client = TwoModels(main=[(late, SPARE), HELLO], spare=[(late, SPARE) if spare == "silent" else spare])
+    model = llm.Model(client, "main", "spare")
+    assert model.call("", "", [reader.SAY])[1] == {"tra_loi": "từ chính"} and client.calls == ["main", "spare", "main"]
+    late.set()
+
+
+def test_a_day_without_requests_left_is_not_called_a_minute(monkeypatch):
+    error = openai.RateLimitError("Generate content requests per day limit exceeded. Please retry in 13h48m37.3s.", response=crowded(429).response, body=None)
+    with pytest.raises(llm.AssistantError) as raised:
+        llm.Model(TwoModels(main=[error], spare=[error]), "main", "spare").call("", "", [reader.SAY])
+    assert raised.value.code == "ai_busy" and "hôm nay" in raised.value.vi
+
+
+def test_a_quick_answer_never_calls_the_spare_model():
+    client = TwoModels(main=[HELLO], spare=[])
+    assert llm.Model(client, "main", "spare").call("", "", [reader.SAY])[1] == {"tra_loi": "từ chính"} and client.calls == ["main"]
+
+
+@pytest.mark.parametrize("main, spare, code", [(503, 503, "ai_down"), (429, 429, "ai_busy"), (429, 503, "ai_down")])
+def test_both_models_failing_is_said(monkeypatch, main, spare, code):
+    monkeypatch.setattr(llm.time, "sleep", lambda seconds: None)
+    client = TwoModels(main=[crowded(main)] * 2, spare=[crowded(spare)] * 2)
+    with pytest.raises(llm.AssistantError) as raised:
+        llm.Model(client, "main", "spare").call("", "", [reader.SAY])
+    assert raised.value.code == code
+
+
+def test_the_trace_names_the_models_that_answered(client, pool, ai, monkeypatch):
+    monkeypatch.setattr("app.core.config.settings.assistant_fallback_model", "gemini-3.1-flash-lite")
+    ai(crowded(), reply(("lap_lich", evening())), keep_all)
+    assert pool.get(AssistantRun, ask(client)[0]["id"]).model == "gemini-3.1-flash-lite, gemini-3.5-flash-lite"
 
 
 def test_nothing_left_is_said_plainly(client, pool, ai):
@@ -532,6 +733,22 @@ def test_a_matching_hand_written_day_comes_first_and_whole(client, pool, ai):
     ai(reply(("lap_lich", evening())), lambda request: verdict(request, lambda name: name != "Quán Bến Nghé"))
     assert {option["source"] for option in last(ask(client), "options")["options"]} == {"assistant"}
     assert import_days(pool)["withdrawn"] == 2
+
+
+def test_the_notes_of_a_hand_written_day_are_not_what_was_asked_for(client, pool, ai):
+    import_days(pool, written())
+    nothing = lambda request: verdict(request, lambda name: False)  # noqa: E731
+    ai(reply(("lap_lich", evening())), nothing, nothing)
+    error = last(ask(client), "error")
+    assert error["code"] == "no_plan" and "Ăn tối" in error["vi"] and "Ăn ở bến" not in error["vi"]
+
+
+def test_a_short_hand_written_day_does_not_stand_in_for_a_whole_one(client, pool, ai):
+    import_days(pool, written())
+    evening_out = evening()["phuong_an"][0]
+    longer = evening_out | {"khe": [*evening_out["khe"], {"vai": ["an_vat", "ca_phe"], "phut": 60, "lam_gi": "x"}, {"vai": ["ca_phe"], "phut": 60, "lam_gi": "y"}]}
+    ai(reply(("lap_lich", evening(phuong_an=[longer, longer]))), keep_all)
+    assert {option["source"] for option in last(ask(client), "options")["options"]} == {"assistant"}
 
 
 def test_a_place_comes_with_its_photos_and_what_visitors_say(client, pool, ai):

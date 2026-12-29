@@ -76,50 +76,60 @@ def daily_forecast(
     weather_codes = daily.get("weather_code") if isinstance(daily, dict) else None
     if not all(isinstance(values, list) for values in (dates, probabilities, amounts)):
         raise OpenMeteoUnavailable("Open-Meteo returned an incomplete daily forecast.")
+    retrieved_at = datetime.now(timezone.utc).isoformat()
+
+    def on(index: int) -> dict[str, Any]:
+        probability, amount = float(probabilities[index]), float(amounts[index])
+        if (not math.isfinite(probability) or not math.isfinite(amount)
+                or not 0 <= probability <= 100 or amount < 0):
+            raise OpenMeteoUnavailable("Open-Meteo returned invalid precipitation values.")
+        result = {
+            "location": location_name,
+            "forecast_date": dates[index],
+            "precipitation_probability_pct": round(probability),
+            "precipitation_sum_mm": amount,
+            "retrieved_at": retrieved_at,
+            "source": "Open-Meteo",
+            "source_url": "https://open-meteo.com/en/docs",
+            "attribution": "Weather forecast data: Open-Meteo (CC BY 4.0).",
+        }
+        for key, values in (("temperature_2m_max_c", temperature_max_values),
+                            ("temperature_2m_min_c", temperature_min_values)):
+            if isinstance(values, list) and index < len(values) and values[index] is not None:
+                try:
+                    temperature = float(values[index])
+                except (TypeError, ValueError):
+                    continue
+                if math.isfinite(temperature):
+                    result[key] = temperature
+        if isinstance(weather_codes, list) and index < len(weather_codes) and weather_codes[index] is not None:
+            try:
+                code = int(weather_codes[index])
+            except (TypeError, ValueError):
+                code = -1
+            if 0 <= code <= 99:
+                result["weather_code"] = code
+        return result
+
     try:
-        index = dates.index(forecast_date.isoformat())
-        probability = float(probabilities[index])
-        amount = float(amounts[index])
+        asked = on(dates.index(forecast_date.isoformat()))
     except (ValueError, IndexError, TypeError) as error:
         raise OpenMeteoUnavailable("Open-Meteo did not return data for the requested date.") from error
-    if (not math.isfinite(probability) or not math.isfinite(amount)
-            or not 0 <= probability <= 100 or amount < 0):
-        raise OpenMeteoUnavailable("Open-Meteo returned invalid precipitation values.")
-
-    result = {
-        "location": location_name,
-        "forecast_date": forecast_date.isoformat(),
-        "precipitation_probability_pct": round(probability),
-        "precipitation_sum_mm": amount,
-        "retrieved_at": datetime.now(timezone.utc).isoformat(),
-        "source": "Open-Meteo",
-        "source_url": "https://open-meteo.com/en/docs",
-        "attribution": "Weather forecast data: Open-Meteo (CC BY 4.0).",
-    }
-    for key, values in (("temperature_2m_max_c", temperature_max_values),
-                        ("temperature_2m_min_c", temperature_min_values)):
-        if isinstance(values, list) and index < len(values) and values[index] is not None:
-            try:
-                temperature = float(values[index])
-            except (TypeError, ValueError):
-                continue
-            if math.isfinite(temperature):
-                result[key] = temperature
-    if isinstance(weather_codes, list) and index < len(weather_codes) and weather_codes[index] is not None:
+    found = {forecast_date: asked}
+    for index, day in enumerate(dates):  # the answer holds 16 days, and a trip asks for several in a row
         try:
-            code = int(weather_codes[index])
-        except (TypeError, ValueError):
-            code = -1
-        if 0 <= code <= 99:
-            result["weather_code"] = code
+            found.setdefault(date.fromisoformat(day), on(index))
+        except (OpenMeteoUnavailable, ValueError, IndexError, TypeError):
+            continue
     with _CACHE_LOCK:
         for cache_key, (expires_at, _) in list(_FORECAST_CACHE.items()):
             if expires_at <= now:
                 _FORECAST_CACHE.pop(cache_key, None)
-        if len(_FORECAST_CACHE) >= 2048:
+        for day, row in found.items():
+            _FORECAST_CACHE[(*key[:2], day)] = (now + settings.open_meteo_cache_ttl_seconds, row)
+        while len(_FORECAST_CACHE) > 2048:
             _FORECAST_CACHE.pop(next(iter(_FORECAST_CACHE)))
-        _FORECAST_CACHE[key] = (now + settings.open_meteo_cache_ttl_seconds, result)
-    return dict(result)
+    return dict(asked)
 
 
 def current_conditions(latitude: float, longitude: float) -> dict[str, Any]:

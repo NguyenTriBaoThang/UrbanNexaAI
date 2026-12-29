@@ -70,6 +70,16 @@ export const turn = (from: number, to: number) => ((to - from) % 360 + 540) % 36
 const minutesOf = (clock: string) => Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3, 5))
 export const clockText = (minutes: number) => [Math.floor(minutes / 60) % 24, Math.floor(minutes) % 60].map((part) => String(part).padStart(2, '0')).join(':')
 
+/** Where the stops of a day stand on a bar from 0 to 1: at their real hours, at least `gap` apart so each can be pressed. */
+export function dayMarks(starts: number[], gap = .1): number[] {
+  const [first, last] = [starts[0], starts[starts.length - 1]]
+  const room = Math.min(gap, 1 / Math.max(1, starts.length - 1))
+  const marks = starts.map((start) => last > first ? (start - first) / (last - first) : 0)
+  for (let i = 1; i < marks.length; i++) marks[i] = Math.max(marks[i], marks[i - 1] + room)
+  for (let i = marks.length - 1, end = 1; i >= 0; i--, end -= room) marks[i] = Math.min(marks[i], end)
+  return marks
+}
+
 type Timed = Pick<Stop, 'start_time' | 'duration_min'>
 /** When a stop starts and ends, in minutes of its day. */
 export const stay = (stop: Timed): [number, number] => [minutesOf(stop.start_time), minutesOf(stop.start_time) + stop.duration_min]
