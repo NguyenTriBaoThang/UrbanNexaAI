@@ -18,7 +18,7 @@ from app.models.trip_entities import TripDestination, TripPlace
 from app.services.catalog_hours import DAY_KEYS, parse_opening_hours_text
 from app.services.evidence_service import utc_now
 from app.services.m5.candidates import LOCAL_TZ, visiting_windows
-from app.services.place_facts import PlacePrice, hours_expired, place_price, place_trust
+from app.services.place_facts import PlacePrice, current_sources, hours_expired, place_price, place_trust
 from app.services.place_insights import schedulable
 
 HCM_SLUG = "tp-hcm"
@@ -106,15 +106,30 @@ def _photos(poi: POI, insight: PlaceInsight) -> list[dict]:
     return list({photo["url"]: photo for photo in [*own, *(insight.photos or [])]}.values())[:3]
 
 
-def _mirror(poi: POI, insight: PlaceInsight, price: PlacePrice, known: bool, outdoor: bool) -> dict:
+def _told(poi: POI, insight: PlaceInsight, known: bool, sources: list[Evidence]) -> dict:
+    """Who vouches for the place: how many visitors, since when, what they say it suits, and the pages its facts can be checked on."""
+    reference = insight.reference or {}
+    return {
+        "about": reference.get("about"), "links": reference.get("links") or [], "people": insight.people_count, "month": insight.latest_month,
+        "fits": [label for label, how in (insight.labels or {}).items() if how == "ke" and label.startswith("ai:")],
+        "position": insight.position,
+        "hours_from": "map" if known and poi.opening_hours and poi.opening_hours == (insight.poi_values or {}).get("opening_hours") else None,
+        "sources": [{"url": url, "label": label, "seen_on": seen} for url, (label, seen) in {
+            row.source_uri: (row.source_label, row.observed_at and row.observed_at.date().isoformat())
+            for row in sources if row.source_uri.startswith("https://")}.items()],
+    }
+
+
+def _mirror(poi: POI, insight: PlaceInsight, price: PlacePrice, known: bool, outdoor: bool, sources: list[Evidence]) -> dict:
     """The place as a `trip_places` row. `price` holds 0 for unknown there; `price_basis` tells the two apart."""
     photos = _photos(poi, insight)
     return {
         "destination": HCM_SLUG, "name": poi.name, "kind": _KIND.get(insight.roles[0], "giai-tri"), "lat": poi.latitude, "lon": poi.longitude,
         "price": price.per_person_vnd or 0, "price_basis": price.basis, "open_hours": _weekly(poi) if known else {}, "hours_known": known,
         "outdoor": outdoor, "tags": sorted({_TAGS[label] for label in insight.labels if label in _TAGS}), "raw_tags": list(insight.keywords or []),
-        "description": insight.summary or "", "address": poi.address or "", "photo_url": photos[0]["url"] if photos else None,
-        "details": {"photos": photos, "tips": insight.tips or [], "cautions": insight.cautions or [], "dishes": (insight.keywords or [])[:6]},
+        "description": insight.summary or (insight.reference or {}).get("about") or "", "address": poi.address or "", "photo_url": photos[0]["url"] if photos else None,
+        "details": {"photos": photos, "tips": insight.tips or [], "cautions": insight.cautions or [], "dishes": (insight.keywords or [])[:6],
+                    **_told(poi, insight, known, sources)},
         "source": "catalog", "active": True,
     }
 
@@ -162,10 +177,10 @@ def load(db: Session, dates: list[dt.date]) -> list[Spot]:
             roles=insight.roles, labels=insight.labels, people=insight.people_count, price=price, outdoor=outdoor, landmark=poi.is_landmark,
             keywords=insight.keywords or [], trust=place_trust(poi, insight, proof, now), hours=hours,
             text=" | ".join([name, *map(norm, poi.aliases or []), *map(norm, insight.keywords or [])]),
-            dish=next((dish for dish in _DISHES if says(name, dish)), ""),
+            dish=next((dish for text in (name, *map(norm, (insight.keywords or [])[:1])) for dish in _DISHES if says(text, dish)), ""),  # else what visitors mention most
         ))
         known = not expired and bool(_weekly(poi))
-        mirror[EXT + poi.id] = _mirror(poi, insight, price, known, outdoor)
+        mirror[EXT + poi.id] = _mirror(poi, insight, price, known, outdoor, current_sources(poi, proof, now))
     try:
         ids = _sync(db, mirror)
     except IntegrityError:  # another request mirrored the same new place first

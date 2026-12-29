@@ -9,7 +9,7 @@ import pytest
 from pydantic import ValidationError
 from sqlalchemy import select
 
-from app.models.entities import POI
+from app.models.entities import POI, Evidence
 from app.models.insight_entities import PlaceInsight
 from app.models.trip_entities import AssistantRun, Trip as TripRow, TripPlace
 from app.services.assistant import compose, llm, pipeline, pool as pool_module, reader, vetter
@@ -19,6 +19,7 @@ from app.services.place_facts import PlacePrice
 from scripts.import_insights import import_bundle
 from scripts.import_itineraries import CuratedBundle, import_itineraries
 from scripts.import_place_photos import Photo, PhotoBundle, import_photos
+from scripts.import_place_references import ReferenceBundle, import_references
 from tests.assistant.conftest import PLACES, bundle, events_of, keep_all, verdict
 from tests.helpers import make_user, sign_in
 from tests.trip.conftest import FakeClient, reply
@@ -618,6 +619,20 @@ def test_a_dish_of_another_day_returns_only_where_nothing_else_is_left(pool):
     assert [visit.spot.name for visit in built.visits] == ["Quán Cô Tư", "Phá Lấu Số 1"]
 
 
+def test_one_dish_twice_a_day_only_for_the_visitor_who_named_it(pool):
+    food(pool, {"Cơm Tấm Cô Tư": ("an_sang", ["cơm tấm"]), "Quán Dì Sáu": ("an_trua", ["cơm tấm"]), "Bếp Cô Út": ("an_trua", ["bún chả"])})
+    brief = from_tool(lunch(("an_sang", "Ăn sáng cơm tấm"), ("an_trua", "Ăn trưa cơm tấm"), start="09:00"), "", NOW)
+    spots = {spot.name: spot for spot in pool_module.load(pool, [brief.date])}
+    kept = [[spots["Cơm Tấm Cô Tư"]], [spots["Quán Dì Sáu"], spots["Bếp Cô Út"]]]
+
+    def lunches() -> str:
+        return compose.compose(brief.plans[0], kept, brief, brief.date, used=Counter())[0].visits[1].spot.name
+
+    assert lunches() == "Bếp Cô Út"
+    brief.plans[0].slots[1].dish = "cơm tấm"
+    assert lunches() == "Quán Dì Sáu"
+
+
 def test_dim_sum_is_written_two_ways():
     assert pool_module.dishes_in("Ăn sáng dim sum, bún bò") == ["dimsum", "bún bò"] and pool_module.says("tiệm dimsum", "dim sum")
 
@@ -809,6 +824,24 @@ def test_a_short_hand_written_day_does_not_stand_in_for_a_whole_one(client, pool
     assert {option["source"] for option in last(ask(client), "options")["options"]} == {"assistant"}
 
 
+def test_a_place_comes_with_who_vouches_for_it(client, pool, ai):
+    """Approved pages are listed, one that nobody approved is not."""
+    now = dt.datetime.now(dt.timezone.utc)
+    for poi in pool.scalars(select(POI)).all():
+        for uri, status in (("https://example.com/gio", "verified"), ("https://example.com/cho-duyet", "pending"), ("tay:ghi-chep", "verified")):
+            pool.add(Evidence(source_uri=uri, source_type="official", source_label="Trang của quán", target_type="poi", target_id=poi.id, target_revision=poi.data_revision,
+                              fields_covered=["name"], verification_status=status, observed_at=now, verified_at=now,
+                              expires_at=now + dt.timedelta(days=30)))
+    pool.commit()
+    ai(reply(("lap_lich", evening())), keep_all)
+    places = last(ask(client), "options")["options"][0]["places"]
+    insights = {row.poi_id: row for row in pool.scalars(select(PlaceInsight))}
+    for place in places.values():
+        details, insight = place["details"], insights[place["poi_id"]]
+        assert (details["people"], details["month"], details["position"]) == (insight.people_count, insight.latest_month, insight.position)
+        assert [(page["url"], page["label"]) for page in details["sources"]] == [("https://example.com/gio", "Trang của quán")]
+
+
 def test_a_place_comes_with_its_photos_and_what_visitors_say(client, pool, ai):
     photo = {"url": "https://photos.example.com/a=w800", "source_url": "https://example.com/pho", "credit": "Nguyễn A", "license": None}
     listed = PhotoBundle.model_validate({"format": "saigon-photos-v1", "places": [{"key": f"k_{n}", "photos": [photo]} for n in range(20)] + [{"key": "la", "photos": [photo]}]})
@@ -822,6 +855,20 @@ def test_a_place_comes_with_its_photos_and_what_visitors_say(client, pool, ai):
     for place in places.values():
         assert place["photo_url"] == photo["url"] and place["details"]["photos"] == [photo] and place["details"]["tips"] == ["Nên đến sớm."]
     assert import_photos(pool, PhotoBundle(format="saigon-photos-v1", places=[]))["with_photos"] == 0
+
+
+def test_an_introduction_stands_in_for_stories_and_names_its_page(client, pool, ai):
+    page = {"url": "https://vi.wikipedia.org/wiki/A", "label": "Wikipedia", "seen_on": "2026-12-29"}
+    listed = ReferenceBundle.model_validate({"format": "saigon-references-v1", "places": [{"key": f"k_{n}", "about": "Xây năm 1880.", "links": [page]} for n in range(20)]})
+    assert import_references(pool, listed) == {"changed": 20, "with_links": 20, "unknown": 0}
+    told = pool.scalars(select(PlaceInsight).order_by(PlaceInsight.source_key)).all()
+    for insight in told:
+        insight.summary = None
+    pool.commit()
+    ai(reply(("lap_lich", evening())), keep_all)
+    for place in last(ask(client), "options")["options"][0]["places"].values():
+        assert (place["description"], place["details"]["about"], place["details"]["links"]) == ("Xây năm 1880.", "Xây năm 1880.", [page])
+    assert import_references(pool, ReferenceBundle(format="saigon-references-v1", places=[]))["with_links"] == 0
 
 
 @pytest.mark.parametrize("url", ["http://example.com/a.jpg", "javascript:alert(1)", "https://user@example.com/a.jpg", "/images/places/../../x.jpg"])

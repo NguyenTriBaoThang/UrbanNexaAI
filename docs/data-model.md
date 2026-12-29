@@ -271,6 +271,9 @@ Migration `0038_place_photos` adds `place_insights.photos`, up to three photos w
 page, credit and licence, and `trip_places.details`: the photos, tips, cautions and dishes
 a trip shows. They are only shown, never planned with.
 
+Migration `0039_place_references` adds `place_insights.reference`: a short introduction in
+our own words and up to four pages it rests on. It is kept apart from what visitors say.
+
 Migration `0007_booking_payments` adds temporary reservations (`bookings`), a
 gateway transaction ledger (`payment_transactions`), and state/audit history
 (`booking_events`). Provider acceptance is distinct from paid confirmation.

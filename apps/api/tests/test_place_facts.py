@@ -83,6 +83,19 @@ def test_story_price_level_is_an_estimate():
     assert LEVEL_RESERVE_VND == {"binh_dan": 50_000, "vua": 150_000, "thoai_mai": 400_000}
 
 
+@pytest.mark.parametrize("name, roles, keywords, vnd", [
+    ("Cơm Tấm Hẻm Nhỏ", ["an_trua"], [], 150_000),
+    ("Quán Bà Tư", ["an_sang"], ["phở", "bò kho"], 150_000),
+    ("Nhà hàng Bún Đậu Sân Vườn", ["an_trua"], [], 400_000),
+    ("Rạp Ánh Sáng", ["rap_phim"], [], 100_000),
+    ("Chùa Bốn Mặt", ["tam_linh"], [], None),
+])
+def test_dear_is_measured_against_the_kind_of_place(name, roles, keywords, vnd):
+    insight = _insight("tien:thoai_mai")
+    insight.roles, insight.keywords = roles, keywords
+    assert place_price(_poi(name=name), insight, [], NOW).per_person_vnd == vnd
+
+
 @pytest.mark.parametrize("roles, amounts", [
     (["ca_phe"], (30_000, 60_000, 100_000)),
     (["ca_phe", "an_sang"], (30_000, 60_000, 100_000)),
