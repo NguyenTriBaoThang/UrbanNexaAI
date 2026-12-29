@@ -51,6 +51,8 @@ PUBLIC_ROUTES = {
     ("catalog_geo", "GET", "/api/boundaries/units"), ("catalog_geo", "GET", "/api/boundaries/geojson"),
     ("catalog_geo", "GET", "/api/boundaries/vietnam-34"),
     ("catalog_geo", "GET", "/api/boundaries/vietnam-34/{code}/pois"),
+    # Anyone may suggest a place: it waits for an administrator, and each address has an hourly limit.
+    ("poi_contributions", "POST", "/api/poi-contributions"),
     # Public 2D/3D Digital Twin viewport scene and approved landmark asset manifest.
     ("models_3d_scene", "GET", "/api/digital-twin/scene"), ("models_3d_scene", "GET", "/api/digital-twin/assets"),
 }

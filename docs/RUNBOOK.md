@@ -29,6 +29,7 @@ Reference procedures for health checks, troubleshooting common errors, PostgreSQ
 | `sqlite3.OperationalError: no such column: users.operator_org_id` | Local DB is behind Alembic head (`0024` vs `0030`) | Run `cd apps/api && alembic upgrade head` |
 | `503 RATE_LIMIT_STORE_UNAVAILABLE` | `RATE_LIMIT_ENABLED=true` and Redis is unreachable | Restore Redis container/network; check `REDIS_URL` |
 | `429 RATE_LIMITED` | Client exceeded `auth`/`chat`/`costly`/`general` per-minute quota | Honor `Retry-After: 60`; verify `TRUSTED_PROXY_IPS` so proxy IP is not treated as a single client |
+| `429 CONTRIBUTION_LIMIT` | One address sent more than 10 places to `POST /api/poi-contributions` within an hour | Wait up to an hour; if unrelated visitors are refused together, verify `TRUSTED_PROXY_IPS` |
 | `503 INTEGRATION_SECRETS_NOT_CONFIGURED` | `INTEGRATION_SECRETS_KEY` missing or rotated without re-encryption | Set valid Fernet `INTEGRATION_SECRETS_KEY` in `.env` / secret store |
 | `503 ROUTING_NOT_CONFIGURED` | `ROUTING_PROVIDER=goong` without `GOONG_API_KEY` | Configure `GOONG_API_KEY` in Portal Integrations / `.env`, or set `ROUTING_PROVIDER=mock` in dev |
 | `503 LLM_NOT_CONFIGURED` | Missing `OPENAI_API_KEY` / `GEMINI_API_KEY` and `LLM_FALLBACK_ENABLED=false` | Configure LLM key or enable `LLM_FALLBACK_ENABLED=true` for offline parser |
