@@ -1,3 +1,5 @@
+import datetime as dt
+import functools
 import json
 import math
 
@@ -53,6 +55,8 @@ def pool(db_session, monkeypatch):
     distance._cache.clear()
     monkeypatch.setattr(settings, "goong_api_key", "")
     monkeypatch.setattr(pipeline, "weather_for", lambda trip: None)
+    morning = dt.datetime.now(pipeline.LOCAL_TZ).replace(hour=7, minute=0)  # late in the day, "today" has fewer places left to offer
+    monkeypatch.setattr(pipeline, "Turn", functools.partial(pipeline.Turn, now=morning))
     db_session.add(TripDestination(slug="tp-hcm", name="TP. Hồ Chí Minh", lat=10.7769, lon=106.7009, hubs={}))
     import_bundle(db_session, bundle())
     db_session.commit()
