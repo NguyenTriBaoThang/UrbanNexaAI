@@ -58,6 +58,8 @@ export interface StructuredTripRequest {
   buffer_min?: number
   require_wheelchair?: boolean
   indoor_only_if_rain?: boolean
+  prefer_indoor?: boolean
+  activity_roles?: Array<'an_sang' | 'an_trua' | 'an_toi' | 'trien_lam'>
   max_stops?: number
   verify_final_routes?: boolean
   request_revision?: number

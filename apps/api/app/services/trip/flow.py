@@ -22,9 +22,9 @@ from app.services.trip.catalog_plan import catalogue_option, short_trip
 from app.services.chat_edits import class_terms, fold, parse_edit
 from app.services.trip.domain import FixedStop, Itinerary, Trip, TripAnswers
 from app.services.trip.replan import to_draft
-from app.services.trip.followup import InvalidEdit, changed_trip, followup, review_group_feedback
+from app.services.trip.followup import InvalidEdit, changed_trip, cost_answer, followup, review_group_feedback
 from app.services.trip.places import list_destinations, search_places
-from app.services.trip.rules import BudgetExceeded, InvalidDraft, budget_problem, build_itinerary, last_day_limit
+from app.services.trip.rules import InvalidDraft, budget_problem, build_itinerary, last_day_limit, missing_prices, validate_candidate, vnd
 
 logger = logging.getLogger(__name__)
 VN_TZ = ZoneInfo("Asia/Ho_Chi_Minh")
@@ -158,11 +158,14 @@ def _replan(db, client, model, trip_id: int, trip: Trip, user_messages: list[str
         recalculated = build_itinerary(trip, to_draft(itinerary), places,
                                        [day.rain_chance for day in itinerary.days], store.hub_for(dest, trip),
                                        weather_forecasts=[day.weather_forecast for day in itinerary.days])
-        if problem := budget_problem(recalculated.total_cost, trip.budget):
-            raise BudgetExceeded(problem)
-        if any(c.kind == "after_departure" for c in recalculated.conflicts):
-            raise InvalidDraft("Lịch mới vượt hạn về. Lịch cũ vẫn được giữ.")
-        recalculated.summary = f"Lịch cho {trip.travelers} người. Tổng chi phí dự kiến {recalculated.total_cost:,} ₫."
+        validate_candidate(recalculated, trip.budget)
+        recalculated.summary = f"Lịch cho {trip.travelers} người."
+        if unknown := missing_prices(recalculated):
+            if recalculated.total_cost:
+                recalculated.summary += f" Tạm tính {vnd(recalculated.total_cost)}."
+            recalculated.summary += f" Có {unknown} khoản chưa rõ giá, chưa thể xác định tổng chi phí."
+        else:
+            recalculated.summary += f" Tổng chi phí dự kiến {vnd(recalculated.total_cost)}."
         if trip.fixed_visit:
             recalculated.summary += f" Giữ {trip.fixed_visit.name} lúc {trip.fixed_visit.start_time}, chưa đặt chỗ."
         option, client = (recalculated, places), None
@@ -285,6 +288,17 @@ def _message(db: Session, user: User, message: str, trip_id: int | None, provide
             store.log_message(db, prev.id, "user", message)
             yield from _replan_job(db, user, prev.id, pending["changes"], pending["message"])
             return
+        # Read-only questions must not consume a pending confirmation or change the active version.
+        if reply := cost_answer(message, prev.spec, lambda: store.latest_itinerary(db, prev.id)):
+            store.log_message(db, prev.id, "user", message, commit=False)
+            store.log_message(db, prev.id, "ai", reply)
+            yield sse({"type": "answer", "text": reply})
+            # An answer clears the confirmation card in the client. Redisplay the same
+            # proposal only if the user is still looking at its base itinerary.
+            if pending and (not pending.get("version") or pending["version"] == store.versions(db, prev.id)[-1]):
+                yield sse({"type": "confirm_replan", "trip_id": prev.id, "changes": pending["changes"],
+                           "message": pending["message"], "text": pending["text"]})
+            return
         if edit.simple and (latest := store.latest_itinerary(db, prev.id)):
             store.log_message(db, prev.id, "user", message)
             prev.pending_replan = None
@@ -362,7 +376,15 @@ def _plan(db: Session, user: User, trip_id: int, answers: TripAnswers):
     if len(row.user_messages) == 1 and short_trip(row.user_messages[0]):
         yield sse({"type": "thinking", "text": "Đang kiểm tra giờ mở cửa, chi phí và quãng đường…"})
         option = catalogue_option(db, trip)
-    client, model = (llm.chat_client(db) or (None, "")) if option else _ai(db)
+        client, model = llm.chat_client(db) or (None, "")
+        if not option and client is None:
+            yield sse({"type": "error", "message": (
+                "Chưa tìm được lịch từ danh mục đáp ứng sở thích, giờ mở cửa và ngân sách nhóm "
+                f"dưới {trip.budget:,} ₫. Bạn có thể đổi phương tiện, giảm số ngày hoặc điều chỉnh ngân sách."
+            )})
+            return
+    else:
+        client, model = _ai(db)
     yield from _plan_and_save(db, client, model, trip_id, trip, dest, row.user_messages, option=option)
 
 

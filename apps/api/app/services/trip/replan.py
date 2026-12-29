@@ -8,10 +8,10 @@ from pydantic import BaseModel
 from app.services.trip import distance
 from app.services.trip.domain import (DEFAULT_TRAVEL_MODE, INTENT_LABELS, PACE_HOURS, WEEKDAYS, Day, Disruption, Draft, DraftDay,
                         DraftStop, Hub, Itinerary, Place, Trip, intent_weights, place_intents)
-from app.services.trip.rules import _minutes, build_itinerary, haversine_km, is_open, last_day_limit, make_leg, vnd
+from app.services.trip.rules import BLOCKING_CONFLICTS, _minutes, build_itinerary, haversine_km, is_open, last_day_limit, make_leg, vnd
 
 N_OPTIONS = 3
-HARD = {"closed", "before_arrival", "after_departure", "over_budget"}
+HARD = BLOCKING_CONFLICTS | {"over_budget"}
 KIND_TEXT = {"closed": "đóng cửa", "disliked": "bạn muốn đổi", "rain": "mưa", "late": "trễ giờ"}
 DROP_TEXT = {"rain": "không có chỗ trong nhà phù hợp", "late": "không kịp giờ"}
 
@@ -105,8 +105,16 @@ def _affected(trip: Trip, itin: Itinerary, places: dict[int, Place], d: Disrupti
         raise InvalidDisruption("Không tìm thấy Stop này trong lịch trình")
     base = to_draft(itin)
     day = itin.days[d.day_index]
+    visit = trip.fixed_visit
+    if visit and visit.day == d.day_index + 1:
+        for index, stop in enumerate(day.stops):
+            if stop.place_id == visit.place_id and stop.start_time == visit.start_time:
+                if d.kind == "rain":
+                    base.days[d.day_index].stops[index].pinned = True
+                elif index == d.stop_index or (d.kind == "late" and index >= d.stop_index):
+                    raise InvalidDisruption(f"Phải giữ {visit.name} lúc {visit.start_time} ngày {visit.day}.")
     if d.kind == "rain":
-        outdoor = [(si, s) for si, s in enumerate(day.stops) if places[s.place_id].outdoor]
+        outdoor = [(si, s) for si, s in enumerate(base.days[d.day_index].stops) if places[s.place_id].outdoor]
         hits = [Hit(d.day_index, si, places[s.place_id], "replace") for si, s in outdoor if not s.pinned]
         codes = ["PINNED_CONFLICT"] if any(s.pinned for _, s in outdoor) else []
         return Affected(base, hits, codes, set())

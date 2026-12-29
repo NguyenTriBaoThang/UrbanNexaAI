@@ -8,7 +8,7 @@ from typing import Callable, Protocol
 
 from app.core.enums import Trust
 from app.schemas.m5_planner import M5Leg, M5Stop, StopKind, StopReason, StructuredTripRequest
-from app.services.m5.cost import CostEvaluation, StopPricing, check_budget_feasibility, compute_stop_cost
+from app.services.m5.cost import CostEvaluation, StopPricing, check_budget_feasibility, compute_stop_cost, reaches_budget
 from app.services.m5.inventory import SlotInventoryState
 
 
@@ -481,7 +481,7 @@ def simulate_sequence(
     total_cost += max(0, ret_edge.transport_cost_vnd)
     if request.budget_vnd == 0 and total_cost > 0:
         return SimulationResult(feasible=False, reason_codes=["ZERO_BUDGET_REQUIRES_FREE"])
-    if total_cost > request.budget_vnd:
+    if reaches_budget(total_cost, request.budget_vnd):
         return SimulationResult(feasible=False, reason_codes=["BUDGET_EXCEEDED"])
 
     return_arrival = current_time + timedelta(seconds=ret_sec)

@@ -123,3 +123,36 @@ def test_restore_with_different_day_count_is_422(client, db_session, trip_places
     db_session.commit()
     r = client.post(f"/api/trips/{tid}/restore/1", headers=h)
     assert r.status_code == 422 and "1 ngày" in r.json()["error"]["message"]
+
+
+def test_reading_unranked_version_keeps_the_saved_place_price(client, db_session, trip_places, monkeypatch):
+    from app.models.trip_entities import TripItinerary
+    h, tid, pid = trip_with_itinerary(client, db_session, monkeypatch, trip_places)
+    saved = db_session.query(TripItinerary).filter_by(trip_id=tid, version=1).one()
+    place = saved.data["places"][str(pid)]
+    saved.data = {**saved.data, "places": {str(pid): {**place, "rank_score": None}}}
+    trip_places["cf-1"].price = place["price"] + 100_000
+    db_session.commit()
+    for query in ("", "?version=1"):
+        view = client.get(f"/api/trips/{tid}{query}", headers=h).json()
+        assert view["places"][str(pid)]["price"] == place["price"]
+    restored = client.post(f"/api/trips/{tid}/restore/1", headers=h).json()
+    assert restored["places"][str(pid)]["price"] == trip_places["cf-1"].price
+
+
+def test_restore_after_date_change_does_not_reuse_previous_weather(client, db_session, trip_places, monkeypatch):
+    from app.models.trip_entities import Trip as TripRow, TripItinerary
+    h, tid, _ = trip_with_itinerary(client, db_session, monkeypatch, trip_places)
+    old = db_session.query(TripItinerary).filter_by(trip_id=tid, version=1).one()
+    schedule = old.data["itinerary"]
+    day = {**schedule["days"][0], "date": "2030-12-20", "rain_chance": 95,
+           "weather_forecast": {"forecast_date": "2030-12-20", "precipitation_probability_pct": 95}}
+    old.data = {**old.data, "itinerary": {**schedule, "days": [day]}}
+    row = db_session.get(TripRow, tid)
+    row.spec = {**row.spec, "start_date": "2030-12-21"}
+    db_session.commit()
+    restored = client.post(f"/api/trips/{tid}/restore/1", headers=h).json()["itinerary"]["days"][0]
+    assert restored["date"] == "2030-12-21"
+    assert restored["rain_chance"] is None and restored["weather_forecast"] is None
+    original = client.get(f"/api/trips/{tid}?version=1", headers=h).json()
+    assert original["itinerary"]["days"][0]["rain_chance"] == 95

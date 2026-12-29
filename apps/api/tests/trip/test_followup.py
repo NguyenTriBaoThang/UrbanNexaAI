@@ -6,7 +6,7 @@ from app.services.trip.agent import merge_trip, trip_brief
 from app.services.trip.domain import WEEKDAYS, Draft, Place, Trip
 from app.services.trip.followup import (CHANGE_TOOL, InvalidEdit, apply_ops, changed_trip, itinerary_facts,
                                         review_group_feedback)
-from app.services.trip.rules import build_itinerary, cost_breakdown
+from app.services.trip.rules import InvalidDraft, build_itinerary, cost_breakdown
 from tests.trip.conftest import FakeClient, reply
 
 WEEK = {d: ["08:00", "22:00"] for d in WEEKDAYS}
@@ -39,9 +39,20 @@ def test_cost_breakdown_sums_to_total():
     assert sum(b.values()) == it.total_cost
 
 
+def test_group_review_rejects_retime_with_no_transfer_window():
+    base = itin()
+    fake = FakeClient([reply(("review_group_feedback", {
+        "summary": "Dời giờ", "unresolved_feedback": [],
+        "ops": [{"op": "retime_stop", "day": 1, "stop": 1, "start_time": "09:00"}],
+    }))])
+    with pytest.raises(InvalidDraft, match="không kịp đi"):
+        list(review_group_feedback(None, fake, "test-model", TRIP, 1, base, 2, base, PLACES,
+                                   "Dời giờ", [None, None], None, lambda _texts: []))
+
+
 def test_group_review_uses_code_computed_cost_and_keeps_unresolved_feedback():
     base = itin()
-    ops = [{"op": "retime_stop", "day": 1, "stop": 1, "start_time": "09:00"}]
+    ops = [{"op": "retime_stop", "day": 1, "stop": 1, "start_time": "08:45"}]
     draft, _ = apply_ops(base, ops, set(PLACES))
     expected = build_itinerary(TRIP, draft, PLACES)
     fake = FakeClient([reply(("review_group_feedback", {
@@ -132,6 +143,7 @@ def test_facts_say_an_unknown_price_is_unknown():
     assert "[1.2] 10:00, 90 phút: P2 (place_id 2; tham-quan, chưa rõ giá, trong nhà" in facts
     assert "vé/tham quan chưa rõ giá" in facts and "chưa gồm 2 điểm chưa rõ giá" in facts
 
+    assert not re.search(r"còn [\d.]+đ", facts)
     # The place to stay counts too, as on the page.
     assert "chưa gồm 3 điểm chưa rõ giá" in itinerary_facts(TRIP, known, places | {9: P(9, "cho-o", 0, lat=11.95)})
     assert "chưa rõ giá" not in itinerary_facts(TRIP, itin(), PLACES)

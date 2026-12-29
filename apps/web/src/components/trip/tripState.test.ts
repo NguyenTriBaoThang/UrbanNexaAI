@@ -17,6 +17,8 @@ test('confirmation persists while searching, but clears after an answer', () => 
 test('meal boundaries, old versions and empty clarification fields', () => {
   assert.equal(mealOf('an-uong', '10:00'), null)
   assert.equal(mealOf('an-uong', '11:00'), 'Bữa trưa')
+  assert.equal(mealOf('an-uong', '11:00', 'en'), 'Lunch')
+  assert.equal(mealOf('an-uong', '21:00', 'en'), null)
   assert.equal(mealOf('cafe', '11:00'), null)
   assert.equal(viewingOld(1, 3), true)
   assert.equal(viewingOld(null, 3), false)

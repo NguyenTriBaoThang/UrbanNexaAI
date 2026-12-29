@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.enums import CostBasis, PriceLevel, Trust
 from app.schemas.ai import FixedVisit
-from app.schemas.m5_planner import LocalText, M5PlanCandidate, M5ReplanDiff, StopReason, StructuredTripRequest, TripTaste
+from app.schemas.m5_planner import ActivityRole, LocalText, M5PlanCandidate, M5ReplanDiff, StopReason, StructuredTripRequest, TripTaste
 from app.schemas.routing import TravelMode
 
 M3IntentType = Literal[
@@ -58,6 +58,9 @@ class ExtractedSlots(BaseModel):
     indoor_only_if_rain: bool | None = None
     delay_min: int | None = Field(default=None, ge=0, le=360)
     query_time: str | None = None
+    departure_place: str | None = None
+    prefer_indoor_if_rain: bool = False
+    activity_roles: list[ActivityRole] = Field(default_factory=list, max_length=4)
     origin_text: str | None = None
     destination_text: str | None = None
     contradictions: list[str] = Field(default_factory=list)

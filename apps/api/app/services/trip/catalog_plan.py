@@ -11,10 +11,12 @@ from app.services.trip.rules import build_itinerary, is_open, make_leg
 # Only accept a complete, unambiguous group budget. Let the general parser
 # handle dates, transport, per-person amounts, exclusions and free text.
 _BRIEF = re.compile(
-    r"(?:sai gon|saigon|tp\.?\s*hcm|hcmc|(?:thanh pho )?ho chi minh)\s+"
-    r"(?P<days>[1-7])\s*(?:ngay|days?)(?:\s*,\s*|\s+)(?:ngan sach\s+)?"
-    r"(?P<amount>\d{1,3}(?:[.,]\d{1,3})?)\s*(?:trieu|tr|m\s*vnd)(?:\s*,\s*|\s+)(?:cho\s+)?"
-    r"(?P<group>10|[1-9])\s*(?:nguoi|people|person)(?:\s*,\s*|\s+)(?:thich|love)\s+(?P<interests>.+)"
+    r"(?:sai gon|saigon|tp\.?\s*hcm|hcmc|(?:thanh pho )?ho chi minh(?: city)?)\s*,?\s+"
+    r"(?P<days>[1-7])\s*(?:ngay|days?)(?:\s*,\s*|\s+)(?:ngan sach\s+|budget\s+)?"
+    r"(?:(?P<amount>\d{1,3}(?:[.,]\d{1,3})?)\s*(?:trieu|tr|million(?:\s*vnd)?|m\s*vnd)"
+    r"|(?P<vnd>\d{1,3}(?:\.\d{3}){1,2}|\d{1,3}(?:,\d{3}){2}|\d{5,9})\s*(?:vnd|d|₫|dong)?)"
+    r"(?:\s*,\s*|\s+)(?:(?:cho|for)\s+)?(?P<group>10|[1-9])\s*(?:nguoi|people|person)"
+    r"(?:\s*,\s*|\s+)(?:thich|love|like)\s+(?P<interests>.+)"
 )
 _INTERESTS = {
     "ca phe": "cafe-chill",
@@ -38,8 +40,11 @@ def short_trip(message: str) -> Trip | None:
     interests = re.split(r"\s+(?:va|and)\s+|\s*[,/&]\s*", match["interests"])
     if not all(word in _INTERESTS for word in interests):
         return None
-    whole, _, fraction = match["amount"].replace(",", ".").partition(".")
-    budget = int(whole) * 1_000_000 + int(fraction.ljust(6, "0"))
+    if match["vnd"]:
+        budget = int(match["vnd"].replace(".", "").replace(",", ""))
+    else:
+        whole, _, fraction = match["amount"].replace(",", ".").partition(".")
+        budget = int(whole) * 1_000_000 + int(fraction.ljust(6, "0"))
     if not budget:
         return None
     return Trip(
@@ -78,6 +83,8 @@ def _pick_day(trip: Trip, places: list[Place], stay: Place | None, used: set[int
         if kind != "an-uong":
             matching = [p for p in options if interests.intersection(p.tags)]
             options = matching or options
+        # Zero means unpriced, never a verified free alternative.
+        options = [p for p in options if p.price > 0] or options
         expanded = []
         for cost, path in paths:
             previous = path[-1] if path else stay
@@ -115,7 +122,7 @@ def catalogue_option(db, trip: Trip) -> tuple[Itinerary, dict[int, Place]] | Non
     places = search_places(db, trip.destination, "", lambda _: None, avoided_tags=trip.avoided_tags, limit=None)
     stay = None
     if trip.days > 1:
-        stay = min((p for p in places if p.kind == "cho-o"), key=lambda p: (p.price, p.id), default=None)
+        stay = min((p for p in places if p.kind == "cho-o" and p.price > 0), key=lambda p: (p.price, p.id), default=None)
         if not stay:
             return None
     selected = {stay.id: stay} if stay else {}

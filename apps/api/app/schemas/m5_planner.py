@@ -12,6 +12,7 @@ from app.schemas.routing import TravelMode
 from app.services.place_insights import LABELS
 
 
+ActivityRole = Literal["an_sang", "an_trua", "an_toi", "trien_lam"]
 StopKind = Literal["FREE_VISIT", "BOOKED_SLOT"]
 SearchStatus = Literal[
     "optimal_or_exhaustive",
@@ -97,6 +98,8 @@ class StructuredTripRequest(BaseModel):
     require_wheelchair: bool = False
     require_verified: bool = False
     indoor_only_if_rain: bool = False
+    prefer_indoor: bool = False
+    activity_roles: list[ActivityRole] = Field(default_factory=list, max_length=4)
     dietary_tags: list[str] = Field(default_factory=list, max_length=12)
     max_stops: int = Field(default=5, ge=1, le=8)
     min_stops: int = Field(default=1, ge=1, le=8)

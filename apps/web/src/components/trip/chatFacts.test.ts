@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { StructuredTripRequest } from '../../api/m3m5'
-import { ASK_LIMIT, chatError, editFacts, isPreview, liveCards, readAsk, understood } from './chatFacts'
+import { ASK_LIMIT, chatError, editFacts, isMultiDayBrief, isPreview, liveCards, readAsk, understood } from './chatFacts'
 
 const request: StructuredTripRequest = {
   origin: { latitude: 10.7769, longitude: 106.7009 }, destination: { latitude: 10.7769, longitude: 106.7009 },
@@ -103,4 +103,13 @@ test('an error is told by its status, for both kinds of request', () => {
   assert.equal(chatError('send', { status: 429 }), 'ask.tooFast')
   for (const kind of ['send', 'edit'] as const) assert.equal(chatError(kind, new Error('x')), 'ask.failed')
   for (const kind of ['send', 'edit', 'save'] as const) assert.equal(chatError(kind, { status: 401 }), 'ask.signedOut')
+})
+
+test('routes explicit multi-day briefs and leaves dates and weather in Concierge', () => {
+  for (const text of ['Sài Gòn 2 ngày, 3 triệu, 2 người, thích cafe và lịch sử', 'Plan a two-day trip', 'TP.HCM 3 ngày 2 đêm']) {
+    assert.equal(isMultiDayBrief(text), true, text)
+  }
+  for (const text of ['Đi 2 người ngày 21/12', 'Thứ 2 ngày 21/12 đi Sài Gòn', 'Sài Gòn 1 ngày', 'Weather in 3 days', 'Lập lịch 2 ngày nữa']) {
+    assert.equal(isMultiDayBrief(text), false, text)
+  }
 })

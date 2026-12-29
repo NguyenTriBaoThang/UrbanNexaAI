@@ -15,7 +15,7 @@ from app.services.ranker_features import intent_families
 from app.services.trip.domain import (DEFAULT_TRAVEL_MODE, HHMM, KINDS, PACE_HOURS, PACE_STOPS, TAGS, ArrivalMode, Draft,
                                       Hub, Itinerary, Place, TravelMode, Trip, TripAnswers)
 from app.services.trip.places import search_places
-from app.services.trip.rules import ARRIVAL_BUFFER_MIN, DEPARTURE_BUFFER_MIN, InvalidDraft, budget_problem, build_itinerary, stay_cost, vnd
+from app.services.trip.rules import ARRIVAL_BUFFER_MIN, DEPARTURE_BUFFER_MIN, InvalidDraft, budget_problem, build_itinerary, schedule_problem, stay_cost, vnd
 
 
 class UnsupportedDestination(Exception):
@@ -448,7 +448,7 @@ def plan(db, client, model: str, trip: Trip, embed_fn, rain: list[int | None] | 
          option: tuple[Itinerary, dict[int, Place]] | None = None,
          ) -> Iterator[dict]:
     brief = trip_brief(trip, rain, hub, user_messages, weather_forecasts)
-    if option and not budget_problem(option[0].total_cost, trip.budget):
+    if option and not budget_problem(option[0].total_cost, trip.budget) and not schedule_problem(option[0]):
         itinerary = _personalize(client, model, brief, *option)
         yield itinerary_event(itinerary, option[1], trip=trip, rank_query=" ".join(user_messages))
         return
@@ -461,7 +461,7 @@ def plan(db, client, model: str, trip: Trip, embed_fn, rain: list[int | None] | 
     messages = [{"role": "system", "content": catalog.get("TRIP_PLANNER").system_prompt}, {"role": "user", "content": brief}]
     submits = invalid = 0
     last: Itinerary | None = None
-    budget_error = None
+    draft_error = None
 
     for _ in range(MAX_STEPS):
         r = client.chat.completions.create(model=model, messages=messages, tools=PLAN_TOOLS,
@@ -499,21 +499,24 @@ def plan(db, client, model: str, trip: Trip, embed_fn, rain: list[int | None] | 
                         if last:  # đã có phương án hợp lệ trước đó → trả phương án đó thay vì báo lỗi
                             yield itinerary_event(last, seen, rankings, trip, " ".join(user_messages))
                         else:
-                            yield {"type": "error", "message": budget_error or "AI chưa lập được lịch trình hợp lệ, bạn thử lại nhé."}
+                            yield {"type": "error", "message": draft_error or "AI chưa lập được lịch trình hợp lệ, bạn thử lại nhé."}
                         return
                     result = f"Lỗi: {e}. Chỉ dùng place_id đã nhận từ search_places."
                 else:
                     submits += 1
                     if problem := budget_problem(itin.total_cost, trip.budget):
-                        # Never use an unaffordable draft as the best-effort fallback.
-                        budget_error = f"Chưa tìm được lịch phù hợp. {problem} Bạn có thể giảm số điểm hoặc đổi phương tiện."
                         result = f"{problem} Hãy chọn chỗ ở hoặc điểm ghé rẻ hơn và nộp lại lịch."
+                    elif problem := schedule_problem(itin):
+                        result = f"{problem} Hãy chỉnh lại giờ hoặc đổi điểm ghé rồi nộp lại lịch."
+                    if problem:
+                        draft_error = f"Chưa tìm được lịch phù hợp. {problem}"
                         if submits >= 2:
                             if last is None:
-                                yield {"type": "error", "message": budget_error}
+                                yield {"type": "error", "message": draft_error}
                                 return
                             final = last
                     else:
+                        # Only feasible drafts may be used if the model exhausts its retries.
                         last = itin
                         if not itin.conflicts or submits >= 2:
                             final = itin
@@ -530,4 +533,4 @@ def plan(db, client, model: str, trip: Trip, embed_fn, rain: list[int | None] | 
     if last:  # hết lượt nhưng đã có phương án → trả phương án tốt nhất (best-effort)
         yield itinerary_event(last, seen, rankings, trip, " ".join(user_messages))
     else:
-        yield {"type": "error", "message": budget_error or "AI chưa hoàn thành lịch trình, bạn thử lại nhé."}
+        yield {"type": "error", "message": draft_error or "AI chưa hoàn thành lịch trình, bạn thử lại nhé."}

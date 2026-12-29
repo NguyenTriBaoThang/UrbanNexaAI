@@ -101,6 +101,7 @@ def test_followup_keeps_class_deadline_budget_and_explicit_confirmation(client, 
     def current():
         return client.get(url, headers=headers).json()["structured_request"]
 
+    active = first["plan_previews"][0]
     for message, count, apply in [
         ("Thêm 1 người, giữ lớp gốm lúc 10 giờ", 3, True),
         ("Thêm 1 người", 4, False),
@@ -108,6 +109,7 @@ def test_followup_keeps_class_deadline_budget_and_explicit_confirmation(client, 
         ("Add one more person, keep the pottery class at 10am", 3, True),
     ]:
         before = current()
+        context.update(selected_plan_id=active["plan_id"], selected_plan_version=active["version"])
         preview = send(message)
         assert preview["requires_edit_confirmation"], preview["reply"]
         assert current() == before
@@ -116,6 +118,9 @@ def test_followup_keeps_class_deadline_budget_and_explicit_confirmation(client, 
         for key in ("budget_vnd", "start_at", "end_at", "locked_slots"):
             assert request[key] == original[key]
         assert preview["plan_previews"]
+        selected = preview["plan_previews"][0]
+        assert preview["selection_event"]["selectedPlanId"] == selected["plan_id"]
+        assert preview["selection_event"]["selectedLegId"] == selected["legs"][0]["leg_id"]
         for plan in preview["plan_previews"]:
             assert any(stop["slot_id"] == slot.id for stop in plan["stops"])
             assert plan["total_cost_vnd"] <= request["budget_vnd"]
@@ -125,6 +130,8 @@ def test_followup_keeps_class_deadline_budget_and_explicit_confirmation(client, 
         })
         assert result.json()["applied"] == apply
         assert current() == (request if apply else before)
+        if apply:
+            active = selected
 
     before = current()
     unavailable = send("Thêm 2 người")
@@ -401,3 +408,64 @@ def test_m3_m5_full_cross_module_e2e_with_request_id_and_stale_conflict(client, 
     )
     assert r_ok.status_code == 201, r_ok.text
     assert r_ok.json()["itinerary_id"] is not None
+
+
+def test_round_trip_from_named_market_with_class_and_conditional_rain(client, db_session, sample_experience, monkeypatch):
+    from app.services.m3 import orchestrator
+
+    sample_experience.name = "Lớp làm gốm"
+    headers, slot = _seed_concierge(client, db_session, sample_experience, monkeypatch)
+    market = db_session.get(POI, "poi-e2e-cafe")
+    market.name = "Chợ Bến Thành"
+    db_session.commit()
+    forecasts = []
+
+    def forecast(lat, lon, day, label):
+        forecasts.append((lat, lon, day.isoformat(), label))
+        return {"precipitation_probability_pct": 60, "precipitation_sum_mm": 0.5, "source": "test"}
+
+    monkeypatch.setattr(orchestrator, "daily_forecast", forecast)
+
+    def send(message, **context):
+        response = client.post("/api/chat/concierge", json={**context, "message": message}, headers=headers)
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    first = send(
+        "Hai đứa mình có tổng cộng 500.000 đồng, đi bộ từ chợ Bến Thành lúc 9 giờ và phải quay lại trước 12 giờ. "
+        "Tụi mình muốn học làm gốm lúc 10 giờ, ăn trưa và ghé xem ảnh Sài Gòn xưa. "
+        "Nếu trời mưa thì ưu tiên những địa điểm trong nhà."
+    )
+    slots = first["extracted_slots"]
+    assert first["clarification_question"] and slots["missing_required"] == ["trip_date"], first["reply"]
+    assert forecasts == [] and not first["plan_previews"]
+    assert slots["fixed_visit"]["start_time"] == "10:00" and "nghe_thuat" in slots["taste"]["likes"]
+    result = send("Ngày 21/12/2030", conversation_id=first["conversation_id"])
+    req = result["structured_request"]
+    assert req and result["plan_previews"], result["reply"]
+    assert req["travel_mode"] == "walking" and req["budget_vnd"] == 500_000 and req["group_size"] == 2
+    assert req["start_at"].endswith("09:00:00+07:00") and req["end_at"].endswith("12:00:00+07:00")
+    assert req["origin"] == req["destination"] and req["origin"]["poi_id"] == market.id
+    assert market.id not in req["prefer_poi_ids"]
+    assert forecasts == [(market.latitude, market.longitude, "2030-12-21", market.name)]
+    assert req["prefer_indoor"] and not req["indoor_only_if_rain"]
+    assert req["activity_roles"] == ["an_trua", "trien_lam"]
+    assert {n["code"] for n in result["notices"]} >= {"ACTIVITY_MISSING_AN_TRUA", "ACTIVITY_MISSING_TRIEN_LAM"}
+    assert [lock["slot_id"] for lock in req["locked_slots"]] == [slot.id]
+    for plan in result["plan_previews"]:
+        assert any(stop["slot_id"] == slot.id for stop in plan["stops"])
+        assert plan["total_cost_vnd"] < req["budget_vnd"] and plan["estimated_return_at"] <= req["end_at"]
+    unknown = send("Lập lịch ngày 21/12/2030 đi bộ từ chợ ABCXYZ lúc 9 giờ về trước 12 giờ, 2 người, 500k")
+    assert not unknown["plan_previews"] and not unknown["structured_request"]
+    assert "điểm xuất phát" in unknown["clarification_question"]
+
+
+@pytest.mark.parametrize("language, warning", [("vi", "chưa thể xác nhận tổng chi phí"), ("en", "can't confirm the total")])
+def test_chat_does_not_promise_a_budget_with_missing_prices(client, db_session, sample_experience, monkeypatch, language, warning):
+    headers, _ = _seed_concierge(client, db_session, sample_experience, monkeypatch)
+    result = client.post("/api/chat/concierge", json={
+        "message": "Lập lịch 2 người ngày 21/12/2030 từ 9h đến 15h ngân sách 3 triệu, phải ghé Bưu điện Trung tâm Sài Gòn",
+        "language": language,
+    }, headers=headers).json()
+    assert result["plan_previews"] and any(p["unknown_price_count"] for p in result["plan_previews"])
+    assert warning in result["reply"]

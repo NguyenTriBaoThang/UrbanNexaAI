@@ -480,6 +480,15 @@ def test_taste_formula_counts_every_stop():
     assert _utility(nodes, intent_weights={"ca_phe": 1.0})[0].fit_score == pytest.approx(0.9)
 
 
+def test_indoor_preference_improves_fit_without_excluding_outdoors():
+    park = replace(_node("park", ("08:00", "21:00")), group_fits={"general": 0.7}, is_indoor=False)
+    gallery = replace(park, is_indoor=True)
+    regular, _ = _utility([park], intent_weights={"general": 1.0})
+    rainy, _ = _utility([park], intent_weights={"general": 1.0}, prefer_indoor=True)
+    covered, _ = _utility([gallery], intent_weights={"general": 1.0}, prefer_indoor=True)
+    assert regular.fit_score == rainy.fit_score < covered.fit_score
+
+
 def test_unknown_price_never_scores_as_cheaper():
     known, unknown = (
         replace(_node(name, ("08:00", "21:00")), group_fits={"ca_phe": 0.9}, pricing=pricing)
@@ -783,3 +792,68 @@ def test_too_many_interest_weights_are_rejected(client, community_poi):
     assert client.post("/api/itineraries/top5", json=body | {"intent_weights": weights}).status_code == 422
     del weights["k20"]
     assert client.post("/api/itineraries/top5", json=body | {"intent_weights": weights}).status_code == 200
+
+
+def test_final_roads_change_rank_and_backfill_only_admissible_plans(db_session, monkeypatch):
+    nodes = [replace(_liking(name, general=0.9), latitude=10.78 + i / 100) for i, name in enumerate("ABCDEF")]
+    request = _request("08:00", "18:00", max_stops=1, verify_final_routes=True)
+    # Tied estimates. On the road A loses, F (first reserve) ties the new best B.
+    minutes = {node.latitude: duration for node, duration in zip(nodes, (30, 5, 10, 15, 20, 5), strict=True)}
+    _routes(monkeypatch, lambda _n, a, b: {"duration_sec": 60 * minutes[max(a[0], b[0])]})
+    response = optimize_top5_from_candidates(request, nodes, _matrix(nodes), db=db_session, allow_unknown_hours=True)
+    assert [p.stops[0].poi_id for p in response.plans] == ["B", "F"]
+    assert [p.rank for p in response.plans] == [1, 2]
+    assert response.fewer_than_five_reason and "2 phương án" in response.fewer_than_five_reason
+    best = response.plans[0]
+    assert best.mmr_score == best.utility.total_utility and best.total_travel_sec == 600
+    assert response.selection_event["selectedPlanId"] == best.plan_id
+
+
+def test_final_roads_apply_quality_band_to_reserves(db_session, monkeypatch):
+    nodes = [replace(_liking(name, general=0.9), latitude=10.78 + i / 100) for i, name in enumerate("ABCDE")]
+    request = _request("08:00", "18:00", max_stops=1, quality_delta=0, verify_final_routes=True)
+    matrix = _matrix(nodes, slow=[(ORIGIN_NODE_ID, node.node_id) for node in nodes[1:]])
+    _routes(monkeypatch)
+    options = dict(db=db_session, allow_unknown_hours=True, use_pareto=False, use_mmr=False)
+    tied = optimize_top5_from_candidates(request, nodes, matrix, **options)
+    assert len(tied.plans) == 5 and tied.fewer_than_five_reason is None
+    assert all(p.mmr_score is None for p in tied.plans[1:])
+    _routes(monkeypatch, lambda _n, a, b: {"duration_sec": 1800} if nodes[0].latitude not in (a[0], b[0]) else None)
+    result = optimize_top5_from_candidates(request, nodes, matrix, **options)
+    assert len(result.plans) == 1 and result.plans[0].stops[0].poi_id == "A"
+
+
+def test_request_for_lunch_and_exhibition_uses_hours_and_specific_tags(db_session):
+    cafe = _poi(db_session, "Nhà hàng", "community")
+    gallery = _poi(db_session, "Phòng tranh", "community")
+    theatre = _poi(db_session, "Sân khấu", "community")
+    gallery.category, gallery.tags = "tham-quan", ["tourism:gallery"]
+    theatre.category, theatre.tags = "giai-tri", ["amenity:theatre"]
+    cafe.structured_hours = {"days": {"tue": [{"open": "08:00", "close": "13:00"}]}}
+    db_session.commit()
+    request = _request(
+        "09:00", "12:00", taste=TripTaste(likes=["an_uong", "nghe_thuat"]),
+        activity_roles=["an_trua", "trien_lam"],
+    )
+    nodes = {node.poi_id: node for node in generate_m5_candidates(db_session, request)[0]}
+    assert nodes[cafe.id].opening_intervals == (TimeInterval(_at("10:30"), _at("13:00")),)
+    assert nodes[gallery.id].group_fits["nghe_thuat"] > nodes[theatre.id].group_fits["nghe_thuat"] == 0
+    plans = optimize_top5_from_db(db_session, request).plans
+    assert plans and [stop.poi_id for stop in plans[0].stops] == [gallery.id, cafe.id]
+    assert plans[0].stops[-1].service_start_at >= _at("10:30")
+    assert not any(n.code.startswith("ACTIVITY_MISSING_") and "#1" in n.vi for n in optimize_top5_from_db(db_session, request).notices)
+    cafe.structured_hours = {"days": {"tue": [{"open": "08:00", "close": "10:00"}]}}
+    db_session.commit()
+    assert cafe.id not in {node.poi_id for node in generate_m5_candidates(db_session, request)[0]}
+
+
+def test_cost_comparison_uses_the_cheapest_visible_plan():
+    nodes = [
+        replace(_liking(name, general=fit), pricing=StopPricing(price_per_person_vnd=price))
+        for name, fit, price in [("A", 1.0, 158_000), ("B", 0.95, 110_000), ("C", 0.1, 10_000)]
+    ]
+    result = _solve(nodes, "09:00", "12:00", "exhaustive", max_stops=1, intent_weights={"general": 1.0})
+    by_cost = {plan.total_cost_vnd: plan for plan in result.plans}
+    assert set(by_cost) == {316_000, 220_000}
+    assert any("96,000 ₫" in item for item in by_cost[316_000].trade_offs)
+    assert any("Tiết kiệm" in item for item in by_cost[220_000].strengths)

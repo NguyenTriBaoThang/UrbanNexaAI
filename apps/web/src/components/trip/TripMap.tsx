@@ -16,6 +16,7 @@ import { DEFAULT_CALIBRATIONS, sanitizeCalibration } from '../3d/landmark/types'
 import { createLandmarkLayer } from './landmarkLayer'
 import { installMissingStyleImageFallback } from '../map/missingStyleImages'
 import { useTranslation } from '../../i18n'
+import DayTransfers from './DayTransfers'
 
 // Một màu cho mỗi ngày, đọc được trên nền bản đồ sáng; số trên biển cũng ghi ngày.
 const COLORS = ['#2a639c', '#a5512e', '#2c7a55', '#a2455f', '#12707f', '#83548e']
@@ -243,8 +244,17 @@ export default function TripMap(props: Props) {
 
   return <>
     <div ref={container} className="trip-map-surface" />
-    {error && <p role="status" className="trip-map-notice">{error}</p>}
-    <div className="trip-map-controls">
+    {error && !ready && <div className="trip-offline" style={{ left: padding.left, right: padding.right }}>
+      <p role="status">{error}</p>
+      {props.itinerary?.days.map((day, i) => day.legs.length > 0 && (
+        <div key={i}>
+          <h3>{locale === 'en' ? 'Day' : 'Ngày'} {i + 1} · {locale === 'en' ? 'Estimated transfers' : 'Các chặng dự kiến'}</h3>
+          <DayTransfers day={day} places={props.places} />
+        </div>
+      ))}
+    </div>}
+    {error && ready && <p role="status" className="trip-map-notice">{error}</p>}
+    {(!error || ready) && <div className="trip-map-controls">
       <small>
         {roadCredit && <><a href="https://help.goong.io/kb/rest-api-v2/directions-rest-api-v2/directions-v2/"
           target="_blank" rel="noopener noreferrer" className="underline">{roadCredit}</a>. </>}
@@ -262,7 +272,7 @@ export default function TripMap(props: Props) {
       {props.itinerary && <button className="btn-line" onClick={tour == null ? startTour : stop} disabled={!ready}>
         {tour == null ? t('tripChat.startTour') : (locale === 'en' ? `Stop at day ${(tourPoint?.day ?? 0) + 1}: ${selected?.name ?? ''}` : `Dừng ở ngày ${(tourPoint?.day ?? 0) + 1}: ${selected?.name ?? ''}`)}
       </button>}
-    </div>
+    </div>}
     {(popupPlace || mapPoint) && <aside className="trip-place-popup">
       <button aria-label={t('tripChat.closePlaceInfo')} onClick={() => { setMapPoint(null); setInspectSearchPin(null); props.onSelect(null) }}><X size={18} aria-hidden="true" /></button>
       {popupPlace ? <PlacePopup place={popupPlace} date={props.selected && props.selected !== 'stay' ? props.itinerary?.days[props.selected.day]?.date ?? null : null}

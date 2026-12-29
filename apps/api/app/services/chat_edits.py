@@ -44,7 +44,7 @@ _DELTA = re.compile(
 )
 _CLASS_NOUN = r"(?:lop|workshop|class)"
 _CLASS = re.compile(
-    r"\b(?:lop|workshop|class|pottery class|ceramics class)\b"
+    r"\b(?:lop|workshop|class|pottery class|ceramics class|hoc lam gom)\b"
     r"(?:\s+[\w-]+){0,6}?\s+(?:luc|vao luc|at|@)\s*"
     r"(?P<hour>[01]?\d|2[0-3])(?:(?:h|:|\s*gio)\s*(?P<minute>[0-5]\d)|\s*(?:h|gio)(?:\s*(?P<half>ruoi))?)?"
     r"(?P<part>\s*(?P<period>am|pm|sang|chieu|toi))?(?![\d:])\b"
@@ -68,7 +68,7 @@ class TurnEdit:
 
 
 def class_terms(name: str) -> set[str]:
-    terms = set(re.findall(r"\w+", fold(name))) - {"lop", "lam", "workshop", "class"}
+    terms = set(re.findall(r"\w+", fold(name))) - {"lop", "hoc", "lam", "workshop", "class"}
     if terms & {"pottery", "ceramics"}:
         terms = (terms - {"pottery", "ceramics"}) | {"gom"}
     return terms

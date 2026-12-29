@@ -164,7 +164,7 @@ class Day(BaseModel):
 
 class Conflict(BaseModel):
     kind: Literal["over_budget", "closed", "missing_tag", "rain_outdoor", "before_arrival", "after_departure",
-                  "missing_meal", "no_travel_time"]
+                  "missing_meal", "no_travel_time", "day_overrun"]
     message: str
     day_index: int | None = None
     place_id: int | None = None
@@ -174,6 +174,8 @@ class Itinerary(BaseModel):
     stay_place_id: int | None
     days: list[Day]
     total_cost: int
+    # Absent on versions saved before price details were recorded.
+    cost_breakdown: dict[str, int] | None = None
     conflicts: list[Conflict] = []
     summary: str = ""
     intents: dict[str, bool] = {}  # Intent của Trip → Itinerary có Stop đáp ứng không

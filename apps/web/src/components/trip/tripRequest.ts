@@ -55,18 +55,33 @@ export function placesProblem({ list, oneDay, picks, pointMissing }: { list: Pla
   return pointMissing ? 'planner.pointNeedsList' : 'planner.picksNeedList'
 }
 
+export const vietnamDay = (iso: string) => new Date(Date.parse(iso) + 7 * 3600000).toISOString().slice(0, 10)
+
+// A resolved address in the form has coordinates only. Keep the catalog
+// identity (and entrance) while it still refers to the point chosen in Chat.
+function withCatalogPoint(point: Point | null, known?: GeoPoint): GeoPoint | null {
+  if (point && known?.latitude === point.latitude && known.longitude === point.longitude) return known
+  return point
+}
+
 /** One day's request. How many stops to make and how to weigh the likes is the server's decision. */
 export function buildTripRequest(draft: TripDraft, origin: Point | null, destination: Point | null, locks: SlotLock[] = []): StructuredTripRequest {
-  const start = origin ?? CITY_CENTER
+  const start = withCatalogPoint(origin, draft.concierge?.origin) ?? CITY_CENTER
   // What the chat knew and the form does not show, such as the places left out. The form's own answers win.
   const { intent_weights: weights, excluded_poi_ids: excluded, ...fromChat } = draft.concierge ?? {}
   return {
     ...fromChat,
+    ...(draft.concierge?.activity_roles ? {
+      activity_roles: draft.concierge.activity_roles.filter(role =>
+        draft.taste.likes.includes(role === 'trien_lam' ? 'nghe_thuat' : 'an_uong')),
+    } : {}),
+    // A rain preference was evaluated against the forecast for the original day.
+    ...(draft.concierge?.prefer_indoor && vietnamDay(draft.concierge.start_at) !== draft.date ? { prefer_indoor: false } : {}),
     ...(weights && !draft.taste.likes.length ? { intent_weights: weights } : {}),
     ...(excluded ? { excluded_poi_ids: excluded.filter((id) => !draft.lockedPois.includes(id)) } : {}),
     ...(locks.length || draft.concierge ? { locked_slots: locks } : {}),
     origin: start,
-    destination: destination ?? start,
+    destination: withCatalogPoint(destination, draft.concierge?.destination) ?? start,
     start_at: `${draft.date}T${draft.startTime}:00+07:00`,
     end_at: `${draft.date}T${draft.endTime}:00+07:00`,
     group_size: draft.groupSize,

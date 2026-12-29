@@ -1,7 +1,7 @@
 import type { ClassRequest, Experience } from '../../types'
 import type { SlotLock, StructuredTripRequest } from '../../api/m3m5'
 import type { TripDraft } from '../../journey'
-import { readTaste } from './tripRequest'
+import { readTaste, vietnamDay } from './tripRequest'
 
 // Planner's date/time fields always use Vietnam time, including when the API returns UTC.
 /** `concierge` keeps the whole request, so that what the form does not show (kept seats, places left out) is still asked for. */
@@ -25,8 +25,6 @@ export function conciergeDraft(request: StructuredTripRequest, visit?: ClassRequ
 /** What the chat calls the places and sessions of a request, which holds only their ids. */
 export type ChatNames = { places: Record<string, string>; sessions: Record<string, { name: string; start_at: string }> }
 type Kept = Pick<TripDraft, 'date' | 'concierge' | 'fixedVisit' | 'chatNames'>
-
-const vietnamDay = (iso: string) => new Date(Date.parse(iso) + 7 * 3600000).toISOString().slice(0, 10)
 
 /** On another day only what is booked stays. The chat also locks the sessions of the plan that was open, which nobody asked for. */
 const locksInForce = ({ date, concierge }: Kept, booked: string[]): SlotLock[] =>
@@ -166,7 +164,7 @@ export function savedTripIntro(
 function subject(name: string) {
   return normalized(name).normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd')
     .replace(/\b(pottery|ceramics)\b/g, 'gom').split(/[^a-z0-9]+/)
-    .filter(word => word && !['lop', 'lam', 'class', 'workshop'].includes(word))
+    .filter(word => word && !['lop', 'hoc', 'lam', 'class', 'workshop'].includes(word))
 }
 
 type ClassQuery = {

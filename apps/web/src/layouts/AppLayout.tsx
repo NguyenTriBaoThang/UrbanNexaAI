@@ -189,19 +189,17 @@ export function AppLayout() {
                   className={`nav-link-3d nav-more-trigger ${isMoreActive || moreOpen ? 'nav-link-active-3d' : ''}`}
                   onClick={() => setMoreOpen((prev) => !prev)}
                   aria-expanded={moreOpen}
-                  aria-haspopup="menu"
                 >
                   <span>{moreLabel}</span>
                   <ChevronDown size={14} className={`nav-more-chevron ${moreOpen ? 'chevron-rotated' : ''}`} />
                 </button>
 
                 {moreOpen && (
-                  <div className="nav-more-menu" role="menu" aria-label={moreLabel}>
+                  <div className="nav-more-menu">
                     {moreLinks.map((link) => (
                       <NavLink
                         key={link.to}
                         to={link.to}
-                        role="menuitem"
                         viewTransition
                         data-hue={sectionHue(link.to)}
                         onClick={() => setMoreOpen(false)}
@@ -270,6 +268,11 @@ export function AppLayout() {
                     </div>
 
                     <div className="dropdown-menu-list">
+                      {staffPortal && (
+                        <NavLink to={staffPortal.to} className="dropdown-menu-item" onClick={() => setUserDropdown(false)}>
+                          {staffPortal.label}
+                        </NavLink>
+                      )}
                       <NavLink
                         to="/profile"
                         className="dropdown-menu-item"
@@ -412,6 +415,11 @@ export function AppLayout() {
 
               {user ? (
                 <>
+                  {staffPortal && (
+                    <NavLink to={staffPortal.to} className="mobile-nav-item" onClick={() => setOpen(false)}>
+                      {staffPortal.label}
+                    </NavLink>
+                  )}
                   <NavLink
                     to="/profile"
                     onClick={() => setOpen(false)}

@@ -466,6 +466,7 @@ export function ExplorePage() {
           <Link to="/planner" className="btn-plate">
             {locale === 'en' ? `Build itinerary (${trip.selected.length})` : `Lập lịch trình (${trip.selected.length} đã chọn)`}
           </Link>
+          <Link to="/cuisine" className="btn-line">{locale === 'en' ? 'Vietnamese cuisine' : 'Ẩm thực Việt'}</Link>
           {poiId && <Link to="/explore" className="btn-line">{locale === 'en' ? 'Show all places' : 'Xem tất cả địa điểm'}</Link>}
         </div>
       </header>
