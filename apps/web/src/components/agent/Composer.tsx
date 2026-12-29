@@ -11,13 +11,15 @@ export function BriefText({ text }: { text: string }) {
 }
 
 /** One message box for every assistant. While you type it shows which details it can already read. */
-export function Composer({ value, onChange, onSubmit, onStop, busy = false, disabled = false, label, placeholder, submit, id, maxLength = 2000, children }: {
+export function Composer({ value, onChange, onSubmit, onStop, busy = false, disabled = false, autoFocus = false, label, placeholder, submit, id, maxLength = 2000, children }: {
   value: string
   onChange: (value: string) => void
   onSubmit: () => void
   onStop?: () => void
   busy?: boolean
+  /** Sending waits. Typing does not, and the box keeps the focus. */
   disabled?: boolean
+  autoFocus?: boolean
   label: string
   placeholder: string
   submit: string
@@ -49,7 +51,7 @@ export function Composer({ value, onChange, onSubmit, onStop, busy = false, disa
   return (
     <form className={`composer ${busy ? 'is-busy' : ''}`} onSubmit={send}>
       <textarea ref={box} id={id} name="prompt" rows={2} maxLength={maxLength} aria-label={label} placeholder={placeholder}
-        value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)} onKeyDown={keys} />
+        value={value} autoFocus={autoFocus} onChange={(event) => onChange(event.target.value)} onKeyDown={keys} />
       <div className="composer-foot">
         <p className="composer-read" aria-live="polite">
           {read.length > 0 && <span className="sr-only">{locale === 'en' ? 'Recognised:' : 'Đã nhận ra:'} </span>}

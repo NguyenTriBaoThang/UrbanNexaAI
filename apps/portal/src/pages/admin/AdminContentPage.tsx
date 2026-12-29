@@ -38,8 +38,28 @@ function ReviewQueue() {
   const [queue, setQueue] = useState<ModerationQueue | null>(null)
   const [partners, setPartners] = useState<Record<string, string>>({})
   useEffect(() => { adminApi.providers({ limit: 500, offset: 0 }).then((page) => setPartners(Object.fromEntries(page.items.map((p) => [p.id, p.name])))).catch(() => undefined) }, [])
-  const load = useCallback(() => { setQueue(null); adminApi.moderation(status).then(setQueue).catch((err) => { toast.error(errorMessage(err)); setQueue({ pois: [], experiences: [], evidence: [] }) }) }, [status]) // eslint-disable-line react-hooks/exhaustive-deps
+  const [picked, setPicked] = useState<Set<string>>(new Set())
+  const [progress, setProgress] = useState<number | null>(null)
+  const [failed, setFailed] = useState<Record<string, string>>({})
+  const load = useCallback(() => { setQueue(null); setPicked(new Set()); adminApi.moderation(status).then(setQueue).catch((err) => { toast.error(errorMessage(err)); setQueue({ pois: [], experiences: [], evidence: [] }) }) }, [status]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(load, [load])
+
+  // ponytail: one request per source, so each keeps its own checks and audit entry; add a batch route if lists reach the thousands
+  const approvePicked = async () => {
+    const errors: Record<string, string> = {}
+    let done = 0
+    for (const id of picked) {
+      setProgress(done)
+      try { await adminApi.moderate('evidence', id, 'approve') } catch (err) { errors[id] = errorMessage(err) }
+      done += 1
+    }
+    setProgress(null)
+    setFailed(errors)
+    const left = Object.keys(errors).length
+    if (left) toast.error(`Đã duyệt ${done - left} nguồn, ${left} nguồn chưa duyệt được. Lý do ghi ở từng nguồn.`)
+    else toast.success(`Đã duyệt ${done} nguồn.`)
+    load()
+  }
 
   const act = async (type: 'poi' | 'experience' | 'evidence', id: string, action: 'approve' | 'reject' | 'hide') => {
     try {
@@ -52,16 +72,16 @@ function ReviewQueue() {
   }
   const actions = (type: 'poi' | 'experience' | 'evidence', id: string, approveOnly = false) => (
     <div className="flex justify-end gap-1">
-      {!approveOnly && <IconButton icon={EyeOff} label="Ẩn" onClick={() => act(type, id, 'hide')} />}
-      {!approveOnly && <Button size="sm" variant="secondary" icon={X} onClick={() => act(type, id, 'reject')}>Từ chối</Button>}
-      <Button size="sm" variant="success" icon={Check} onClick={() => act(type, id, 'approve')}>Duyệt</Button>
+      {!approveOnly && <IconButton icon={EyeOff} label="Ẩn" disabled={progress !== null} onClick={() => act(type, id, 'hide')} />}
+      {!approveOnly && <Button size="sm" variant="secondary" icon={X} disabled={progress !== null} onClick={() => act(type, id, 'reject')}>Từ chối</Button>}
+      <Button size="sm" variant="success" icon={Check} disabled={progress !== null} onClick={() => act(type, id, 'approve')}>Duyệt</Button>
     </div>
   )
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-3">
-        <Select aria-label="Trạng thái nội dung" value={status} onChange={(e) => setStatus(e.target.value)} className="w-auto">
+        <Select aria-label="Trạng thái nội dung" value={status} disabled={progress !== null} onChange={(e) => { setFailed({}); setStatus(e.target.value) }} className="w-auto">
           <option value="pending">Chờ duyệt</option><option value="verified">Đã duyệt</option><option value="rejected">Từ chối</option><option value="hidden">Đã ẩn</option>
         </Select>
         <p className="text-sm text-slate-500">Duyệt trải nghiệm/địa điểm cần có minh chứng hợp lệ còn hiệu lực cho mọi trường bắt buộc. Duyệt một minh chứng thì giá trị đề xuất được ghi ngay vào địa điểm.</p>
@@ -76,13 +96,39 @@ function ReviewQueue() {
               sub: status === 'pending' && item.status !== 'pending' ? `Đủ nguồn đã duyệt, chờ xác minh. ${item.address}` : item.address,
               actions: status === 'pending' && actions('poi', item.id, item.status !== 'pending') }))} />
           <ModerationTable title="Minh chứng" count={queue.evidence.length} empty="Không có minh chứng nào"
+            toolbar={status === 'pending' && queue.evidence.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-2">
+                <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-slate-700">
+                  <input type="checkbox" className="h-4 w-4 accent-brand-600" disabled={progress !== null} checked={picked.size === queue.evidence.length}
+                    ref={(box) => { if (box) box.indeterminate = picked.size > 0 && picked.size < queue.evidence.length }}
+                    onChange={(e) => setPicked(new Set(e.target.checked ? queue.evidence.map((item) => item.id) : []))} />
+                  Chọn tất cả {queue.evidence.length} nguồn
+                </label>
+                <Button size="sm" variant="success" icon={Check} disabled={!picked.size} loading={progress !== null} onClick={() => void approvePicked()}>
+                  {progress !== null ? `Đang duyệt ${progress + 1}/${picked.size}` : picked.size ? `Duyệt ${picked.size} nguồn đã chọn` : 'Duyệt nguồn đã chọn'}
+                </Button>
+              </div>
+            )}
             rows={queue.evidence.map((item) => ({
               id: item.id, status: item.status, actions: status === 'pending' && actions('evidence', item.id),
+              lead: status === 'pending' && (
+                <label className="-my-3 -ml-3 grid h-11 w-11 shrink-0 cursor-pointer place-items-center">
+                  <input type="checkbox" className="h-4 w-4 accent-brand-600" disabled={progress !== null} checked={picked.has(item.id)}
+                    aria-label={`Chọn nguồn ${item.source_label || item.source_uri} của ${item.target_name ?? 'mục này'}`}
+                    onChange={(e) => setPicked((old) => { const next = new Set(old); if (e.target.checked) next.add(item.id); else next.delete(item.id); return next })} />
+                </label>
+              ),
               main: isSafeHttpsUrl(item.source_uri)
                 ? <a href={item.source_uri} target="_blank" rel="noreferrer" title={item.source_uri} className="text-brand-600 hover:underline">{item.source_label || item.source_uri}</a>
                 : item.source_label || item.source_uri,
-              sub: `${item.target_name ?? item.target_type ?? '—'}, ${item.fields_covered.length} trường, xem ngày ${formatDate(item.observed_at)}, hết hạn ${formatDate(item.expires_at)}`,
-              detail: Object.keys(item.proposed_values).length > 0 && <ProposedValues proposed={item.proposed_values} current={item.current_values} />,
+              sub: `${item.target_name ?? item.target_type ?? 'Chưa rõ địa điểm'}, ${item.source_type === 'official_website' ? 'trang chính thức' : 'trang khác'}, ${item.fields_covered.length} trường, xem ngày ${formatDate(item.observed_at)}, hết hạn ${formatDate(item.expires_at)}`,
+              detail: (
+                <>
+                  {item.notes && <p className="mt-1 max-w-2xl break-words text-xs text-slate-600">{item.notes}</p>}
+                  {failed[item.id] && <p className="mt-1 text-xs font-medium text-rose-700">Chưa duyệt được: {failed[item.id]}</p>}
+                  {Object.keys(item.proposed_values).length > 0 && <ProposedValues proposed={item.proposed_values} current={item.current_values} />}
+                </>
+              ),
             }))} />
         </>
       )}
@@ -120,14 +166,16 @@ function ProposedValues({ proposed, current }: { proposed: Record<string, FactVa
   )
 }
 
-function ModerationTable({ title, count, empty, rows }: { title: string; count: number; empty: string; rows: Array<{ id: string; main: React.ReactNode; sub: string; detail?: React.ReactNode; status: string; actions: React.ReactNode }> }) {
+function ModerationTable({ title, count, empty, toolbar, rows }: { title: string; count: number; empty: string; toolbar?: React.ReactNode; rows: Array<{ id: string; lead?: React.ReactNode; main: React.ReactNode; sub: string; detail?: React.ReactNode; status: string; actions: React.ReactNode }> }) {
   return (
     <Card className="overflow-hidden">
       <CardHeader title={<span className="flex items-center gap-2">{title} <Badge>{count}</Badge></span>} />
+      {toolbar}
       {rows.length === 0 ? <p className="px-5 py-6 text-center text-sm text-slate-500">{empty}</p> : (
         <ul className="divide-y divide-slate-100">
           {rows.map((row) => (
             <li key={row.id} className="flex flex-wrap items-center gap-4 px-5 py-3">
+              {row.lead}
               <div className={`min-w-0 flex-1 ${row.detail ? 'basis-72' : ''}`}><p className="truncate text-sm font-medium text-slate-900">{row.main}</p><p className="break-words text-xs text-slate-500">{row.sub}</p>{row.detail}</div>
               <StatusBadge status={row.status} />
               {row.actions}

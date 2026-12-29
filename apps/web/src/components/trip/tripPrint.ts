@@ -1,13 +1,13 @@
-import type { Itinerary, Place, TripSummary } from '../../api/trips'
+import type { Itinerary, Leg, Place } from '../../api/trips'
 import { multiDayTotal } from './stopFacts'
 
 export type TripPrintModel = {
-  destination: string; version: number; exportedAt: string; stayName: string | null
+  destination: string; version: number | null; exportedAt: string; stayName: string | null
   total: ReturnType<typeof multiDayTotal>; conflicts: string[]
   days: Array<{
     date: string | null
-    stops: Array<{ startTime: string; placeName: string; reason: string; cost: number; kind: string }>
-    legs: Array<{ fromLabel: string; toLabel: string; mode: string; distanceKm: number; durationMin: number; cost: number }>
+    stops: Array<{ startTime: string; placeName: string; reason: string; cost: number; basis?: string | null; kind: string; minutes: number; place?: Place }>
+    legs: Array<{ fromLabel: string; toLabel: string; leg: Leg }>
   }>
 }
 
@@ -20,11 +20,11 @@ function placeLabel(placeId: number | null, places: Record<string, Place>): stri
 }
 
 export function buildTripPrintModel(
-  trip: TripSummary, version: number, itinerary: Itinerary, places: Record<string, Place>,
+  destination: string, version: number | null, itinerary: Itinerary, places: Record<string, Place>,
   exportedAt: string,
 ): TripPrintModel {
   return {
-    destination: trip.destination_name ?? trip.spec.destination,
+    destination,
     version,
     exportedAt,
     stayName: itinerary.stay_place_id == null ? null : places[itinerary.stay_place_id]?.name ?? null,
@@ -37,15 +37,15 @@ export function buildTripPrintModel(
         placeName: placeLabel(stop.place_id, places),
         reason: stop.reason,
         cost: stop.est_cost,
+        basis: stop.cost_basis,
         kind: places[stop.place_id]?.kind ?? '',
+        minutes: stop.duration_min,
+        place: places[stop.place_id],
       })),
       legs: day.legs.map((leg) => ({
         fromLabel: placeLabel(leg.from_place_id, places),
         toLabel: placeLabel(leg.to_place_id, places),
-        mode: leg.mode,
-        distanceKm: leg.distance_km,
-        durationMin: leg.duration_min,
-        cost: leg.cost,
+        leg,
       })),
     })),
   }

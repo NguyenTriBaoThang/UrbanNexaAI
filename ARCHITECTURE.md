@@ -57,7 +57,7 @@ flowchart TB
     subgraph Modules["FastAPI Domain Modules (M1–M5)"]
         Catalog["catalog / places_admin / admin (M1)\nPOI, Experience, Slot, Staging QA, H3"]
         Routing["routing (M2)\nDirections, Distance Matrix, Weather/Flood"]
-        Chat["chat / ai / trips / ml (M3)\nConcierge, Prompt v3.2.0, E5/Ranker"]
+        Chat["assistant / chat / ai / trips / ml (M3)\nAssistant, Prompt v3.3.0, E5/Ranker"]
         Geo3D["models_3d / meshy / stories (M4)\nGLB Registry, Calibration, 3D Assets"]
         Planner["planner / bookings / operator (M5)\nHeuristic Solver, Seat Hold, B2B Quotes"]
     end
@@ -111,7 +111,7 @@ flowchart TB
 | **M0 Core (`auth`, `core`, `db`)** | `M0` | PostGIS, Redis | `M1`–`M5` | Must never depend on `M1`–`M5` domain routers |
 | **M1 (`catalog`, `places_admin`, `admin`)** | `M1` | `M0` Core, PostGIS | `M2`, `M3`, `M4`, `M5` | Must not call `planner` or `bookings` |
 | **M2 (`routing`, `open_meteo`, `flood`)** | `M2` | `M0` Core, External Providers (Goong/Open-Meteo) | `M5` (`planner`), `M3` (`chat`) | Must not mutate POI/booking state |
-| **M3 (`chat`, `ai`, `trips`, `ml`)** | `M3` | `M0` Core, `M1` (`catalog`), `M5` (`planner` service), LLM Providers | `Traveler Web`, `Portal` | Must not bypass solver feasibility checks |
+| **M3 (`assistant`, `chat`, `ai`, `trips`, `ml`)** | `M3` | `M0` Core, `M1` (`catalog`), `M5` (`planner` service), LLM Providers | `Traveler Web`, `Portal` | Must not bypass solver feasibility checks |
 | **M4 (`models_3d`, `meshy`, `landmark_stories`)** | `M4` | `M0` Core, `M1` (`poi_id` ref), Meshy.ai | `Traveler Web (/map-3d)`, `Portal` | Must not alter slot/booking inventory |
 | **M5 (`planner`, `bookings`, `operator*`, `provider`)** | `M5` | `M0` Core, `M1` (POI/Slots), `M2` (Matrix), `M3` (Ranker Gate), VNPay/MoMo, Worker | `Traveler Web`, `Portal` | Single-writer on slot capacity (`version` lock) |
 
@@ -119,7 +119,7 @@ flowchart TB
 
 ## 4. Core Entity-Relationship Diagram (ERD)
 
-> Aligned with SQLAlchemy models in `apps/api/app/models/entities.py`, `auth_entities.py`, `trip_entities.py`, `insight_entities.py`, and Alembic head `0036_stop_pricing` (frame schema: `0031_m0_frame_schema`; `M0` owns the core frame schema & legacy bridge; `M1` owns domain/business migrations on `POI`/`POIEntrance`/`POIFootprint`).
+> Aligned with SQLAlchemy models in `apps/api/app/models/entities.py`, `auth_entities.py`, `trip_entities.py`, `insight_entities.py`, and Alembic head `0038_place_photos` (frame schema: `0031_m0_frame_schema`; `M0` owns the core frame schema & legacy bridge; `M1` owns domain/business migrations on `POI`/`POIEntrance`/`POIFootprint`).
 
 ```mermaid
 erDiagram
@@ -358,7 +358,7 @@ sequenceDiagram
     participant Worker as Outbox Worker
 
     User->>Web: Nhập yêu cầu hoặc chọn tham số Planner
-    Web->>API: POST /api/trips (SSE) hoặc POST /api/itineraries/preview
+    Web->>API: POST /api/assistant/messages (SSE) hoặc POST /api/itineraries/preview
     API->>Chat: Trích xuất ràng buộc (thời gian, ngân sách, sở thích, số người)
     Chat->>Planner: Yêu cầu lập lịch khả thi
     Planner->>Catalog: Lấy POI đã duyệt & ExperienceSlot còn chỗ

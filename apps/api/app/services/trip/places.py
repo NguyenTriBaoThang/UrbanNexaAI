@@ -20,6 +20,13 @@ def _place(row: TripPlace) -> Place:
     return Place.model_validate(row, from_attributes=True)
 
 
+def _offered(rows) -> list[TripPlace]:
+    """Places a plan may add. Once the reviewed catalog is mirrored here, the older import only still supplies lodging."""
+    rows = [p for p in rows if p.active]
+    reviewed = any(p.ext_id.startswith("poi:") for p in rows)
+    return [p for p in rows if p.ext_id.startswith("poi:") or p.kind == "cho-o"] if reviewed else rows
+
+
 def search_places(db: Session, destination: str, query: str, embed_fn: EmbedFn, kind: str | None = None,
                   required_tags=(), avoided_tags=(), limit: int | None = 8) -> list[Place]:
     # ponytail: whole destination is loaded and scored in Python; fine for ~200 places, needs pgvector beyond ~10k
@@ -27,7 +34,7 @@ def search_places(db: Session, destination: str, query: str, embed_fn: EmbedFn, 
     if kind:
         stmt = stmt.where(TripPlace.kind == kind)
     required, avoided = set(required_tags), set(avoided_tags)
-    rows = [p for p in db.scalars(stmt) if required <= set(p.tags or []) and not avoided & set(p.tags or [])]
+    rows = [p for p in _offered(db.scalars(stmt)) if required <= set(p.tags or []) and not avoided & set(p.tags or [])]
     vecs = embed_fn([query]) if rows and all(p.embedding for p in rows) else None
     if vecs:
         rows.sort(key=lambda p: -_cosine(vecs[0], p.embedding))  # stable: ties keep id order
@@ -35,7 +42,7 @@ def search_places(db: Session, destination: str, query: str, embed_fn: EmbedFn, 
     words = set(_fold(query).split())
 
     def score(p: TripPlace) -> int:
-        text = set(_fold(f"{p.name} {p.description} {' '.join(p.raw_tags or [])}".replace("-", " ")).split())
+        text = set(_fold(f"{p.name} {p.description} {' '.join([*(p.raw_tags or []), *(p.tags or [])])}".replace("-", " ")).split())
         return len(words & text)
 
     rows.sort(key=lambda p: -score(p))
@@ -48,9 +55,9 @@ def similar_places(db: Session, place_id: int, kind: str, exclude_ids=(), exclud
     if base is None:
         return []
     banned = set(exclude_tags)
-    rows = [p for p in db.scalars(select(TripPlace).where(
+    rows = [p for p in _offered(db.scalars(select(TripPlace).where(
         TripPlace.destination == base.destination, TripPlace.kind == kind, TripPlace.id != place_id,
-    ).order_by(TripPlace.id)) if p.id not in set(exclude_ids) and not banned & set(p.tags or [])]
+    ).order_by(TripPlace.id))) if p.id not in set(exclude_ids) and not banned & set(p.tags or [])]
     if base.embedding and all(p.embedding for p in rows):
         rows.sort(key=lambda p: -_cosine(base.embedding, p.embedding))
     else:

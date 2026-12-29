@@ -5,6 +5,8 @@ Run: python -m scripts.import_official_places <file> [--dry-run]
 One fact is {"value", "source_url", "viewed_on"}; facts from one page on one day become one source, valid for 90 days.
 Leave a fact out (or its value null) when the page does not state it. A ticket that is free only for some visitors is not
 stated; 0 means the page says entry is free for everyone. A place without poi_id needs all five required facts.
+A place that came with a story may be named by `insight_key` instead of poi_id. A page that is not the place's own is
+marked "source_type": "other", and `note` tells the reviewer what the page alone does not.
 A later edit of a required fact, by an administrator or by a story import that renames the place, makes its price unknown
 until the sources are queued and approved again.
 """
@@ -65,10 +67,11 @@ class Fact[T](StrictModel):
     value: T | None
     source_url: Annotated[Text, Field(max_length=1000), AfterValidator(_https)]
     viewed_on: Annotated[date, AfterValidator(_recent)]
+    source_type: Literal["official_website", "other"] = "official_website"
 
     @property
-    def source(self) -> tuple[str, date]:
-        return self.source_url, self.viewed_on
+    def source(self) -> tuple[str, date, str]:
+        return self.source_url, self.viewed_on, self.source_type
 
 
 class Facts(StrictModel):
@@ -97,21 +100,25 @@ class Facts(StrictModel):
 
 class OfficialPlace(StrictModel):
     key: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_.:-]{1,100}$")]  # POI.stable_key adds "official:"
-    poi_id: Annotated[Text, Field(max_length=36)] | None
+    poi_id: Annotated[Text, Field(max_length=36)] | None = None
+    insight_key: Annotated[Text, Field(max_length=100)] | None = None  # PlaceInsight.source_key
+    note: Annotated[Text, Field(max_length=500)] | None = None
     facts: Facts
 
     @model_validator(mode="after")
     def _known_or_complete(self) -> "OfficialPlace":
-        if self.poi_id is None and (missing := REQUIRED_FIELDS["poi"] - self.facts.stated().keys()):
+        if self.poi_id and self.insight_key:
+            raise ValueError("chỉ ghi một trong hai: poi_id hoặc insight_key")
+        if self.poi_id is None and self.insight_key is None and (missing := REQUIRED_FIELDS["poi"] - self.facts.stated().keys()):
             raise ValueError(f"không có poi_id nên phải có đủ thông tin, đang thiếu: {', '.join(sorted(missing))}")
         return self
 
-    def sources(self) -> Iterator[tuple[str, date, dict]]:
+    def sources(self) -> Iterator[tuple[str, date, str, dict]]:
         """Each page read on one day, with the values it states."""
-        groups: dict[tuple[str, date], dict] = {}
+        groups: dict[tuple[str, date, str], dict] = {}
         for name, fact in self.facts.stated().items():
             groups.setdefault(fact.source, {})[name] = fact.value
-        return ((url, viewed_on, values) for (url, viewed_on), values in groups.items())
+        return ((*source, values) for source, values in groups.items())
 
 
 class OfficialFile(StrictModel):
@@ -121,9 +128,10 @@ class OfficialFile(StrictModel):
     @field_validator("places")
     @classmethod
     def _distinct(cls, value: list[OfficialPlace]) -> list[OfficialPlace]:
-        for ids in ([place.key for place in value], [place.poi_id for place in value if place.poi_id]):
+        for name in ("key", "poi_id", "insight_key"):
+            ids = [found for place in value if (found := getattr(place, name))]
             if len(set(ids)) < len(ids):
-                raise ValueError("mã hoặc poi_id trùng")
+                raise ValueError(f"{name} trùng")
         return value
 
 
@@ -134,6 +142,7 @@ class QueueReport:
     created: int = 0  # places
     ambiguous: list[str] = field(default_factory=list)
     hidden: list[str] = field(default_factory=list)
+    unknown: list[str] = field(default_factory=list)  # insight_key without a story in the catalog
 
 
 def _find(db: Session, place: OfficialPlace, holders: dict[str, PlaceInsight], own_id: str) -> POI | None:
@@ -148,7 +157,7 @@ def _find(db: Session, place: OfficialPlace, holders: dict[str, PlaceInsight], o
     return match_place(db, {name: fact.value for name, fact in place.facts.stated().items()}, holders)[0]
 
 
-def _queue(db: Session, poi: POI, key: str, url: str, viewed_on: date, values: dict) -> bool:
+def _queue(db: Session, poi: POI, notes: str, url: str, viewed_on: date, source_type: str, values: dict) -> bool:
     """Add one pending source, unless the same one is already there, whatever was decided about it."""
     observed_at = datetime.combine(viewed_on, time.min, APP_TIMEZONE).astimezone(timezone.utc)
     same = select(Evidence.proposed_values).where(
@@ -158,8 +167,8 @@ def _queue(db: Session, poi: POI, key: str, url: str, viewed_on: date, values: d
     if values in db.scalars(same).all():
         return False
     db.add(Evidence(
-        source_uri=url, source_type="official_website", source_label=url.split("//", 1)[1][:180],
-        notes=f"Nhập từ tệp nguồn chính thức, mã {key}.", target_type="poi", target_id=poi.id, target_revision=poi.data_revision,
+        source_uri=url, source_type=source_type, source_label=url.split("//", 1)[1][:180],
+        notes=notes, target_type="poi", target_id=poi.id, target_revision=poi.data_revision,
         fields_covered=sorted(values), proposed_values=values, observed_at=observed_at, valid_from=observed_at,
         expires_at=observed_at + VALID_FOR, verification_status="pending",
     ))
@@ -171,8 +180,14 @@ def queue_places(db: Session, data: OfficialFile) -> QueueReport:
     if db.get_bind().dialect.name == "postgresql":  # one import at a time, until this transaction ends
         db.execute(select(func.pg_advisory_xact_lock(IMPORT_LOCK)))
     holders = {row.poi_id: row for row in db.scalars(select(PlaceInsight))}
+    stories = {row.source_key: poi_id for poi_id, row in holders.items()}
     report = QueueReport()
     for place in data.places:
+        if place.insight_key:
+            if place.insight_key not in stories:
+                report.unknown.append(place.key)
+                continue
+            place.poi_id = stories[place.insight_key]
         own_id = str(uuid5(NAMESPACE_URL, f"official:{place.key}"))
         try:
             poi = _find(db, place, holders, own_id)
@@ -191,8 +206,9 @@ def queue_places(db: Session, data: OfficialFile) -> QueueReport:
         elif poi.catalog_status != "published" or poi.verification_status in ("hidden", "rejected"):
             report.hidden.append(place.key)
             continue
+        notes = place.note or f"Nhập từ tệp nguồn, mã {place.key}."
         for source in place.sources():
-            if _queue(db, poi, place.key, *source):
+            if _queue(db, poi, notes, *source):
                 report.queued += 1
             else:
                 report.unchanged += 1
@@ -234,6 +250,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  {key}: khớp nhiều địa điểm gần nhau, hãy ghi poi_id")
     for key in report.hidden:
         print(f"  {key}: địa điểm đang ẩn, bị từ chối hoặc đã rút khỏi danh mục, hãy mở lại ở trang quản trị rồi chạy lại")
+    for key in report.unknown:
+        print(f"  {key}: chưa có lời kể nào trong danh mục, hãy nhập gói lời kể trước")
     return 0
 
 

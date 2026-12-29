@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import Boolean, CheckConstraint, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, CheckConstraint, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint, true
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -40,6 +40,11 @@ class TripPlace(Base):
     photo_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     source: Mapped[str | None] = mapped_column(String(64), nullable=True)
     embedding: Mapped[list[float] | None] = mapped_column(JSON_DOCUMENT, nullable=True)
+    # What `price` stands for and whether `open_hours` is known. NULL: imported before either was recorded.
+    price_basis: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    hours_known: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    details: Mapped[dict] = mapped_column(JSON_DOCUMENT, default=dict, server_default="{}")  # photos, tips, cautions, dishes: only shown, never planned with
+    active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())  # False: kept for old trips, offered to no new one
 
 
 class Trip(Base):
@@ -108,3 +113,23 @@ class TripGroupReview(Base):
     status: Mapped[str] = mapped_column(String(16), default="pending")
     applied_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class AssistantRun(Base):
+    """One turn of the assistant, kept so an administrator can replay what it did."""
+
+    __tablename__ = "assistant_runs"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True)
+    guest_key: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)  # hash, for the daily limit
+    trip_id: Mapped[int | None] = mapped_column(ForeignKey("trips.id", ondelete="CASCADE"), nullable=True)
+    kind: Mapped[str] = mapped_column(String(16), default="message")
+    status: Mapped[str] = mapped_column(String(16), default="running")
+    message: Mapped[str] = mapped_column(Text, default="")
+    steps: Mapped[list] = mapped_column(JSON_DOCUMENT, default=list)
+    model: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    tokens_in: Mapped[int] = mapped_column(Integer, default=0)
+    tokens_out: Mapped[int] = mapped_column(Integer, default=0)
+    duration_ms: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, index=True)

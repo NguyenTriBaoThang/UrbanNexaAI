@@ -1,0 +1,271 @@
+"""The brief: what the visitor asked for, as the model wrote it down and code then checked field by field."""
+
+from __future__ import annotations
+
+import datetime as dt
+import re
+from collections.abc import Callable
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from app.schemas.place_insights import AREAS, ROLE_CATEGORY
+from app.services.assistant.pool import fold
+from app.services.place_insights import LABELS
+
+ROLES = set(ROLE_CATEGORY) - {"homestay"}
+MEALS = {"an_sang", "an_trua", "an_toi"}
+MAX_DAYS = 3
+MAX_SLOTS = 9
+MAX_TRAVELERS = 50
+TRANSPORT = ("di_bo", "xe_may", "o_to", "grab")
+WANTS = {code for code in LABELS if code.split(":")[0] in ("an", "kk", "tn", "gx", "troi", "la")}
+AVOIDS = {code for code in LABELS if code.startswith("ngai:")} | {"la:lan_dau", "kk:dong_vui"}
+MUSTS = WANTS | {code for code in LABELS if code.split(":")[0] in ("gu", "ai")}
+_GUESSED_COUNT = {"mot_minh": 1, "cap_doi": 2, "ban_be": 3, "gia_dinh": 3, "nguoi_lon": 3, "nhom_dong": 8}
+# Parts of today a visitor may name: when each is over and when it starts by default (minutes).
+_PARTS = {"sang nay": (660, 480), "this morning": (660, 480), "trua nay": (840, 690), "this noon": (840, 690), "chieu nay": (1080, 900), "this afternoon": (1080, 900)}
+Companions = Literal["mot_minh", "cap_doi", "ban_be", "gia_dinh", "nguoi_lon", "nhom_dong"]
+
+
+class _Checked(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class Slot(_Checked):
+    roles: list[str] = Field(min_length=1, max_length=4)
+    minutes: int = Field(ge=15, le=240)
+    what: str = Field(default="", max_length=120)
+    must: list[str] = Field(default=[], max_length=8)
+    dish: str = Field(default="", max_length=60)
+    find: list[str] = Field(default=[], max_length=3)
+
+    @field_validator("roles")
+    @classmethod
+    def known_roles(cls, roles: list[str]) -> list[str]:
+        if not set(roles) <= ROLES:
+            raise ValueError("Unknown role")
+        return roles
+
+
+class Plan(_Checked):
+    title: str = Field(max_length=120)
+    idea: str = Field(default="", max_length=300)
+    start: int = Field(ge=0, lt=1440)
+    slots: list[Slot] = Field(min_length=1, max_length=MAX_SLOTS)
+
+
+class Brief(_Checked):
+    """Codes are label ids without their group, minutes count from midnight, None is something nobody said."""
+
+    understood: str = Field(default="", max_length=400)
+    language: Literal["vi", "en"] = "vi"
+    travelers: int = Field(ge=1, le=MAX_TRAVELERS)
+    companions: Companions
+    date: dt.date
+    days: int = Field(default=1, ge=1, le=MAX_DAYS)
+    start: int | None = Field(default=None, ge=0, lt=1440)
+    end: int | None = Field(default=None, ge=0, le=1800)
+    budget_vnd: int | None = Field(default=None, gt=0, le=1_000_000_000)  # for the whole group
+    price_level: Literal["binh_dan", "vua", "thoai_mai"] | None = None
+    transport: Literal["di_bo", "xe_may", "o_to", "grab"] = "xe_may"
+    areas: list[str] = Field(default=[], max_length=len(AREAS))
+    identity: Literal["lan_dau", "moi_toi", "o_lau"] | None = None
+    vegetarian: bool = False
+    interests: list[str] = Field(default=[], max_length=12)
+    wants: list[str] = Field(default=[], max_length=20)
+    avoid: list[str] = Field(default=[], max_length=10)
+    avoid_roles: list[str] = Field(default=[], max_length=20)
+    notes: list[str] = Field(default=[], max_length=6)
+    # Fields the visitor stated or corrected. The rest are guesses and the screen says so.
+    said: list[str] = Field(default=[], max_length=20)
+    asked_days: int = Field(default=1, ge=1, le=60)
+    moved: bool = False  # the time they named today had passed, so this is for the next day
+    plans: list[Plan] = Field(min_length=1, max_length=MAX_DAYS)
+
+    @property
+    def dates(self) -> list[dt.date]:
+        return [self.date + dt.timedelta(days=i) for i in range(self.days)]
+
+
+class BriefError(ValueError):
+    """The model's answer holds no usable plan."""
+
+
+def _clock(value: Any) -> int | None:
+    """Minutes from "19:30". Whatever the model appended after the time is dropped."""
+    found = re.match(r"\s*([01]?\d|2[0-3]):([0-5]\d)", str(value or ""))
+    return int(found[1]) * 60 + int(found[2]) if found else None
+
+
+def _int(value: Any, low: int, high: int) -> int | None:
+    if isinstance(value, bool):
+        return None
+    try:
+        number = int(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return number if low <= number <= high else None
+
+
+def _text(value: Any, limit: int) -> str:
+    return " ".join(value.split())[:limit] if isinstance(value, str) else ""
+
+
+def _codes(value: Any, known, limit: int) -> list[str]:
+    return list(dict.fromkeys(code for code in value if isinstance(code, str) and code in known))[:limit] if isinstance(value, list) else []
+
+
+def _texts(value: Any, count: int, limit: int) -> list[str]:
+    return [text for item in value if (text := _text(item, limit))][:count] if isinstance(value, list) else []
+
+
+def _plan(raw: Any, start: int | None) -> Plan | None:
+    if not isinstance(raw, dict) or not isinstance(raw.get("khe"), list):
+        return None
+    slots: list[Slot] = []
+    for item in raw["khe"][:MAX_SLOTS]:
+        if not isinstance(item, dict) or not (roles := _codes(item.get("vai"), ROLES, 4)):
+            continue
+        slots.append(Slot(
+            roles=roles, minutes=max(15, min(240, _int(item.get("phut"), 1, 1440) or 60)), what=_text(item.get("lam_gi"), 120),
+            must=_codes(item.get("can"), MUSTS, 8), dish=_text(item.get("mon"), 60), find=_texts(item.get("tim"), 3, 40),
+        ))
+    begin = _clock(raw.get("bat_dau"))
+    begin = begin if begin is not None else start
+    return Plan(title=_text(raw.get("ten"), 120) or "Lịch đi chơi", idea=_text(raw.get("y"), 300), start=begin, slots=slots) \
+        if slots and begin is not None else None
+
+
+def _passed(quotes: str, plan: Plan, clock: int, start_said: bool) -> tuple[int, int] | None:
+    """(when it was over, when it starts by default) for a time of today that is already gone."""
+    if parts := [hours for words, hours in _PARTS.items() if words in quotes]:
+        return max(parts) if clock >= max(parts)[0] and "toi nay" not in quotes and "tonight" not in quotes else None
+    over = plan.start + sum(slot.minutes + 15 for slot in plan.slots)
+    return (1440, plan.start) if start_said and over <= clock else None
+
+
+def _one(codes) -> Callable[[Any], Any]:
+    return lambda value: value if isinstance(value, str) and value in codes else None
+
+
+def from_tool(args: dict, said_text: str, now: dt.datetime) -> Brief:
+    """Turn the tool call into a brief. A fact counts as said only when its quote stands in the visitor's own words."""
+    heard = fold(said_text)
+    quotes = args.get("bang_chung") if isinstance(args.get("bang_chung"), list) else []
+    proven = {item.get("truong") for item in quotes if isinstance(item, dict) and (quote := fold(str(item.get("chu") or ""))) and quote in heard}
+    values: dict[str, Any] = {}
+    said: list[str] = []
+
+    def take(name: str, source: str, value: Any) -> None:
+        if value is None or value == []:
+            return
+        values[name] = value
+        if source in proven:
+            said.append(name)
+
+    take("companions", "di_voi", _one(_GUESSED_COUNT)(args.get("di_voi")))
+    take("travelers", "so_nguoi", _int(args.get("so_nguoi"), 1, MAX_TRAVELERS))
+    take("start", "bat_dau", _clock(args.get("bat_dau")))
+    end = _clock(args.get("ket_thuc"))
+    take("end", "ket_thuc", end)
+    take("price_level", "muc_gia", _one(("binh_dan", "vua", "thoai_mai"))(args.get("muc_gia")))
+    take("areas", "khu", _codes(args.get("khu"), AREAS, len(AREAS)))
+    take("identity", "la", _one(("lan_dau", "moi_toi", "o_lau"))(args.get("la")))
+    moves = {**{mode: mode for mode in TRANSPORT}, "metro": "grab"}  # ponytail: metro rides are not computed, a ride-hail estimate stands in
+    take("transport", "di_bang", moves.get(str(args.get("di_bang"))))
+    if args.get("an_chay") is True:
+        take("vegetarian", "an_chay", True)
+    try:
+        date = dt.date.fromisoformat(str(args.get("ngay") or "")[:10])
+    except ValueError:
+        date = None
+    if date and now.date() <= date <= now.date() + dt.timedelta(days=365):
+        take("date", "ngay", date)
+
+    who = values.setdefault("companions", "mot_minh" if values.get("travelers") == 1 else "nhom_dong" if values.get("travelers", 0) >= 8 else "ban_be")
+    values.setdefault("travelers", _GUESSED_COUNT[who])
+    values.setdefault("transport", "grab" if who in ("gia_dinh", "nguoi_lon", "nhom_dong") else "xe_may")
+    asked = _int(args.get("so_ngay"), 1, 60) or 1
+    if "so_ngay" in proven:
+        said.append("days")
+    money = _int(args.get("tien_vnd"), 1_000, 1_000_000_000)
+    if money is not None:
+        # A budget the visitor never named would silently bind the plan, so a guess is dropped instead of shown.
+        if "tien_vnd" in proven:
+            values["budget_vnd"] = money * (values["travelers"] if args.get("tien_cho") == "moi_nguoi" else 1)
+            said.append("budget_vnd")
+
+    raw = args.get("phuong_an") if isinstance(args.get("phuong_an"), list) else []
+    plans = [plan for item in raw if (plan := _plan(item, values.get("start")))]
+    if not plans:
+        raise BriefError("no plan")
+    days = min(asked, MAX_DAYS, len(plans)) if asked > 1 else 1
+    plans = plans[:days] if days > 1 else plans[:2]
+    first = plans[0]
+    clock = now.hour * 60 + now.minute
+    soon = clock + 20
+    today = values.get("date", now.date()) == now.date()
+    heard_when = " ".join(fold(str(item.get("chu"))) for item in quotes if isinstance(item, dict) and item.get("truong") in proven & {"ngay", "bat_dau"})
+    if today and "date" in said and (gone := _passed(heard_when, first, clock, "start" in said)):
+        over, usual = gone
+        plans = [plan.model_copy(update={"start": usual}) if plan.start >= over and (days == 1 or not i) else plan for i, plan in enumerate(plans)]
+        first = plans[0]
+        if values.get("start", 0) >= over:
+            values["start"] = usual
+        values |= {"date": now.date() + dt.timedelta(days=1), "moved": True}
+        said.remove("date")
+    elif first.start < soon and today:
+        if "date" in said or first.start >= clock:  # they mean today: leave as soon as they can
+            start = min(1435, -(-soon // 15) * 15)
+            plans = [plan.model_copy(update={"start": max(plan.start, start)}) if days == 1 or not i else plan for i, plan in enumerate(plans)]
+            first = plans[0]
+        else:
+            values["date"] = now.date() + dt.timedelta(days=1)
+    values.setdefault("date", now.date())
+    last = values.get("end")
+    if last is not None and last <= first.start:  # "until 1 am"
+        values["end"] = last + 1440 if last <= 360 else None
+        if values["end"] is None:
+            values.pop("end")
+            said = [name for name in said if name != "end"]
+    return Brief(
+        understood=_text(args.get("hieu"), 400), language="en" if args.get("ngon_ngu") == "en" else "vi",
+        interests=_codes([f"gu:{code}" for code in args.get("gu") or [] if isinstance(code, str)], LABELS, 12),
+        wants=_codes(args.get("uu_tien"), WANTS, 20), avoid=_codes(args.get("tranh"), AVOIDS, 10),
+        avoid_roles=_codes(args.get("tranh_vai"), ROLES, 20), notes=_texts(args.get("luu_y"), 6, 200),
+        said=list(dict.fromkeys(said)), days=days, asked_days=asked, plans=plans, **values,
+    )
+
+
+class Edits(_Checked):
+    """Facts the visitor corrected on screen. An explicit null clears an optional one."""
+
+    travelers: int | None = Field(default=None, ge=1, le=MAX_TRAVELERS)
+    companions: Companions | None = None
+    date: dt.date | None = None
+    start: int | None = Field(default=None, ge=0, lt=1440)
+    end: int | None = Field(default=None, ge=0, le=1800)
+    budget_vnd: int | None = Field(default=None, gt=0, le=1_000_000_000)
+    transport: Literal["di_bo", "xe_may", "o_to", "grab"] | None = None
+    areas: list[str] | None = Field(default=None, max_length=len(AREAS))
+    vegetarian: bool | None = None
+
+
+def edited(brief: Brief, edits: Edits, today: dt.date) -> Brief:
+    given = edits.model_dump(exclude_unset=True)
+    if (date := given.get("date")) and date < today:
+        raise ValueError("Ngày đi đã qua, bạn chọn ngày khác nhé.")
+    changes = {name: value for name, value in given.items() if value is not None or name in ("end", "budget_vnd")}
+    if "date" in changes:
+        brief = brief.model_copy(update={"moved": False})
+    if "areas" in changes:
+        changes["areas"] = _codes(changes["areas"], AREAS, len(AREAS))
+    if (start := changes.get("start")) is not None:  # every day keeps its shape and moves with the first one
+        shift = start - brief.plans[0].start
+        changes["plans"] = [plan.model_copy(update={"start": max(0, min(1439, plan.start + shift))}).model_dump() for plan in brief.plans]
+    end = changes.get("end", brief.end)
+    begin = changes.get("start", brief.plans[0].start)
+    if end is not None and end <= begin:
+        raise ValueError("Giờ về phải sau giờ đi.")
+    return Brief.model_validate({**brief.model_dump(), **changes, "said": list(dict.fromkeys([*brief.said, *changes.keys() - {"plans"}]))})

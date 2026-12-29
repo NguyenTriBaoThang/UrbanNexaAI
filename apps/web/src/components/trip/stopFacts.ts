@@ -12,10 +12,10 @@ export type StopFacts = {
   people_count?: number | null
 }
 
-const LEVELS: Record<string, Record<Locale, string>> = {
-  binh_dan: { vi: 'Bình dân, khoảng dưới 60 nghìn/người', en: 'Budget, under about 60,000 VND per person' },
-  vua: { vi: 'Vừa phải, khoảng 60 đến 300 nghìn/người', en: 'Mid-range, about 60,000 to 300,000 VND per person' },
-  thoai_mai: { vi: 'Thoải mái, khoảng trên 300 nghìn/người', en: 'Upscale, over about 300,000 VND per person' },
+const LEVELS: Record<string, Record<Locale, string> & { above: number }> = {
+  binh_dan: { above: 0, vi: 'Bình dân, khoảng dưới 60 nghìn/người', en: 'Budget, under about 60,000 VND per person' },
+  vua: { above: 60_000, vi: 'Vừa phải, khoảng 60 đến 300 nghìn/người', en: 'Mid-range, about 60,000 to 300,000 VND per person' },
+  thoai_mai: { above: 300_000, vi: 'Thoải mái, khoảng trên 300 nghìn/người', en: 'Upscale, over about 300,000 VND per person' },
 }
 
 export const moneyText = (vnd: number, locale: Locale): string =>
@@ -24,7 +24,12 @@ export const moneyText = (vnd: number, locale: Locale): string =>
 export function priceText(stop: Omit<StopFacts, 'trust' | 'people_count'>, groupSize: number, locale: Locale): string {
   const { cost_basis: basis, cost_vnd: cost } = stop
   const level = basis === 'level' && LEVELS[stop.price_level ?? '']
-  if (level) return level[locale]
+  if (level) {
+    const each = cost ? Math.round(cost / groupSize) : null
+    if (each == null || each > level.above) return level[locale]
+    // Drinks and snacks are reckoned below the usual range of their level, so name the amount that was counted.
+    return `${level[locale].split(',')[0]}, ${locale === 'en' ? 'about' : 'khoảng'} ${moneyText(each, locale)}${locale === 'en' ? ' per person' : '/người'}`
+  }
   // A time slot saved before the basis was recorded is "listed" even when it is free.
   if (basis === 'free' || (basis === 'listed' && cost === 0)) return locale === 'en' ? 'Free' : 'Miễn phí'
   if (basis !== 'listed' || cost == null) return locale === 'en' ? 'Price unknown' : 'Chưa rõ giá'
@@ -47,19 +52,29 @@ export function referencePrice(vnd: number, kind: string, locale: Locale, note =
   return note ? `${moneyText(vnd, locale)} (${referenceNote(locale)})` : moneyText(vnd, locale)
 }
 
-/** For totalText: the trip total, and how many stops and stays it has no price for. */
-export function multiDayTotal(
-  trip: { total_cost: number; stay_place_id: number | null; days: { stops: { est_cost: number }[] }[] },
-  places: Record<string, { price: number }>,
-) {
-  const unknown = trip.days.flatMap((day) => day.stops).filter((stop) => !stop.est_cost).length
-    // One day holds no night: the total has no stay in it to leave out.
-    + (trip.days.length > 1 && trip.stay_place_id != null && places[trip.stay_place_id]?.price === 0 ? 1 : 0)
-  // A total of 0 holds no known price at all, so it must not read as free.
-  return { vnd: trip.total_cost, estimated: true, unknown: trip.total_cost ? unknown : unknown || 1 }
+const priced = (stop: { est_cost: number; cost_basis?: string | null }) => stop.est_cost > 0 || stop.cost_basis === 'free'
+
+/** What a stop costs the group. Trips saved before the basis was recorded hold unchecked prices. */
+export function stopPrice(stop: { est_cost: number; cost_basis?: string | null }, kind: string, locale: Locale): string {
+  if (stop.cost_basis === 'free') return locale === 'en' ? 'Free' : 'Miễn phí'
+  if (!stop.est_cost || !stop.cost_basis) return referencePrice(stop.est_cost, kind, locale, false)
+  return stop.cost_basis === 'level' ? `${locale === 'en' ? 'about' : 'khoảng'} ${moneyText(stop.est_cost, locale)}` : moneyText(stop.est_cost, locale)
 }
 
-type PricedDays = { days: { stops: { place_id: number; est_cost: number }[] }[] }
+/** For totalText: the trip total, and how many stops and stays it has no price for. */
+export function multiDayTotal(
+  trip: { total_cost: number; stay_place_id: number | null; days: { stops: { est_cost: number; cost_basis?: string | null }[] }[] },
+  places: Record<string, { price: number }>,
+) {
+  const stops = trip.days.flatMap((day) => day.stops)
+  const unknown = stops.filter((stop) => !priced(stop)).length
+    // One day holds no night: the total has no stay in it to leave out.
+    + (trip.days.length > 1 && trip.stay_place_id != null && places[trip.stay_place_id]?.price === 0 ? 1 : 0)
+  // A total of 0 holds no known price at all, so it must not read as free, unless every stop is known to be.
+  return { vnd: trip.total_cost, estimated: true, unknown: trip.total_cost || stops.length ? unknown : 1 }
+}
+
+type PricedDays = { days: { stops: { place_id: number; est_cost: number; cost_basis?: string | null }[] }[] }
 
 /** False when a stop that was swapped in or out has no price, so the cost change cannot be told. */
 export function deltaKnown(before: PricedDays, after: PricedDays): boolean {
@@ -73,7 +88,7 @@ export function deltaKnown(before: PricedDays, after: PricedDays): boolean {
       return at < 0
     })
   }
-  return [...swapped(before, after), ...swapped(after, before)].every((stop) => stop.est_cost)
+  return [...swapped(before, after), ...swapped(after, before)].every(priced)
 }
 
 export function trustText(stop: Pick<StopFacts, 'trust' | 'people_count'>, locale: Locale): string {
@@ -108,13 +123,40 @@ export function trustCounts(stops: Pick<StopFacts, 'trust' | 'people_count'>[], 
     .filter(([count]) => count > 0).map((pair) => pair.join(' ')).join(', ')
 }
 
+/** To the nearest thousand, never down to nothing. */
+export const roundVnd = (vnd: number): number => vnd > 0 ? Math.max(1000, Math.round(vnd / 1000) * 1000) : vnd
+
+const MODES: Record<string, Record<Locale, string>> = {
+  walk: { vi: 'Đi bộ', en: 'Walk' }, 'xe-may': { vi: 'Xe máy', en: 'Motorbike' }, 'o-to': { vi: 'Ô tô', en: 'Car' }, grab: { vi: 'Gọi xe', en: 'Ride-hailing' },
+}
+
+/** "Xe máy 3,6 km, khoảng 9 phút, 7.000đ": rounded, because the road and the traffic are estimates. */
+export function legText(leg: { mode: string; distance_km: number; duration_min: number; cost: number; measured?: boolean | null }, locale: Locale): string {
+  const en = locale === 'en'
+  return [`${MODES[leg.mode]?.[locale] ?? leg.mode} ${leg.distance_km.toLocaleString(en ? 'en-US' : 'vi-VN', { maximumFractionDigits: 1 })} km`,
+    `${en ? 'about' : 'khoảng'} ${leg.duration_min} ${en ? 'min' : 'phút'}`, ...(leg.cost > 0 ? [moneyText(roundVnd(leg.cost), locale)] : []),
+    ...(leg.measured === false ? [en ? 'estimated, no road data yet' : 'ước tính vì chưa lấy được đường đi'] : [])].join(', ')
+}
+
+const minutesOf = (clock: string) => Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3))
+
+/** An hour or more with nothing planned between two stops, in quarters of an hour. Null when there is less. */
+export function freeText(stop: { start_time: string; duration_min: number }, next: { start_time: string }, travel: number, locale: Locale): string | null {
+  const free = Math.floor((minutesOf(next.start_time) - minutesOf(stop.start_time) - stop.duration_min - travel) / 15) * 15
+  if (free < 60) return null
+  const [hours, rest] = [Math.floor(free / 60), free % 60]
+  return locale === 'en' ? `about ${hours} h${rest ? ` ${rest} min` : ''} free` : `trống khoảng ${hours} giờ${rest ? ` ${rest} phút` : ''}`
+}
+
 export const leftOutText = (unknown: number, locale: Locale): string => locale === 'en'
   ? `not including ${unknown} ${unknown === 1 ? 'stop with an unknown price' : 'stops with unknown prices'}`
   : `chưa gồm ${unknown} điểm chưa rõ giá`
 
 /** Starts in lower case: it follows a label or a date. */
 export function totalText(total: { vnd: number; estimated: boolean; unknown: number }, locale: Locale): string {
-  const { vnd, unknown } = total
+  const { unknown } = total
+  // An estimate that names the last dong would claim more than anybody knows.
+  const vnd = total.estimated ? roundVnd(total.vnd) : total.vnd
   const en = locale === 'en'
   if (vnd === 0) return unknown > 0 ? (en ? 'price unknown' : 'chưa rõ giá') : (en ? 'free' : 'miễn phí')
   const sum = `${total.estimated ? (en ? 'estimated ' : 'ước tính ') : ''}${moneyText(vnd, locale)} ${en ? 'for the group' : 'cả nhóm'}`

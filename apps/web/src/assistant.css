@@ -1,0 +1,222 @@
+/*
+ * The trip assistant: conversation, itineraries to choose from, the chosen one and its map.
+ * Three panes on a wide screen, two on a medium one, one at a time below 1100px.
+ */
+.link-btn { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 4px; background: none; border: 0; color: var(--nx-accent); font: 600 15px/1.3 var(--nx-sans); text-align: left; }
+.link-btn:hover { text-decoration: underline; text-underline-offset: 3px; }
+.note-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+
+/* ---------- Before the first message ---------- */
+.talk-start { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); min-height: calc(100dvh - var(--header) - 1px); }
+.talk-start > div:first-child { display: grid; align-content: center; gap: 18px; width: min(760px, 100% - 2 * var(--gutter)); margin-inline: auto; padding-block: 40px; }
+.talk-start h1 { max-width: 18ch; margin: 0; font-size: clamp(2.5rem, 4.6vw, 4.25rem); }
+.talk-start h1 + p { max-width: 52ch; margin: 0 0 6px; color: var(--nx-muted); font-size: 17px; line-height: 1.55; }
+.talk-photo { position: relative; overflow: hidden; }
+.talk-tries { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.talk-tries .chip { min-height: 44px; padding-block: 8px; white-space: normal; text-align: left; font-weight: 550; }
+.talk-recent { margin-top: 14px; }
+.talk-recent h2 { margin: 0; font: 700 semi-condensed 19px/1.3 var(--nx-sans); }
+.talk-recent ul { display: grid; margin: 0; padding: 0; list-style: none; }
+
+/* ---------- Panes ---------- */
+.talk { display: grid; grid-template-columns: minmax(0, 1fr); height: calc(100dvh - var(--header) - 1px); min-height: 480px; background: var(--nx-paper); }
+.talk > section { min-width: 0; min-height: 0; }
+.talk-main { display: flex; flex-direction: column; gap: 10px; width: min(820px, 100%); margin-inline: auto; padding: 8px clamp(14px, 2vw, 24px) 14px; }
+.talk-main > .composer { flex: none; }
+.talk .composer textarea { min-height: 44px; font-size: 16px; }
+.talk-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex: none; }
+.talk-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 4px 12px; scrollbar-gutter: stable; }
+.talk-plan { overflow-y: auto; overscroll-behavior: contain; background: var(--nx-sheet); }
+.talk-map { position: relative; overflow: hidden; background: var(--nx-soft); isolation: isolate; }
+.talk-map .trip-map-surface, .map-wait { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+.talk-trips { position: relative; }
+.talk-trips summary { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 4px; color: var(--nx-accent); font: 600 15px/1.3 var(--nx-sans); cursor: pointer; list-style: none; }
+.talk-trips summary::-webkit-details-marker { display: none; }
+.talk-trips ul { position: absolute; z-index: 20; right: 0; top: 100%; width: min(340px, calc(100vw - 28px)); max-height: min(420px, 60vh); overflow-y: auto; margin: 0; padding: 6px; background: var(--nx-sheet); border: 1px solid var(--nx-line); border-radius: var(--nx-control); box-shadow: var(--nx-shadow); list-style: none; }
+.talk-trips li button { width: 100%; min-height: 44px; padding: 8px 10px; background: none; border: 0; border-radius: 7px; color: var(--nx-ink); font: 500 15px/1.35 var(--nx-sans); text-align: left; }
+.talk-trips li button:hover, .talk-trips li [aria-current] { background: var(--nx-soft); }
+
+.talk-tabs { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--nx-sheet); border-bottom: 1px solid var(--nx-line); }
+.talk-tabs button { min-height: 46px; background: none; border: 0; border-bottom: 3px solid transparent; color: var(--nx-muted); font: 600 15px/1.2 var(--nx-sans); }
+.talk-tabs [aria-pressed="true"] { border-color: var(--nx-accent); color: var(--nx-ink); }
+
+@media (max-width: 1099px) {
+  .talk[data-stage] { grid-template-rows: auto minmax(0, 1fr); }
+  .talk[data-stage]:not([data-tab="talk"]) .talk-main, .talk:not([data-tab="plan"]) .talk-plan, .talk:not([data-tab="map"]) .talk-map { display: none; }
+}
+@media (min-width: 1100px) {
+  .talk-tabs, .only-narrow { display: none !important; }
+  .talk[data-stage] { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+  .talk[data-plan] { grid-template-rows: minmax(0, 11fr) minmax(0, 9fr); }
+  .talk[data-plan] .talk-main { grid-row: 1 / -1; }
+  .talk[data-plan] .talk-map { grid-area: 2 / 2; }
+  .talk-plan { border-left: 1px solid var(--nx-line); }
+}
+@media (min-width: 1360px) {
+  .talk[data-plan] { grid-template: minmax(0, 1fr) / minmax(360px, 6fr) minmax(0, 10fr) minmax(0, 7fr); }
+  .talk[data-plan] .talk-map { grid-area: 1 / 3; }
+}
+/* An open conversation fills the window, so the site footer would only add a second scroll bar. */
+body:has(.talk) .site-footer-3d { display: none; }
+body:has(.talk) .main-content-3d { min-height: 0; }
+
+/* ---------- Conversation ---------- */
+.talk-feed { display: grid; gap: 28px; }
+.talk-feed article { display: grid; gap: 12px; }
+.is-quiet { color: var(--nx-muted); font-size: 15px; }
+.ask-note p { margin: 0; }
+.talk .ask-places { grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); }
+.talk .ask-places p { font-size: 14px; }
+
+.steps { display: grid; margin: 0; padding: 0; list-style: none; }
+.steps li { position: relative; display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 0 11px; padding-bottom: 12px; font-size: 15px; line-height: 1.4; }
+.steps li:not(:last-child)::before { content: ""; position: absolute; left: 8px; top: 22px; bottom: 2px; width: 2px; background: var(--nx-line); }
+.steps li:last-child { padding-bottom: 0; }
+.steps svg { margin-top: 1px; color: var(--nx-ok); }
+.steps [data-status="running"] svg { color: var(--nx-accent); }
+.steps [data-status="failed"] svg { color: var(--nx-bad); }
+.steps b { font-weight: 600; }
+.steps p { margin: 1px 0 0; color: var(--nx-muted); font-size: 14px; overflow-wrap: anywhere; }
+.step-time { color: var(--nx-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.steps-done summary { width: fit-content; min-height: 44px; padding-block: 11px; color: var(--nx-muted); font-size: 14px; cursor: pointer; }
+.steps-done[open] summary { margin-bottom: 8px; }
+.step-run { margin: 8px 0 0; color: var(--nx-muted); font-size: 13px; }
+.step-run code { font-family: var(--nx-mono); }
+
+.heard { padding: 12px 14px 6px; background: var(--nx-sheet); border: 1px solid var(--nx-line); border-radius: var(--nx-control); }
+.heard ul { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 0; list-style: none; }
+.heard li { font-weight: 600; font-size: 15px; }
+.heard > p { margin: 4px 0 0; color: var(--nx-muted); font-size: 15px; line-height: 1.45; }
+.heard-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 12px; align-items: end; padding: 14px 0 8px; }
+.heard-form label, .plan-group label { display: grid; gap: 5px; color: var(--nx-ink); font-size: 14px; font-weight: 600; }
+.talk :is(.heard-form :is(input:not([type="checkbox"]), select), .plan-group textarea, .plan-version select) { width: 100%; min-height: 44px; padding: 8px 12px; background: var(--nx-sheet); color: var(--nx-ink); border: 1px solid var(--nx-field); border-radius: var(--nx-control); font: 500 16px/1.4 var(--nx-sans); }
+.heard-form .heard-check { display: flex; align-items: center; gap: 9px; min-height: 44px; }
+.heard-check input { width: 20px; height: 20px; accent-color: var(--nx-accent); }
+.heard-actions { display: flex; gap: 8px; grid-column: 1 / -1; }
+
+.questions fieldset { min-width: 0; margin: 0 0 14px; padding: 0; border: 0; }
+.questions legend { margin-bottom: 8px; padding: 0; color: var(--nx-ink); font-weight: 600; }
+.questions .chip { min-height: 44px; white-space: normal; text-align: left; }
+.offered { display: grid; gap: 8px; justify-items: start; }
+
+/* ---------- Two itineraries to choose from ---------- */
+.options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); grid-template-rows: repeat(4, auto) 1fr; row-gap: 14px; min-height: 100%; }
+/* The rows line up between the cards, so stops, points and buttons can be compared side by side. */
+.option { display: grid; grid-row: span 5; grid-template-rows: subgrid; min-width: 0; padding: 22px clamp(16px, 1.8vw, 26px); }
+.option + .option { border-left: 1px solid var(--nx-line); }
+.option h2, .plan-head h2 { margin: 0; font: 750 condensed 28px/1.15 var(--nx-sans); text-wrap: balance; }
+.option header p { margin: 6px 0 0; color: var(--nx-muted); font-size: 15px; line-height: 1.5; }
+.option header .option-source { color: var(--nx-accent); font-size: 14px; font-weight: 600; }
+.option-facts { display: grid; margin: 0; font-size: 15px; }
+.option-facts b { font: 700 semi-condensed 20px/1.4 var(--nx-sans); }
+.option-facts span { color: var(--nx-muted); }
+.option-facts > :last-child::first-letter { text-transform: uppercase; }
+.option-stops { display: grid; gap: 9px; margin: 0; padding: 0; list-style: none; }
+.option-stops li { display: grid; grid-template-columns: 50px minmax(0, 1fr); align-items: baseline; font-size: 15px; line-height: 1.35; }
+.option-stops time, .plan-stops time { color: var(--nx-accent); font-weight: 700; font-variant-numeric: tabular-nums; }
+.option-stops b { font-weight: 600; }
+.option-stops span { display: block; color: var(--nx-muted); font-size: 14px; }
+.option footer { display: flex; flex-wrap: wrap; align-content: start; gap: 8px; grid-row: 5; padding-top: 6px; }
+.option footer [aria-pressed="true"] { border-color: var(--nx-accent); color: var(--nx-accent); }
+
+.fit { font-size: 14px; line-height: 1.45; }
+.fit summary { min-height: 44px; padding-block: 11px; font-weight: 650; cursor: pointer; }
+.fit summary span { margin-left: 8px; color: var(--nx-muted); font-weight: 450; }
+.fit ul { display: grid; gap: 4px; margin: 8px 0 0; padding: 0; list-style: none; }
+.fit li { display: flex; align-items: baseline; gap: 7px; }
+.fit li svg { flex: none; align-self: center; color: var(--nx-ok); }
+.fit li[data-ok="false"] { color: var(--nx-muted); }
+.fit li[data-ok="false"] svg { color: var(--nx-muted); }
+.fit > p { margin: 6px 0 0; color: var(--nx-warn); }
+
+.is-waiting i { height: 16px; background: var(--nx-line); border-radius: 6px; }
+.is-waiting i:first-child { width: 70%; height: 30px; }
+.is-waiting i:nth-child(2) { width: 90%; margin-bottom: 18px; }
+.is-waiting i:nth-child(n + 3) { height: 36px; }
+
+/* ---------- The chosen itinerary ---------- */
+.plan { display: grid; gap: 20px; max-width: 760px; margin-inline: auto; padding: 18px clamp(16px, 2vw, 28px) 32px; }
+.plan > .link-btn { justify-self: start; margin-bottom: -14px; }
+.plan-head { display: grid; gap: 8px; }
+.plan-head > p { margin: 0; color: var(--nx-muted); font-size: 15px; line-height: 1.5; }
+.plan-cost { display: flex; flex-wrap: wrap; gap: 0 16px; }
+.plan-cost b { color: var(--nx-ink); font: 700 semi-condensed 20px/1.4 var(--nx-sans); }
+.plan-cost b::first-letter { text-transform: uppercase; }
+.plan-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
+.plan-version { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; }
+.plan .plan-hint { margin: 0; color: var(--nx-muted); font-size: 14px; }
+.plan-conflicts { display: grid; gap: 4px; margin: 0; list-style: none; }
+.plan-notice { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 12px 16px 0; }
+.plan-notice button { display: grid; place-items: center; flex: none; width: 44px; height: 44px; margin: -8px -10px -8px 0; background: none; border: 0; color: inherit; }
+
+.plan-day > header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.plan-day > header > div { flex: 1 1 220px; }
+.plan-day h3 { margin: 0; font: 700 semi-condensed 21px/1.3 var(--nx-sans); }
+.plan-day > header p { margin: 0; color: var(--nx-muted); font-size: 15px; }
+.plan-day + .plan-day { padding-top: 20px; border-top: 1px solid var(--nx-line); }
+.talk .plan-day .btn-sm { min-height: 44px; }
+.plan-stops { display: grid; margin: 0; padding: 0; list-style: none; }
+.plan-stops > li { position: relative; display: grid; grid-template-columns: 54px minmax(0, 1fr); padding-block: 8px; }
+.plan-stops time { padding-top: 1px; font-size: 16px; line-height: 1.4; }
+.plan-stop { display: grid; gap: 3px; padding: 0 0 0 14px; border-left: 3px solid var(--nx-line); }
+.plan-stop > p { margin: 0; font-size: 15px; line-height: 1.5; }
+.plan-name { justify-self: start; padding: 0; background: none; border: 0; color: var(--nx-ink); font: 700 semi-condensed 18px/1.35 var(--nx-sans); text-align: left; }
+/* The whole head of a stop opens it, so a thumb needs no aim. */
+.plan-name::after { content: ""; position: absolute; inset: 0 0 auto; height: 62px; }
+.plan-name:hover { color: var(--nx-accent); }
+.plan-stop > .plan-meta { display: flex; flex-wrap: wrap; gap: 0 14px; color: var(--nx-muted); font-size: 14px; }
+.plan-meta [data-warn] { color: var(--nx-warn); }
+.plan-held { display: inline-flex; align-items: center; gap: 4px; color: var(--nx-ink); font-weight: 600; }
+.plan-leg { grid-column: 2; margin: 8px 0 0; padding-left: 17px; color: var(--nx-muted); font-size: 14px; }
+.plan-leg span { display: block; color: var(--nx-ink); }
+.plan-acts { position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.plan-acts .chip { min-height: 44px; }
+.plan-stops [data-selected] .plan-stop { border-color: var(--nx-accent); }
+.plan-stops [data-changed] .plan-stop { border-color: var(--nx-mark); }
+.plan-transfers summary, .plan-group summary { min-height: 44px; padding-block: 10px; font-size: 15px; font-weight: 600; cursor: pointer; }
+.plan-group { border-top: 1px solid var(--nx-line); }
+.plan-group form { display: grid; justify-items: start; gap: 10px; }
+.plan-group label { width: 100%; }
+
+.proposal { scroll-margin-top: 12px; font-size: 15px; line-height: 1.5; }
+.proposal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.proposal h3 { margin: 0; font: 700 semi-condensed 20px/1.3 var(--nx-sans); }
+.proposal h4 { margin: 12px 0 2px; font: 650 16px/1.4 var(--nx-sans); }
+.proposal p { margin: 0; }
+.proposal ul { margin: 0; padding-left: 20px; list-style: disc; }
+.proposal ol { display: grid; margin: 0; padding: 0; list-style: none; }
+.proposal ol > li { padding-block: 4px 16px; }
+.proposal ol > li:last-child { padding-bottom: 0; }
+.proposal ol > li + li { border-top: 1px solid var(--nx-line); }
+.proposal dl { display: flex; flex-wrap: wrap; gap: 4px 28px; margin: 8px 0 12px; }
+.proposal dt { color: var(--nx-muted); font-size: 14px; }
+.proposal dd { margin: 0; font-weight: 600; }
+
+/* ---------- Map ---------- */
+.talk-map .trip-map-notice { background: var(--nx-sheet); color: var(--nx-ink); border: 1px solid var(--nx-line); left: 12px; right: 12px; top: 12px; margin: 0; border-radius: var(--nx-control); }
+.talk-map:has(.trip-place-popup) :is(.trip-map-notice, .journey small) { display: none; }
+.talk-map .trip-offline { inset: 0; display: grid; place-content: center; margin: 0; padding: 24px; color: var(--nx-muted); font-size: 16px; text-align: center; }
+
+@media (max-width: 1099px) {
+  .talk-start { grid-template: 150px 1fr / minmax(0, 1fr); }
+  .talk-photo { grid-row: 1; }
+  .talk-start > div:first-child { align-content: start; padding-block: 24px 40px; }
+}
+@media (max-width: 720px) {
+  .option + .option { border: 0; border-top: 1px solid var(--nx-line); }
+  .talk-tries li { width: 100%; }
+  .talk-tries .chip { width: 100%; justify-content: flex-start; }
+}
+/* A phone on its side: the conversation needs the height more than the photo does. */
+@media (max-height: 480px) and (max-width: 1099px) { .talk { min-height: 0; } .talk-start { grid-template-rows: 0 1fr; } .talk .composer { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; } .composer-read { display: none; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .steps [data-status="running"] svg { animation: step-turn 1s linear infinite; }
+  .steps li, .heard { animation: rise .35s var(--nx-ease) backwards; }
+  .is-waiting i { animation: wait 1.4s ease-in-out infinite alternate; }
+  @keyframes step-turn { to { transform: rotate(360deg); } }
+  @keyframes wait { from { opacity: .45; } }
+}
+/* On paper only the print view is left. */
+@media print { .talk { display: none; } }

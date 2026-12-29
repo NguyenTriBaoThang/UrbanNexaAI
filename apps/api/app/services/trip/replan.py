@@ -131,7 +131,7 @@ def _affected(trip: Trip, itin: Itinerary, places: dict[int, Place], d: Disrupti
             start = _minutes(s.start_time) + d.minutes
             if start >= 24 * 60:
                 if s.pinned:
-                    raise InvalidDisruption(f"Trễ {d.minutes} phút đẩy {p.name} (đã ghim) qua nửa đêm — bỏ ghim rồi thử lại")
+                    raise InvalidDisruption(f"Trễ {d.minutes} phút đẩy {p.name} (đã ghim) qua nửa đêm, bỏ ghim rồi thử lại nhé")
                 hits.append(Hit(d.day_index, si, p, "drop"))
                 continue
             s.start_time = f"{start // 60:02d}:{start % 60:02d}"
@@ -148,7 +148,7 @@ def _affected(trip: Trip, itin: Itinerary, places: dict[int, Place], d: Disrupti
         return Affected(base, hits, codes, shifted - {(h.day, h.stop) for h in hits})
     stop = day.stops[d.stop_index]
     if stop.pinned:
-        raise InvalidDisruption("Stop đã ghim — bỏ ghim để đổi")
+        raise InvalidDisruption("Chỗ này đã ghim, bỏ ghim rồi đổi nhé")
     return Affected(base, [Hit(d.day_index, d.stop_index, places[stop.place_id], "replace")], [], set())
 
 
@@ -248,7 +248,7 @@ def _variant(trip: Trip, itin: Itinerary, places: dict[int, Place], d: Disruptio
         kept = _stop_intents(trip, h.lost) & place_intents(c.tags)
         draft.days[h.day].stops[h.stop] = DraftStop(
             place_id=c.id, start_time=s.start_time, duration_min=s.duration_min,
-            reason=f"Thay {h.lost.name} ({KIND_TEXT[d.kind]})" + (f" — cùng mục đích {_labels(kept)}" if kept else ""))
+            reason=f"Thay {h.lost.name} ({KIND_TEXT[d.kind]})" + (f", cùng mục đích {_labels(kept)}" if kept else ""))
     drop = {(h.day, h.stop) for h in aff.hits if h not in pick}
     touched = {(h.day, h.stop) for h in pick} | aff.shifted
     changed = []

@@ -1,6 +1,6 @@
 {
   "registry_version": "m3-1.0.0",
-  "base_prompt_catalog": "3.2.0",
+  "base_prompt_catalog": "3.3.0",
   "prompts": {
     "M3_INTENT_AND_SLOTS": {
       "version": "1.0.0",

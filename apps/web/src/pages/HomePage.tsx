@@ -127,7 +127,7 @@ export function HomePage() {
       <div className="hero-text">
         <h1>{tr('Sài Gòn', 'Saigon')}</h1>
         <p>{tr('Cho biết số ngày, ngân sách và sở thích. Bạn nhận lịch trình từng chặng kèm bản đồ.', 'Share your days, budget and interests. Get a stop-by-stop itinerary with a map.')}</p>
-        <Composer value={prompt} onChange={setPrompt} onSubmit={() => navigate(route(prompt.trim()))}
+        <Composer value={prompt} onChange={setPrompt} onSubmit={() => navigate(route(prompt.trim()), { state: { send: true } })}
           label={tr('Mô tả chuyến đi', 'Describe your trip')} submit={tr('Lên lịch', 'Plan trip')}
           placeholder={tr('Bạn đi mấy ngày, mấy người, chi bao nhiêu, thích gì?', 'How many days, how many people, what budget, what do you like?')} />
         <div className="hero-tries" role="group" aria-label={tr('Câu mẫu', 'Examples')}>

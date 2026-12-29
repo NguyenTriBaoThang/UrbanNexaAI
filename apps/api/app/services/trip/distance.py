@@ -8,7 +8,7 @@ from app.adapters.routing.provider import RoutingProviderError
 from app.core.config import settings
 from app.schemas.routing import RouteMetrics
 
-VEHICLE = {"xe-may": "bike", "xe-may-rieng": "bike", "grab": "car", "o-to-rieng": "car"}  # Travel Mode → xe của Goong
+VEHICLE = {"di-bo": "bike", "xe-may": "bike", "xe-may-rieng": "bike", "grab": "car", "o-to-rieng": "car"}  # Travel Mode → xe của Goong
 COOLDOWN_S = 60
 
 # Cache trong tiến trình. Km giữa hai điểm không đổi nên không cần xoá.

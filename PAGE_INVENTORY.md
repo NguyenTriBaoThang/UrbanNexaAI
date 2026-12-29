@@ -20,7 +20,7 @@ Nguồn [router.tsx](apps/web/src/router.tsx). Khung chung AppLayout, thanh đi�
 | `/places` | PlacesPage | Công khai hoặc điều hướng theo phiên |
 | `/places/:placeId` | PlaceDetailPage | Công khai hoặc điều hướng theo phiên |
 | `/experiences/:experienceId` | ExperiencePage | Công khai hoặc điều hướng theo phiên |
-| `/chat` | ChatPage | CustomerRoute, một số thao tác cần Traveler |
+| `/chat` | TripChatPage. ChatPage khi mở từ "Sửa bằng chat" của lịch đã lưu | CustomerRoute, khách chat được, lưu cần Traveler |
 | `/planner` | PlannerPage | CustomerRoute, một số thao tác cần Traveler |
 | `/directions` | DirectionsPage | CustomerRoute, một số thao tác cần Traveler |
 | `/routing` | DirectionsPage | CustomerRoute, một số thao tác cần Traveler |
@@ -85,6 +85,7 @@ Nguồn [App.tsx](apps/portal/src/App.tsx). Các trang trong PortalShell dùng t
 | `/admin/h3-pois` | H3Workspace, POI và đường theo ô H3 chuẩn | Admin có `admin:places` |
 | `/admin/geo-catalog` | AdminGeoCatalogPage, mở bản nháp bằng `?poi=…&version=…` | Admin có `admin:places` |
 | `/admin/places/:placeId` | AdminPlaceEditorPage | Admin và quyền tương ứng |
+| `/admin/assistant-runs` | AdminAssistantRunsPage | Admin có `admin:ai_tools` |
 | `/admin/reviews` | AdminReviewsPage | Admin và quyền tương ứng |
 | `/admin/content` | AdminContentPage | Admin và quyền tương ứng |
 | `/admin/landmark-stories` | AdminLandmarkStoriesPage | Admin và quyền tương ứng |
@@ -101,9 +102,9 @@ Nguồn [App.tsx](apps/portal/src/App.tsx). Các trang trong PortalShell dùng t
 
 ## Chức năng lồng trong màn hình
 
-- Trang /chat có hai trạng thái, trợ lý du lịch và /chat?mode=workspace với lịch trình nhiều ngày, phiên bản, lựa chọn điểm, bản đồ, tổng giá và dự báo nếu nguồn hỗ trợ.
+- Trang /chat có ba khung: trò chuyện, lịch trình và bản đồ. Màn hình hẹp đổi khung bằng ba nút ở trên. Một ngày có 2 lịch để chọn, 2 hoặc 3 ngày có một chuyến trọn vẹn. Xem docs/product/M3-tro-ly.md.
 - Trang /planner có hai bộ xếp lịch. Chuyến mới trong một ngày hỏi gu của khách rồi hiện 5 phương án. Chuyến nhiều ngày, lịch đã lưu đang sửa và chuyến chuyển từ chat nhiều ngày sang dùng bộ cũ.
-- Trang /chat hiện thẻ "Trợ lý hiểu là", 5 phương án và bản xem trước mỗi lần sửa. Khách bấm "Áp dụng" rồi mới lưu được. Mở từ nút "Sửa bằng chat" của một lịch đã lưu thì trang dùng ChatPage.
+- Mở /chat từ nút "Sửa bằng chat" của một lịch đã lưu thì trang dùng ChatPage: thẻ "Trợ lý hiểu là", 5 phương án và bản xem trước mỗi lần sửa. Khách bấm "Áp dụng" rồi mới lưu được.
 - Trang /itinerary/:id, /shared/:token và /collaborate/:token hiện cả điểm ghé tự do, kèm giá hoặc "Chưa rõ giá". Nút giữ chỗ chỉ có ở điểm có ca.
 - Trang /admin/content, tab "Kiểm duyệt", duyệt nguồn chính thức: bảng giá trị đang có và giá trị đề xuất.
 - Bộ lọc và tìm kiếm ở danh mục địa điểm, trải nghiệm và cẩm nang. Văn hóa là nhóm nội dung. Kiểm tra slot ở màn trải nghiệm và đặt chỗ từ lịch trình, lịch khởi hành ở Portal đối tác. H3 và lớp dữ liệu nằm trong các công cụ bản đồ.

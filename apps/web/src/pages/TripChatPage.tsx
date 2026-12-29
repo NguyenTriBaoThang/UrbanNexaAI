@@ -1,498 +1,363 @@
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { FolderOpen, Plus, X } from 'lucide-react'
 import { useAuth } from '../auth'
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import {
-  ApiError, applyGroupReview, applyProposal, cancelGroupReview, clarifyAfter, confirmAfter, getMessages, getTrip,
-  listTrips, optionPlaces, reportDisruption, restoreVersion, searchLine, setPin, streamGroupReview, streamPlan,
-  streamReplan, streamTrip, tripLabel, viewingOld,
-  type AgentEvent, type Answers, type ChatTripSpec, type Clarify, type ConfirmReplan, type DisruptionReq, type GroupReview, type Itinerary,
-  type ItineraryEvent, type Place, type Proposal, type TripSummary,
+  ApiError, applyGroupReview, applyProposal, cancelGroupReview, getMessages, getTrip, listTrips, optionPlaces, reportDisruption,
+  restoreVersion, setPin, streamGroupReview, tripLabel, type DisruptionReq, type GroupReview, type Place, type Proposal, type TripSummary,
 } from '../api/trips'
-import ChatPanel, { type ChatItem, type GroupReviewRetry } from '../components/trip/ChatPanel'
-import ClarifyCard from '../components/trip/ClarifyCard'
-import ConfirmCard from '../components/trip/ConfirmCard'
-import FloatingPanel from '../components/trip/FloatingPanel'
-import GroupReviewPanel from '../components/trip/GroupReviewPanel'
-import MapView from '../components/trip/TripMap'
-import ProposalPanel from '../components/trip/ProposalPanel'
-import Rail from '../components/trip/Rail'
-import Timeline from '../components/trip/Timeline'
-import TripPrintView from '../components/trip/TripPrintView'
-import { NARROW, setPanel, type Panels } from '../components/trip/layout'
-import { readAsk } from '../components/trip/chatFacts'
-import { type Selected } from '../components/trip/place'
-import { buildTripPrintModel, type TripPrintModel } from '../components/trip/tripPrint'
-import { useJourney } from '../journey'
-import { categoryHue } from '../categories'
+import { saveTrip, streamTurn, type Action } from '../api/assistant'
+import { Composer } from '../components/agent/Composer'
+import { Conversation } from '../components/assistant/Conversation'
+import { OptionCards } from '../components/assistant/OptionCards'
+import { TripPlan } from '../components/assistant/TripPlan'
 import { LivingPhoto } from '../components/cinema/LivingPhoto'
+import {
+  apply, askToSave, changePlan, emptySession, keepSession, openedTrip, openSession, pick, pinLocally, savedChoice, shownVersion,
+  startTurn, stopTurn, viewingOld, type Edits, type Option, type Session,
+} from '../components/trip/assistant'
+import { withTabStore } from '../components/trip/draftStore'
+import GroupReviewPanel from '../components/trip/GroupReviewPanel'
+import { type Selected } from '../components/trip/place'
+import ProposalPanel from '../components/trip/ProposalPanel'
+import TripPrintView from '../components/trip/TripPrintView'
+import { buildTripPrintModel, type TripPrintModel } from '../components/trip/tripPrint'
+import { useTheme } from '../theme'
 import { useTranslation } from '../i18n'
-import { M3ConciergeDrawer } from '../components/m3/M3ConciergeDrawer'
-import { conciergeDraft } from '../components/trip/plannerTransfer'
+import { useJourney } from '../journey'
 
-// Saved planner itineraries and numbered Chat trips use separate APIs and identifiers.
+// Itineraries made in the planner have their own API and are changed by chat on their own page.
 const SavedItineraryChat = lazy(() => import('./ChatPage').then(({ ChatPage }) => ({ default: ChatPage })))
+const TripMap = lazy(() => import('../components/trip/TripMap'))
 
-function TripWorkspace({ submitted }: { submitted: string }) {
-  const { user, setUser } = useAuth()
-  const { t, formatCurrency, locale } = useTranslation()
+const CENTER: [number, number] = [106.7009, 10.7769]
+const NO_PLACES: Place[] = []
+const EXAMPLES = {
+  vi: ['Tối nay hai đứa hẹn hò, quán yên tĩnh, dưới 800k', 'Cuối tuần cả nhà 4 người, có bé nhỏ, tránh leo cầu thang', '2 ngày ăn đồ địa phương với xem kiến trúc cũ, đi xe máy'],
+  en: ['A quiet date night for two, under 800k VND', 'A weekend day for a family of 4 with a small child', 'Two days of local food and old buildings, by motorbike'],
+}
+type Tab = 'talk' | 'plan' | 'map'
+
+const wide = window.matchMedia('(min-width: 1100px)')
+const useWide = () => useSyncExternalStore((changed) => { wide.addEventListener('change', changed); return () => wide.removeEventListener('change', changed) }, () => wide.matches)
+
+/** The pressed button is gone after the view changes, so keyboard and screen reader users continue from here. */
+const focusOn = (selector: string) => requestAnimationFrame(() => document.querySelector<HTMLElement>(selector)?.focus())
+
+function Assistant({ owner }: { owner: string }) {
+  const guest = owner === 'guest'
+  const { locale } = useTranslation()
+  const theme = useTheme() // the map is drawn in one of two styles
+  const en = locale === 'en'
   const navigate = useNavigate()
-  const [searchParams] = useSearchParams()
-  const [initialPrompt, setInitialPrompt] = useState(() => searchParams.get('prompt') ?? searchParams.get('q') ?? '')
-  const resumeLast = useRef(!initialPrompt && !submitted)
-  const submittedOnce = useRef(false)
+  const location = useLocation()
+  const [params] = useSearchParams()
   const { syncChatTrip, syncChatItinerary } = useJourney()
-  const [chat, setChat] = useState<ChatItem[]>([])
-  const [busy, setBusy] = useState(false)
-  const [center, setCenter] = useState<[number, number]>([106.7009, 10.7769])
-  const [searchPins, setSearchPins] = useState<Place[]>([])
-  const [itinerary, setItinerary] = useState<Itinerary | null>(null)
-  const [places, setPlaces] = useState<Record<string, Place>>({})
-  const [viewSpec, setViewSpec] = useState<ChatTripSpec | null>(null)
-  const budget = viewSpec?.budget ?? null
-  const [clarify, setClarify] = useState<Clarify | null>(null)
-  const [confirm, setConfirm] = useState<ConfirmReplan | null>(null)  // đổi Trip chờ người dùng đồng ý lập lại
-  const [tripId, setTripId] = useState<number | null>(null)  // Trip đang mở: tin nhắn sau thuộc Trip này
-  const [version, setVersion] = useState<number | null>(null)  // version Itinerary đang xem, gửi kèm Disruption
-  const [proposal, setProposal] = useState<Proposal | null>(null)
-  const [groupReview, setGroupReview] = useState<GroupReview | null>(null)
-  const [groupReviewStale, setGroupReviewStale] = useState(false)
-  const [groupReviewRetry, setGroupReviewRetry] = useState<GroupReviewRetry | null>(null)
-  const [changed, setChanged] = useState<[number, number][]>([])  // Stop vừa đổi, tô viền trên Timeline
-  const [versions, setVersions] = useState<number[]>([])
-  const [latest, setLatest] = useState<number | null>(null)  // bản mới nhất; `version` là bản đang xem
-  const [pins, setPins] = useState<number[]>([])
-  const [trips, setTrips] = useState<TripSummary[]>([])
+  const [opened] = useState(() => withTabStore((store) => openSession(store, owner)) ?? { session: emptySession(), save: false })
+  const [session, setSession] = useState<Session>(opened.session)
+  // Streams and saves outlive the render that started them, so they read the newest session here.
+  const live = useRef(session)
+  const update = (change: (session: Session) => Session) => { live.current = change(live.current); setSession(live.current) }
+  const [draft, setDraft] = useState(() => (params.get('ask') ?? params.get('prompt') ?? params.get('q') ?? '').trim().slice(0, 2000))
+  const stream = useRef<AbortController | null>(null)
+  const [streaming, setStreaming] = useState(false)
+  const [acting, setActing] = useState(false)
+  const [saving, setSaving] = useState<'idle' | 'saving' | 'failed'>('idle')
+  const [notice, setNotice] = useState('')
+  const [tab, setTab] = useState<Tab>('talk')
+  const [shown, setShown] = useState('')
   const [selected, setSelected] = useState<Selected>(null)
-  const [narrow, setNarrow] = useState(() => matchMedia(NARROW).matches)
-  const [panels, setPanels] = useState<Panels>(() => ({ chat: true, timeline: !matchMedia(NARROW).matches }))
-  const [unread, setUnread] = useState(0)  // tin mới đến lúc Chat đang thu gọn (badge)
-  const [printModel, setPrintModel] = useState<TripPrintModel | null>(null)
-  const chatOpen = useRef(true)  // ref: `add` trong closure của stream cũ vẫn đọc được trạng thái mới
-  chatOpen.current = panels.chat
+  const [proposal, setProposal] = useState<Proposal | null>(null)
+  const [review, setReview] = useState<GroupReview | null>(null)
+  const [feedback, setFeedback] = useState('')
+  const [trips, setTrips] = useState<TripSummary[]>([])
+  const [printing, setPrinting] = useState<TripPrintModel | null>(null)
+  const isWide = useWide()
+  const mapOpened = useRef(false)
+  const feed = useRef<HTMLDivElement>(null)
+  const busy = streaming || acting || saving === 'saving'
 
+  useEffect(() => { withTabStore((store) => keepSession(store, owner, session)) }, [owner, session])
+  const loadTrips = () => { if (!guest) listTrips().then(setTrips).catch(() => undefined) }
+  useEffect(loadTrips, [guest])
+  useEffect(() => () => stream.current?.abort(), [])
   useEffect(() => {
-    if (!printModel) return
-    const clearPrintModel = () => setPrintModel(null)
-    window.addEventListener('afterprint', clearPrintModel)
-    window.print()
-    return () => window.removeEventListener('afterprint', clearPrintModel)
-  }, [printModel])
-
-  useEffect(() => {
-    const m = matchMedia(NARROW)
-    const on = () => { setNarrow(m.matches); if (m.matches) setPanels((p) => (p.chat && p.timeline ? { ...p, chat: false } : p)) }
-    m.addEventListener('change', on)
-    return () => m.removeEventListener('change', on)
+    // Not run at once: StrictMode mounts twice and would send twice.
+    const timer = setTimeout(() => {
+      if (opened.save) void save()
+      else if (location.state?.send && draft) void send(draft)
+    })
+    return () => clearTimeout(timer)
   }, [])
-
-  useEffect(() => {  // mở app: tải danh sách + mở Trip gần nhất
-    if (!user) return
-    let active = true
-    listTrips().then((ts) => {
-      if (!active) return
-      setTrips(ts)
-      if (resumeLast.current && ts.length > 0) openTrip(ts[0].id)
-    }).catch(() => { /* server chưa chạy → giữ empty state, lỗi sẽ hiện khi gửi tin */ })
-    return () => { active = false }
-  }, [user?.id])
-
-
-  const add = (item: ChatItem) => {
-    setChat((c) => [...c, item])
-    if (!chatOpen.current) setUnread((u) => u + 1)
-  }
-  const openPanel = (side: keyof Panels, open: boolean) => {
-    if (side === 'chat' && open) setUnread(0)
-    setPanels((p) => setPanel(p, side, open, narrow))
-  }
-
-  function handle(e: AgentEvent) {
-    setClarify((c) => clarifyAfter(c, e))
-    setConfirm((c) => confirmAfter(c, e))
-    switch (e.type) {
-      case 'thinking': add({ role: 'ai', text: e.text }); break
-      case 'trip':
-        if (e.trip_id !== tripId) {
-          setVersions([]); setPins([]); setLatest(null)
-          setGroupReview(null); setGroupReviewStale(false); setGroupReviewRetry(null)
-        }
-        syncChatTrip(e.trip_id, e.trip)
-        setTripId(e.trip_id); setVersion(null); setProposal(null)
-        setCenter(e.center); setViewSpec(e.trip); setItinerary(null)
-        break
-      case 'tool_call':
-        add({ role: 'tool', text: searchLine(e), hue: categoryHue(e.agent) })
-        setSearchPins((p) => [...p, ...e.places.filter((x) => !p.some((y) => y.id === x.id))])
-        break
-      case 'itinerary':
-        syncChatItinerary(e.itinerary, e.places)
-        setPlaces(e.places); setItinerary(e.itinerary); setVersion(e.version); setChanged(e.changed ?? []); setSearchPins([])
-        setSelected(null); openPanel('timeline', true)
-        setLatest(e.version); setVersions((vs) => vs.includes(e.version) ? vs : [...vs, e.version])
-        add({ role: 'ai', text: e.itinerary.summary })
-        break
-      case 'group_review_preview':
-        setGroupReview(e.review); setGroupReviewStale(false); setGroupReviewRetry(null)
-        break
-      case 'answer': add({ role: 'ai', text: e.text }); break
-      case 'confirm_replan': break // ConfirmCard already displays the question.
-      case 'error': add({ role: 'error', text: e.message }); break
-    }
-  }
-
-  async function run(stream: (onEvent: (e: AgentEvent) => void) => Promise<void>) {
-    setBusy(true)
-    setSearchPins([])
-    try {
-      await stream(handle)
-    } catch (err) {
-      if (err instanceof Error && err.message === 'unauthorized') { setUser(null) }
-      else add({ role: 'error', text: t('common.serverOffline') })
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function call<T>(fn: () => Promise<T>): Promise<T | undefined> {
-    setBusy(true)
-    try {
-      return await fn()
-    } catch (err) {
-      if (err instanceof Error && err.message === 'unauthorized') { setUser(null) }
-      else if (err instanceof Error && !(err instanceof TypeError)) add({ role: 'error', text: err.message })
-      else add({ role: 'error', text: t('common.serverOffline') })
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  function showView(v: { trip: ChatTripSpec; itinerary: Itinerary | null; places: Record<string, Place>; version: number | null }) {
-    setViewSpec(v.trip)
-    setItinerary(v.itinerary); setPlaces(v.places); setVersion(v.version); setChanged([])
-    setProposal(null); setSearchPins([]); setSelected(null)
-    if (v.itinerary) openPanel('timeline', true)
-  }
-
-  function syncLatestTrip(t: Awaited<ReturnType<typeof getTrip>>) {
-    syncChatTrip(t.trip_id, t.trip)
-    syncChatItinerary(t.itinerary, t.places, t.hub)
-    setCenter(t.center); setVersions(t.versions); setLatest(t.version); setPins(t.pinned_place_ids)
-    showView(t)
-  }
-
-  async function refreshLatestTrip() {
-    const id = tripId
-    if (id == null) return
-    setBusy(true)
-    try {
-      const t = await getTrip(id)
-      if (id === tripId) syncLatestTrip(t)
-    } catch (err) {
-      if (err instanceof Error && err.message === 'unauthorized') { setUser(null) }
-      else add({ role: 'error', text: err instanceof Error ? err.message : t('itinerary.fetchLatestFailed') })
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function openTrip(id: number, withChat = true) {
-    const t = await call(() => getTrip(id))
-    if (!t) return
-    syncChatTrip(t.trip_id, t.trip)
-    syncChatItinerary(t.itinerary, t.places, t.hub)
-    if (id !== tripId) {
-      setGroupReview(null); setGroupReviewStale(false); setGroupReviewRetry(null)
-    }
-    setTripId(id); setCenter(t.center); setClarify(null); setConfirm(null)
-    setVersions(t.versions); setLatest(t.version); setPins(t.pinned_place_ids)
-    showView(t)
-    if (withChat) {
-      const ms = await call(() => getMessages(id))
-      setChat((ms ?? []).map(({ role, text, version }) => ({ role, text, version })))
-    }
-  }
-
-  const viewVersion = async (v: number) => {
-    const t = await call(() => getTrip(tripId!, v))
-    if (t) { setCenter(t.center); showView(t) }
-    return Boolean(t)
-  }
-
-  const restore = async () => {
-    const ev = await call(() => restoreVersion(tripId!, version!))
-    if (!ev) return
-    setVersions((vs) => [...vs, ev.version]); setLatest(ev.version); setPins(ev.pinned_place_ids)
-    syncChatTrip(tripId!, ev.trip)
-    syncChatItinerary(ev.itinerary, ev.places)
-    showView(ev)
-    add({ role: 'ai', text: t('tripChat.revertedTo', { from: version ?? 1, to: ev.version }) })
-  }
-
-  const pin = async (placeId: number, pinned: boolean) => {
-    const r = await call(() => setPin(tripId!, placeId, pinned))
-    if (r) setPins(r.pinned_place_ids)
-  }
-
-
-  const disrupt = async (d: DisruptionReq) => {
-    const p = await call(() => reportDisruption(tripId!, version!, d))
-    if (!p) return
-    setProposal(p)
-    setSearchPins((p.options ?? []).flatMap(optionPlaces))
-  }
-
-  async function submitGroupReview(feedback: string, sourceVersion: number, isRetry = false): Promise<boolean> {
-    if (tripId == null) return false
-    if (!isRetry) {
-      add({ role: 'user', text: feedback, version: sourceVersion })
-      setGroupReviewRetry(null)
-    }
-    let previewCreated = false
-    let becameStale = false
-    await run((on) => streamGroupReview(tripId, sourceVersion, feedback, (event) => {
-      if (event.type === 'group_review_preview') previewCreated = true
-      if (event.type === 'error' && (event.code === 'stale_base' || event.status === 409)) {
-        becameStale = true
-        setGroupReview(null)
-        setGroupReviewStale(false)
-        setGroupReviewRetry({
-          feedback, sourceVersion,
-          message: t('tripChat.newerVersionWarning', { source: sourceVersion }),
-        })
-      }
-      on(event)
-    }))
-    if (previewCreated) setGroupReviewRetry(null)
-    if (becameStale) await refreshLatestTrip()
-    return previewCreated
-  }
-
-  const onGroupReview = (feedback: string, sourceVersion: number) => submitGroupReview(feedback, sourceVersion)
-
-  async function retryGroupReview(feedback: string, sourceVersion: number): Promise<boolean> {
-    if (groupReview && groupReviewStale && tripId != null) {
-      const cancelled = await call(() => cancelGroupReview(tripId, groupReview.review_id))
-      if (!cancelled) return false
-      setGroupReview(null); setGroupReviewStale(false)
-    }
-    return submitGroupReview(feedback, sourceVersion, true)
-  }
-
-  const applyGroup = async () => {
-    if (!groupReview || tripId == null) return
-    const review = groupReview
-    const appliedTripId = tripId
-    setBusy(true)
-    try {
-      const event = await applyGroupReview(appliedTripId, review.review_id)
-      setGroupReview(null); setGroupReviewStale(false); setGroupReviewRetry(null)
-      setPlaces(event.places); setItinerary(event.itinerary); setVersion(event.version); setLatest(event.version)
-      setChanged(review.changed)
-      setVersions((currentVersions) => currentVersions.includes(event.version)
-        ? currentVersions : [...currentVersions, event.version])
-      add({ role: 'ai', text: t('tripChat.appliedPreview', { version: event.version }), version: event.version })
-      try {
-        const refreshed = await getTrip(appliedTripId)
-        if (appliedTripId === tripId) syncLatestTrip(refreshed)
-      } catch (err) {
-        if (err instanceof Error && err.message === 'unauthorized') { setUser(null) }
-        else add({ role: 'error', text: err instanceof Error ? err.message : t('itinerary.fetchLatestFailed') })
-      }
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 409) {
-        setGroupReviewStale(true)
-        setGroupReviewRetry({
-          feedback: review.feedback, sourceVersion: review.source_version,
-          message: t('tripChat.previewConflictWarning', { base: review.base_version }),
-        })
-        await refreshLatestTrip()
-      } else if (err instanceof Error && err.message === 'unauthorized') {
-        setUser(null)
-      } else if (err instanceof Error && !(err instanceof TypeError)) {
-        add({ role: 'error', text: err.message })
-      } else {
-        add({ role: 'error', text: t('common.serverOffline') })
-      }
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const cancelGroup = async () => {
-    if (!groupReview || tripId == null) return
-    const reviewWasStale = groupReviewStale
-    const result = await call(() => cancelGroupReview(tripId, groupReview.review_id))
-    if (!result) return
-    setGroupReview(null); setGroupReviewStale(false)
-    if (!reviewWasStale) setGroupReviewRetry(null)
-  }
-
-  const apply = async (option: number) => {
-    const ev: ItineraryEvent | undefined = await call(() => applyProposal(tripId!, proposal!.proposal_id, option))
-    if (!ev) return
-    setChanged(proposal!.options?.[option]?.changed ?? [])
-    setProposal(null); setSearchPins([]); setSelected(null)
-    setPlaces(ev.places); setItinerary(ev.itinerary); setVersion(ev.version)
-    syncChatItinerary(ev.itinerary, ev.places)
-    setLatest(ev.version); setVersions((vs) => [...vs, ev.version])
-    add({ role: 'ai', text: t('tripChat.appliedOption', { version: ev.version }) })
-  }
-
-  const send = async (message: string) => {
-    resumeLast.current = false
-    if (initialPrompt) {
-      setInitialPrompt('')
-      navigate('/chat?mode=workspace', { replace: true })
-    }
-    if (viewingOld(version, latest) && !(await viewVersion(latest!))) return
-    add({ role: 'user', text: message })
-    await run((on) => streamTrip(message, tripId, on))
-    listTrips().then(setTrips).catch(() => {})
-  }
-  // Only a message already submitted in Concierge may auto-send. A URL prompt remains a draft.
+  const turnCount = session.turns.length
+  const lastTurn = session.turns[turnCount - 1]
+  useEffect(() => { feed.current?.scrollTo({ top: feed.current.scrollHeight }) }, [turnCount, lastTurn?.steps.length, lastTurn?.offered, lastTurn?.text, lastTurn?.questions, lastTurn?.facts, lastTurn?.failure, tab])
   useEffect(() => {
-    if (!submitted || submittedOnce.current) return
-    submittedOnce.current = true
-    void send(submitted)
-  }, [submitted])
+    if (!printing) return
+    const done = () => setPrinting(null)
+    window.addEventListener('afterprint', done)
+    window.print()
+    return () => window.removeEventListener('afterprint', done)
+  }, [printing])
 
-  const newTrip = () => {
-    setTripId(null); setVersion(null); setProposal(null); setChat([]); setClarify(null); setConfirm(null)
-    setItinerary(null); setSearchPins([]); setViewSpec(null); setVersions([]); setLatest(null); setPins([]); setSelected(null)
-    setGroupReview(null); setGroupReviewStale(false); setGroupReviewRetry(null)
+  const clearSide = () => { setNotice(''); setProposal(null); setReview(null); setSelected(null) }
+
+  /** One change outside the conversation. A refusal is told next to the itinerary it is about. */
+  async function act<T>(work: () => Promise<T>): Promise<T | undefined> {
+    setActing(true)
+    setNotice('')
+    try { return await work() } catch (error) {
+      if (error instanceof Error && error.message === 'unauthorized') return undefined
+      if (error instanceof ApiError && error.status === 409 && live.current.trip) {
+        const id = live.current.trip.id
+        await openTrip(id).catch(() => undefined)
+        setNotice(en ? 'This trip changed somewhere else. The latest version is open now, please try again.' : 'Chuyến này vừa đổi ở nơi khác. Mình đã mở bản mới nhất, bạn thử lại nhé.')
+      } else setNotice(!en && error instanceof ApiError ? error.message : en ? 'That could not be done. Please try again.' : 'Chưa làm được việc này. Bạn thử lại nhé.')
+      return undefined
+    } finally { setActing(false) }
   }
-  const answer = (tripId: number, a: Answers) => run((on) => streamPlan(tripId, a, on))
 
-  const activeTrip = trips.find((t) => t.id === tripId)
-  const current = activeTrip && viewSpec ? { ...activeTrip, spec: viewSpec } : activeTrip
-  async function openPlanner() {
-    if (busy || tripId == null) return
-    if (confirm || proposal || groupReview || viewingOld(version, latest)) {
-      add({ role: 'error', text: locale === 'en'
-        ? 'Resolve pending edits and open the latest version before switching to Planner.'
-        : 'Hãy xử lý chỉnh sửa đang chờ và mở phiên bản mới nhất trước khi sang Planner.' })
-      return
+  async function save() {
+    const { plan } = live.current
+    if (!plan?.brief || plan.saved) return
+    setSaving('saving')
+    try {
+      const done = await saveTrip(live.current, plan)
+      update((current) => savedChoice(current, done))
+      setSaving('idle')
+      loadTrips()
+    } catch { setSaving('failed') }
+  }
+
+  async function run(action: Action, said: string) {
+    if (stream.current) return
+    const { trip } = live.current
+    if (trip && viewingOld(live.current)) {
+      const latest = await act(() => getTrip(trip.id))
+      if (!latest) return
+      update((current) => shownVersion(current, latest))
     }
-    const view = await call(() => getTrip(tripId))
-    if (!view) return
-    if (view.version !== version || !view.itinerary) {
-      add({ role: 'error', text: locale === 'en' ? 'Reload the latest itinerary first.' : 'Hãy tải lại lịch trình mới nhất.' })
-      return
-    }
-    syncChatTrip(view.trip_id, view.trip, current?.destination_name)
+    clearSide()
+    setTab('talk')
+    const before = live.current
+    const abort = stream.current = new AbortController()
+    setStreaming(true)
+    update((current) => startTurn(current, said))
+    await streamTurn(before, action, locale, (event) => { if (!abort.signal.aborted) update((current) => apply(current, event)) }, abort.signal, guest)
+    update((current) => stopTurn(current, abort.signal.aborted))
+    stream.current = null
+    setStreaming(false)
+    if (live.current.view === 'options') setShown(live.current.options[0].id)
+    if (!guest && !abort.signal.aborted && live.current.view === 'plan') await save()
+  }
+
+  const send = (text: string) => {
+    const message = text.trim()
+    if (!message || busy) return
+    setDraft('')
+    if (location.search || location.state) navigate('/chat', { replace: true })
+    return run({ action: 'message', message }, message)
+  }
+  const edit = (facts: Edits) => run({ action: 'edit', facts }, en ? 'I corrected the details. Plan it again.' : 'Mình đã sửa thông tin, bạn lên lại lịch nhé.')
+  const redoDay = (day: number) => run({ action: 'redo_day', day }, en ? `Change day ${day + 1}.` : `Đổi ngày ${day + 1} giúp mình.`)
+  const confirm = (yes: boolean) => {
+    const { pending } = live.current
+    if (yes && pending) return run({ action: 'replan', message: pending.message }, en ? 'Yes, plan it again.' : 'Ừ, lập lại lịch đi.')
+    update((current) => ({ ...current, pending: null }))
+  }
+  const choose = (option: Option) => {
+    clearSide()
+    update((current) => pick(current, option))
+    focusOn('.plan-head h2')
+    if (!guest) void save()
+  }
+  const signInToSave = () => {
+    withTabStore(askToSave)
+    navigate('/login?next=/chat', { state: { from: '/chat' } })
+  }
+  const newTrip = () => { clearSide(); setSaving('idle'); setTab('talk'); setDraft(''); setFeedback(''); update(emptySession) }
+
+  async function openTrip(id: number) {
+    const [view, messages] = await Promise.all([getTrip(id), getMessages(id)])
+    clearSide()
+    setSaving('idle')
+    update(() => openedTrip(view, messages))
+    if (view.itinerary) setTab('plan')
+  }
+  const viewVersion = (version: number) => act(async () => {
+    const view = await getTrip(live.current.trip!.id, version)
+    clearSide()
+    update((current) => shownVersion(current, view))
+  })
+  const restore = () => act(async () => {
+    const { trip } = live.current
+    const done = await restoreVersion(trip!.id, trip!.version)
+    clearSide()
+    update((current) => { const next = changePlan(current, done); return { ...next, trip: next.trip && { ...next.trip, pins: done.pinned_place_ids } } })
+  })
+  const pin = (placeId: number, on: boolean) => {
+    const { trip, plan } = live.current
+    if (!plan?.saved || !trip) return update((current) => pinLocally(current, placeId, on))
+    return act(async () => {
+      const { pinned_place_ids } = await setPin(trip.id, placeId, on)
+      update((current) => ({ ...current, trip: current.trip && { ...current.trip, pins: pinned_place_ids } }))
+    })
+  }
+  const disrupt = (disruption: DisruptionReq) => act(async () => {
+    const { trip } = live.current
+    setProposal(await reportDisruption(trip!.id, trip!.version, disruption))
+  })
+  const swap = (day: number, stop: number) => {
+    const { plan, trip } = live.current
+    if (plan!.saved && trip) return disrupt({ kind: 'disliked', day_index: day, stop_index: stop })
+    const { place_id, start_time } = plan!.itinerary.days[day].stops[stop]
+    const name = plan!.places[place_id]?.name ?? ''
+    const message = plan!.itinerary.days.length > 1
+      ? (en ? `Swap ${name} at ${start_time} on day ${day + 1} for another place` : `Đổi ${name} lúc ${start_time} ngày ${day + 1} sang chỗ khác`)
+      : (en ? `Swap ${name} at ${start_time} for another place` : `Đổi ${name} lúc ${start_time} sang chỗ khác`)
+    return run({ action: 'message', message }, message)
+  }
+  const applyOption = (index: number) => act(async () => {
+    const done = await applyProposal(live.current.trip!.id, proposal!.proposal_id, index)
+    clearSide()
+    update((current) => changePlan(current, { ...done, changed: proposal!.options?.[index]?.changed }))
+  })
+  const previewGroup = () => act(async () => {
+    const { trip } = live.current
+    setReview(null)
+    await streamGroupReview(trip!.id, trip!.version, feedback.trim(), (event) => {
+      if (event.type === 'group_review_preview') setReview(event.review)
+      if (event.type === 'error') throw new ApiError(event.code === 'stale_base' ? 409 : event.status ?? 500, event.message)
+    })
+  })
+  const applyGroup = () => act(async () => {
+    const done = await applyGroupReview(live.current.trip!.id, review!.review_id)
+    clearSide()
+    setFeedback('')
+    update((current) => changePlan(current, { ...done, changed: review!.changed }))
+  })
+  const cancelGroup = () => act(async () => { await cancelGroupReview(live.current.trip!.id, review!.review_id); setReview(null) })
+  const openPlanner = () => act(async () => {
+    const view = await getTrip(live.current.trip!.id)
+    syncChatTrip(view.trip_id, view.trip, en ? 'Ho Chi Minh City' : 'TP. Hồ Chí Minh')
     syncChatItinerary(view.itinerary, view.places, view.hub)
     navigate('/planner')
+  })
+  const print = () => {
+    const { plan, trip } = live.current
+    const title = plan!.days.length === 1 ? plan!.days[0].title : en ? 'Trip in Saigon' : 'Chuyến đi Sài Gòn'
+    setPrinting(buildTripPrintModel(title, plan!.saved ? trip?.version ?? null : null, plan!.itinerary, plan!.places, new Date().toISOString()))
   }
-  const exportPdf = () => {
-    if (!current || !itinerary || version == null) return
-    setPrintModel(buildTripPrintModel(current, version, itinerary, places, new Date().toISOString()))
-  }
-  const left = panels.chat ? 80 + 340 + 16 : 80
-  const right = itinerary && panels.timeline ? 384 + 32 : 16
-  return (
-    <>
-      <div className="trip-workspace app-shell bg-stone-200 font-sans text-[var(--text-main)]">
-        <MapView travelMode={current?.spec.travel_mode ?? undefined} center={center} searchPins={searchPins} itinerary={itinerary} places={places}
-          selected={selected} onSelect={setSelected} padding={{ left, right }} pins={pins}
-          onPin={tripId != null && version != null && !proposal && !busy && !viewingOld(version, latest) ? pin : undefined} />
-        <Rail busy={busy} trips={trips} currentId={tripId} onNewTrip={tripId != null ? newTrip : undefined}
-          onOpenTrip={(id) => openTrip(id)} />
-        <FloatingPanel side="left" title={current ? tripLabel(current, locale) : t('tripChat.newTrip')}
-          switchTo={narrow && itinerary ? { label: t('tripChat.itineraryPanel'), open: panels.timeline, show: () => openPanel('timeline', true) } : undefined}
-          subtitle={budget != null ? t('tripChat.budget', { amount: formatCurrency(budget) }) : t('tripChat.assistant')}
-          open={panels.chat} onToggle={() => openPanel('chat', !panels.chat)}
-          badge={panels.chat ? 0 : unread}>
-          <ChatPanel key={tripId ?? `new-${initialPrompt}`} items={chat} busy={busy} onSend={send}
-            initialDraft={tripId == null ? initialPrompt : ''}
-            versions={versions} version={version} latest={latest} reviewPending={groupReview != null}
-            onGroupReview={onGroupReview} onRetryGroupReview={retryGroupReview} retry={groupReviewRetry}>
-            {groupReview && <GroupReviewPanel review={groupReview} stale={groupReviewStale} busy={busy}
-              onApply={applyGroup} onCancel={cancelGroup} />}
-            {clarify && <ClarifyCard questions={clarify.questions} busy={busy}
-              onSubmit={(a) => answer(clarify.tripId, a)} />}
-            {confirm && <ConfirmCard text={confirm.text} busy={busy}
-              onYes={() => run((on) => streamReplan(confirm, on))}
-              onNo={() => void send(locale === 'en' ? 'Keep original' : 'Giữ nguyên')} />}
-          </ChatPanel>
-        </FloatingPanel>
-        {itinerary && (
-          <FloatingPanel side="right" title={t('tripChat.itineraryPanel')} open={panels.timeline}
-            switchTo={narrow ? { label: unread ? `Chat (${unread})` : 'Chat', open: panels.chat, show: () => openPanel('chat', true) } : undefined}
-            onToggle={() => openPanel('timeline', !panels.timeline)}>
-            <Timeline itinerary={itinerary} places={places} budget={budget} travelers={viewSpec?.travelers} busy={busy} changed={changed}
-              onReplanUnderBudget={tripId != null && version != null && !proposal ? () => run((on) =>
-                streamReplan({ tripId, changes: {}, message: t('tripChat.replanUnderBudget') }, on)) : undefined}
-              onDisrupt={tripId != null && version != null ? disrupt : undefined}
-              versions={versions} version={version} latest={latest} pins={pins}
-              onView={viewVersion} onRestore={restore} onPin={tripId != null && version != null && !proposal ? pin : undefined}
-              onExportPdf={current && version != null ? exportPdf : undefined}
-              onOpenPlanner={() => void openPlanner()}
-              selected={selected} onSelect={setSelected}>
-              {proposal && <ProposalPanel proposal={proposal} itinerary={itinerary} busy={busy} onApply={apply}
-                onClose={() => { setProposal(null); setSearchPins([]) }} />}
-            </Timeline>
-          </FloatingPanel>
-        )}
+
+  const { plan, view, options } = session
+  const comparing = view === 'options' && options.length > 0
+  const option = comparing ? options.find(({ id }) => id === shown) ?? options[0] : null
+  const onMap = option ?? (view === 'plan' ? plan : null)
+  const found = streaming ? NO_PLACES : lastTurn?.places ?? NO_PLACES
+  const drafting = streaming && Boolean(lastTurn?.facts) && !lastTurn?.offered && view !== 'plan'
+  const hasStage = comparing || drafting || (view === 'plan' && plan != null) || found.length > 0
+  const hasPlan = comparing || drafting || (view === 'plan' && plan != null)
+  const currentTab: Tab = tab === 'plan' && !hasPlan || tab === 'map' && !onMap && !found.length ? 'talk' : tab
+  if (currentTab === 'map') mapOpened.current = true
+  const proposed = useMemo(() => proposal?.options?.flatMap(optionPlaces), [proposal])
+  const composer = <Composer value={draft} onChange={setDraft} onSubmit={() => void send(draft)} onStop={() => stream.current?.abort()} busy={streaming}
+    disabled={acting || saving === 'saving'} autoFocus={isWide && streaming} label={en ? 'Message to the assistant' : 'Tin nhắn cho trợ lý'} submit={en ? 'Send' : 'Gửi'}
+    placeholder={view === 'plan' && plan ? (en ? 'What should change?' : 'Bạn muốn đổi gì trong lịch này?') : (en ? 'Who is going, when, and what do you enjoy?' : 'Đi với ai, lúc nào, thích gì?')} />
+  const myTrips = trips.length > 0 && <TripList trips={trips} current={session.trip?.id} busy={busy} onOpen={(id) => void act(() => openTrip(id))} />
+
+  if (!session.turns.length && !plan) return (
+    <div className="talk-start">
+      <div>
+        <h1>{en ? 'What kind of day out do you want?' : 'Hôm nay bạn muốn đi chơi kiểu gì?'}</h1>
+        <p>{en ? 'Say it your way. You get itineraries with real places, hours and routes to choose from.' : 'Cứ nói theo ý bạn. Trợ lý xếp sẵn lịch có chỗ thật, có giờ, có đường đi để bạn chọn.'}</p>
+        {composer}
+        {notice && <p className="ask-note is-bad" role="alert">{notice}</p>}
+        <ul className="talk-tries">{EXAMPLES[locale].map((text) => <li key={text}><button type="button" className="chip" disabled={busy} onClick={() => void send(text)}>{text}</button></li>)}</ul>
+        {trips.length > 0 && <section className="talk-recent">
+          <h2>{en ? 'Your recent trips' : 'Chuyến gần đây'}</h2>
+          <ul>{trips.slice(0, 4).map((trip) => <li key={trip.id}><button type="button" className="link-btn" disabled={busy} onClick={() => void act(() => openTrip(trip.id))}>{name(trip, locale)}</button></li>)}</ul>
+        </section>}
       </div>
-      {printModel && <TripPrintView model={printModel} />}
-    </>
+      <div className="talk-photo"><LivingPhoto src="/cinema/saigon.webp" focus={[.55, .45]} /></div>
+    </div>
   )
+
+  return <>
+    <div className="talk app-shell" data-tab={currentTab} data-stage={hasStage || undefined} data-plan={hasPlan || undefined}
+      onKeyDown={(event) => { if (event.key === 'Escape' && selected) { document.querySelector<HTMLElement>('.plan-name[aria-expanded="true"]')?.focus(); setSelected(null) } }}>
+      {hasStage && <nav className="talk-tabs" aria-label={en ? 'Views' : 'Khung xem'}>
+        {([['talk', en ? 'Chat' : 'Trò chuyện'], ['plan', en ? 'Itinerary' : 'Lịch trình'], ['map', en ? 'Map' : 'Bản đồ']] as const).map(([id, label]) =>
+          <button key={id} type="button" aria-pressed={currentTab === id} disabled={id === 'plan' && !hasPlan || id === 'map' && !onMap && !found.length} onClick={() => setTab(id)}>{label}</button>)}
+      </nav>}
+      <section className="talk-main" aria-label={en ? 'Conversation' : 'Trò chuyện'}>
+        <h1 className="sr-only">{en ? 'Trip assistant' : 'Trợ lý lên lịch'}</h1>
+        <div className="talk-bar">
+          <button type="button" className="link-btn" disabled={busy} onClick={newTrip}><Plus size={17} aria-hidden="true" />{en ? 'New trip' : 'Chuyến mới'}</button>
+          {myTrips}
+        </div>
+        <div className="talk-scroll" ref={feed}>
+          <Conversation session={session} busy={streaming} guest={guest} onSend={(text) => void send(text)} onEdit={(facts) => void edit(facts)}
+            onConfirm={(yes) => void confirm(yes)} onShow={() => setTab('plan')} />
+        </div>
+        {composer}
+      </section>
+      {hasPlan && <section className="talk-plan" aria-label={en ? 'Itinerary' : 'Lịch trình'} aria-busy={streaming}>
+        {notice && <p className="ask-note is-bad plan-notice" role="alert"><span>{notice}</span><button type="button" aria-label={en ? 'Dismiss' : 'Ẩn thông báo'} onClick={() => setNotice('')}><X size={17} aria-hidden="true" /></button></p>}
+        {drafting ? <Skeleton /> : comparing
+          ? <OptionCards options={options} shown={option!.id} busy={busy} onPick={choose} onShow={(id) => { setShown(id); setSelected(null); if (!isWide) setTab('map') }} />
+          : <TripPlan session={session} busy={busy} guest={guest} saving={saving} selected={selected} onSelect={setSelected}
+            onSave={guest ? signInToSave : () => void save()} onBack={options.length > 1 && plan?.option ? () => { clearSide(); update((current) => ({ ...current, view: 'options' })); focusOn('.option h2') } : undefined}
+            onView={(version) => void viewVersion(version)} onRestore={() => void restore()} onPin={(id, on) => void pin(id, on)} onSwap={(day, stop) => void swap(day, stop)}
+            onDisrupt={(disruption) => void disrupt(disruption)} onRedoDay={(day) => void redoDay(day)} onPrint={print} onPlanner={() => void openPlanner()} onMap={() => setTab('map')}
+            feedback={feedback} onFeedback={setFeedback} onGroup={() => void previewGroup()}>
+            {proposal && <ProposalPanel proposal={proposal} itinerary={plan!.itinerary} busy={busy} onApply={(index) => void applyOption(index)} onClose={() => setProposal(null)} />}
+            {review && <GroupReviewPanel review={review} busy={busy} onApply={() => void applyGroup()} onCancel={() => void cancelGroup()} />}
+          </TripPlan>}
+      </section>}
+      {hasStage && <section className="talk-map" aria-label={en ? 'Map' : 'Bản đồ'}>
+        {(isWide || mapOpened.current) && <Suspense fallback={<div className="map-wait" />}>
+          <TripMap key={theme} center={CENTER} searchPins={proposed ?? found} itinerary={onMap?.itinerary ?? null} places={onMap?.places ?? {}}
+            selected={selected} onSelect={setSelected} pins={session.trip?.pins ?? []} />
+        </Suspense>}
+      </section>}
+    </div>
+    {printing && <TripPrintView model={printing} />}
+  </>
+}
+
+/** Trips are named by their first plan. Older ones only have a city and a date. */
+function name(trip: TripSummary, locale: 'vi' | 'en'): string {
+  const plans = trip.spec.brief?.plans
+  const date = trip.spec.start_date?.split('-').slice(1).reverse().join('/')
+  return plans?.length ? [plans.length > 1 ? (locale === 'en' ? `${trip.spec.days} days: ${plans[0].title}` : `${trip.spec.days} ngày: ${plans[0].title}`) : plans[0].title, date].filter(Boolean).join(', ') : tripLabel(trip, locale)
+}
+
+function TripList({ trips, current, busy, onOpen }: { trips: TripSummary[]; current?: number; busy: boolean; onOpen: (id: number) => void }) {
+  const { locale } = useTranslation()
+  const menu = useRef<HTMLDetailsElement>(null)
+  const close = () => { if (menu.current) menu.current.open = false }
+  return (
+    <details ref={menu} className="talk-trips" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) close() }}
+      onKeyDown={(event) => { if (event.key === 'Escape') { close(); menu.current?.querySelector('summary')?.focus() } }}>
+      <summary><FolderOpen size={17} aria-hidden="true" />{locale === 'en' ? 'My trips' : 'Chuyến của tôi'}</summary>
+      <ul>{trips.map((trip) => <li key={trip.id}><button type="button" disabled={busy} aria-current={trip.id === current || undefined} onClick={() => { close(); onOpen(trip.id) }}>{name(trip, locale)}</button></li>)}</ul>
+    </details>
+  )
+}
+
+/** The shape of two itineraries, while they are being worked out. */
+function Skeleton() {
+  return <div className="options is-waiting" aria-hidden="true">{[0, 1].map((card) => <div key={card} className="option"><i /><i /><i /><i /><i /></div>)}</div>
 }
 
 export default function TripChatPage() {
   const { user, loading } = useAuth()
   const location = useLocation()
-  const navigate = useNavigate()
-  const { t, locale } = useTranslation()
-  const [searchParams, setSearchParams] = useSearchParams()
-  const { setTrip } = useJourney()
-  // Kept in the address until there is somebody to show it to: the way back from the sign-in page needs it.
-  const [ask] = useState(() => readAsk(searchParams))
-  const askShown = user?.role === 'traveler' && searchParams.has('ask')
-  useEffect(() => {
-    if (askShown) setSearchParams((current) => { current.delete('ask'); return current }, { replace: true, state: location.state })
-  }, [askShown])
-  const [submitted, setSubmitted] = useState('')
-  const [chatMode, setChatMode] = useState<'concierge' | 'workspace'>(() =>
-    searchParams.get('mode') === 'workspace' || searchParams.has('prompt') || searchParams.has('q') ? 'workspace' : 'concierge',
-  )
+  const { t } = useTranslation()
   if (loading) return <p className="page-wrap">{t('common.authChecking')}</p>
-  if (!user) return <section className="night-window"><LivingPhoto src="/cinema/saigon-sm.webp" rain focus={[.55, .3]} /><h1>{t('tripChat.loginRequired')}</h1><p>{locale === 'en' ? 'Plans, group votes and bookings are kept in your account.' : 'Lịch trình, góp ý của nhóm và đặt chỗ được giữ trong tài khoản.'}</p><Link className="btn-mark" to="/login?next=/chat" state={{ from: location.pathname + location.search }}>{t('nav.login')}</Link></section>
-  if (user.role !== 'traveler') return <section className="page-wrap">{t('tripChat.travelerOnly')}</section>
-  if (location.state?.editItinerary) {
+  if (user && user.role !== 'traveler') return <section className="page-wrap">{t('tripChat.travelerOnly')}</section>
+  if (user && location.state?.editItinerary) {
     return <Suspense fallback={<p className="page-wrap">{t('common.authChecking')}</p>}><SavedItineraryChat /></Suspense>
   }
-  return (
-    <div className="assistant">
-      <div className="concierge-tabs">
-        <button
-          type="button"
-          aria-pressed={chatMode === 'concierge'} onClick={() => { setSubmitted(''); setChatMode('concierge'); navigate('/chat', { replace: true }) }}
-          className="chip"
-        >
-          {locale === 'en' ? 'Ask the assistant' : 'Hỏi trợ lý'}
-        </button>
-        <button
-          type="button"
-          aria-pressed={chatMode === 'workspace'} onClick={() => { setChatMode('workspace'); navigate('/chat?mode=workspace', { replace: true }) }}
-          className="chip"
-        >
-          {locale === 'en' ? 'Multi-day trip' : 'Lịch trình nhiều ngày'}
-        </button>
-      </div>
-      {chatMode === 'concierge' ? (
-        <M3ConciergeDrawer onMultiDay={(message) => {
-          setSubmitted(message)
-          setChatMode('workspace')
-          navigate('/chat?mode=workspace', { replace: true })
-        }} initialInput={ask} onOpenItinerary={(id) => navigate(`/itinerary/${id}`)}
-          onOpenPlanner={(...chat) => {
-            setTrip(current => ({ ...current, ...conciergeDraft(...chat) }))
-            navigate('/planner')
-          }} />
-      ) : (
-        <TripWorkspace key={user.id} submitted={submitted} />
-      )}
-    </div>
-  )
+  return <Assistant key={user?.id ?? 'guest'} owner={user?.id ?? 'guest'} />
 }

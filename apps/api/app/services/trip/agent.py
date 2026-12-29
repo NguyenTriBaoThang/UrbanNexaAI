@@ -114,7 +114,7 @@ def parse_trip(client, model: str, message: str, destinations: dict[str, str], t
         return Trip.model_validate(args)
     except ValidationError as e:
         raise TripParseError(
-            "Chưa lập được Trip: hỗ trợ 1–7 ngày, 1–10 người, ngân sách lớn hơn 0 và giờ về phải sau giờ đến.") from e
+            "Chưa lập được Trip: hỗ trợ 1–7 ngày, 1–50 người, ngân sách lớn hơn 0 và giờ về phải sau giờ đến.") from e
 
 
 TRAVEL_MODE_LABELS = {"xe-may": "Thuê xe máy", "grab": "Grab/taxi", "xe-may-rieng": "Xe máy riêng",
@@ -199,8 +199,9 @@ def trip_brief(trip: Trip, rain: list[int | None] | None, hub: Hub | None = None
         f"Destination: {trip.destination}",
         f"Số ngày: {trip.days}{when}",
         f"Số người: {trip.travelers}",
-        f"Budget: tổng cho cả nhóm phải dưới {vnd(trip.budget)}, gồm lưu trú, ăn uống, vé và di chuyển.",
-        f"Pace: {lo}-{hi} Stop/ngày, từ {start} đến {end}",
+        f"Budget: tổng cho cả nhóm phải dưới {vnd(trip.budget)}, gồm lưu trú, ăn uống, vé và di chuyển." if trip.budget
+        else "Budget: khách không đặt giới hạn",
+        *([] if trip.brief else [f"Pace: {lo}-{hi} Stop/ngày, từ {start} đến {end}"]),
         f"Travel Mode: {trip.travel_mode or DEFAULT_TRAVEL_MODE}",
         f"Tag bắt buộc: {', '.join(trip.required_tags) or 'không'}",
         f"Tag ưu tiên: {', '.join(trip.preferred_tags) or 'không'}",
@@ -230,6 +231,12 @@ def trip_brief(trip: Trip, rain: list[int | None] | None, hub: Hub | None = None
                                f"lượng mưa dự báo {amount if amount is not None else '?'} mm")
         if details:
             lines.append("Dự báo Open-Meteo (tham khảo, không phải dữ liệu ngập): " + "; ".join(details))
+    if trip.brief:
+        lines.append("Khách đi từ nhà rồi về trong ngày: không cần chỗ ở, không cần đủ ba bữa.")
+        if trip.brief.get("vegetarian"):
+            lines.append("Khách ăn chay: chỗ ăn mới phải có tag an-chay.")
+        if trip.brief.get("language") == "en":
+            lines.append("Khách dùng tiếng Anh: viết mọi câu cho khách bằng tiếng Anh.")
     if user_messages:  # nguyên văn để AI không mất ý như "phải đi vườn hoa", "khách sạn rẻ hơn"
         lines.append("Người dùng đã nói (theo thứ tự, câu sau thắng câu trước):")
         lines += [f"- {m}" for m in user_messages]
@@ -238,8 +245,9 @@ def trip_brief(trip: Trip, rain: list[int | None] | None, hub: Hub | None = None
 
 def place_brief(p: Place) -> dict:
     return {"id": p.id, "name": p.name, "kind": p.kind, "lat": p.lat, "lon": p.lon,
-            "photo_url": p.photo_url, "outdoor": p.outdoor, "price": p.price,
-            "open_hours": p.open_hours, "description": p.description,
+            "photo_url": p.photo_url, "address": p.address, "details": p.details, "outdoor": p.outdoor, "price": p.price,
+            "open_hours": p.open_hours, "description": p.description, "price_basis": p.price_basis, "hours_known": p.hours_known,
+            "poi_id": p.ext_id.removeprefix("poi:") if (p.ext_id or "").startswith("poi:") else None,
             "rank_score": p.rank_score, "rank_position": p.rank_position,
             "rank_candidate_count": p.rank_candidate_count, "ranker_source": p.ranker_source,
             "ranker_version": p.ranker_version, "ranker_warning": p.ranker_warning,
@@ -249,7 +257,7 @@ def place_brief(p: Place) -> dict:
 
 def for_llm(p: Place) -> dict:
     return {"place_id": p.id, "name": p.name, "kind": p.kind, "tags": p.tags, "price": p.price,
-            "outdoor": p.outdoor, "open_hours": p.open_hours, "lat": round(p.lat, 4), "lon": round(p.lon, 4),
+            "price_basis": p.price_basis, "hours_known": p.hours_known, "outdoor": p.outdoor, "open_hours": p.open_hours, "lat": round(p.lat, 4), "lon": round(p.lon, 4),
             "rank_score": p.rank_score, "rank_position": p.rank_position,
             "rank_candidate_count": p.rank_candidate_count, "ranker_source": p.ranker_source,
             "rank_matched_tags": p.rank_matched_tags,
@@ -287,7 +295,7 @@ def _rank_search(trip: Trip, query: str, found: list[Place]) -> tuple[list[Place
         "user_intent_text": query or " ".join(query_tags) or "Điểm tham quan phù hợp lịch trình",
         "user_intent_tags": rank_query_tags,
         "group_size": trip.travelers,
-        "budget_remaining_vnd": trip.budget,
+        "budget_remaining_vnd": trip.budget or 1_000_000_000,
     }
     candidates = [{
         "candidate_experience_id": str(place.id),

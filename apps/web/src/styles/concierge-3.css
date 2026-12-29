@@ -246,7 +246,7 @@ body,
   }
   .trip-print * { color: var(--nx-ink); box-shadow: none; }
   .print-trip-header { border-bottom: 2px solid var(--nx-line); margin-bottom: 1rem; padding-bottom: 0.75rem; }
-  .print-trip-header h1 { font-size: 22pt; margin: 0.25rem 0; }
+  .trip-print .print-trip-header h1 { font-size: 22pt; margin: 0.25rem 0; }
   .print-trip-overview,
 .print-trip-conflicts { margin: 0 0 1rem; }
   .print-trip-conflicts { border: 1px solid var(--nx-line); padding: 0.5rem 0.75rem; }
@@ -260,21 +260,121 @@ body,
   .print-trip-legs li { break-inside: avoid; page-break-inside: avoid; }
 }
 
-.trip-workspace { --border: var(--border-subtle); --bg-elevated: var(--bg-surface-elevated); position: relative; height: calc(100dvh - 180px); min-height: 540px; width: 100%; overflow: hidden; isolation: isolate; font-family: var(--nx-sans); }
-.trip-workspace button:focus-visible { outline: 3px solid var(--cyan); outline-offset: 2px; }
-/* Override Goong's relative positioning so its canvas fills the workspace. */
-.trip-workspace .trip-map-surface { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; }
 .trip-pin { color: #fff; border: 2px solid var(--nx-line); border-radius: var(--nx-control); min-width: 32px; height: 32px; padding: 0 6px; font-weight: 700; box-shadow: none; cursor: pointer; }
 .trip-pin--searching { background: var(--nx-mark); animation: trip-pulse 1s infinite alternate; }
 @keyframes trip-pulse { to { opacity: .4; } }
-.trip-map-controls { position: absolute; z-index: 5; bottom: 12px; left: 80px; right: 16px; display: flex; align-items: center; flex-direction: column; gap: 6px; pointer-events: none; }
-.trip-map-controls > * { pointer-events: auto; background: var(--bg-surface); color: var(--text-main); padding: 6px 10px; border-radius: var(--nx-control); max-width: 540px; text-align: center; }
+
+.journey { display: grid; grid-template-columns: minmax(0, 1fr); flex: none; gap: 8px; width: min(440px, 100%); padding: 10px 12px; border-radius: var(--nx-radius); box-shadow: var(--nx-shadow); }
+.journey-now { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; min-height: 48px; }
+.journey-now p { min-width: 0; margin: 0; font-size: 14px; line-height: 1.35; }
+.journey-now :is(b, p > span) { display: block; }
+.journey-now b { overflow: hidden; font-size: 16px; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.journey-now p > span { color: var(--nx-muted); font-variant-numeric: tabular-nums; }
+.journey-now .btn-line { flex: none; }
+.journey-by { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 3px; background: var(--nx-paper); border-radius: var(--nx-control); }
+.journey-by button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 0 6px; background: none; border: 0; border-radius: 7px; color: var(--nx-ink); font: 600 14px/1.2 var(--nx-sans); }
+.journey-by button:hover { color: var(--nx-accent); }
+.journey-by button[aria-pressed="true"] { background: var(--nx-plate); color: var(--nx-plate-ink); }
+.journey small { color: var(--nx-muted); font-size: 13px; line-height: 1.45; }
+.journey small a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+/* The map in the page, and the same map over the whole screen while the journey plays. */
+.trip-stage { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; overflow: hidden; background: var(--nx-soft); color: var(--nx-ink); border: 0; }
+.trip-stage:modal { position: fixed; z-index: auto; width: 100vw; height: 100dvh; max-width: none; max-height: none; }
+.trip-stage:modal .trip-pin:not([data-now]), .trip-stage:modal .trip-map-notice { display: none; }
+.trip-stage:modal .trip-pin { width: 38px; height: 38px; border-color: #fff; box-shadow: 0 6px 18px rgb(17 26 36 / .4); pointer-events: none; }
+.trip-stage:modal .trip-pin::after { content: ""; position: absolute; inset: -8px; border: 3px solid var(--nx-mark); border-radius: 16px; animation: film-ring 1.8s cubic-bezier(.16, 1, .3, 1) infinite; }
+@keyframes film-ring { from { opacity: .9; transform: scale(.8); } to { opacity: 0; transform: scale(1.7); } }
+.trip-rider { z-index: 3; display: grid; place-items: center; width: 44px; height: 44px; background: var(--nx-mark); color: var(--nx-mark-ink); border: 2px solid #fff; border-radius: 50%; box-shadow: 0 4px 12px rgb(17 26 36 / .4); pointer-events: none; }
+.trip-rider canvas { display: none; }
+.trip-rider[data-west] svg { transform: scaleX(-1); }
+.trip-rider[data-model] { width: 180px; height: 180px; background: none; border: 0; border-radius: 0; box-shadow: none; }
+.trip-rider[data-model] svg { display: none; }
+.trip-rider[data-model] canvas { display: block; }
+
+.film-sky { position: absolute; inset: 0; z-index: 1; opacity: .34; mix-blend-mode: multiply; pointer-events: none; }
+[data-theme="dark"] .film-sky { opacity: .16; mix-blend-mode: soft-light; }
+.film-clock { position: absolute; z-index: 2; left: 0; top: 0; padding: max(28px, env(safe-area-inset-top)) 90px 90px 36px; background: radial-gradient(ellipse at 0 0, color-mix(in srgb, var(--nx-sheet) 88%, transparent) 25%, transparent 70%); pointer-events: none; }
+.film-clock time { display: block; font: 800 clamp(64px, 8.4vw, 124px)/.88 var(--nx-sans); font-variant-numeric: tabular-nums; letter-spacing: -.045em; }
+.film-clock p { margin: 12px 0 0 4px; font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+/* What a trip knows about a place, on the map and in the film. The first photo leads, the others stand under it. */
+.stop-card { display: flex; flex-direction: column; min-height: 0; background: var(--nx-sheet); color: var(--nx-ink); }
+.stop-photos { display: grid; flex: 0 1 auto; grid-template: minmax(0, 1fr) / 1fr; gap: 6px; height: 200px; min-height: 150px; padding: 8px 8px 0; }
+.stop-photos[data-count="2"] { grid-template-columns: 3fr 2fr; }
+.stop-photos[data-count="3"] { grid-template: minmax(0, 11fr) minmax(0, 5fr) / 1fr 1fr; }
+.stop-photos[data-count="3"] img:first-child { grid-column: span 2; }
+.stop-photos img { width: 100%; height: 100%; min-height: 0; object-fit: cover; background: var(--nx-soft); border-radius: var(--nx-control); }
+.stop-text { flex: 0 1 auto; min-height: 0; padding: 16px 20px 18px; overflow-y: auto; }
+.stop-text p { margin: 10px 0 0; font-size: 15px; line-height: 1.5; }
+.stop-card h2 { margin: 0; font: 750 22px/1.18 var(--nx-sans); letter-spacing: -.015em; text-wrap: balance; }
+.stop-text .stop-kind { margin-top: 4px; color: var(--nx-muted); }
+.stop-text dl { display: grid; grid-template-columns: 1fr 1.15fr; gap: 12px 16px; margin: 14px 0 0; padding-top: 14px; border-top: 1px solid var(--nx-line); }
+.stop-text dl > div { grid-column: 1 / -1; }
+.stop-text dl > .stop-fact { grid-column: auto; }
+.stop-text dl > .stop-fact:first-child:nth-last-child(1 of .stop-fact) { grid-column: 1 / -1; }
+.stop-text dt { color: var(--nx-muted); font-size: 13px; line-height: 1.4; }
+.stop-text dd { margin: 1px 0 0; font-size: 15px; line-height: 1.45; }
+.stop-text dd::first-letter { text-transform: uppercase; }
+.stop-text .stop-fact dd { font-weight: 650; font-variant-numeric: tabular-nums; text-wrap: balance; }
+.stop-text .stop-source { display: flex; flex-wrap: wrap; gap: 2px 16px; margin-top: 14px; color: var(--nx-muted); font-size: 13px; line-height: 1.4; }
+.stop-source a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.stop-more { display: grid; justify-items: start; margin: 8px 0 0 -4px; }
+.trip-place-popup .stop-text { padding: 12px 16px 14px; overflow: visible; }
+.trip-place-popup .stop-photos { flex: none; }
+.trip-place-popup .stop-card:not(:has(.stop-photos)) h2 { padding-right: 44px; }
+
+/* As tall as it needs, from the bar up; on a low screen the photos give way first. */
+.film-card { position: absolute; z-index: 2; right: 28px; top: 28px; bottom: 112px; display: flex; flex-direction: column; justify-content: flex-end; width: 408px; pointer-events: none; }
+.film-card .stop-card { overflow: hidden; border: 1px solid var(--nx-line); border-radius: var(--nx-radius); box-shadow: var(--nx-shadow); pointer-events: auto; animation: film-in .5s cubic-bezier(.16, 1, .3, 1); }
+@keyframes film-in { from { opacity: 0; transform: translateY(18px); } }
+.film-card .stop-photos { flex-shrink: 99999; height: 270px; }
+.film-card .stop-photos[data-count="3"] { height: 330px; }
+@media (max-height: 800px) {
+  .film-card .stop-photos[data-count="3"] { grid-template: repeat(2, minmax(0, 1fr)) / 2fr 1fr; }
+  .film-card .stop-photos[data-count="3"] img:first-child { grid-area: 1 / 1 / 3 / 2; }
+}
+.film-card h2 { font-size: 28px; line-height: 1.12; letter-spacing: -.022em; }
+.film-card .film-when { display: flex; justify-content: space-between; gap: 12px; margin: 0 0 8px; color: var(--nx-accent); font-variant-numeric: tabular-nums; }
+.film-when span { color: var(--nx-muted); }
+.film-bar { position: absolute; z-index: 2; left: 28px; right: 28px; bottom: 34px; display: flex; align-items: center; gap: 4px; padding: 6px; background: var(--nx-sheet); border: 1px solid var(--nx-line); border-radius: var(--nx-radius); box-shadow: var(--nx-shadow); transition: opacity .3s; }
+.film-bar button { display: grid; flex: none; place-items: center; min-width: 48px; height: 48px; padding: 0; background: none; border: 0; border-radius: var(--nx-control); color: var(--nx-ink); font: 600 14px/1 var(--nx-sans); font-variant-numeric: tabular-nums; }
+.film-bar button:hover { background: var(--nx-soft); }
+.film-bar button:disabled { opacity: .35; }
+.film-bar .film-play { background: var(--nx-mark); color: var(--nx-mark-ink); }
+.film-track { display: flex; flex: 1; min-width: 0; padding: 0 10px; }
+.film-track > span { display: flex; flex: 1; align-items: center; min-width: 0; }
+.film-track > span:first-child { flex: none; }
+.film-track i { display: block; height: 3px; border-radius: 2px; }
+.film-track span > i { flex: 1; min-width: 4px; margin: 0 6px; overflow: hidden; background: var(--nx-line); }
+.film-track i i { background: var(--nx-accent); transform-origin: left; }
+.film-track button { color: var(--nx-muted); }
+.film-track button[data-past] { color: var(--nx-ink); }
+.film-track button[aria-current] { min-width: 58px; background: var(--nx-plate); color: var(--nx-plate-ink); }
+.trip-stage[data-quiet] .film-bar:not(:has(:focus-visible)) { opacity: 0; pointer-events: none; }
+@media (max-width: 899px) {
+  .film-clock { padding: max(18px, env(safe-area-inset-top)) 60px 60px 18px; }
+  .film-clock p { margin-top: 8px; font-size: 16px; }
+  .film-card { left: 12px; right: 12px; top: auto; bottom: 142px; width: auto; }
+  .film-card .stop-card { flex-direction: row; max-height: 46dvh; }
+  .film-card .stop-photos[data-count] { display: block; flex: 0 0 34%; height: auto; padding: 8px 0 8px 8px; }
+  .film-card .stop-photos img + img { display: none; }
+  .film-card .stop-text { padding: 12px 14px 14px; }
+  .film-card h2 { font-size: 20px; }
+  .film-bar { left: 12px; right: 12px; bottom: 30px; flex-wrap: wrap; justify-content: center; gap: 0 8px; }
+  .film-bar button { height: 44px; min-width: 44px; }
+  .film-track { order: 1; flex: 1 0 100%; padding: 0; overflow-x: auto; }
+  .film-track span > i { margin: 0 2px; }
+}
+@media (prefers-reduced-motion: reduce) { .trip-stage:modal .trip-pin::after, .film-card .stop-card { animation: none; } .film-bar { transition: none; } }
 .trip-map-notice { position: absolute; left: 80px; right: 16px; top: 0; z-index: 6; background: var(--bg-surface); padding: 8px; }
-.trip-place-popup { position: absolute; z-index: 25; bottom: 90px; left: 50%; transform: translateX(-50%); width: min(22rem, calc(100vw - 24px)); max-height: 70vh; overflow: auto; border-radius: var(--nx-radius); background: var(--bg-surface); box-shadow: var(--nx-shadow); }
-.trip-place-popup > button { position: absolute; right: 6px; top: 6px; z-index: 1; background: var(--bg-surface); border-radius: 50%; padding: 4px 9px; }
+/* The bottom of the map: the card about a place, then the journey. The map stays draggable around them. */
+.trip-dock { position: absolute; z-index: 5; inset: 12px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 8px; pointer-events: none; }
+.trip-dock > * { pointer-events: auto; background: var(--nx-sheet); color: var(--nx-ink); border: 1px solid var(--nx-line); }
+.trip-place-popup { position: relative; width: min(24rem, 100%); min-height: 0; max-height: 60%; overflow: hidden auto; border-radius: var(--nx-radius); box-shadow: var(--nx-shadow); }
+.trip-place-popup > button { position: absolute; z-index: 1; right: 14px; top: 14px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; background: var(--nx-sheet); border: 0; border-radius: var(--nx-control); }
 @media (prefers-reduced-motion: reduce) { .trip-pin--searching { animation: none; } }
 @media print { body:has(.trip-print) nav,
-body:has(.trip-print) footer { display: none; } }
+body:has(.trip-print) :is(.header-outer-sticky, .site-footer-3d) { display: none; }
+  .trip-print .print-trip-day-title { font-size: 13pt; } }
 /* Signed-in phones: brand text + language + avatar + theme + menu together are wider than the pill and push the menu out. */
 @media (max-width: 440px) {
   .header-inner:has(.user-dropdown-container) .brand-text {

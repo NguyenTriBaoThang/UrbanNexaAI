@@ -10,7 +10,7 @@ from app.services.trip.agent import (MAX_INVALID, MAX_STEPS, PLAN_TOOLS, _trip_t
                                      trip_brief)
 from app.services.trip.domain import INTENT_LABELS, WEEKDAYS, Draft, DraftDay, DraftStop, Hub, Itinerary, Place, Trip
 from app.services.trip.replan import to_draft
-from app.services.trip.rules import InvalidDraft, build_itinerary, cost_breakdown, missing_prices, validate_candidate, vnd
+from app.services.trip.rules import InvalidDraft, build_itinerary, cost_breakdown, missing_prices, push_back, validate_candidate, vnd
 
 ANSWER_TOOL = {"type": "function", "function": {
     "name": "answer", "description": "Trả lời người dùng, KHÔNG đổi lịch trình.",
@@ -148,7 +148,7 @@ def cost_answer(message: str, spec: dict, load_latest: Callable[[], tuple[int, I
     if not loaded or not (parts := loaded[1].cost_breakdown):
         return None
     itin = loaded[1]
-    count, budget = spec["travelers"], spec["budget"]
+    count, budget = spec["travelers"], spec.get("budget")
     unknown = missing_prices(itin)
     labels = {"an_uong": "Food and cafés" if en else "Ăn uống và cà phê",
               "tham_quan": "Visits" if en else "Tham quan", "cho_o": "Lodging" if en else "Lưu trú",
@@ -164,8 +164,10 @@ def cost_answer(message: str, spec: dict, load_latest: Callable[[], tuple[int, I
     else:
         share = vnd(round(total / count))
         lines.append(f"Average per person · {share}" if en else f"Bình quân mỗi người · {share}")
-        left = budget - total
-        if left > 0:
+        left = (budget or 0) - total
+        if budget is None:
+            lines.append("You set no budget." if en else "Bạn chưa đặt ngân sách.")
+        elif left > 0:
             lines.append(f"Estimated group balance · {vnd(left)}" if en else f"Dự kiến còn dư cả nhóm · {vnd(left)}")
         else:
             lines.append("The group limit has been reached or exceeded." if en else "Đã chạm hoặc vượt ngân sách nhóm.")
@@ -177,29 +179,32 @@ def _km_min_cost(legs) -> tuple[float, int, int]:
     return sum(x.distance_km for x in legs), sum(x.duration_min for x in legs), sum(x.cost for x in legs)
 
 
-def _price(n: int) -> str:
-    return vnd(n) if n else "chưa rõ giá"  # these places hold 0 for a price nobody knows
+def _price(n: int, basis: str | None = None) -> str:
+    return vnd(n) if n else "miễn phí" if basis == "free" else "chưa rõ giá"  # these places hold 0 for a price nobody knows
 
 
 def _cost_line(trip: Trip, itin: Itinerary, places: dict[int, Place]) -> str:
     """The total and its parts. A part with nothing in it, such as a trip on foot, is left out."""
     stops = [s for day in itin.days for s in day.stops]
     stay = places[itin.stay_place_id] if itin.stay_place_id is not None and trip.days > 1 else None  # no night, nothing to pay
-    unknown = sum(not s.est_cost for s in stops) + (stay is not None and not stay.price)
+    unknown = sum(not s.est_cost and s.cost_basis != "free" for s in stops) + (stay is not None and not stay.price)
+    limit = f"Ngân sách {vnd(trip.budget)}" if trip.budget else "Khách không đặt ngân sách"
     if not itin.total_cost:
-        return f"Tổng chi phí chưa rõ giá; Budget {vnd(trip.budget)}"
+        return f"Tổng chi phí chưa rõ giá. {limit}"
     b = cost_breakdown(trip, itin, places)
     eats = [places[s.place_id].kind in ("an-uong", "cafe") for s in stops]
     parts = [f"{label} {_price(b[key])}" for key, label, present in (
         ("an_uong", "ăn uống", any(eats)), ("tham_quan", "vé/tham quan", not all(eats)), ("cho_o", "chỗ ở", stay is not None),
         ("di_chuyen", "di chuyển", b["di_chuyen"]),
     ) if present]
-    left = trip.budget - itin.total_cost
+    left = (trip.budget or 0) - itin.total_cost
     if unknown:
         return (f"Tạm tính {vnd(itin.total_cost)} = {' + '.join(parts)}, chưa gồm {unknown} điểm chưa rõ giá. "
-                f"Ngân sách {vnd(trip.budget)}. Chưa thể xác định số tiền còn dư.")
+                f"{limit}." + (" Chưa thể xác định số tiền còn dư." if trip.budget else ""))
+    if not trip.budget:
+        return f"Tổng chi phí {vnd(itin.total_cost)} = {' + '.join(parts)}. {limit}"
     balance = f"còn {vnd(left)}" if left > 0 else f"vượt {vnd(-left)}" if left else "vừa hết"
-    return f"Tổng chi phí {vnd(itin.total_cost)} = {' + '.join(parts)}. Ngân sách {vnd(trip.budget)}, {balance}"
+    return f"Tổng chi phí {vnd(itin.total_cost)} = {' + '.join(parts)}. {limit}, {balance}"
 
 
 def itinerary_facts(trip: Trip, itin: Itinerary, places: dict[int, Place]) -> str:
@@ -217,9 +222,11 @@ def itinerary_facts(trip: Trip, itin: Itinerary, places: dict[int, Place]) -> st
         for si, s in enumerate(day.stops):
             p = places[s.place_id]
             hours = p.open_hours.get(wd) if wd and p.open_hours else None
-            extra = [p.kind, _price(s.est_cost), "ngoài trời" if p.outdoor else "trong nhà"]
+            extra = [p.kind, _price(s.est_cost, s.cost_basis), "ngoài trời" if p.outdoor else "trong nhà"]
             if hours:
-                extra.append(f"mở {hours[0]}–{hours[1]}")
+                extra.append("mở " + ", ".join(f"{o}–{c}" for o, c in zip(hours[::2], hours[1::2])))
+            elif p.hours_known is False:
+                extra.append("chưa rõ giờ mở cửa")
             if s.pinned:
                 extra.append("đã ghim")
             lines.append(f"  [{di + 1}.{si + 1}] {s.start_time}, {s.duration_min} phút: {p.name} "
@@ -346,6 +353,10 @@ def followup(db, client, model: str, trip: Trip, itin: Itinerary, places: dict[i
                     draft.summary = str(args.get("summary") or itin.summary)
                     new = build_itinerary(trip, draft, seen, rain, hub,
                                           weather_forecasts=weather_forecasts)
+                    pushed = [(d, i) for d in {d for d, _ in changed} for i in push_back(draft.days[d].stops, new.days[d])]
+                    if pushed:
+                        new = build_itinerary(trip, draft, seen, rain, hub, weather_forecasts=weather_forecasts)
+                        changed = sorted({*changed, *pushed})
                     validate_candidate(new, trip.budget)
                 except (InvalidEdit, InvalidDraft) as e:
                     invalid += 1

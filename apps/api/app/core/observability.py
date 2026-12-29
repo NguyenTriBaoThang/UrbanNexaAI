@@ -20,7 +20,7 @@ def resolve_module_for_path(path: str) -> str:
     clean = path.split("?", 1)[0]
     if clean.startswith(("/api/routing", "/api/geocoding")):
         return "M2"
-    if clean.startswith(("/api/chat", "/api/ai", "/api/ml", "/api/recommendations")):
+    if clean.startswith(("/api/chat", "/api/assistant", "/api/ai", "/api/ml", "/api/recommendations")):
         return "M3"
     if clean.startswith(("/api/journey", "/api/landmarks", "/api/meshy", "/api/models-3d")):
         return "M4"

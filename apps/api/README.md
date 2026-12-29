@@ -38,8 +38,8 @@
    - Capability registry with circuit breaker, bounded retries, and per-provider telemetry (`Goong` for driving/motorcycle + optional local `Valhalla` pedestrian graph; walking never silently falls back to vehicle routing).
    - Mode-, hours-, and wheelchair-aware entrance selection (`/api/routing/entrances/select`) with explicit `POI_CENTER_FALLBACK_*` warnings.
    - Directed asymmetric travel-time matrices (`/api/routing/matrix`), polyline buffer corridor POI search (`/api/routing/corridor`), detour insertion cost $\Delta\tau$ (`/api/routing/insertion-cost`), departure window probing (`/api/routing/departure-windows`), consent-gated delay replanning (`/api/routing/replan`), and Open-Meteo weather/AQI context (`/api/routing/context`).
-3. **AI Concierge & Heuristic/ML Ranking (`trips.py`, `chat.py`, `ml.py`):**
-   - Streaming Server-Sent Events (`/api/trips/stream`) with versioned prompt catalog (`v3.2.0`) and deterministic offline parser fallback.
+3. **Trip Assistant & Heuristic/ML Ranking (`assistant.py`, `trips.py`, `chat.py`, `ml.py`):**
+   - Trip assistant over Server-Sent Events (`/api/assistant/messages`) with a versioned prompt catalog (`v3.3.0`). See the [assistant guide](../../docs/product/M3-tro-ly.md).
    - Active production ranker defaults to explainable `rule-baseline-v1`; experimental XGBoost rankers and E5 semantic search remain behind explicit governance flags (`MODEL_VERSIONING.md`).
 4. **Slot-Aware Planner, Two-Phase Bookings & B2B Quotes (`planner.py`, `bookings.py`, `operator_*.py`):**
    - Deterministic feasibility verification across opening hours, seat capacity, budget, and directed travel legs (`itinerary_legs`, `itinerary_versions`).
@@ -57,6 +57,7 @@
 | **Catalog & Reviews** | `/api/pois`, `/api/experiences` | Verified POIs, dated slots, partner profiles, traveler place & booking reviews | `routes/catalog.py`, `place_reviews.py`, `reviews.py` |
 | **Smart Routing & Geo** | `/api/routing`, `/api/geocoding` | Detailed route & maneuvers, matrix, corridor search, detour cost, departures, context | `routes/routing.py` |
 | **Planner & Trips SSE** | `/api/itineraries`, `/api/trips` | Slot-aware itinerary preview/plan, SSE conversational planner, collaboration links | `routes/planner.py`, `trips.py`, `collaboration.py` |
+| **Trip Assistant** | `/api/assistant` | Itineraries from a message, saving the chosen one, trace of past turns | `routes/assistant.py` |
 | **AI & ML Inference** | `/api/chat`, `/api/ai`, `/api/ml` | Prompt workflows, context ranking, flood-risk advisory, location context | `routes/chat.py`, `ai.py`, `ml.py` |
 | **3D Landmarks & Content** | `/models-3d`, `/api/content` | 3D GLB calibration, landmark stories, Meshy 3D jobs, Saigon travel guides, site config | `routes/models_3d.py`, `site_content.py`, `meshy.py` |
 | **Bookings & B2B Quotes** | `/api/bookings`, `/api/operator` | Seat holds, VNPay/MoMo callbacks, B2B operator rate cards, quotes & reconciliation | `routes/bookings.py`, `operator_*.py` |

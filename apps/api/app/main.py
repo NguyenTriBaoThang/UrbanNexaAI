@@ -93,7 +93,7 @@ async def request_id_middleware(request: Request, call_next):
             client_key = hashlib.sha256(peer.encode("utf-8", errors="replace")).hexdigest()[:24]
             if request.url.path.startswith("/api/auth"):
                 category, limit = "auth", settings.rate_limit_auth_per_minute
-            elif request.url.path.startswith(("/api/chat", "/api/ai")):
+            elif request.url.path.startswith(("/api/chat", "/api/ai", "/api/assistant")):
                 category, limit = "chat", settings.rate_limit_chat_per_minute
             elif request.url.path.startswith(("/api/geocoding", "/api/ml")) or request.url.path in {"/api/itineraries/top5", "/api/itineraries/departure-grid"}:
                 category, limit = "costly", settings.rate_limit_costly_per_minute  # spends the Goong quota or CPU

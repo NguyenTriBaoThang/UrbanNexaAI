@@ -20,7 +20,7 @@ export function PlaceInsight({ insight, showPosition, children }: { insight: Ins
   const told = (codes: string[]) => codes.filter((code) => insight.labels[code] === 'ke')
   const fits = told(insightGroups.filter((group) => FIT_GROUPS.includes(group.id)).flatMap((group) => group.labels.map((label) => label.id)))
   const diet = told(DIET_CODES)
-  const month = insight.latest_month.split('-').reverse().join('/')
+  const month = insight.latest_month?.split('-').reverse().join('/') ?? ''
 
   const stories = (items: string[]) => items.length > 0 && <ul lang="vi">{items.map((item, i) => <li key={i}>{item}</li>)}</ul>
   const names = (codes: string[]) => codes.length > 0 && <ul className="place-insight-names">{codes.map((code) => <li key={code}>{labelName(code, locale)}</li>)}</ul>
@@ -41,11 +41,13 @@ export function PlaceInsight({ insight, showPosition, children }: { insight: Ins
     <div className="place-insight">
       <div className="place-insight-head">
         {children}
-        <span>{t(insight.people_count === 1 ? 'insight.countOne' : 'insight.count', { count: insight.people_count, month })}</span>
+        {insight.people_count > 0 && <span>{t(insight.people_count === 1 ? 'insight.countOne' : 'insight.count', { count: insight.people_count, month })}</span>}
       </div>
-      <p className="place-lead" lang="vi">{insight.summary}</p>
-      {locale !== 'vi' && <p className="place-insight-note">{t('insight.viOnly')}</p>}
-      <p className="place-insight-note">{t('insight.byline')}</p>
+      {insight.summary && <>
+        <p className="place-lead" lang="vi">{insight.summary}</p>
+        {locale !== 'vi' && <p className="place-insight-note">{t('insight.viOnly')}</p>}
+        <p className="place-insight-note">{t('insight.byline')}</p>
+      </>}
       <dl>{rows.filter(([, value]) => value).map(([term, value]) => <div key={term}><dt>{term}</dt><dd>{value}</dd></div>)}</dl>
     </div>
   )

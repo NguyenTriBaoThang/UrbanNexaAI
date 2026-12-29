@@ -40,7 +40,28 @@ export type FloodPrediction = {
 }
 export type FloodRiskResponse = { model_version: string | null; predictions: FloodPrediction[]; safety_note?: string }
 
+export type AssistantRunStatus = 'running' | 'done' | 'failed' | 'stopped'
+export type AssistantRun = {
+  id: string; kind: 'plan' | 'message'; status: AssistantRunStatus; message: string; guest: boolean; trip_id: number | null
+  model: string | null; tokens_in: number; tokens_out: number; duration_ms: number; created_at: string
+}
+type Text = { vi: string; en: string }
+/** What the visitor's screen received, with places cut down to their names. */
+export type AssistantEvent = { at_ms: number } & (
+  | { type: 'step'; id: string; status: 'running' | 'done' | 'failed'; label: Text; detail?: Text; ms?: number }
+  | { type: 'understood'; text: string; facts: Array<Text & { field: string; said: boolean }> }
+  | { type: 'options'; options: Array<{ title: string; missing: string[]; checks: Array<Text & { ok: boolean }>; stops: string[][] }> }
+  | { type: 'itinerary'; stops: string[][]; version: number | null }
+  | { type: 'places'; places: string[] }
+  | { type: 'answer' | 'confirm_replan'; text: string }
+  | { type: 'ask'; questions: unknown[] }
+  | { type: 'error'; code: string; vi: string; en: string }
+)
+
 export const adminAiApi = {
+  assistantRuns: async (params: { status?: AssistantRunStatus; before?: string; limit: number }) =>
+    (await http.get<AssistantRun[]>('/assistant/runs', { params })).data,
+  assistantRun: async (id: string) => (await http.get<AssistantRun & { steps: AssistantEvent[] }>(`/assistant/runs/${id}`)).data,
   targets: async () => (await http.get<AiTargetSet>('/admin/ai/targets')).data,
   promptCatalog: async () => (await http.get<PromptManifest>('/ai/prompts')).data,
   mlStatus: async () => (await http.get<MlStatus>('/ml/status')).data,

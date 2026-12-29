@@ -1,8 +1,8 @@
 {
   "suite": "urbannexa-ai-system-prompts",
-  "version": "3.2.0",
+  "version": "3.3.0",
   "prd_version": "3.0",
-  "effective_date": "2026-10-17",
+  "effective_date": "2026-12-28",
   "language": "vi",
   "prompt_ids": [
     "CONVERSATION_PARSER",
@@ -24,6 +24,8 @@
     "INVOICE_EXTRACTOR",
     "QUOTE_REQUEST_PARSER",
     "QUOTE_EXPLAINER",
-    "MARGIN_RESCUE_EXPLAINER"
+    "MARGIN_RESCUE_EXPLAINER",
+    "ASSISTANT_READER",
+    "ASSISTANT_VETTER"
   ]
 }

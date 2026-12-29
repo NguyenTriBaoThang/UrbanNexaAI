@@ -1,6 +1,6 @@
-# AI prompt catalog — PRD 3.0 / catalog 3.2.0
+# AI prompt catalog — PRD 3.0 / catalog 3.3.0
 
-The active catalog is `3.2.0`, declared in `apps/api/app/prompts/manifest.json`. The original `v3_0_0` templates remain unchanged; the active templates live under `apps/api/app/prompts/v3_2_0/` (the ten `v3_1_0` templates copied unchanged, plus four trip-planner prompts). Create a new version directory and change the manifest to revise prompt behavior. `PromptRunner` loads the active template and validates its result against the corresponding Pydantic schema before any write. The OpenAI-compatible adapter sends deterministic JSON-mode requests; provider errors, missing configuration, and invalid output fail closed.
+The active catalog is `3.3.0`, declared in `apps/api/app/prompts/manifest.json`. The original `v3_0_0` templates remain unchanged; the active templates live under `apps/api/app/prompts/v3_3_0/`. Version 3.3.0 adds `ASSISTANT_READER` and `ASSISTANT_VETTER` and revises `TRIP_FOLLOWUP`. Create a new version directory and change the manifest to revise prompt behavior. `PromptRunner` loads the active template and validates its result against the corresponding Pydantic schema before any write. The OpenAI-compatible adapter sends deterministic JSON-mode requests; provider errors, missing configuration, and invalid output fail closed.
 
 ## Prompt/API/data mapping
 
@@ -21,6 +21,8 @@ The active catalog is `3.2.0`, declared in `apps/api/app/prompts/manifest.json`.
 | `TRIP_PLANNER` | `plan` in `app/services/trip/agent.py` | Tool loop over `search_places` (real places only) and `submit_itinerary` with a trip brief as input. Code, not the model, computes cost, legs and conflicts; a draft using an unseen place is rejected once and retried. Emits `tool_call`, `thinking`, `itinerary` or `error` events. |
 | `TRIP_FOLLOWUP` | Trip follow-up messages (`app/services/trip/followup.py`, later task) | Picks exactly one tool for a message on an existing itinerary: `answer`, `edit_itinerary` (minimal ops, may call `search_places`), or `change_trip` (asks for confirmation before re-planning). Uses only the supplied facts; pinned stops are never changed. |
 | `TRIP_GROUP_REVIEW` | Group feedback review (`app/services/trip/followup.py`, later task) | Turns group feedback into a preview via `review_group_feedback` (`search_places` allowed) applied to the latest base version; conflicting opinions go to `unresolved_feedback` rather than being decided by majority. Cost, legs and conflicts are recomputed by code. |
+| `ASSISTANT_READER` | First step of `POST /api/assistant/messages` (`app/services/assistant/reader.py`) | Picks one tool: plan, find places, weather, answer or ask. For a plan it writes a brief of stops in words. `brief.py` checks every field, and a fact counts as said only when its quote stands in the visitor's message. |
+| `ASSISTANT_VETTER` | Third step of the same request (`app/services/assistant/vetter.py`) | Strikes out offered places that miss the request. Ids that were not offered are ignored, so it cannot add a place. If the call fails, the itineraries are still built and the page says the places were not vetted. |
 
 ## Alignment notes and deliberate constraints
 

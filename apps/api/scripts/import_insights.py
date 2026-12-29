@@ -63,7 +63,7 @@ class ImportReport:
 
 def _poi_values(point: InsightPoint) -> dict:
     return {
-        "name": point.name, "description": point.summary, "district": AREAS[point.area],
+        "name": point.name, "description": point.summary or "", "district": AREAS[point.area],
         "latitude": point.lat, "longitude": point.lng, "category": ROLE_CATEGORY[point.roles[0]],
         "address": point.address or AREAS[point.area],  # NOT NULL column: name the area, never invent a street
         "source_attribution": ATTRIBUTION[point.position.license], "opening_hours": point.hours_osm,
@@ -71,7 +71,8 @@ def _poi_values(point: InsightPoint) -> dict:
 
 
 def _insight_values(point: InsightPoint) -> dict:
-    same = ("area", "roles", "labels", "summary", "tips", "cautions", "people_count", "latest_month", "diet_note")
+    same = ("area", "roles", "labels", "summary", "tips", "cautions", "people_count", "latest_month", "diet_note",
+            "keywords", "outdoor")
     return {
         "source_key": point.key, "position": point.position.model_dump(), "active": True,
     } | {name: getattr(point, name) for name in same}

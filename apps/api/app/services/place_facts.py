@@ -22,6 +22,15 @@ from app.services.evidence_service import REQUIRED_FIELDS, covered_fields, is_cu
 
 # Estimated spend per person behind each price level (under 60k, 60-300k, over 300k). Never a quoted price.
 LEVEL_RESERVE_VND: dict[PriceLevel, int] = {"binh_dan": 50_000, "vua": 150_000, "thoai_mai": 400_000}
+# A drink or a snack costs less than a meal at the same level: one dear coffee must not use up a whole day's budget.
+SNACK_RESERVE_VND: dict[PriceLevel, int] = {"binh_dan": 30_000, "vua": 60_000, "thoai_mai": 100_000}
+
+
+def level_reserves(roles: list[str]) -> dict[PriceLevel, int]:
+    """Snack places, and cafés that do not serve lunch or dinner. A restaurant listed as a café keeps the price of a meal."""
+    main = roles[0] if roles else None
+    snack = main == "an_vat" or main == "ca_phe" and not {"an_trua", "an_toi"} & set(roles)
+    return SNACK_RESERVE_VND if snack else LEVEL_RESERVE_VND
 
 # Free entry is read only from wording recognised as a whole; anything else is unknown.
 _FREE_ENTRY = re.compile(
@@ -81,7 +90,7 @@ def place_price(poi: POI, insight: PlaceInsight | None, evidence: list[Evidence]
         levels = [level for level in LEVEL_RESERVE_VND if insight.labels.get(f"tien:{level}") == "ke"]
         if levels:
             level = max(levels, key=LEVEL_RESERVE_VND.__getitem__)
-            return PlacePrice("level", LEVEL_RESERVE_VND[level], level)
+            return PlacePrice("level", level_reserves(insight.roles or [])[level], level)
     return PlacePrice("unknown")
 
 

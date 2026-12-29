@@ -82,7 +82,7 @@ def test_malformed_time_from_llm_is_dropped():
 
 
 def test_prompts_load_from_catalog():
-    assert catalog.get("TRIP_PLANNER").version == "3.2.0"
+    assert catalog.get("TRIP_PLANNER").version == "3.3.0"
     assert "search_places" in catalog.get("TRIP_PLANNER").system_prompt
 
 

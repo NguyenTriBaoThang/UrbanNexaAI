@@ -32,7 +32,7 @@
 |---|---|---|---|
 | **UC-01** | Traveler | Urban POI & Experience Discovery | Browse/filter curated POIs and experiences by intent, budget, and open slots (`/explore`, `/places`, `GET /api/pois`, `GET /api/experiences`) |
 | **UC-02** | Traveler | 3D Digital Twin & Landmark Inspection | Inspect Saigon 3D cityscape and calibrated GLB heritage landmarks (`/`, `/map-3d`, `GET /api/models-3d/calibration`) |
-| **UC-03** | Traveler | Conversational AI Concierge | Express trip intent in natural language (Vietnamese/English) with SSE streaming, clarification prompts, and group feedback (`/chat`, `POST /api/trips`, `POST /api/chat/message`) |
+| **UC-03** | Traveler | Conversational AI Concierge | Express trip intent in natural language (Vietnamese/English) with every step streamed over SSE, itineraries to choose from, and group feedback (`/chat`, `POST /api/assistant/messages`) |
 | **UC-04** | Traveler | Deterministic Slot-Aware Planning & Replan | Generate feasible itineraries honoring opening hours, slot capacity, locked stops, and budget; compare versions (`/planner`, `/itinerary/:id`, `/compare`, `POST /api/itineraries/preview`, `POST /api/itineraries/plan`) |
 | **UC-05** | Traveler | Seat Hold & Sandbox Checkout | Place a 15-minute optimistic capacity hold on an `ExperienceSlot` and pay via VNPay/MoMo adapter (`/api/bookings`, `/api/payments/*`) |
 | **UC-06** | Traveler | Share, Collaborate & Post-Trip Review | Share itinerary links, co-review versions, and submit reviews after marking an itinerary completed (`/shared/:token`, `/collaborate/:token`, `/places/:id`) |
@@ -95,33 +95,31 @@
 
 ## 6. Key Sequence Diagrams
 
-### 6.1 AI Concierge & Slot-Aware Itinerary Planning (SSE)
+### 6.1 Trip Assistant (SSE)
 
 ```mermaid
 sequenceDiagram
     actor Traveler
     participant Web as apps/web (:8080)
-    participant API as FastAPI (/api/trips)
-    participant LLM as LLM Provider / Fallback
+    participant API as FastAPI (/api/assistant)
+    participant LLM as LLM Provider
     participant DB as Postgres/PostGIS
-    participant Route as RoutingService (Goong/Mock)
-    participant Solver as HeuristicPlanner + Ranker
+    participant Route as Road distances
 
-    Traveler->>Web: Submit prompt ("2 nguoi di Quan 1...")
-    Web->>API: POST /api/trips (Bearer / Cookie + X-Request-ID)
-    API->>LLM: Parse constraints (Prompt v3.2.0 / StructuredTripRequest)
-    alt Missing required fields
-        API-->>Web: SSE clarify event (missing constraints)
-        Traveler->>Web: Provide answers
-        Web->>API: POST /api/trips/{id}/plan
-    end
-    API->>DB: Query verified POIs, Experiences & open ExperienceSlots
-    API->>Route: Compute pairwise travel time & distance matrix
-    API->>Solver: Run hard feasibility filter + multi-objective scheduling
-    Solver-->>API: Feasible itinerary + rank_score + reason codes
-    API->>DB: Persist ItineraryVersion (optimistic version)
-    API-->>Web: SSE itinerary event
-    Web-->>Traveler: Render timeline, map route & KPI cards
+    Traveler->>Web: "tối mai hai đứa đi ăn rồi cà phê yên tĩnh, 800k"
+    Web->>API: POST /api/assistant/messages
+    API->>DB: Open a trace row (assistant_runs)
+    API->>LLM: ASSISTANT_READER with tools
+    LLM-->>API: Brief (stops in words, never place names)
+    API-->>Web: SSE understood (said and guessed facts)
+    API->>DB: Places that fit the hours and the route
+    API->>LLM: ASSISTANT_VETTER
+    LLM-->>API: Places to strike out
+    API->>Route: Legs of the composed days
+    API-->>Web: SSE options (itineraries with hours, legs and cost)
+    Traveler->>Web: Pick one
+    Web->>API: POST /api/assistant/trips (signed in)
+    API->>DB: Work it out again, save trip version 1
 ```
 
 ### 6.2 Booking 15-Minute Seat Hold & Payment IPN

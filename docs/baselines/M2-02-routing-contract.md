@@ -46,7 +46,7 @@ Với HTTP 200, đọc `status` trước khi dùng số liệu. `source` cho bi�
 ## Kiểm tra
 
 - [Kiểm thử hợp đồng](../../apps/api/tests/test_m2_02_routing_contract.py) dùng SQLite và phản hồi mô phỏng, kiểm tra cổng, tọa độ, múi giờ, quyền, trạng thái, đơn vị, thứ tự tọa độ, phiên bản mạng và khả năng đọc mẫu M0.
-- [Kiểm thử bản đồ](../../apps/web/src/components/trip/roadRoutes.test.ts) bao gồm ghé lại cùng điểm và đổi ngày khi quy đổi sang UTC. Trên Chrome dùng SDK và HTTP mô phỏng, bản đồ vẽ đúng 39 điểm của [tuyến TP.HCM](artifacts/m2-01-hcmc.geojson), đổi xe máy sang ô tô và xóa tuyến cũ khi chỉ đi bộ hoặc gặp lỗi. Chưa gọi Goong thật.
+- Kiểm thử bản đồ (`roadRoutes.test.ts`, đã bỏ ngày 28/12/2026) bao gồm ghé lại cùng điểm và đổi ngày khi quy đổi sang UTC. Trên Chrome dùng SDK và HTTP mô phỏng, bản đồ vẽ đúng 39 điểm của [tuyến TP.HCM](artifacts/m2-01-hcmc.geojson), đổi xe máy sang ô tô và xóa tuyến cũ khi chỉ đi bộ hoặc gặp lỗi. Chưa gọi Goong thật.
 - Từ thư mục `apps/api`, chạy `python -m scripts.export_routing_contract` để cập nhật JSON Schema và bản khai báo kiểu dữ liệu của Web. Kiểm thử phát hiện nếu hai tệp này khác nguồn.
 
 ### Kết quả ngày 17/12/2026
