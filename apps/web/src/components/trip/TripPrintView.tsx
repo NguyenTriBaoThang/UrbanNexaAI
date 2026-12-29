@@ -21,6 +21,7 @@ export default function TripPrintView({ model }: { model: TripPrintModel }) {
         {stay && <p><strong>{tr('Chỗ ở', 'Accommodation')}:</strong> {[stay.name, starsText(stay, locale), stay.address || stay.area].filter(Boolean).join(', ')}</p>}
         {nights?.rooms && <p>{[nights.rooms, roomPrice(stay!, locale), nights.total].filter(Boolean).join('. ')}</p>}
         <p><strong>{tr('Tổng chi phí', 'Total cost')}:</strong> {totalText(model.total, locale)}</p>
+        {!stay && model.days.length > 1 && <p>{tr('Tổng này chưa gồm tiền chỗ ở.', 'This total leaves out a place to stay.')}</p>}
         {model.unchecked && <p>{referenceHeading(locale)}</p>}
       </section>
 

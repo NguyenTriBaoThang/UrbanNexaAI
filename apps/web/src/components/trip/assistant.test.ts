@@ -104,6 +104,8 @@ test('the hotels and the brief change only when the event carries them', () => {
   assert.deepEqual([none.plan?.stays, turnBody(none).brief?.stay, none.heard?.stay, turnBody(none).draft?.stay_place_id], [[], 'have', 'have', null])
   const saved = savedChoice(kept, { trip_id: 7, version: 1, pinned_place_ids: [], itinerary: itinerary(1) as never, places: {} })
   assert.equal(saved.plan?.stays?.length, 2)
+  const dearer = follow(kept, { ...event, itinerary: { ...event.itinerary, total_cost: event.itinerary.total_cost + 1 } })
+  assert.deepEqual(dearer.plan?.stays, []) // the other rooms may no longer fit
 })
 
 test('a session kept by this tab before hotels existed still opens and changes', () => {

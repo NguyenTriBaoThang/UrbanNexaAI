@@ -234,6 +234,48 @@ def test_where_they_sleep_is_not_where_the_days_go(client, hotels, ai):
     assert [place["name"] for place in last(ask(client, "có khách sạn nào ở quận 7 không"), "places")["places"]] == ["Khách sạn xa-vua"]
 
 
+def test_an_area_for_the_days_and_for_the_night_are_told_apart(client, hotels, ai):
+    def brief_of(message, before=None, **over):
+        ai(reply(("lap_lich", weekend(2) | over)), keep_all, keep_all)
+        brief = last(ask(client, message, action="replan", **({"brief": before} if before else {})), "understood")["brief"]
+        return brief["areas"], brief["stay_areas"], brief
+    night = {"khu_o": ["q1"], "bang_chung": [{"truong": "khu_o", "chu": "ngủ quận 1"}]}
+    assert brief_of("đi chơi quận 1, ngủ quận 1, 2 ngày", **night)[:2] == (["q1"], ["q1"])
+    settled = brief_of("đi 2 ngày, ngủ quận 1", **night)[2]
+    assert brief_of("không ở quận 1 nữa", settled)[:2] == ([], [])
+    day = brief_of("đi chơi quận 1, quận 3", khu=["q1", "q3"])[2]
+    assert brief_of("bỏ quận 1 đi", day, khu=["q1", "q3"])[:2] == (["q3"], [])  # the model still hears the older message
+
+
+def test_a_hotel_search_minds_the_area_in_the_message(client, hotels, ai):
+    search = reply(("tim_cho", {"ngon_ngu": "vi", "vai": ["cho_o"]}))  # the model left the area out
+    ai(search)
+    assert [place["area"] for place in last(ask(client, "gợi ý khách sạn ở quận 7"), "places")["places"]] == ["Quận 7"]
+    ai(search)
+    assert "Quận 1" not in [place["area"] for place in last(ask(client, "tìm khách sạn, trừ quận 1"), "places")["places"]]
+
+
+def test_a_room_the_budget_cannot_vouch_for_is_refused_in_words_too(client, hotels, ai):
+    [trip] = plan(client, ai, "đi 3 ngày, 3000000", **money(3_000_000))["options"]
+    unknown = hotels.scalar(select(TripPlace).where(TripPlace.ext_id == "stay:khong-ro")).id
+    ai(reply(("search_places", {"query": "khách sạn", "kind": "cho-o"})), reply(("edit_itinerary", {"summary": "Đổi khách sạn", "ops": [{"op": "change_stay", "place_id": unknown}]})))
+    events = ask(client, "đổi sang khách sạn đó", **sent_of(trip))
+    assert last(events, "error")["code"] == "no_stay" and not any(event["type"] == "itinerary" for event in events)
+
+
+def test_a_restored_room_is_kept_by_the_next_plan(client, hotels, ai):
+    sign_in(client, make_user(hotels, "traveler"))
+    [trip] = plan(client, ai)["options"]
+    trip_id = client.post("/api/assistant/trips", json={k: v for k, v in sent_of(trip).items()}).json()["trip_id"]
+    ai()
+    ask(client, "", action="stay", stay="none", trip_id=trip_id)
+    restored = client.post(f"/api/trips/{trip_id}/restore/1").json()
+    assert restored["itinerary"]["stay_place_id"] == trip["itinerary"]["stay_place_id"] and restored["brief"]["stay"] == "need"
+    ai(keep_all, keep_all, keep_all)
+    [again] = last(ask(client, "", action="edit", facts={"travelers": 1}, trip_id=trip_id), "options")["options"]
+    assert again["itinerary"]["stay_place_id"] is not None
+
+
 def test_a_list_of_stays_replaces_the_one_before_it(hotels):
     old = TripPlace(ext_id="cu-1", destination="tp-hcm", name="Cũ", kind="cho-o", lat=10.77, lon=106.7, price=1, source="x")
     hotels.add(old)

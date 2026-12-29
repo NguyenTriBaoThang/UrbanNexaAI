@@ -25,7 +25,7 @@ export type Failure = Said & { code: string }
 /** A changed itinerary. `stays` and `brief` are only there when they changed too. */
 export type Change = {
   itinerary: Itinerary; places: Record<string, Place>; changed?: [number, number][]; missing?: string[]; version?: number; trip_id?: number
-  stays?: Place[]; brief?: Brief
+  stays?: Place[]; brief?: Brief | null
 }
 
 export type AssistantEvent =
@@ -87,7 +87,8 @@ export function changePlan(session: Session, event: Change): Session {
     ...session, view: 'plan', heard: event.brief ?? session.heard,
     // The points checked against the request belong to the itinerary as it was built, so a change drops them.
     plan: { ...plan, itinerary: event.itinerary, places: withTrust(event.places, plan.places), changed: event.changed ?? [], missing: event.missing ?? [], checks: [], saved: version != null,
-      brief: event.brief ?? plan.brief, stays: event.stays ?? plan.stays },
+      brief: event.brief ?? plan.brief, // Dearer days may leave too little for the other rooms, so those are asked for again.
+      stays: event.stays ?? (event.itinerary.total_cost > plan.itinerary.total_cost ? [] : plan.stays) },
     trip: trip && version != null ? { ...trip, version, latest: version, versions: [...new Set([...trip.versions, version])] } : trip,
   }
 }

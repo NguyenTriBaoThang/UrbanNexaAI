@@ -105,6 +105,9 @@ def read(model: Model, history: list[str], message: str, now: dt.datetime, befor
 
 def keep_settled(brief: Brief, before: Brief | None, dropped: Collection[str] = ()) -> Brief:
     """Facts settled earlier, on screen or in words, outlive a new reading that did not hear them again. `dropped` are areas just turned down."""
+    if any(area in dropped for area in brief.areas):  # the model may still hear them in an earlier message
+        left = [area for area in brief.areas if area not in dropped]
+        brief = brief.model_copy(update={"areas": left, "said": [name for name in brief.said if left or name != "areas"]})
     if before is None:
         return brief
     kept = {name: getattr(before, name) for name in before.said if name not in brief.said and name not in ("days", "start", "end")}

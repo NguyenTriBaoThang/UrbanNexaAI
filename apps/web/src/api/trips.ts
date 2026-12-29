@@ -197,7 +197,7 @@ export type TripView = {
   hub: Hub | null; itinerary: Itinerary | null; places: Record<string, Place>; versions: number[]; pinned_place_ids: number[]
 }
 export type Message = { role: 'user' | 'ai'; text: string; version: number | null }
-export type RestoreEvent = ItineraryEvent & { pinned_place_ids: number[]; trip: ChatTripSpec }
+export type RestoreEvent = ItineraryEvent & { pinned_place_ids: number[]; trip: ChatTripSpec; brief?: ChatTripSpec['brief'] }
 
 export const listTrips = () => request<TripSummary[]>('/trips')
 export const getTrip = (id: number, version?: number) =>

@@ -24,8 +24,8 @@ Khách đi từ hai ngày trở lên nhận luôn một chỗ ở hợp lịch, 
 
 ## Hợp đồng API
 
-- `options[].stays` và `itinerary.stays`: danh sách `Place`, chỗ đang chọn đứng đầu, sau đó là các chỗ đổi được. Vắng mặt nghĩa là không đổi.
-- `itinerary.brief`: có khi đề bài thay đổi (khách nói đã có chỗ ở). Vắng mặt nghĩa là không đổi.
+- `options[].stays` và `itinerary.stays`: danh sách `Place`, chỗ đang chọn đứng đầu, sau đó là các chỗ đổi được. Vắng mặt nghĩa là API không tính lại: web giữ danh sách cũ, trừ khi lịch mới đắt hơn thì bỏ các chỗ để đổi.
+- `itinerary.brief`: có khi đề bài thay đổi (khách nói đã có chỗ ở). Vắng mặt nghĩa là API không tính lại: web giữ danh sách cũ, trừ khi lịch mới đắt hơn thì bỏ các chỗ để đổi.
 - `itinerary.itinerary.stay_place_id` trỏ vào `places`, có `kind` là `cho-o`, `price` là giá mỗi phòng mỗi đêm. `details` có thể có `stars`, `price_source`, `price_seen_on`, `website`, `near` (danh sách tên), `photos`.
 - `POST /api/assistant/messages` với `{"action": "stay", "stay": <id> | "other" | "none"}`: đổi sang chỗ nêu mã, sang chỗ hợp kế tiếp, hoặc bỏ chỗ ở. Trả sự kiện `itinerary`, không gọi AI.
 - `brief.stay` là `need`, `have` hoặc `null`.

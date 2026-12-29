@@ -229,6 +229,10 @@ def restore(trip_id: int, version: int, db: Session = Depends(get_db),
     if not old:
         raise HTTPException(404, "Không tìm thấy phiên bản lịch trình")
     trip, itin = Trip.model_validate(row.spec), old[1]
+    if itin.stay_place_id is not None and (trip.brief or {}).get("stay") == "have":  # the room is back, so the next plan needs one too
+        trip = trip.model_copy(update={"brief": {**trip.brief, "stay": "need"}})
+        row.spec = trip.model_dump(mode="json")
+        db.flush()
     if len(itin.days) != trip.days:
         raise HTTPException(422, f"Bản {version} có {len(itin.days)} ngày nhưng chuyến đi hiện là {trip.days} ngày "
                                  "nên hãy đổi lại số ngày trước khi quay lại bản này.")
@@ -255,7 +259,7 @@ def restore(trip_id: int, version: int, db: Session = Depends(get_db),
     if dropped:
         text += " Bỏ ghim: " + ", ".join(p.name for p in dropped.values()) + "."
     store.log_message(db, trip_id, "ai", text, n)  # commits pins + version + message together
-    return {**ev, "trip_id": trip_id, "trip": row.spec, "version": n, "pinned_place_ids": pins}
+    return {**ev, "trip_id": trip_id, "trip": row.spec, "brief": trip.brief, "version": n, "pinned_place_ids": pins}
 
 
 @router.post("/trips/{trip_id}/disruptions")
