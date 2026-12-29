@@ -14,7 +14,7 @@ from difflib import SequenceMatcher
 from typing import Any, Literal
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from geoalchemy2.elements import WKTElement
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, select
@@ -23,6 +23,8 @@ from sqlalchemy.orm import Session
 from app.api.dependencies import get_db
 from app.api.guards import public, require_user
 from app.api.permissions import P
+from app.core.client_ip import client_ip
+from app.core.config import settings
 from app.db.spatial import geodesic_distance_meters
 from app.models.entities import (
     AuditLog,
@@ -36,6 +38,7 @@ from app.models.entities import (
 from app.services.catalog_boundaries import assign_point_to_admin_unit
 from app.services.catalog_h3_geometry import lat_lon_to_cell
 from app.services.evidence_service import REQUIRED_FIELDS
+from app.services.rate_limit import check_rate_limit
 from app.services.xlsx import read_xlsx_rows, write_xlsx_bytes
 
 router = APIRouter(prefix="/api", tags=["poi-contributions"])
@@ -501,9 +504,20 @@ class VerifiedSheetUploadRequest(BaseModel):
 # ---------------------------------------------------------------------------
 
 
+CONTRIBUTIONS_PER_HOUR = 10  # for one address; an hour and not a day, because phones on one network share an address
+
+
 @router.post("/poi-contributions", status_code=201, dependencies=[Depends(public("community POI contribution"))])
-def submit_poi_contribution(payload: POIContributionCreate, db: Session = Depends(get_db)):
+def submit_poi_contribution(payload: POIContributionCreate, request: Request, db: Session = Depends(get_db)):
     """Allow any user to contribute a POI into SQL staging (pending admin verification)."""
+    if settings.rate_limit_enabled:
+        address = hashlib.sha256(client_ip(request, settings.trusted_proxy_ips).encode()).hexdigest()[:24]
+        if not check_rate_limit(f"{settings.rate_limit_prefix}:contributions:{address}", CONTRIBUTIONS_PER_HOUR, 3600)[0]:
+            raise HTTPException(
+                429,
+                detail={"code": "CONTRIBUTION_LIMIT", "message": f"Mỗi giờ gửi được tối đa {CONTRIBUTIONS_PER_HOUR} địa điểm. Bạn quay lại gửi tiếp sau nhé."},
+                headers={"Retry-After": "3600"},
+            )
     rec = _normalize_record(payload.model_dump(), default_status="pending")
     batch = _get_or_create_community_batch(db)
 
