@@ -673,6 +673,8 @@ def change_stay(turn: Turn, to: int | str) -> Iterator[dict]:
     if brief is None or draft is None or len(draft.days) < 2:
         raise AssistantError("no_stay", "Lịch này đi về trong ngày nên không cần chỗ ở.", "This itinerary has no night in it, so it needs no place to stay.")
     brief = brief.model_copy(update={"stay": "have" if to == "none" else "need", "said": list(dict.fromkeys([*brief.said, "stay"]))})
+    steps = _Steps()
+    yield steps.start("stay", "Tính lại đường đi và tiền phòng", "Working out the way and the room cost again")
     trip = (turn.trip or trip_of(brief)).model_copy(update={"brief": brief.model_dump(mode="json")})
     before = draft.stay_place_id
     old, places = rebuild(turn.db, trip, draft.model_copy(update={"stay_place_id": None}))
@@ -690,6 +692,7 @@ def change_stay(turn: Turn, to: int | str) -> Iterator[dict]:
     en = turn.language == "en"
     new.summary = (f"You now stay at {chosen[0].name}." if en else f"Đã đổi chỗ ở sang {chosen[0].name}.") if chosen else ("Your stay is left out of the itinerary." if en else "Đã bỏ chỗ ở khỏi lịch.")
     spots = {spot.id: spot for spot in load(turn.db, brief.dates)}
+    yield steps.end("stay", new.summary, new.summary)
     yield {**present(new, places, spots), "stays": _shown(chosen), "brief": brief.model_dump(mode="json"), "changed": []}
 
 
