@@ -10,10 +10,10 @@ import { saveTrip, streamTurn, type Action } from '../api/assistant'
 import { Composer } from '../components/agent/Composer'
 import { Conversation } from '../components/assistant/Conversation'
 import { OptionCards } from '../components/assistant/OptionCards'
+import { StartScreen } from '../components/assistant/StartScreen'
 import { TripPlan } from '../components/assistant/TripPlan'
-import { LivingPhoto } from '../components/cinema/LivingPhoto'
 import {
-  apply, askToSave, changePlan, emptySession, keepSession, openedTrip, openSession, pick, pinLocally, savedChoice, shownVersion,
+  apply, askToSave, changePlan, dayTitle, emptySession, keepSession, openedTrip, openSession, pick, pinLocally, pinned, savedChoice, shownVersion,
   startTurn, stopTurn, viewingOld, type Edits, type Option, type Session,
 } from '../components/trip/assistant'
 import { withTabStore } from '../components/trip/draftStore'
@@ -32,10 +32,6 @@ const TripMap = lazy(() => import('../components/trip/TripMap'))
 
 const CENTER: [number, number] = [106.7009, 10.7769]
 const NO_PLACES: Place[] = []
-const EXAMPLES = {
-  vi: ['Tối nay hai đứa hẹn hò, quán yên tĩnh, dưới 800k', 'Cuối tuần cả nhà 4 người, có bé nhỏ, tránh leo cầu thang', '2 ngày ăn đồ địa phương với xem kiến trúc cũ, đi xe máy'],
-  en: ['A quiet date night for two, under 800k VND', 'A weekend day for a family of 4 with a small child', 'Two days of local food and old buildings, by motorbike'],
-}
 type Tab = 'talk' | 'plan' | 'map'
 
 const wide = window.matchMedia('(min-width: 1100px)')
@@ -74,6 +70,8 @@ function Assistant({ owner }: { owner: string }) {
   const [printing, setPrinting] = useState<TripPrintModel | null>(null)
   const isWide = useWide()
   const mapOpened = useRef(false)
+  const [viewing, setViewing] = useState(false)
+  const cameFrom = useRef<{ tab: Tab; button: HTMLElement | null }>({ tab: 'talk', button: null })
   const feed = useRef<HTMLDivElement>(null)
   const busy = streaming || acting || saving === 'saving'
 
@@ -249,6 +247,19 @@ function Assistant({ owner }: { owner: string }) {
     setPrinting(buildTripPrintModel(title, plan!.saved ? trip?.version ?? null : null, plan!.itinerary, plan!.places, new Date().toISOString()))
   }
 
+  const watch = (open: boolean) => {
+    if (open) {
+      cameFrom.current = { tab, button: document.activeElement as HTMLElement | null }
+      setTab('map') // on a narrow screen the map is behind a tab
+    } else {
+      const { tab, button } = cameFrom.current
+      setTab(tab)
+      if (button?.isConnected) requestAnimationFrame(() => button.focus())
+      else focusOn('.journey [data-watch]') // the map draws its buttons again
+    }
+    setViewing(open)
+  }
+
   const { plan, view, options } = session
   const comparing = view === 'options' && options.length > 0
   const option = comparing ? options.find(({ id }) => id === shown) ?? options[0] : null
@@ -260,27 +271,22 @@ function Assistant({ owner }: { owner: string }) {
   const currentTab: Tab = tab === 'plan' && !hasPlan || tab === 'map' && !onMap && !found.length ? 'talk' : tab
   if (currentTab === 'map') mapOpened.current = true
   const proposed = useMemo(() => proposal?.options?.flatMap(optionPlaces), [proposal])
+  const stopActs = (day: number, stop: number) => {
+    const { place_id } = plan!.itinerary.days[day].stops[stop]
+    const held = pinned(session, place_id)
+    const locked = busy || viewingOld(session)
+    return <>
+      <button type="button" className="chip" aria-pressed={held} disabled={locked} onClick={() => void pin(place_id, !held)}>{held ? (en ? 'Unpin' : 'Bỏ ghim') : (en ? 'Keep this stop' : 'Ghim chặng này')}</button>
+      <button type="button" className="chip" disabled={locked || held} onClick={() => { watch(false); setTab('plan'); void swap(day, stop) }}>{en ? 'Swap this place' : 'Đổi chỗ này'}</button>
+    </>
+  }
   const composer = <Composer value={draft} onChange={setDraft} onSubmit={() => void send(draft)} onStop={() => stream.current?.abort()} busy={streaming}
     disabled={acting || saving === 'saving'} autoFocus={isWide && streaming} label={en ? 'Message to the assistant' : 'Tin nhắn cho trợ lý'} submit={en ? 'Send' : 'Gửi'}
     placeholder={view === 'plan' && plan ? (en ? 'What should change?' : 'Bạn muốn đổi gì trong lịch này?') : (en ? 'Who is going, when, and what do you enjoy?' : 'Đi với ai, lúc nào, thích gì?')} />
   const myTrips = trips.length > 0 && <TripList trips={trips} current={session.trip?.id} busy={busy} onOpen={(id) => void act(() => openTrip(id))} />
 
-  if (!session.turns.length && !plan) return (
-    <div className="talk-start">
-      <div>
-        <h1>{en ? 'What kind of day out do you want?' : 'Hôm nay bạn muốn đi chơi kiểu gì?'}</h1>
-        <p>{en ? 'Say it your way. You get itineraries with real places, hours and routes to choose from.' : 'Cứ nói theo ý bạn. Trợ lý xếp sẵn lịch có chỗ thật, có giờ, có đường đi để bạn chọn.'}</p>
-        {composer}
-        {notice && <p className="ask-note is-bad" role="alert">{notice}</p>}
-        <ul className="talk-tries">{EXAMPLES[locale].map((text) => <li key={text}><button type="button" className="chip" disabled={busy} onClick={() => void send(text)}>{text}</button></li>)}</ul>
-        {trips.length > 0 && <section className="talk-recent">
-          <h2>{en ? 'Your recent trips' : 'Chuyến gần đây'}</h2>
-          <ul>{trips.slice(0, 4).map((trip) => <li key={trip.id}><button type="button" className="link-btn" disabled={busy} onClick={() => void act(() => openTrip(trip.id))}>{name(trip, locale)}</button></li>)}</ul>
-        </section>}
-      </div>
-      <div className="talk-photo"><LivingPhoto src="/cinema/saigon.webp" focus={[.55, .45]} /></div>
-    </div>
-  )
+  if (!session.turns.length && !plan) return <StartScreen composer={composer} notice={notice} trips={trips} busy={busy} name={(trip) => name(trip, locale)}
+    onAsk={(text) => void send(text)} onOpen={(id) => void act(() => openTrip(id))} />
 
   return <>
     <div className="talk app-shell" data-tab={currentTab} data-stage={hasStage || undefined} data-plan={hasPlan || undefined}
@@ -308,7 +314,7 @@ function Assistant({ owner }: { owner: string }) {
           : <TripPlan session={session} busy={busy} guest={guest} saving={saving} selected={selected} onSelect={setSelected}
             onSave={guest ? signInToSave : () => void save()} onBack={options.length > 1 && plan?.option ? () => { clearSide(); update((current) => ({ ...current, view: 'options' })); focusOn('.option h2') } : undefined}
             onView={(version) => void viewVersion(version)} onRestore={() => void restore()} onPin={(id, on) => void pin(id, on)} onSwap={(day, stop) => void swap(day, stop)}
-            onDisrupt={(disruption) => void disrupt(disruption)} onRedoDay={(day) => void redoDay(day)} onPrint={print} onPlanner={() => void openPlanner()} onMap={() => setTab('map')}
+            onDisrupt={(disruption) => void disrupt(disruption)} onRedoDay={(day) => void redoDay(day)} onPrint={print} onPlanner={() => void openPlanner()} onMap={() => setTab('map')} onWatch={() => watch(true)}
             feedback={feedback} onFeedback={setFeedback} onGroup={() => void previewGroup()}>
             {proposal && <ProposalPanel proposal={proposal} itinerary={plan!.itinerary} busy={busy} onApply={(index) => void applyOption(index)} onClose={() => setProposal(null)} />}
             {review && <GroupReviewPanel review={review} busy={busy} onApply={() => void applyGroup()} onCancel={() => void cancelGroup()} />}
@@ -317,7 +323,8 @@ function Assistant({ owner }: { owner: string }) {
       {hasStage && <section className="talk-map" aria-label={en ? 'Map' : 'Bản đồ'}>
         {(isWide || mapOpened.current) && <Suspense fallback={<div className="map-wait" />}>
           <TripMap key={theme} center={CENTER} searchPins={proposed ?? found} itinerary={onMap?.itinerary ?? null} places={onMap?.places ?? {}}
-            selected={selected} onSelect={setSelected} pins={session.trip?.pins ?? []} />
+            selected={selected} onSelect={setSelected} pins={session.trip?.pins ?? []}
+            viewing={viewing} onView={watch} acts={!comparing && (plan?.saved || plan?.brief) ? stopActs : undefined} />
         </Suspense>}
       </section>}
     </div>
@@ -329,7 +336,8 @@ function Assistant({ owner }: { owner: string }) {
 function name(trip: TripSummary, locale: 'vi' | 'en'): string {
   const plans = trip.spec.brief?.plans
   const date = trip.spec.start_date?.split('-').slice(1).reverse().join('/')
-  return plans?.length ? [plans.length > 1 ? (locale === 'en' ? `${trip.spec.days} days: ${plans[0].title}` : `${trip.spec.days} ngày: ${plans[0].title}`) : plans[0].title, date].filter(Boolean).join(', ') : tripLabel(trip, locale)
+  const title = plans?.length ? dayTitle(plans[0].title) : ''
+  return plans?.length ? [plans.length > 1 ? `${trip.spec.days} ${locale === 'en' ? 'days' : 'ngày'}: ${title}` : title, date].filter(Boolean).join(', ') : tripLabel(trip, locale)
 }
 
 function TripList({ trips, current, busy, onOpen }: { trips: TripSummary[]; current?: number; busy: boolean; onOpen: (id: number) => void }) {

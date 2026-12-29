@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.schemas.place_insights import AREAS
 from app.services.assistant import compose, reader, vetter
-from app.services.assistant.brief import MEALS, ROLES, Brief, BriefError, Edits, Plan, Slot, edited, from_tool
+from app.services.assistant.brief import MEALS, ROLES, WHOLE_DAY_NOTE, Brief, BriefError, Edits, Plan, Slot, cut_short, edited, from_tool
 from app.services.assistant.llm import AssistantError, Model, ai_busy, ai_down
 from app.services.assistant.pool import _TAGS, HCM_SLUG, Spot, curated, load, says
 from app.services.m5.candidates import LOCAL_TZ
@@ -162,6 +162,8 @@ def _read(turn: Turn, steps: _Steps, message: str, *, plan_only: bool = False) -
                 raise AssistantError("unreadable", "Mình chưa viết được lịch từ câu này. Bạn nói rõ hơn muốn làm gì, hoặc điền vào bảng lên lịch nhé.",
                                      "I could not turn that into an itinerary. Tell me more about what you want to do, or use the planning form.") from None
             continue
+        if cut_short(brief, message, turn.now.date()):
+            brief = _whole_day(turn, message, brief)
         turn.planning()
         brief = reader.keep_settled(brief, turn.brief)
         yield steps.end("read", brief.understood or "Đã đọc xong", brief.understood or "Done")
@@ -184,6 +186,15 @@ def _read(turn: Turn, steps: _Steps, message: str, *, plan_only: bool = False) -
         yield steps.end("read", "Trả lời luôn được", "I can answer that right away")
         text = str(args.get("tra_loi") or "").strip()[:1200]
         yield {"type": "answer", "text": text} if text else _say(turn, "Bạn kể mình nghe muốn đi chơi kiểu gì nhé.", "Tell me what kind of day you would like.")
+
+
+def _whole_day(turn: Turn, message: str, brief: Brief) -> Brief:
+    """One more reading that asks for whole days. The first one stands when it fails."""
+    try:
+        _, args = reader.read(turn.model, turn.history, message, turn.now, turn.brief, plan_only=True, note=WHOLE_DAY_NOTE)
+        return from_tool(args, "\n".join([*turn.history, message]), turn.now)
+    except (AssistantError, BriefError):
+        return brief
 
 
 def _say(turn: Turn, vi: str, en: str) -> dict:
@@ -489,7 +500,7 @@ def _whole_trip(trip: Trip, brief: Brief, sheets: list[_Sheet], weather: list, p
 
 
 def _no_plan(sheets: list[_Sheet]) -> AssistantError:
-    lacking = list(dict.fromkeys(words for sheet in sheets for i, slot in enumerate(sheet.plan.slots)
+    lacking = list(dict.fromkeys(words for sheet in sheets if not sheet.source for i, slot in enumerate(sheet.plan.slots)
                                  if (i >= len(sheet.kept) or not sheet.kept[i]) and (words := compose.wanted(slot))))[:3]
     if lacking:
         names = ", ".join(lacking)

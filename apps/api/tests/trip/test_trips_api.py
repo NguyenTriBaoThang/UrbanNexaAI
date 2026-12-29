@@ -99,6 +99,27 @@ def test_create_trip_streams_and_persists(client, db_session, trip_places, monke
     assert listed[0]["destination_name"] == "TP. Hồ Chí Minh" and listed[0]["spec"]["destination"] == "tp-hcm"
 
 
+def test_the_list_shows_a_photo_of_the_latest_version(client, db_session, trip_places, monkeypatch):
+    h, trip_id, _ = trip_with_itinerary(client, db_session, monkeypatch, trip_places)
+    old, bare, shown = list(trip_places.values())[:3]
+    old.photo_url, bare.photo_url, shown.photo_url = "https://x.test/old.jpg", None, "https://x.test/new.jpg"
+    owner = db_session.get(TripRow, trip_id)
+    empty = TripRow(user_id=owner.user_id, spec=owner.spec)
+    for version, stops in ((2, [old.id]), (3, [bare.id, 999_999, shown.id])):  # 999_999 left the catalog
+        db_session.add(TripItinerary(trip_id=trip_id, version=version, data={"itinerary": {"days": [
+            {"stops": []}, {"stops": [{"place_id": place_id} for place_id in stops]}]}}))
+    db_session.add(empty)
+    db_session.commit()
+
+    def covers():
+        return {t["id"]: t["cover_url"] for t in client.get("/api/trips", headers=h).json()}
+
+    assert covers() == {trip_id: "https://x.test/new.jpg", empty.id: None}
+    shown.photo_url = None
+    db_session.commit()
+    assert covers() == {trip_id: None, empty.id: None}
+
+
 def test_get_unknown_version_is_404(client, db_session, trip_places, monkeypatch):
     h, trip_id, _ = trip_with_itinerary(client, db_session, monkeypatch, trip_places)
     assert client.get(f"/api/trips/{trip_id}?version=1", headers=h).json()["version"] == 1

@@ -106,6 +106,7 @@ class Settings(BaseSettings):
     openai_timeout_seconds: float = 30.0
     trip_ai_timeout_seconds: float = 90.0
     assistant_model: str = ""  # empty: the model of the selected provider
+    assistant_fallback_model: str = ""  # same provider and key; empty: no spare model
     assistant_guest_plans_per_day: int = Field(default=5, ge=1, le=1000)
     assistant_trace_days: int = Field(default=30, ge=1, le=365)
     llm_fallback_enabled: bool = False

@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react'
-import { ArrowLeft, CloudRain, FileDown, Map as MapIcon, Pin, RefreshCw } from 'lucide-react'
+import { ArrowLeft, CloudRain, FileDown, GalleryVerticalEnd, Map as MapIcon, Pin, RefreshCw } from 'lucide-react'
 import { useTranslation } from '../../i18n'
 import { mealOf, rainable, type Day, type DisruptionReq, type Place } from '../../api/trips'
 import { pinned, type Session } from '../trip/assistant'
@@ -22,6 +22,8 @@ type Props = {
   onPrint: () => void
   onPlanner?: () => void
   onMap: () => void
+  /** Opens the itinerary over the whole screen. */
+  onWatch: () => void
   feedback: string
   onFeedback: (text: string) => void
   onGroup: () => void
@@ -62,6 +64,7 @@ export function TripPlan(props: Props) {
               {trip.versions.map((version) => <option key={version} value={version}>{version}{version === trip.latest ? (en ? ' (latest)' : ' (mới nhất)') : ''}</option>)}
             </select>
           </label>}
+          <button type="button" className="btn-line" onClick={props.onWatch}><GalleryVerticalEnd size={17} aria-hidden="true" />{en ? 'View plan' : 'Xem lịch'}</button>
           <button type="button" className="btn-line" onClick={props.onPrint}><FileDown size={17} aria-hidden="true" />PDF</button>
           {trip && !old && props.onPlanner && <button type="button" className="btn-line" disabled={busy} onClick={props.onPlanner}>{en ? 'Open in planner' : 'Mở ở bảng lên lịch'}</button>}
         </div>

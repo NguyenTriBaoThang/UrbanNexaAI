@@ -3,9 +3,9 @@ import { GOONG_STYLES } from '../map/GoongTileLayer'
 import { api } from '../../api/client'
 import { journeyLegs, journeyTotal, plannedMode, roadText, type Road, type RoadMode } from './journey'
 import { GOONG_MAPTILES_KEY } from '../map/goongConfig'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import axios from 'axios'
-import { Play, X } from 'lucide-react'
+import { GalleryVerticalEnd, Play, X } from 'lucide-react'
 import goongjs from '@goongmaps/goong-js'
 import '@goongmaps/goong-js/dist/goong-js.css'
 import type { Itinerary, Place } from '../../api/trips'
@@ -13,6 +13,7 @@ import { selectedPlace, tourStops, type Selected } from './place'
 import PlacePopup from './PlacePopup'
 import LocationConditions from './LocationConditions'
 import JourneyFilm from './JourneyFilm'
+import PlanView from './PlanView'
 import { VEHICLES } from './vehicles'
 import { installMissingStyleImageFallback } from '../map/missingStyleImages'
 import { useTranslation } from '../../i18n'
@@ -22,7 +23,9 @@ const COLORS = ['#2a639c', '#a5512e', '#2c7a55', '#a2455f', '#12707f', '#83548e'
 const duration = (ms: number) => matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : ms
 const GOONG_CREDIT = 'https://help.goong.io/kb/rest-api-v2/directions-rest-api-v2/directions-v2/'
 const OSM_CREDIT = 'https://www.openstreetmap.org/copyright'
-type Props = { center: [number, number]; searchPins: Place[]; itinerary: Itinerary | null; places: Record<string, Place>; selected: Selected; onSelect(s: Selected): void; pins: number[] }
+type Props = { center: [number, number]; searchPins: Place[]; itinerary: Itinerary | null; places: Record<string, Place>; selected: Selected; onSelect(s: Selected): void; pins: number[]
+  /** The itinerary over the whole screen. The page opens it too, and gives what can be done with a stop there. */
+  viewing: boolean; onView(open: boolean): void; acts?(day: number, stop: number): ReactNode }
 
 export default function TripMap(props: Props) {
   const { t, locale } = useTranslation()
@@ -46,8 +49,12 @@ export default function TripMap(props: Props) {
   const mode = chosen ?? planned
   const legs = useMemo(() => journeyLegs(itinerary, places, mode), [itinerary, places, mode])
   const stops = useMemo(() => itinerary ? tourStops(itinerary).filter(({ day, stop }) => places[itinerary.days[day].stops[stop].place_id]) : [], [itinerary, places])
-  const latest = useRef({ center: props.center, onSelect, legs, filming })
-  latest.current = { center: props.center, onSelect, legs, filming }
+  const viewing = props.viewing && !filming && itinerary != null && stops.length > 0
+  const viewDay = useRef(0) // the day last looked at stays on screen when no stop is chosen
+  if (props.selected && props.selected !== 'stay') viewDay.current = props.selected.day
+  const day = stops.some((item) => item.day === viewDay.current) ? viewDay.current : stops[0]?.day ?? 0
+  const latest = useRef({ center: props.center, onSelect, legs, filming, viewing })
+  latest.current = { center: props.center, onSelect, legs, filming, viewing }
 
   function fit() {
     const pts = props.itinerary?.days.flatMap(d => d.stops).map(s => props.places[s.place_id]).filter(Boolean) ?? []
@@ -83,7 +90,7 @@ export default function TripMap(props: Props) {
     let hidden = false
     const resizeObserver = new ResizeObserver(([entry]) => {
       m.resize()
-      if (hidden && entry.contentRect.width) refit.current()
+      if (hidden && entry.contentRect.width && !latest.current.viewing) refit.current()
       hidden = !entry.contentRect.width
     })
     resizeObserver.observe(container.current!)
@@ -92,7 +99,7 @@ export default function TripMap(props: Props) {
       setReady(true)
     })
     m.on('click', (event: any) => {
-      if (latest.current.filming) return
+      if (latest.current.filming || latest.current.viewing) return
       setInspectSearchPin(null)
       latest.current.onSelect(null)
       setMapPoint({ lat: event.lngLat.lat, lon: event.lngLat.lng })
@@ -124,7 +131,8 @@ export default function TripMap(props: Props) {
       el.addEventListener('click', event => { event.stopPropagation(); if (latest.current.filming) return; setMapPoint(null); setInspectSearchPin(p); latest.current.onSelect(null) })
       markers.push(new goongjs.Marker(el).setLngLat([p.lon, p.lat]).addTo(m))
     })
-    if (itinerary) fit()
+    if (latest.current.viewing) { /* the plan view moves the map itself */ }
+    else if (itinerary) fit()
     else m.flyTo({ center: props.center, zoom: 12.5, duration: duration(1000) })
     return () => markers.forEach(marker => marker.remove())
   }, [ready, props.itinerary, props.places, props.searchPins, props.center, t, locale])
@@ -140,7 +148,7 @@ export default function TripMap(props: Props) {
       const data = { type: 'FeatureCollection', features: legs.map(({ key, day, from, to }, leg) => {
         const road = known.get(key)
         // A leg without a road is joined by a straight dashed line, so the order of the stops still reads.
-        return { type: 'Feature', properties: { color: COLORS[day % COLORS.length], road: Boolean(road), leg },
+        return { type: 'Feature', properties: { color: COLORS[day % COLORS.length], road: Boolean(road), leg, day },
           geometry: { type: 'LineString', coordinates: road?.coordinates ?? [[from.lon, from.lat], [to.lon, to.lat]] } }
       }) }
       if (m.getSource('trip-routes')) m.getSource('trip-routes').setData(data)
@@ -180,6 +188,17 @@ export default function TripMap(props: Props) {
     return () => controller.abort()
   }, [ready, legs])
 
+  // The plan view shows one day, with the chosen stop lit. The film marks its own pins and roads.
+  useEffect(() => {
+    if (!ready || filming) return
+    const chosen = viewing && props.selected && props.selected !== 'stay' ? `${props.selected.day}.${props.selected.stop}` : ''
+    stage.current!.querySelectorAll<HTMLElement>('.trip-pin').forEach((pin) => {
+      pin.toggleAttribute('data-now', pin.dataset.stop === chosen)
+      pin.toggleAttribute('data-off', viewing && !pin.dataset.stop?.startsWith(`${day}.`))
+    })
+    for (const id of ['trip-routes-road', 'trip-routes-straight']) if (map.current.getLayer(id)) map.current.setPaintProperty(id, 'line-opacity', viewing ? ['case', ['==', ['get', 'day'], day], .9, 0] : .85)
+  }, [ready, itinerary, places, props.searchPins, props.selected, viewing, filming, day, t, locale])
+
   const selectedId = selectedPlace(props.itinerary, props.selected)
   const selected = selectedId == null ? undefined : props.places[selectedId]
   const popupPlace = inspectSearchPin ?? selected
@@ -192,19 +211,21 @@ export default function TripMap(props: Props) {
   }, [props.searchPins, inspectSearchPin])
   useEffect(() => {
     // flyTo drops the offset when it does not animate, easeTo keeps it.
-    if (ready && selected) map.current[duration(1) ? 'flyTo' : 'easeTo']({ center: [selected.lon, selected.lat], zoom: 16, pitch: 60, duration: duration(1800),
+    if (!ready || !selected || viewing || filming) return
+    map.current.resize()
+    map.current[duration(1) ? 'flyTo' : 'easeTo']({ center: [selected.lon, selected.lat], zoom: 16, pitch: 60, duration: duration(1800),
       offset: [0, -map.current.getContainer().clientHeight / 4] }) // the card about the place covers the lower half
-  }, [ready, selected])
+  }, [ready, selected, viewing, filming])
 
   // Once the roads are in, and once the journey is over, the whole itinerary is in view again.
   useEffect(() => {
-    if (!ready || waiting || filming || props.selected) return
+    if (!ready || waiting || filming || viewing || props.selected) return
     map.current.resize()
     map.current.jumpTo({ pitch: 45, bearing: 0 })
     fit()
-  }, [ready, waiting, filming])
-  const play = () => { setMapPoint(null); setInspectSearchPin(null); onSelect(null); setFilm(itinerary) }
-  const endFilm = () => { setFilm(null); requestAnimationFrame(() => opener.current?.focus()) }
+  }, [ready, waiting, filming, viewing])
+  const play = () => { setMapPoint(null); setInspectSearchPin(null); if (!viewing) onSelect(null); setFilm(itinerary) }
+  const endFilm = () => { setFilm(null); requestAnimationFrame(() => opener.current?.focus()) } // gone while the plan view is open
 
   const known = legs.map(({ key }) => roads.current.get(key))
   const lost = known.filter((road) => road === null).length
@@ -218,11 +239,13 @@ export default function TripMap(props: Props) {
     mode !== planned && (en ? `The times in the itinerary are still for ${vehicle(planned).en.toLowerCase()}.` : `Giờ trong lịch vẫn xếp theo ${vehicle(planned).vi.toLowerCase()}.`),
   ].filter(Boolean)
 
-  return <dialog ref={stage} open className="trip-stage" aria-label={filming ? t('tripChat.startTour') : en ? 'Map' : 'Bản đồ'}>
+  return <dialog ref={stage} open className="trip-stage" data-mode={filming ? 'film' : viewing ? 'view' : undefined} aria-label={filming ? t('tripChat.startTour') : viewing ? (en ? 'Itinerary' : 'Xem lịch') : en ? 'Map' : 'Bản đồ'}
+    onKeyDown={(event) => { if (event.key === 'Escape' && (filming || viewing)) event.stopPropagation() }}>{/* it closes the dialog and leaves the chosen stop alone */}
     <div ref={container} className="trip-map-surface" />
     {error && !ready && <p role="status" className="trip-offline">{error}</p>}
     {error && ready && <p role="status" className="trip-map-notice">{error}</p>}
-    {filming ? <JourneyFilm map={map} stage={stage} itinerary={film} places={places} legs={legs} roads={roads.current} colors={COLORS} onClose={endFilm} /> : <div className="trip-dock">
+    {filming ? <JourneyFilm map={map} stage={stage} itinerary={film} places={places} legs={legs} roads={roads.current} colors={COLORS} onClose={endFilm} /> : viewing ? <PlanView map={map} ready={ready} stage={stage} itinerary={itinerary} places={places} stops={stops} day={day} selected={props.selected} onSelect={onSelect}
+      acts={props.acts} onPlay={ready && !waiting ? play : undefined} onClose={() => props.onView(false)} /> : <div className="trip-dock">
       {(popupPlace || mapPoint) && <aside className="trip-place-popup">
         <button aria-label={t('tripChat.closePlaceInfo')} onClick={() => { setMapPoint(null); setInspectSearchPin(null); props.onSelect(null) }}><X size={18} aria-hidden="true" /></button>
         {popupPlace ? <PlacePopup place={popupPlace} date={props.selected && props.selected !== 'stay' ? props.itinerary?.days[props.selected.day]?.date ?? null : null}
@@ -237,7 +260,8 @@ export default function TripMap(props: Props) {
       {ready && legs.length > 0 && <div className="journey" role="group" aria-label={t('tripChat.startTour')}>
         <div className="journey-now">
           <p><b>{total ? roadText(total.metres, total.seconds, locale) : waiting > 0 ? (en ? 'Measuring the roads' : 'Đang đo đường đi') : (en ? 'Total not known yet' : 'Chưa đủ đường để cộng')}</b><span>{en ? 'Whole itinerary, along real roads' : 'Cả lịch, tính theo đường thật'}</span></p>
-          {stops.length > 1 && <button ref={opener} type="button" className="btn-line" disabled={waiting > 0} onClick={play}><Play size={17} aria-hidden="true" />{t('tripChat.startTour')}</button>}
+          <div><button type="button" className="btn-line" data-watch onClick={() => props.onView(true)}><GalleryVerticalEnd size={17} aria-hidden="true" />{en ? 'View plan' : 'Xem lịch'}</button>
+          {stops.length > 1 && <button ref={opener} type="button" className="btn-line" disabled={waiting > 0} onClick={play}><Play size={17} aria-hidden="true" />{t('tripChat.startTour')}</button>}</div>
         </div>
         <div className="journey-by" role="group" aria-label={en ? 'Travel by' : 'Phương tiện'}>
           {VEHICLES.map(({ id, Icon, ...label }) => <button key={id} type="button" aria-pressed={mode === id} onClick={() => setChosen(id)}><Icon size={18} aria-hidden="true" />{label[locale]}</button>)}

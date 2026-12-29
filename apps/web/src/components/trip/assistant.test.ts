@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { apply, askToSave, emptySession, factEdits, factForm, keepSession, lines, openedTrip, openSession, pick, pinLocally, pinned, savedChoice, shownVersion, startTurn, stopTurn, turnBody, viewingOld, type AssistantEvent, type Brief, type Option, type Session } from './assistant.ts'
+import { apply, askToSave, dayTitle, emptySession, factEdits, factForm, keepSession, lines, openedTrip, openSession, pick, pinLocally, pinned, savedChoice, shownVersion, startTurn, stopTurn, turnBody, viewingOld, type AssistantEvent, type Brief, type Option, type Session } from './assistant.ts'
 
 const brief: Brief = { travelers: 2, companions: 'cap_doi', date: '2027-01-02', days: 1, start: 1080, end: null, budget_vnd: null, transport: 'xe_may', vegetarian: false, plans: [{ title: 'Tối', idea: '', start: 1080 }] }
 const place = (id: number, trust = true) => ({ id, name: `Chỗ ${id}`, ...(trust ? { trust: { code: 'community', vi: 'Có 3 người kể', en: '3 people' } } : {}) })
@@ -85,4 +85,10 @@ test('saving gives the choice a trip number, and an older version is recognised'
   assert.deepEqual(opened.turns.map(({ user, text }) => [user, text]), [['tối nay', 'Đây\n\nĐã đổi']])
   assert.equal(viewingOld(opened), false)
   assert.equal(viewingOld(shownVersion(opened, view(1))), true)
+})
+
+test('a day is numbered once, also in a trip saved earlier', () => {
+  assert.deepEqual(['Ngày 1: Hương vị Bắc', 'Day 2 - Old town', 'Ngày 8 tháng 3', 'Ngày 1:'].map(dayTitle), ['Hương vị Bắc', 'Old town', 'Ngày 8 tháng 3', ''])
+  const view = { trip_id: 7, version: 1, versions: [1], pinned_place_ids: [], trip: { brief: { ...brief, plans: [{ title: 'Ngày 1: Phố cũ', idea: '', start: 540 }] } }, itinerary: itinerary(1), places: {} } as never
+  assert.equal(openedTrip(view, []).plan?.days[0].title, 'Phố cũ')
 })

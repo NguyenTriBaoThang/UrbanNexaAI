@@ -2,7 +2,7 @@
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.models.trip_entities import Trip as TripRow, TripGroupReview, TripItinerary, TripMessage, TripProposal
+from app.models.trip_entities import Trip as TripRow, TripGroupReview, TripItinerary, TripMessage, TripPlace, TripProposal
 from app.services.trip.domain import Hub, Itinerary, Trip
 from app.services.trip.places import get_places, list_destinations
 from app.services.trip.rules import BLOCKING_CONFLICTS, BudgetExceeded, InvalidDraft, budget_problem
@@ -86,9 +86,17 @@ def versions(db: Session, trip_id: int) -> list[int]:
 
 def list_trips(db: Session, user_id: str) -> list[dict]:
     names = {d["slug"]: d["name"] for d in list_destinations(db)}
-    rows = db.scalars(select(TripRow).where(TripRow.user_id == user_id).order_by(TripRow.id.desc()))
-    return [{"id": r.id, "spec": r.spec, "created_at": r.created_at, "destination_name": names.get(r.spec.get("destination"))}
-            for r in rows]
+    rows = list(db.scalars(select(TripRow).where(TripRow.user_id == user_id).order_by(TripRow.id.desc())))
+    latest = select(TripItinerary.trip_id, func.max(TripItinerary.version).label("version")).where(
+        TripItinerary.trip_id.in_([r.id for r in rows])).group_by(TripItinerary.trip_id).subquery()
+    stops = {trip_id: [s["place_id"] for d in data["itinerary"]["days"] for s in d["stops"]] for trip_id, data in db.execute(
+        select(TripItinerary.trip_id, TripItinerary.data).join(
+            latest, (TripItinerary.trip_id == latest.c.trip_id) & (TripItinerary.version == latest.c.version)))}
+    # Two columns only: a whole place brings its embedding along.
+    photos = dict(db.execute(select(TripPlace.id, TripPlace.photo_url).where(
+        TripPlace.id.in_({i for ids in stops.values() for i in ids}), TripPlace.photo_url.is_not(None))).all())
+    return [{"id": r.id, "spec": r.spec, "created_at": r.created_at, "destination_name": names.get(r.spec.get("destination")),
+             "cover_url": next((photos[i] for i in stops.get(r.id, []) if photos.get(i)), None)} for r in rows]
 
 
 def set_pin(db: Session, row: TripRow, place_id: int, pinned: bool) -> list[int]:

@@ -114,9 +114,12 @@ export const stopTurn = (session: Session, stopped = true): Session => lastTurn(
   stopped: stopped || undefined, steps: steps.map((step) => step.status === 'running' ? { ...step, status: 'failed' as const } : step),
 }))
 
+/** Trips saved earlier may carry "Ngày 1:" in the title of a day, and the screen numbers the days itself. */
+export const dayTitle = (title: string) => title.replace(/^(?:ngày|day)\s+\d+\s*[:.\-–]\s*/i, '')
+
 /** The plan of a saved version. Trips made before briefs existed have none, and can still be changed by message. */
 const savedPlan = ({ trip, itinerary, places }: TripView): Plan | null => itinerary && ({
-  brief: trip.brief ?? null, itinerary, places, days: trip.brief?.plans.map(({ title, idea }) => ({ title, idea })) ?? [],
+  brief: trip.brief ?? null, itinerary, places, days: trip.brief?.plans.map(({ title, idea }) => ({ title: dayTitle(title), idea })) ?? [],
   missing: [], checks: [], changed: [], saved: true,
 })
 
