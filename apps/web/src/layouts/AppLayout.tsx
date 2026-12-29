@@ -47,23 +47,25 @@ export function AppLayout() {
     }
   }, [])
 
-  const staffPortal = user?.role === 'admin'
-    ? { to: '/admin', label: t('nav.admin') }
-    : user?.role === 'provider'
-      ? { to: '/provider-portal', label: t('nav.providerPortal') }
-      : null
+  const isStaff = user?.role === 'admin' || user?.role === 'provider'
+  const isMapRoute = ['/map', '/map-3d', '/vietnam-map', '/directions', '/routing'].some(
+    (prefix) => location.pathname === prefix || location.pathname.startsWith(`${prefix}/`),
+  )
   const primaryLinks = loading ? [] : [
     { to: '/explore', label: t('nav.explore') },
+    { to: '/map', label: locale === 'vi' ? 'Bản đồ' : 'Map' },
+    { to: '/cuisine', label: locale === 'vi' ? 'Ẩm thực Việt' : 'Cuisine' },
     { to: '/places', label: t('nav.places') },
-    { to: '/map-3d', label: t('nav.map3d') },
     { to: '/guides', label: t('nav.guides') },
   ]
   const moreLinks = loading ? [] : [
-    { to: '/directions', label: locale === 'vi' ? 'Chỉ đường' : 'Directions' },
-    { to: '/vietnam-map', label: locale === 'vi' ? 'Bản đồ 34 Tỉnh' : 'Vietnam 34 Map' },
+    { to: '/modules', label: t('nav.modules') },
+    { to: '/provider', label: t('nav.provider') },
+    { to: '/about', label: t('nav.about') },
+    ...(isStaff ? [{ to: user?.role === 'admin' ? '/admin' : '/provider-portal', label: user?.role === 'admin' ? t('nav.admin') : t('nav.providerPortal') }] : []),
   ]
-  const isMoreActive = ['/directions', '/routing', '/vietnam-map'].some(
-    (prefix) => location.pathname === prefix || location.pathname.startsWith(`${prefix}/`),
+  const isMoreActive = ['/modules', '/m1-m5', '/provider', '/about', '/admin', '/provider-portal'].some(
+    (prefix) => location.pathname === prefix || location.pathname.startsWith(`${prefix}/`)
   )
   const moreLabel = locale === 'vi' ? 'Thêm' : 'More'
 
@@ -173,7 +175,7 @@ export function AppLayout() {
                 viewTransition
                 data-hue={sectionHue(link.to)}
                 className={({ isActive }) =>
-                  isActive ? 'nav-link-3d nav-link-active-3d' : 'nav-link-3d'
+                  isActive || (link.to === '/map' && isMapRoute) ? 'nav-link-3d nav-link-active-3d' : 'nav-link-3d'
                 }
               >
                 {link.label}
@@ -372,7 +374,7 @@ export function AppLayout() {
                   data-hue={sectionHue(link.to)}
                   onClick={() => setOpen(false)}
                   className={({ isActive }) =>
-                    isActive ? 'mobile-nav-item mobile-nav-active' : 'mobile-nav-item'
+                    isActive || (link.to === '/map' && isMapRoute) ? 'mobile-nav-item mobile-nav-active' : 'mobile-nav-item'
                   }
                 >
                   {link.label}

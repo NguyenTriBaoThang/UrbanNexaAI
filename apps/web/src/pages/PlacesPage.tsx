@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Box, Navigation, Search, X } from 'lucide-react'
+import { Box, FileSpreadsheet, Navigation, PlusCircle, Search, X } from 'lucide-react'
 import { getPOIs } from '../api/client'
+import { useAuth } from '../auth'
 import { areaLabel, categoryHue, categoryIcon, isKnownCategory } from '../categories'
 import { resolveInteriorSceneForPOI } from '../components/3d/interiorRegistry'
+import { ContributePOIModal } from '../components/map/ContributePOIModal'
 import { useTranslation } from '../i18n'
 import { filterGroups, labelName, matchesLabels, readLabels, writeLabels } from '../insightLabels'
 import { trustText } from '../components/trip/stopFacts'
@@ -77,8 +79,10 @@ export function uniquePlaces(places: POI[]): POI[] {
 const PAGE_BATCH_SIZE = 24
 
 export function PlacesPage() {
+  const { user } = useAuth()
   const { t, locale } = useTranslation()
   const isVi = locale === 'vi'
+  const [contribOpen, setContribOpen] = useState(false)
 
   const catLabel = (slug: string) => {
     const mapped = ({ heritage: 'culture', local_life: 'tham-quan', accommodation: 'cho-o' } as Record<string, string>)[slug] ?? slug
@@ -206,8 +210,18 @@ export function PlacesPage() {
             : 'Buildings, museums, food, coffee and stays. Check hours and prices against the source on each page.'}
         </p>
         <div className="action-row">
-          <Link to="/map-3d" className="btn-line">{isVi ? 'Xem bản đồ 3D' : '3D city map'}</Link>
-          <Link to="/directions" className="btn-line">{isVi ? 'Tìm đường' : 'Directions'}</Link>
+          <button type="button" className="btn-solid" onClick={() => setContribOpen(true)}>
+            <PlusCircle size={15} className="inline mr-1" aria-hidden="true" />
+            {isVi ? 'Đóng góp địa điểm mới' : 'Contribute a place'}
+          </button>
+          {user?.role === 'admin' && (
+            <Link to="/admin/contributions" className="btn-line">
+              <FileSpreadsheet size={15} className="inline mr-1" aria-hidden="true" />
+              {isVi ? 'Duyệt & Xuất Sheet POI' : 'Verify & Export POI Sheet'}
+            </Link>
+          )}
+          <Link to="/map" className="btn-line">{isVi ? 'Mở bản đồ 2D / 3D' : 'Open 2D / 3D map'}</Link>
+          <Link to="/map?tab=directions" className="btn-line">{isVi ? 'Tìm đường' : 'Directions'}</Link>
         </div>
       </header>
 
@@ -392,7 +406,7 @@ export function PlacesPage() {
                         </Link>
                       )}
                       <Link
-                        to={`/directions?dest=${encodeURIComponent(place.id)}`}
+                        to={`/map?tab=directions&dest=${encodeURIComponent(place.id)}`}
                         aria-label={isVi ? `Chỉ đường tới ${place.name}` : `Directions to ${place.name}`}
                       >
                         <Navigation size={16} aria-hidden="true" /> {isVi ? 'Chỉ đường' : 'Directions'}
@@ -431,6 +445,8 @@ export function PlacesPage() {
           </button>
         </div>
       )}
+
+      <ContributePOIModal open={contribOpen} onClose={() => setContribOpen(false)} />
     </div>
   )
 }

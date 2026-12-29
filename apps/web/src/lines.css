@@ -35,7 +35,7 @@
 [data-page="explore"] { --wall: url(/cinema/chobenthanh.webp); --wall-y: 40%; }
 [data-page="places"] { --wall: url(/cinema/dailo.webp); --wall-y: 62%; }
 [data-page="guides"] { --wall: url(/cinema/saigon.webp); --wall-y: 40%; }
-[data-page="cuisine"] { --wall: url(/cinema/bep.webp); --wall-y: 44%; }
+[data-page="cuisine"] { --wall: url(/images/cuisine/cuisine-hero-bg.webp); --wall-y: 50%; }
 [data-page="provider"] { --wall: url(/cinema/post.webp); --wall-y: 78%; }
 [data-page="modules"] { --wall: url(/cinema/bitexco.webp); }
 [data-page="about"] { --wall: url(/cinema/dinhdoclap.webp); }

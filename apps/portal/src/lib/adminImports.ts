@@ -50,6 +50,46 @@ export interface MergeResult {
   stops_relinked: number
 }
 
+export interface CommunityContributionItem {
+  id: string
+  ingest_id: string
+  source_row: number
+  review_status: 'pending' | 'approved' | 'rejected'
+  target_poi_id: string | null
+  quality_flags: string[]
+  created_at: string | null
+  record: {
+    place_name_vi: string
+    place_category_l2: string
+    main_or_alley: string
+    address_short_vi?: string
+    address_text_vi_post2025?: string
+    latitude: number
+    longitude: number
+    entrance_lat?: number | null
+    entrance_lng?: number | null
+    map_url?: string
+    review_note?: string
+  }
+}
+
+export interface CommunityContributionsResponse {
+  counts: { total: number; pending: number; approved: number; rejected: number }
+  items: CommunityContributionItem[]
+}
+
+export interface VerifiedSheetImportResult {
+  status: string
+  filename: string
+  total_rows: number
+  approved_promoted: number
+  updated_existing: number
+  rejected: number
+  skipped_pending: number
+  errors: string[]
+  promoted_pois: Array<{ poi_id: string; name: string; ingest_id: string; is_new: boolean }>
+}
+
 export const adminImportsApi = {
   placeImports: async () => (await http.get<PlaceImportBatch[]>('/admin/place-imports')).data,
   candidates: async (batchId: string) =>
@@ -59,4 +99,10 @@ export const adminImportsApi = {
   duplicates: async () => (await http.get<DuplicatePair[]>('/admin/duplicates/pois')).data,
   merge: async (keepId: string, duplicateId: string, reason: string) =>
     (await http.post<MergeResult>('/admin/duplicates/pois/merge', { keep_id: keepId, duplicate_id: duplicateId, reason })).data,
+  contributions: async (status: 'all' | 'pending' | 'approved' | 'rejected' = 'all', q = '') =>
+    (await http.get<CommunityContributionsResponse>('/admin/poi-contributions', { params: { status, q: q || undefined } })).data,
+  reviewContribution: async (candidateId: string, action: 'approve' | 'reject', review_note = '') =>
+    (await http.post(`/admin/poi-contributions/${candidateId}/review`, { action, review_note })).data,
+  importVerifiedSheet: async (filename: string, content_base64: string) =>
+    (await http.post<VerifiedSheetImportResult>('/admin/poi-contributions/import-verified', { filename, content_base64 })).data,
 }

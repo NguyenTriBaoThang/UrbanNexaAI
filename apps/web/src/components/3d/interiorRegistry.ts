@@ -19,7 +19,23 @@ export interface InteriorWalkBounds {
   floorY?: number
 }
 
+export interface InteriorCompanionCatConfig {
+  id: string
+  nameVi: string
+  nameEn: string
+  modelUrl: string
+  initialPos: [number, number, number]
+  initialYaw: number
+  patrolPoints: Array<[number, number, number]>
+  animationStyle: 'rigged' | 'split-parts'
+  meowPitch?: number
+  inspectDist?: number
+}
+
 export interface InteriorCatConfig {
+  id?: string
+  nameVi?: string
+  nameEn?: string
   modelUrl: string
   initialPos: [number, number, number]
   initialYaw: number
@@ -28,6 +44,7 @@ export interface InteriorCatConfig {
   patrolPoints: Array<[number, number, number]>
   obstacles: Array<{ x: number; z: number; r: number }>
   walkableMeshMatches: string[]
+  companions?: InteriorCompanionCatConfig[]
 }
 
 export interface InteriorSceneConfig {
@@ -94,10 +111,10 @@ export const INTERIOR_SCENES: Record<InteriorSceneConfig['key'], InteriorSceneCo
     landmarkId: 'japandi_catcafe',
     titleVi: 'Bên trong Quán Cà Phê Mèo Japandi',
     titleEn: 'Inside Japandi Cat Cafe Saigon',
-    subtitleVi: 'Không gian gỗ sồi tối giản kèm chú mèo 3D có 44 khớp xương — click sàn gọi mèo hoặc click vuốt ve.',
-    subtitleEn: 'Minimalist oakwood cat lounge with an interactive 44-bone rigged ginger cat — click floor or pet.',
-    badgeVi: 'Nội thất 3D · Mèo tương tác',
-    badgeEn: '3D Interior · Interactive Cat',
+    subtitleVi: 'Không gian gỗ sồi tối giản với 2 chú mèo 3D (Mèo Cam & Mèo Con Xám Trắng) — click sàn gọi mèo, vuốt ve hoặc bế ngắm 360°.',
+    subtitleEn: 'Minimalist oakwood cat lounge with 2 interactive 3D cats (Ginger Cat & Grey-White Kitten) — call, pet, or inspect in 360°.',
+    badgeVi: 'Nội thất 3D · 2 Mèo tương tác',
+    badgeEn: '3D Interior · 2 Interactive Cats',
     modelUrl: '/models_3d/interiors/cat_cafe_room_web.glb',
     posterUrl: '/models_3d/interiors/catcafe_poster.png',
     controlStyle: 'orbit-walk',
@@ -116,13 +133,16 @@ export const INTERIOR_SCENES: Record<InteriorSceneConfig['key'], InteriorSceneCo
     cutawayExactNames: ['SHELL_wall_front_cam'],
     windPrefixes: [{ prefix: 'PLANT_vine_', amplitude: 0.032 }],
     cat: {
+      id: 'ginger',
+      nameVi: 'Mèo Cam',
+      nameEn: 'Ginger Cat',
       modelUrl: '/models_3d/interiors/ginger_cat_rigged_web.glb',
-      initialPos: [-0.05, 0.0, 1.15],
+      initialPos: [-0.22, 0.0, 1.12],
       initialYaw: 0.35,
       clampX: [-2.62, 2.55],
       clampZ: [-4.05, 4.05],
       patrolPoints: [
-        [-0.05, 0.0, 1.35],
+        [-0.22, 0.0, 1.35],
         [1.25, 0.0, 0.85],
         [1.05, 0.0, -1.85],
         [-0.75, 0.0, -2.1],
@@ -130,6 +150,26 @@ export const INTERIOR_SCENES: Record<InteriorSceneConfig['key'], InteriorSceneCo
       ],
       obstacles: [{ x: 0.0, z: -0.6, r: 0.62 }],
       walkableMeshMatches: ['SHELL_oak_floor', 'SHELL_left_platform', 'ramp', 'rug'],
+      companions: [
+        {
+          id: 'kitten-grey',
+          nameVi: 'Mèo Xám Trắng',
+          nameEn: 'Grey-White Kitten',
+          modelUrl: '/models_3d/interiors/kitten_grey_white_web.glb',
+          initialPos: [0.58, 0.0, 1.48],
+          initialYaw: -0.32,
+          patrolPoints: [
+            [0.58, 0.0, 1.48],
+            [1.35, 0.0, -0.35],
+            [0.75, 0.0, -2.35],
+            [-0.95, 0.0, -1.55],
+            [-0.65, 0.0, 1.95],
+          ],
+          animationStyle: 'split-parts',
+          meowPitch: 1.38,
+          inspectDist: 0.78,
+        },
+      ],
     },
   },
   'nha-tho-duc-ba': {
