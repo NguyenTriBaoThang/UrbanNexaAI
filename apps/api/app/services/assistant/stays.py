@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.models.trip_entities import TripPlace
 from app.schemas.place_insights import AREAS
 from app.services.assistant.brief import Brief
-from app.services.assistant.pool import HCM_SLUG
+from app.services.assistant.pool import HCM_SLUG, local_catalog
 from app.services.trip import distance
 from app.services.trip.domain import DEFAULT_TRAVEL_MODE, Draft, Place, Trip
 from app.services.trip.rules import budget_problem, build_itinerary, haversine_km, make_leg, stay_cost
@@ -25,7 +25,8 @@ _LEVEL_KM = 3.0  # a room one level off is worth this many km a day
 
 def load(db: Session) -> list[Place]:
     rows = db.scalars(select(TripPlace).where(TripPlace.destination == HCM_SLUG, TripPlace.kind == "cho-o", TripPlace.active, TripPlace.ext_id.startswith(EXT)).order_by(TripPlace.id))
-    return [Place.model_validate(row, from_attributes=True) for row in rows]
+    rooms = [Place.model_validate(row, from_attributes=True) for row in rows]
+    return rooms or [Place.model_validate(row, from_attributes=True) for row, _ in local_catalog(db, lodging=True)]
 
 
 def wanted(brief: Brief) -> bool:
@@ -99,6 +100,8 @@ def choose(trip: Trip, brief: Brief, draft: Draft, places: dict[int, Place], sta
 
 def vouched(place: dict) -> dict:
     """The area of a stay and where its facts come from, for a place on its way to the screen."""
+    if place["price_basis"] is None:
+        return {"area": None, "trust": {"code": "recheck", "vi": "Giá tham khảo, cần kiểm lại", "en": "Reference rate, check before booking"}}
     known = place["price_basis"] == "listed"
     return {"area": AREAS.get(place["details"].get("area")), "trust": {
         "code": "stay", "vi": "Bản đồ mở và trang của khách sạn" if known else "Bản đồ mở, chưa có giá niêm yết",

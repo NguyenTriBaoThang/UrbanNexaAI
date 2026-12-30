@@ -18,7 +18,7 @@ type ChatLine = {
   text: string
   time?: string
   snapshot?: Partial<ChatConstraints>
-  assistantMode?: 'openai_compatible' | 'local_fallback' | 'gemini_compatible' | 'unavailable'
+  assistantMode?: 'openai_compatible' | 'local_fallback' | 'gemini_compatible' | 'qwen_compatible' | 'unavailable'
 }
 
 const localDate = (date: Date) =>

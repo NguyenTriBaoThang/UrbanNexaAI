@@ -144,6 +144,7 @@ INTEGRATION_CATALOG: dict[str, ServiceSpec] = {
     "ai": ServiceSpec(
         "Trợ lý AI", "Mô hình ngôn ngữ cho chat và các quy trình AI.", provider_key="provider", testable=True,
         providers={
+            "qwen": ProviderSpec("Qwen3-1.7B", ()),
             "gemini": ProviderSpec("Google Gemini", ("gemini_api_key", "gemini_base_url", "gemini_model"), ("gemini_api_key",)),
             "openai": ProviderSpec("OpenAI hoặc tương thích", ("openai_api_key", "openai_base_url", "openai_model"), ("openai_api_key",)),
         }),
@@ -162,7 +163,7 @@ def _service_view(service: str, fields: list[dict[str, Any]], db: Session) -> di
     configured = {item["key"]: item["configured"] for item in fields}
     active = None
     if spec.provider_key and spec.providers:
-        chosen = resolve_integration_value(db, service, spec.provider_key)
+        chosen = (resolve_integration_value(db, service, spec.provider_key) or "").strip().lower()
         active = chosen if chosen in spec.providers else next(iter(spec.providers))
         required = spec.providers[active].required
     else:
@@ -281,7 +282,7 @@ def update_integration_settings(
         ("payments", "vnpay_environment"): {"sandbox", "production"},
         ("routing", "provider"): {"goong", "mock"},
         ("routing", "geocoding_provider"): {"goong"},
-        ("ai", "provider"): {"openai", "gemini"},
+        ("ai", "provider"): set(INTEGRATION_CATALOG["ai"].providers),
     }
     for key, value in values.items():
         normalized = value.strip()
@@ -308,7 +309,8 @@ def update_integration_settings(
     for key, value in values.items():
         if not isinstance(value, str) or len(value) > 2048 or not value.strip():
             raise ValueError(f"{key} must be a non-empty string of at most 2048 characters.")
-        encoded = encrypted.encrypt(value.strip().encode("utf-8")).decode("ascii")
+        value = value.strip().lower() if (service, key) == ("ai", "provider") else value.strip()
+        encoded = encrypted.encrypt(value.encode("utf-8")).decode("ascii")
         row = db.scalar(select(IntegrationSecret).where(
             IntegrationSecret.service == service,
             IntegrationSecret.config_key == key,

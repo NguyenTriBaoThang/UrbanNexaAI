@@ -15,7 +15,7 @@ import openai
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.services.trip.llm import chat_client
+from app.services.trip.llm import LocalQwen, chat_client
 
 logger = logging.getLogger(__name__)
 HEDGE_S = 4.0  # a model silent for this long gets the spare one running next to it
@@ -83,11 +83,17 @@ class Model:
     _lock: Lock = field(default_factory=Lock)
 
     @property
+    def local_qwen(self) -> bool:
+        return isinstance(self.client, LocalQwen)
+
+    @property
     def chat(self):
         """The part of the OpenAI client the edit loop uses, so that its tokens are counted too."""
         return SimpleNamespace(completions=SimpleNamespace(create=self._create))
 
     def _create(self, **request):
+        if self.local_qwen and "tools" in request:
+            request.update(temperature=0, max_tokens=512, extra_body={"chat_template_kwargs": {"enable_thinking": False}})
         response = self.client.chat.completions.create(**request)
         self.record(response)
         self.answered.append(request["model"])
@@ -170,6 +176,8 @@ def connect(db: Session) -> Model:
     if found is None:
         raise ai_off()
     client, name = found
+    if isinstance(client, LocalQwen):
+        return Model(client, name)  # no cloud model override, retry or hedge
     name = settings.assistant_model or name
     spare = settings.assistant_fallback_model
     return Model(client.with_options(timeout=30.0), name, spare if spare != name else "")

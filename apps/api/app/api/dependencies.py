@@ -5,6 +5,7 @@ from fastapi import Depends, Query, Request
 from sqlalchemy.orm import Session
 
 from app.adapters.llm.provider import (
+    QWEN_MODEL,
     NotConfiguredLLMProvider,
     OpenAICompatibleLLMProvider,
     StructuredOutputProvider,
@@ -48,12 +49,23 @@ def get_planner_service(db: Annotated[Session, Depends(get_db)]) -> PlannerServi
     return PlannerService(db)
 
 
-def resolve_llm_config(db: Session) -> tuple[str, str, str] | None:
-    """(api_key, base_url, model) of the selected chat provider, or None when not configured."""
+@dataclass(frozen=True, slots=True)
+class LLMConfig:
+    api_key: str
+    base_url: str
+    model: str
+    local_qwen: bool = False
+
+
+def resolve_llm_config(db: Session) -> LLMConfig | None:
+    """Resolve only the selected provider. Local inference never reads a cloud credential."""
     try:
         selected = (resolve_integration_value(db, "ai", "provider") or settings.llm_provider).strip().lower()
     except IntegrationSecretConfigurationError:
         return None
+    if selected == "qwen":
+        # The SDK requires a non-empty key. The host and model are never supplied by a request.
+        return LLMConfig("local", f"http://127.0.0.1:{settings.qwen_port}/v1", QWEN_MODEL, local_qwen=True)
     if selected == "gemini":
         key_name, base_name, model_name = "gemini_api_key", "gemini_base_url", "gemini_model"
     elif selected == "openai":
@@ -68,17 +80,17 @@ def resolve_llm_config(db: Session) -> tuple[str, str, str] | None:
         return None
     if not api_key or not base_url or not model:
         return None
-    return api_key.strip(), base_url.strip(), model.strip()
+    return LLMConfig(api_key.strip(), base_url.strip(), model.strip())
 
 
 def get_llm_provider(db: Annotated[Session, Depends(get_db)]) -> StructuredOutputProvider:
     config = resolve_llm_config(db)
     if config is None:
         return NotConfiguredLLMProvider()
-    api_key, base_url, model = config
     return OpenAICompatibleLLMProvider(
-        api_key=api_key,
-        model_name=model,
-        base_url=base_url,
-        timeout_seconds=settings.openai_timeout_seconds,
+        api_key=config.api_key,
+        model_name=config.model,
+        base_url=config.base_url,
+        timeout_seconds=settings.qwen_timeout_seconds if config.local_qwen else settings.openai_timeout_seconds,
+        local_qwen=config.local_qwen,
     )

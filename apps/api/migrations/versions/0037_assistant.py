@@ -18,8 +18,9 @@ JSON_DOC = sa.JSON().with_variant(JSONB(), "postgresql")
 
 
 def upgrade() -> None:
-    op.alter_column("place_insights", "summary", existing_type=sa.Text(), nullable=True)
-    op.alter_column("place_insights", "latest_month", existing_type=sa.String(7), nullable=True)
+    with op.batch_alter_table("place_insights") as batch:
+        batch.alter_column("summary", existing_type=sa.Text(), nullable=True)
+        batch.alter_column("latest_month", existing_type=sa.String(7), nullable=True)
     op.add_column("place_insights", sa.Column("keywords", JSON_DOC, nullable=False, server_default="[]"))
     op.add_column("place_insights", sa.Column("outdoor", sa.Boolean(), nullable=True))
     op.add_column("trip_places", sa.Column("price_basis", sa.String(16), nullable=True))
@@ -57,7 +58,9 @@ def downgrade() -> None:
         op.drop_column("trip_places", column)
     op.drop_column("place_insights", "outdoor")
     op.drop_column("place_insights", "keywords")
-    op.execute("UPDATE place_insights SET latest_month = to_char(generated_at, 'YYYY-MM') WHERE latest_month IS NULL")
+    month = "strftime('%Y-%m', generated_at)" if op.get_bind().dialect.name == "sqlite" else "to_char(generated_at, 'YYYY-MM')"
+    op.execute(f"UPDATE place_insights SET latest_month = {month} WHERE latest_month IS NULL")
     op.execute("UPDATE place_insights SET summary = '' WHERE summary IS NULL")
-    op.alter_column("place_insights", "latest_month", existing_type=sa.String(7), nullable=False)
-    op.alter_column("place_insights", "summary", existing_type=sa.Text(), nullable=False)
+    with op.batch_alter_table("place_insights") as batch:
+        batch.alter_column("latest_month", existing_type=sa.String(7), nullable=False)
+        batch.alter_column("summary", existing_type=sa.Text(), nullable=False)

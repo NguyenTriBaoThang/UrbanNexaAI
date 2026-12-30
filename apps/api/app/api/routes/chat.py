@@ -76,7 +76,7 @@ def chat_status(provider: StructuredOutputProvider = Depends(get_llm_provider), 
     except IntegrationSecretConfigurationError:
         selected = settings.llm_provider
     return {
-        "assistant_mode": f"{selected}_compatible" if configured else ("local_fallback" if settings.llm_fallback_enabled else "unavailable"),
+        "assistant_mode": f"{selected.strip().lower()}_compatible" if configured else ("local_fallback" if settings.llm_fallback_enabled else "unavailable"),
         "llm_configured": configured,
         "fallback_available": settings.llm_fallback_enabled,
         "fallback_version": "1.0.0" if settings.llm_fallback_enabled else None,

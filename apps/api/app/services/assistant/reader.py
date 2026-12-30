@@ -88,6 +88,10 @@ def known(brief: Brief) -> str:
 
 
 def read(model: Model, history: list[str], message: str, now: dt.datetime, before: Brief | None, *, plan_only: bool = False, note: str = "", effort: str = EFFORT) -> tuple[str, dict]:
+    if model.local_qwen:
+        from app.services.assistant import qwen
+
+        return qwen.read(model, history, message, now, before, plan_only)
     system = catalog.get("ASSISTANT_READER").system_prompt.replace("{{NOW}}", _now(now))
     lines = []
     if history:

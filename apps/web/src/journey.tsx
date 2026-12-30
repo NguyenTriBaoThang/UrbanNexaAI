@@ -21,7 +21,7 @@ export type ChatTripContext = {
 export type ChatLine = {
   id: string; role: 'assistant' | 'user'; text: string; time?: string
   snapshot?: Partial<ChatConstraints>
-  assistantMode?: 'openai_compatible' | 'gemini_compatible' | 'local_fallback' | 'unavailable'
+  assistantMode?: 'openai_compatible' | 'gemini_compatible' | 'qwen_compatible' | 'local_fallback' | 'unavailable'
 }
 export type TripDraft = {
   date: string; durationDays: number; startTime: string; endTime: string; groupSize: number; budget: number

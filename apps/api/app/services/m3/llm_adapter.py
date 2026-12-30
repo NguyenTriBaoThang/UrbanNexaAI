@@ -45,6 +45,8 @@ class HardenedM3LLMAdapter:
 
     @property
     def assistant_mode(self) -> str:
+        if getattr(self.provider, "local_qwen", False):
+            return "qwen_compatible"
         if not self.is_configured:
             return "local_fallback"
         base_url = getattr(self.provider, "base_url", "")

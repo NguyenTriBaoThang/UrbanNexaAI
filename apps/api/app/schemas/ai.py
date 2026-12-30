@@ -215,7 +215,7 @@ class ChatWeatherForecast(StrictModel):
 
 class ChatReply(StrictModel):
     status: Literal["parsed", "fallback"]
-    assistant_mode: Literal["openai_compatible", "gemini_compatible", "local_fallback", "unavailable"]
+    assistant_mode: Literal["openai_compatible", "gemini_compatible", "qwen_compatible", "local_fallback", "unavailable"]
     conversation_id: str | None = None
     prompt_version: str | None = None
     fallback_version: str | None = None

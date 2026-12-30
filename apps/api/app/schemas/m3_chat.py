@@ -179,7 +179,7 @@ class M3ConciergeRequest(BaseModel):
 class M3ConciergeResponse(BaseModel):
     conversation_id: str
     request_revision: int
-    assistant_mode: Literal["openai_compatible", "gemini_compatible", "local_fallback", "mock_offline"]
+    assistant_mode: Literal["openai_compatible", "gemini_compatible", "qwen_compatible", "local_fallback", "mock_offline"]
     prompt_version: str | None = None
     fallback_version: str | None = None
     intent: IntentDecomposition

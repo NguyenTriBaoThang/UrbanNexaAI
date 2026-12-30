@@ -65,8 +65,27 @@ Mỗi lượt là một dòng trong `assistant_runs`, ghi từ trước khi gọ
 
 ## Cấu hình
 
+### Qwen3-1.7B cục bộ
+
+1. Trên Windows x64, chạy API trực tiếp trên máy. Từ thư mục gốc, mở PowerShell và chạy `powershell -ExecutionPolicy Bypass -File .\scripts\start-qwen.ps1`. Giữ cửa sổ này mở trong lúc dùng Qwen. Dừng bằng Ctrl+C. Chạy lại lệnh sau khi khởi động lại máy.
+2. Lần đầu, script tải [llama.cpp cho CPU](https://github.com/ggml-org/llama.cpp/releases/tag/b13810) và [Qwen3-1.7B Q4_K_M của Unsloth](https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/tree/d7f544eead698dbd1f15126ef60b45a1e1933222) vào `%LOCALAPPDATA%\UrbanNexaAI\qwen`. Script kiểm tra SHA-256 trước khi dùng. Trọng số khoảng 1,11 GB, được dùng lại ở các lần sau.
+3. Trong [Tích hợp & API keys](http://127.0.0.1:8081/admin/integrations), mở **Trợ lý AI**, chọn **Qwen3-1.7B**, lưu rồi bấm **Kiểm tra kết nối**. Kiểm tra gửi một yêu cầu JSON ngắn. `GET /api/chat/status` báo `qwen_compatible` khi đã chọn, kể cả khi máy chạy mô hình đang tắt.
+4. Chuyển lại **Google Gemini** bằng cùng cách. Chỉ tài khoản có quyền `admin:integrations` mới được đổi. Lựa chọn lưu trong cơ sở dữ liệu, ưu tiên hơn `LLM_PROVIDER`, áp dụng cho yêu cầu mới và giữ nguyên các khóa cũ. Các phiên đang mở có thể gửi lại lịch sử khi đổi sang dịch vụ đám mây.
+
+Máy chạy mô hình chỉ nghe tại `127.0.0.1:11435`. Khi đổi cổng, đặt `QWEN_PORT` cho API và truyền cùng số vào `-Port` của script. Nếu chạy API trong container, địa chỉ này thuộc container. Script Windows hỗ trợ API chạy trực tiếp trên máy. Không mở cổng suy luận ra mạng.
+
+Qwen dùng văn bản. Bước đọc lấy JSON giới hạn theo lược đồ cho ý định và loại hoạt động. Bộ đọc tiếng Việt kiểm ngày, giờ, số người và tiền. Bộ ghép lịch chọn chỗ từ kho, tính đường và chi phí. Khi có lời từ chối, Qwen có thể gạch số thứ tự trong danh sách ứng viên. Khi không có điều cần tránh, máy giữ danh sách đã lọc. Khi sửa số người hoặc tổng tiền, trợ lý hỏi xác nhận trước khi xếp lại.
+
+Chế độ này bỏ qua `ASSISTANT_MODEL` và `ASSISTANT_FALLBACK_MODEL`, tắt truy vấn embedding Gemini và dùng tìm kiếm từ khóa. Nếu Qwen không phản hồi, trợ lý báo lỗi ở bước đọc hoặc thông báo bỏ qua bước duyệt. Không tự gọi Gemini hay OpenAI. Các tác vụ dùng chung nhà cung cấp AI cũng chuyển sang Qwen và không nhận ảnh. Goong, dự báo thời tiết, Gemini riêng của công cụ 3D và bot độc lập có cấu hình riêng.
+
+### Biến môi trường
+
 | Biến | Mặc định | Ý nghĩa |
 |---|---|---|
+| `LLM_PROVIDER` | `openai` trong code | `qwen`, `gemini` hoặc `openai` khi quản trị viên chưa chọn |
+| `QWEN_PORT` | 11435 | Cổng llama-server trên máy chạy API |
+| `QWEN_TIMEOUT_SECONDS` | 180 | Số giây chờ mỗi lần gọi Qwen |
+| `ASSISTANT_LOCAL_CATALOG` | false | Cho phép dùng danh mục Sài Gòn có sẵn ở môi trường development khi chưa có bản ghi nào trong `place_insights` |
 | `ASSISTANT_MODEL` | trống | Model riêng cho trợ lý. Trống thì dùng model của `LLM_PROVIDER` |
 | `ASSISTANT_FALLBACK_MODEL` | trống | Model thứ hai, cùng nhà cung cấp và cùng khóa. Được gọi ngay khi model chính quá tải hoặc hết lượt, và chạy song song khi model chính im quá 4 giây. Câu dùng được về trước thì lấy. Cả hai cùng im hoặc model thứ hai cũng hỏng thì gọi lại model chính một lần nữa. Trống thì chỉ thử lại model chính |
 | `ASSISTANT_GUEST_PLANS_PER_DAY` | 5 | Số lần lên lịch mỗi ngày cho khách chưa đăng nhập |
@@ -92,7 +111,9 @@ Gói miễn phí cho mỗi model 15 lượt mỗi phút và 500 lượt mỗi ng
 
 ## Dữ liệu
 
-Trợ lý chỉ xếp những địa điểm có nhãn trong `place_insights`. Gói dữ liệu được nhập từ `apps/api`, chạy thử trước bằng `--dry-run`:
+Mặc định trợ lý chỉ xếp những địa điểm có nhãn trong `place_insights`. Khi thử trên máy phát triển chưa có gói nhãn, có thể đặt `ASSISTANT_LOCAL_CATALOG=true` trong `apps/api/.env` và khởi động lại API. Chế độ này đọc các điểm `sai-gon-*` đã nhập vào `trip_places` có nguồn HTTPS, giá dương và khớp tên, tọa độ với POI đã duyệt, đã công bố. Điểm tham quan cần thêm giờ mở cửa. Giá và giờ là dữ liệu tham khảo, cần kiểm tra trước khi đi. Không nhập lời kể giả. Sau lần nhập nhãn đầu tiên, kể cả khi các nhãn bị rút, danh mục cũ không tự bật lại.
+
+Gói dữ liệu được nhập từ `apps/api`, chạy thử trước bằng `--dry-run`.
 
 ```bash
 python -m scripts.import_insights <file> --dry-run

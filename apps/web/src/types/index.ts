@@ -27,7 +27,7 @@ export interface ChatConstraints {
 
 export interface ChatReply {
   status: 'parsed' | 'fallback'
-  assistant_mode: 'openai_compatible' | 'gemini_compatible' | 'local_fallback' | 'unavailable'
+  assistant_mode: 'openai_compatible' | 'gemini_compatible' | 'qwen_compatible' | 'local_fallback' | 'unavailable'
   conversation_id: string | null
   prompt_version: string | null
   fallback_version: string | null
@@ -64,7 +64,7 @@ export interface ChatMessageRequest {
 }
 
 export interface ChatServiceStatus {
-  assistant_mode: 'openai_compatible' | 'gemini_compatible' | 'local_fallback' | 'unavailable'
+  assistant_mode: 'openai_compatible' | 'gemini_compatible' | 'qwen_compatible' | 'local_fallback' | 'unavailable'
   llm_configured: boolean
   fallback_available: boolean
   fallback_version: string | null
