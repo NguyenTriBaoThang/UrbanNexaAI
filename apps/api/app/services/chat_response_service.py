@@ -48,6 +48,8 @@ def _fold(value: str) -> str:
 
 
 def _assistant_mode(provider: StructuredOutputProvider) -> str:
+    if getattr(provider, "local_qwen", False):
+        return "qwen_compatible"
     if provider.model_name == "not-configured":
         return "local_fallback"
     base_url = getattr(provider, "base_url", "")

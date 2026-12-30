@@ -5,6 +5,8 @@ from typing import Any, Protocol
 
 import httpx
 
+QWEN_MODEL = "qwen3-1.7b"
+
 
 class LLMNotConfigured(RuntimeError):
     pass
@@ -35,11 +37,12 @@ class NotConfiguredLLMProvider:
 class OpenAICompatibleLLMProvider:
     """JSON-mode chat-completions adapter; compatible with OpenAI-style endpoints."""
 
-    def __init__(self, api_key: str, model_name: str, base_url: str, timeout_seconds: float = 30.0):
+    def __init__(self, api_key: str, model_name: str, base_url: str, timeout_seconds: float = 30.0, *, local_qwen: bool = False):
         self.api_key = api_key
         self.model_name = model_name
         self.base_url = base_url.rstrip("/")
         self.timeout_seconds = timeout_seconds
+        self.local_qwen = local_qwen
 
     def generate(self, system_prompt: str, user_input: dict[str, Any], schema: dict[str, Any], attachments: Sequence[Attachment] = ()) -> dict[str, Any]:
         system_message = (
@@ -49,18 +52,21 @@ class OpenAICompatibleLLMProvider:
             f"JSON Schema:\n{json.dumps(schema, ensure_ascii=False)}"
         )
         user_content: Any = json.dumps(user_input, ensure_ascii=False)
+        if attachments and self.local_qwen:
+            raise LLMProviderError("Qwen3-1.7B only accepts text. No attachment was sent.")
         if attachments:  # OpenAI-style content parts; the text part stays identical to the attachment-free request
             user_content = [{"type": "text", "text": user_content}] + [
                 {"type": "image_url", "image_url": {"url": f"data:{mime};base64,{base64.b64encode(raw).decode()}"}}
                 for mime, raw in attachments
             ]
         try:
-            with httpx.Client(timeout=self.timeout_seconds) as client:
+            with httpx.Client(timeout=self.timeout_seconds, trust_env=not self.local_qwen) as client:
                 response = client.post(
                     f"{self.base_url}/chat/completions",
-                    headers={"Authorization": f"Bearer {self.api_key}"},
+                    headers={} if self.local_qwen else {"Authorization": f"Bearer {self.api_key}"},
                     json={
                         "model": self.model_name,
+                        **({"max_tokens": 1536, "chat_template_kwargs": {"enable_thinking": False}} if self.local_qwen else {}),
                         "temperature": 0,
                         "response_format": {"type": "json_object"},
                         "messages": [

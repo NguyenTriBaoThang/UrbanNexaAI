@@ -54,7 +54,12 @@ export function TripPlan(props: Props) {
       <header className="plan-head">
         <h2 tabIndex={-1}>{many ? (en ? `${itinerary.days.length} days in Saigon` : `${itinerary.days.length} ngày ở Sài Gòn`) : plan.days[0]?.title || itinerary.summary || (en ? 'Your day' : 'Lịch của bạn')}</h2>
         {!many && plan.days[0]?.idea && <p>{plan.days[0].idea}</p>}
-        <p className="plan-cost"><b>{totalText(total, locale)}</b>{brief?.budget_vnd != null && <span>{en ? 'Limit' : 'Mức tối đa'} {moneyText(brief.budget_vnd, locale)}</span>}{unchecked(itinerary, places) && <span>{referenceHeading(locale)}</span>}</p>
+        <p className="plan-cost">
+          <b>{totalText(total, locale)}</b>
+          {many && itinerary.stay_place_id == null && <strong>{en ? 'Accommodation excluded' : 'Chưa gồm tiền phòng'}</strong>}
+          {brief?.budget_vnd != null && <span>{en ? 'Limit' : 'Mức tối đa'} {moneyText(brief.budget_vnd, locale)}</span>}
+          {unchecked(itinerary, places) && <span>{referenceHeading(locale)}</span>}
+        </p>
         <Fit checks={plan.checks} missing={plan.missing} />
         <div className="plan-tools">
           {!plan.saved && brief && <button type="button" className="btn-mark" disabled={saving === 'saving'} onClick={props.onSave}>

@@ -326,11 +326,13 @@ def _plan(turn: Turn, steps: _Steps, brief: Brief, said: list[str], *, avoid: fr
     offered = {spot.id for sheet in sheets for row in sheet.offers for spot in row}
     yield steps.end("find", f"Xem {len(spots)} chỗ, chọn ra {len(offered)} chỗ hợp giờ và đường đi", f"Checked {len(spots)} places, {len(offered)} fit the hours and the route")
 
-    yield steps.start("vet", "Gạch những chỗ không đúng ý", "Striking out places that miss the point")
+    if turn.model.local_qwen:
+        yield steps.start("vet", "Kiểm tra các điều cần tránh", "Checking exclusions")
+    else:
+        yield steps.start("vet", "Gạch những chỗ không đúng ý", "Striking out places that miss the point")
     turn.db.commit()
-    vetted = True
     try:
-        _vet(turn.model, said, brief, sheets, split=brief.days > 1)
+        vetted = _vet(turn.model, said, brief, sheets, split=brief.days > 1)
         kept = {spot.id for sheet in sheets for row in sheet.kept for spot in row}
         struck = [spot.name for spot in {spot.id: spot for sheet in sheets for row in sheet.offers for spot in row}.values() if spot.id not in kept]
         names = ", ".join(struck[:3])
@@ -366,6 +368,9 @@ def _plan(turn: Turn, steps: _Steps, brief: Brief, said: list[str], *, avoid: fr
               f"Có {len(options)} lịch để chọn", f"{len(options)} itineraries to choose from" if len(options) > 1 else "1 itinerary")
     yield steps.end("build", vi, en)
     notes = []
+    if any(spot.key.startswith("sai-gon-") and spot.trust == "recheck" for spot in spots):
+        notes.append({"vi": "Đang dùng danh mục Sài Gòn cục bộ. Giá và giờ mở cửa là thông tin tham khảo, cần kiểm tra trước khi đi.",
+                      "en": "Using the local Saigon catalog. Check prices and opening hours before visiting."})
     if brief.asked_days > brief.days:
         notes.append({"vi": f"Mỗi lần mình lên lịch được tối đa 3 ngày, nên đây là {brief.days} ngày đầu.", "en": f"I can plan up to 3 days at a time, so these are the first {brief.days}."})
     if stays.wanted(whole) and not rooms:
@@ -381,12 +386,24 @@ def _plan(turn: Turn, steps: _Steps, brief: Brief, said: list[str], *, avoid: fr
     yield {"type": "options", "options": options, "notes": notes, "vetted": vetted}
 
 
-def _vet(model: Model, said: list[str], brief: Brief, sheets: list[_Sheet], *, split: bool, again: bool = False) -> None:
+def _vet(model: Model, said: list[str], brief: Brief, sheets: list[_Sheet], *, split: bool, again: bool = False) -> bool:
+    if model.local_qwen:
+        from app.services.assistant import qwen
+
+        checked = qwen.vet(model, said, sheets)
+        if brief.budget_vnd:
+            # The development catalog has no curated ranking. Give the cost-limited search affordable choices first.
+            for sheet in sheets:
+                for row in sheet.kept:
+                    if row and row[0].key.startswith("sai-gon-"):
+                        row.sort(key=lambda spot: spot.price.per_person_vnd)
+        return checked
     if not split:
         vetter.vet(model, said, brief, sheets, again=again)
-        return
-    with ThreadPoolExecutor(len(sheets)) as pool:  # one request per day, at the same time
-        list(pool.map(lambda sheet: vetter.vet(model, said, brief, [sheet], again=again), sheets))
+    else:
+        with ThreadPoolExecutor(len(sheets)) as pool:  # one request per day, at the same time
+            list(pool.map(lambda sheet: vetter.vet(model, said, brief, [sheet], again=again), sheets))
+    return True
 
 
 def _second_look(turn: Turn, steps: _Steps, brief: Brief, said: list[str], sheets: list[_Sheet], spots: list[Spot], avoid: frozenset[int]) -> Iterator[dict]:
@@ -621,6 +638,12 @@ def message(turn: Turn) -> Iterator[dict]:
 
 def replan(turn: Turn) -> Iterator[dict]:
     """The visitor agreed to change the whole trip."""
+    if turn.model.local_qwen and turn.brief:
+        from app.services.assistant.qwen import numeric_edit
+
+        if changes := numeric_edit(turn.brief, turn.message, turn.now):
+            yield from edit(turn, changes)
+            return
     yield from _read(turn, _Steps(), turn.message, plan_only=True)
 
 
@@ -715,6 +738,17 @@ def _stay_changed(turn: Turn, trip: Trip, itinerary: dict, places: dict[int, Pla
 def _follow_up(turn: Turn, steps: _Steps) -> Iterator[dict]:
     """A question about the itinerary on screen, or a change in words that touches only the stops it names."""
     yield steps.start("read", "Đọc tin nhắn cùng lịch đang mở", "Reading your message next to the open itinerary")
+    if turn.model.local_qwen and turn.brief:
+        from app.services.assistant.qwen import confirm_change
+
+        if turn.pending and fold(turn.message).strip(" .!") in {"ok", "oke", "dong y", "xac nhan", "yes", "confirm"}:
+            yield steps.end("read", "Đã xác nhận", "Confirmed")
+            yield from replan(replace(turn, message=str(turn.pending["message"])))
+            return
+        if change := confirm_change(turn.brief, turn.message, turn.now):
+            yield steps.end("read", "Cần xác nhận thay đổi", "Confirm your changes")
+            yield change
+            return
     trip = turn.trip or trip_of(turn.brief)
     itinerary, places = rebuild(turn.db, trip, turn.draft)
     itinerary.summary = turn.draft.summary

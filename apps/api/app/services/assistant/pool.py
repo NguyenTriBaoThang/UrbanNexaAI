@@ -12,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.models.entities import POI, Evidence
 from app.models.insight_entities import CuratedItinerary, PlaceInsight
 from app.models.trip_entities import TripDestination, TripPlace
@@ -20,6 +21,7 @@ from app.services.evidence_service import utc_now
 from app.services.m5.candidates import LOCAL_TZ, visiting_windows
 from app.services.place_facts import PlacePrice, current_sources, hours_expired, place_price, place_trust
 from app.services.place_insights import schedulable
+from app.services.trip.domain import WEEKDAYS
 
 HCM_SLUG = "tp-hcm"
 EXT = "poi:"
@@ -152,12 +154,55 @@ def _sync(db: Session, wanted: dict[str, dict]) -> dict[str, int]:
     return {ext_id: rows[ext_id].id for ext_id in wanted}
 
 
+def local_catalog(db: Session, *, lodging: bool = False):
+    """Development only, before the first insight import. Never revive a withdrawn set of places."""
+    if not settings.assistant_local_catalog or settings.app_env != "development":
+        return []
+    if db.scalar(select(PlaceInsight.poi_id).limit(1)) is not None:
+        return []
+    return db.execute(
+        select(TripPlace, POI).join(POI, (TripPlace.name == POI.name) & (TripPlace.lat == POI.latitude) & (TripPlace.lon == POI.longitude))
+        .where(TripPlace.destination == HCM_SLUG, TripPlace.ext_id.startswith("sai-gon-"), TripPlace.active,
+               TripPlace.price > 0, TripPlace.source.startswith("https://"), TripPlace.kind == "cho-o" if lodging else TripPlace.kind != "cho-o",
+               schedulable(), POI.verification_status == "verified").order_by(TripPlace.price, TripPlace.id)
+    ).all()
+
+
+def _local_spots(db: Session, dates: list[dt.date]) -> list[Spot]:
+    from app.schemas.place_insights import AREAS
+
+    kinds = {"cafe": ["ca_phe"], "an-uong": ["an_trua", "an_toi", "an_sang"], "tham-quan": ["tham_quan"], "giai-tri": ["vui_choi"]}
+    spots = []
+    for row, poi in local_catalog(db):
+        if row.kind not in kinds or not row.open_hours:
+            continue
+        hours = {}
+        for day in dates:
+            values = row.open_hours.get(WEEKDAYS[day.weekday()]) or []
+            if not all(re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d|24:00", value) for value in values):
+                continue
+            minutes = [int(value[:2]) * 60 + int(value[3:]) for value in values]
+            windows = [(a, b if b > a else b + 1440) for a, b in zip(minutes[::2], minutes[1::2]) if a != b]
+            hours[day] = (windows, False)
+        if len(hours) != len(dates) or not any(intervals for intervals, _ in hours.values()):
+            continue
+        roles = ["bao_tang", "tham_quan"] if row.kind == "tham-quan" and fold(row.name).startswith("bao tang") else kinds[row.kind]
+        area = next((code for code, name in AREAS.items() if (poi.district or "").split(",")[0] == name), "")
+        labels = {code: "suy" for code, tag in _TAGS.items() if tag in (row.tags or [])}
+        spots.append(Spot(id=row.id, poi_id=poi.id, key=row.ext_id, name=row.name, lat=row.lat, lon=row.lon, area=area, roles=roles,
+                          labels=labels, people=0, price=PlacePrice("level", row.price), outdoor=row.outdoor, landmark=poi.is_landmark,
+                          keywords=[], trust="recheck", text=norm(row.name), hours=hours))
+    return spots
+
+
 def load(db: Session, dates: list[dt.date]) -> list[Spot]:
     # ponytail: reads the whole pool on every planning (hundreds of places, far quicker than the model); cache it past a few thousand
     if db.get(TripDestination, HCM_SLUG) is None:
         return []
     pairs = db.execute(select(POI, PlaceInsight).join(PlaceInsight, PlaceInsight.poi_id == POI.id)
                        .where(PlaceInsight.active, schedulable()).order_by(POI.id)).all()
+    if not pairs and (local := _local_spots(db, dates)):
+        return local
     pairs = [(poi, insight) for poi, insight in pairs if insight.roles and insight.roles[0] != "homestay"]
     evidence: dict[str, list[Evidence]] = defaultdict(list)
     for row in db.scalars(select(Evidence).where(Evidence.target_type == "poi", Evidence.target_id.in_([poi.id for poi, _ in pairs]))):

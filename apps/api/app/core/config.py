@@ -102,7 +102,10 @@ class Settings(BaseSettings):
     gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai/"
     gemini_model: str = "gemini-2.5-flash"
     gemini_embed_model: str = "gemini-embedding-001"
-    llm_provider: Literal["openai", "gemini"] = "openai"
+    llm_provider: Literal["openai", "gemini", "qwen"] = "openai"
+    qwen_port: int = Field(default=11435, ge=1024, le=65535)
+    qwen_timeout_seconds: float = Field(default=180, gt=0, le=600)
+    assistant_local_catalog: bool = False
     openai_timeout_seconds: float = 30.0
     trip_ai_timeout_seconds: float = 90.0
     assistant_model: str = ""  # empty: the model of the selected provider
@@ -244,6 +247,10 @@ class Settings(BaseSettings):
 
     @property
     def llm_is_configured(self) -> bool:
+        if self.llm_provider == "qwen":
+            return True  # local endpoint configured, connectivity is tested separately
+        if self.llm_provider == "gemini":
+            return bool(self.gemini_api_key and self.gemini_api_key.strip() and self.gemini_base_url.strip() and self.gemini_model.strip())
         return bool(
             self.openai_api_key and self.openai_api_key.strip()
             and self.openai_base_url.strip()

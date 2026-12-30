@@ -832,7 +832,7 @@ def test_integration_connection(
         else:
             try:
                 response = provider.generate(
-                    "Connection check only. Return the requested JSON object.",
+                    'Connection check only. Return exactly {"ok": true}.',
                     {"check": "connection"},
                     {"type": "object", "properties": {"ok": {"type": "boolean"}}, "required": ["ok"], "additionalProperties": False},
                 )
@@ -848,7 +848,9 @@ def test_integration_connection(
             except LLMProviderError as exc:
                 status = "failed"
                 err_text = str(exc)
-                if "API_KEY_INVALID" in err_text or "400" in err_text or "403" in err_text:
+                if getattr(provider, "local_qwen", False):
+                    detail_vi = "Qwen3-1.7B chưa phản hồi. Hãy chạy scripts/start-qwen.ps1 trên máy chạy API rồi thử lại."
+                elif "API_KEY_INVALID" in err_text or "400" in err_text or "403" in err_text:
                     detail_vi = f"Khóa AI API không hợp lệ hoặc bị từ chối: {err_text}. Vui lòng kiểm tra lại khóa Gemini / OpenAI."
                 else:
                     detail_vi = f"Lỗi gọi AI: {err_text}"

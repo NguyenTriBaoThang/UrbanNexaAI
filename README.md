@@ -202,7 +202,7 @@ A trip message reaches `POST /api/assistant/messages`. The API streams each step
 | **Data & ORM** | PostgreSQL 16, PostGIS 3.4, SQLAlchemy, Alembic | Spatial data, capacity, history and migrations |
 | **Local data** | SQLite | Local API storage and test fixtures |
 | **Identity** | PyJWT, Argon2id, PyOTP, Fernet | Session tokens, password hashes, TOTP and key storage |
-| **AI & ML** | Gemini, OpenAI, XGBoost, multilingual E5 | Intent parsing, ranking and semantic search |
+| **AI & ML** | Local Qwen3-1.7B, Gemini, OpenAI, XGBoost, multilingual E5 | Intent parsing, ranking and semantic search |
 | **Routes & Weather** | Goong, Valhalla, Open-Meteo | Road and pedestrian routes, forecasts and air quality |
 | **Checkout & assets** | VNPay, MoMo, Meshy | Payment callbacks and 3D asset generation |
 | **DevOps** | Docker Compose, Nginx, Redis, GitHub Actions | Container setup, reverse proxy, rate limits and CI |
@@ -490,7 +490,8 @@ UrbanNexaAI/
 ## ⚠️ Known Boundaries & Current Limitations
 
 - **Catalog coverage** — The screenshots reflect one installation in Ho Chi Minh City. Place counts, opening hours and available seats change as providers and administrators update the catalog.
-- **AI availability** — Set `LLM_PROVIDER` and the corresponding `GEMINI_API_KEY` or `OPENAI_API_KEY`. [Chat status](http://localhost:8000/api/chat/status) reports whether a provider or a local fallback is available. The fallback covers a limited set of requests.
+- **Local AI** — On Windows x64 with the native API, run `powershell -ExecutionPolicy Bypass -File .\scripts\start-qwen.ps1` from the repository root. Leave that terminal running. Choose Qwen3-1.7B in [Admin integrations](http://127.0.0.1:8081/admin/integrations), save and test the connection. The first start downloads the CPU runtime and quantized weights. See the [assistant guide](./docs/product/M3-tro-ly.md#qwen3-17b-cục-bộ).
+- **Cloud AI** — Select Gemini or OpenAI and configure the corresponding key. The saved provider overrides `LLM_PROVIDER`. [Chat status](http://localhost:8000/api/chat/status) reports configuration, not a live inference check.
 - **Map coverage** — Goong directions use `GOONG_API_KEY`. A local API can read `GOONG_MAPTILES_API_KEY` for map display. Check [routing capabilities](http://localhost:8000/api/routing/capabilities) for supported modes and pedestrian graph availability. Travel times are estimates.
 - **Booking** — A trip estimate does not reserve seats or guarantee a price. Booking requires a signed-in account and current inventory. Configure SMTP for password-reset and booking emails, and follow the [payment setup guide](./docs/bookings-and-payments.md) before running sandbox transactions.
 - **Model evidence** — Weak and synthetic labels limit what the ranking and pricing experiments can establish. The flood research needs independently verified observations before it can support street-level routing decisions.
