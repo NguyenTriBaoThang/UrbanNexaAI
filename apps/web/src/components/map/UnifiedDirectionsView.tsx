@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { MapContainer, Marker, Polyline, Popup, useMap } from 'react-leaflet'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
@@ -35,6 +35,8 @@ import {
   formatDistanceMeters,
   formatDurationSeconds,
   leafletPositionsFromRoute,
+  routingPoint,
+  vietnamDeparture,
   type SupportedUiMode,
 } from '../trip/directions'
 import { GoongTileLayer, type GoongStyleKey } from './GoongTileLayer'
@@ -84,7 +86,9 @@ export function UnifiedDirectionsView({
   const canRoute = Boolean(user && user.role === 'traveler')
 
   const [panelCollapsed, setPanelCollapsed] = useState(false)
+  const [capabilitiesError, setCapabilitiesError] = useState(false)
   const [capabilities, setCapabilities] = useState<RoutingCapabilities | null>(null)
+  const [placesFailed, setPlacesFailed] = useState(false)
   const [pois, setPois] = useState<POI[]>([])
   const [originId, setOriginId] = useState(initialOriginId)
   const [destId, setDestId] = useState(initialDestId)
@@ -108,19 +112,28 @@ export function UnifiedDirectionsView({
   const [windowsResult, setWindowsResult] = useState<Record<string, any> | null>(null)
   const [toolBusy, setToolBusy] = useState<string | null>(null)
 
-  // Sync incoming destination when user clicks "Chỉ đường tới đây" from another tab
+  const revision = useRef(0)
+  const gpsRequest = useRef(0)
   useEffect(() => {
-    if (initialDestId) {
-      setDestId(initialDestId)
-      setPanelCollapsed(false)
-    }
-  }, [initialDestId])
+    // A different route invalidates the summary and any pending results for the previous leg.
+    setDetailed(null)
+    setOriginEntrance(null)
+    setDestEntrance(null)
+    setContextSnap(null)
+    setCorridorResult(null)
+    setInsertionResult(null)
+    setWindowsResult(null)
+    setLoading(false)
+    setToolBusy(null)
+    setError('')
+    return () => { revision.current++ }
+  }, [originId, destId, mode, departureLocal, requireWheelchair, gpsCoords, user?.id])
 
-  useEffect(() => {
-    if (initialOriginId) {
-      setOriginId(initialOriginId)
-    }
-  }, [initialOriginId])
+  function clearGps() {
+    gpsRequest.current++
+    setGpsCoords(null)
+    setGpsNote('')
+  }
 
   const selectableModes = useMemo(
     () => filterSelectableModes(capabilities?.supported_modes),
@@ -132,11 +145,12 @@ export function UnifiedDirectionsView({
     void getPOIs('citywide')
       .then((rows) => {
         if (!active) return
+        setPlacesFailed(rows.length < 2)
         setPois(rows)
         if (rows.length >= 2) {
           const validDest = initialDestId && rows.some((r) => r.id === initialDestId) ? initialDestId : ''
           const validOrigin = initialOriginId && rows.some((r) => r.id === initialOriginId) ? initialOriginId : ''
-          const chosenDest = validDest || rows[1].id
+          const chosenDest = validDest || (rows[1].id !== validOrigin ? rows[1].id : rows[0].id)
           const chosenOrigin = validOrigin || (rows[0].id !== chosenDest ? rows[0].id : rows[1].id)
           setOriginId((prev) => (prev && rows.some((r) => r.id === prev) ? prev : chosenOrigin))
           setDestId((prev) => (prev && rows.some((r) => r.id === prev) ? prev : chosenDest))
@@ -147,9 +161,11 @@ export function UnifiedDirectionsView({
         }
       })
       .catch(() => {
-        if (active) setPois([])
+        if (active) { setPlacesFailed(true); setPois([]) }
       })
 
+    setCapabilities(null)
+    setCapabilitiesError(false)
     if (canRoute) {
       void getRoutingCapabilities()
         .then((caps) => {
@@ -161,7 +177,7 @@ export function UnifiedDirectionsView({
           }
         })
         .catch(() => {
-          if (active) setCapabilities(null)
+          if (active) setCapabilitiesError(true)
         })
     }
 
@@ -175,10 +191,14 @@ export function UnifiedDirectionsView({
   const destPoi = useMemo(() => pois.find((p) => p.id === destId) ?? null, [pois, destId])
   const candidatePoi = useMemo(() => pois.find((p) => p.id === candidateId) ?? null, [pois, candidateId])
 
-  const departureIso = useMemo(() => {
-    if (!departureLocal) return new Date().toISOString()
-    return `${departureLocal}:00+07:00`
-  }, [departureLocal])
+  const departureIso = departureLocal ? `${departureLocal}:00+07:00` : ''
+  const origin = routingPoint(originPoi, originEntrance, gpsCoords)
+  const destination = routingPoint(destPoi, destEntrance)
+  const samePoint = Boolean(origin && origin.id === destination?.id)
+  const validLeg = Boolean(origin && destination && !samePoint && vietnamDeparture(departureIso))
+  const busy = loading || Boolean(toolBusy)
+  const routeDisabled = !canRoute || !capabilities?.configured || busy || !validLeg || !selectableModes.includes(mode)
+  const duration = (seconds: number | null | undefined) => formatDurationSeconds(seconds, locale)
 
   const routePositions = useMemo(() => leafletPositionsFromRoute(detailed?.route), [detailed?.route])
 
@@ -199,7 +219,7 @@ export function UnifiedDirectionsView({
   }, [routePositions, gpsCoords, originPoi, destPoi])
 
   function swapOriginAndDest() {
-    if (gpsCoords) setGpsCoords(null)
+    if (gpsCoords) return
     setOriginId(destId)
     setDestId(originId)
   }
@@ -213,12 +233,15 @@ export function UnifiedDirectionsView({
       setGpsNote(isVi ? 'Trình duyệt không hỗ trợ định vị GPS.' : 'Geolocation unavailable.')
       return
     }
+    const request = ++gpsRequest.current
     navigator.geolocation.getCurrentPosition(
       (pos) => {
+        if (request !== gpsRequest.current) return
         setGpsCoords([pos.coords.latitude, pos.coords.longitude])
         setGpsNote(isVi ? 'Đã lấy vị trí tạm thời trên trình duyệt.' : 'Temporary browser location loaded.')
       },
       () => {
+        if (request !== gpsRequest.current) return
         setGpsNote(isVi ? 'Không lấy được GPS. Hãy chọn điểm đi thủ công.' : 'GPS denied. Pick origin manually.')
       },
       { enableHighAccuracy: false, timeout: 8000 },
@@ -227,16 +250,14 @@ export function UnifiedDirectionsView({
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
-    if (!canRoute) return
+    if (routeDisabled || !destPoi) return
+    const request = ++revision.current
+    setContextSnap(null)
     setError('')
     setDetailed(null)
     setCorridorResult(null)
     setInsertionResult(null)
     setWindowsResult(null)
-    if ((!originPoi && !gpsCoords) || !destPoi) {
-      setError(isVi ? 'Vui lòng chọn điểm đi và điểm đến.' : 'Please choose origin and destination.')
-      return
-    }
     setLoading(true)
     try {
       const originEntPromise =
@@ -250,19 +271,13 @@ export function UnifiedDirectionsView({
         require_wheelchair: requireWheelchair,
       }).catch(() => null)
       const [oEnt, dEnt] = await Promise.all([originEntPromise, destEntPromise])
+      if (request !== revision.current) return
       setOriginEntrance(oEnt)
       setDestEntrance(dEnt)
 
-      const originEp = gpsCoords
-        ? { id: 'current-gps', latitude: gpsCoords[0], longitude: gpsCoords[1] }
-        : oEnt?.entrance_id && oEnt?.latitude != null
-          ? { id: originPoi!.id, entrance_id: oEnt.entrance_id, latitude: oEnt.latitude, longitude: oEnt.longitude }
-          : { id: originPoi!.id, latitude: originPoi!.latitude, longitude: originPoi!.longitude }
-
-      const destEp =
-        dEnt?.entrance_id && dEnt?.latitude != null
-          ? { id: destPoi.id, entrance_id: dEnt.entrance_id, latitude: dEnt.latitude, longitude: dEnt.longitude }
-          : { id: destPoi.id, latitude: destPoi.latitude, longitude: destPoi.longitude }
+      const originEp = routingPoint(originPoi, oEnt, gpsCoords)
+      const destEp = routingPoint(destPoi, dEnt)
+      if (!originEp || !destEp) return
 
       const res = await getDetailedRoute({
         origin: originEp,
@@ -274,64 +289,71 @@ export function UnifiedDirectionsView({
         include_maneuvers: true,
         include_context: true,
       })
+      if (request !== revision.current) return
       setDetailed(res)
       if (res?.context) setContextSnap(res.context)
       else if (originEp.latitude != null && originEp.longitude != null) {
-        void getRoutingContext(originEp.latitude, originEp.longitude).then(setContextSnap).catch(() => undefined)
+        void getRoutingContext(originEp.latitude, originEp.longitude).then((snap) => {
+          if (request === revision.current) setContextSnap(snap)
+        }).catch(() => undefined)
       }
     } catch (reason) {
-      setError(apiErrorMessage(reason, locale))
+      if (request === revision.current) setError(apiErrorMessage(reason, locale))
     } finally {
-      setLoading(false)
+      if (request === revision.current) setLoading(false)
     }
   }
 
   async function runCorridor() {
-    if (!canRoute || !originPoi || !destPoi) return
+    if (routeDisabled || !origin || !destination) return
+    const request = revision.current
     setToolBusy('corridor')
     setError('')
     try {
       const res = await searchRoutingCorridor({
-        origin: { id: originPoi.id, latitude: originPoi.latitude, longitude: originPoi.longitude },
-        destination: { id: destPoi.id, latitude: destPoi.latitude, longitude: destPoi.longitude },
+        origin,
+        destination,
         mode,
         departure_at: departureIso,
         buffer_m: 450,
         max_candidates: 8,
         network_version: mode === 'walking' ? capabilities?.walking_network_version ?? null : null,
       })
-      setCorridorResult(res)
+      if (request === revision.current) setCorridorResult(res)
     } catch (reason) {
-      setError(apiErrorMessage(reason, locale))
+      if (request === revision.current) setError(apiErrorMessage(reason, locale))
     } finally {
-      setToolBusy(null)
+      if (request === revision.current) setToolBusy(null)
     }
   }
 
   async function runInsertion() {
-    if (!canRoute || !originPoi || !destPoi || !candidatePoi) return
+    if (routeDisabled || !origin || !destination || !candidatePoi || candidateId === origin.id || candidateId === destination.id) return
+    const request = revision.current
+    setInsertionResult(null)
     setToolBusy('insertion')
     setError('')
     try {
       const res = await computeRoutingInsertionCost({
-        from_point: { id: originPoi.id, latitude: originPoi.latitude, longitude: originPoi.longitude },
-        to_point: { id: destPoi.id, latitude: destPoi.latitude, longitude: destPoi.longitude },
+        from_point: origin,
+        to_point: destination,
         candidate_poi: { id: candidatePoi.id, latitude: candidatePoi.latitude, longitude: candidatePoi.longitude },
         mode,
         departure_at: departureIso,
         visit_duration_sec: 1800,
         network_version: mode === 'walking' ? capabilities?.walking_network_version ?? null : null,
       })
-      setInsertionResult(res)
+      if (request === revision.current) setInsertionResult(res)
     } catch (reason) {
-      setError(apiErrorMessage(reason, locale))
+      if (request === revision.current) setError(apiErrorMessage(reason, locale))
     } finally {
-      setToolBusy(null)
+      if (request === revision.current) setToolBusy(null)
     }
   }
 
   async function runDepartureGrid() {
-    if (!canRoute || !originPoi || !destPoi) return
+    if (routeDisabled || !origin || !destination) return
+    const request = revision.current
     setToolBusy('windows')
     setError('')
     try {
@@ -345,15 +367,15 @@ export function UnifiedDirectionsView({
         max_departures: 6,
         network_version: mode === 'walking' ? capabilities?.walking_network_version ?? null : null,
         stops: [
-          { id: originPoi.id, latitude: originPoi.latitude, longitude: originPoi.longitude, visit_duration_sec: 900 },
-          { id: destPoi.id, latitude: destPoi.latitude, longitude: destPoi.longitude, visit_duration_sec: 1800 },
+          { ...origin, visit_duration_sec: 900 },
+          { ...destination, visit_duration_sec: 1800 },
         ],
       })
-      setWindowsResult(res)
+      if (request === revision.current) setWindowsResult(res)
     } catch (reason) {
-      setError(apiErrorMessage(reason, locale))
+      if (request === revision.current) setError(apiErrorMessage(reason, locale))
     } finally {
-      setToolBusy(null)
+      if (request === revision.current) setToolBusy(null)
     }
   }
 
@@ -369,15 +391,15 @@ export function UnifiedDirectionsView({
       </small>
     )
 
-  const returnPath = `/map?tab=directions${destId ? `&dest=${encodeURIComponent(destId)}` : ''}`
+  const returnPath = `/map?${new URLSearchParams({ tab: 'directions', origin: gpsCoords ? '' : originId, dest: destId })}`
 
   return (
     <div className="umap-canvas-wrap">
       <MapContainer center={mapCenter} zoom={14} className="umap-leaflet" zoomControl={false}>
         <GoongTileLayer styleKey={basemapStyle} />
         <FitBounds positions={fitPoints} />
-        {originPoi && !gpsCoords && (
-          <Marker position={[originPoi.latitude, originPoi.longitude]}>
+        {originPoi && origin && !gpsCoords && (
+          <Marker position={[origin.latitude, origin.longitude]}>
             <Popup>{isVi ? `Điểm đi: ${originPoi.name}` : `Origin: ${originPoi.name}`}</Popup>
           </Marker>
         )}
@@ -386,8 +408,8 @@ export function UnifiedDirectionsView({
             <Popup>{isVi ? 'Vị trí GPS tạm thời' : 'Temporary GPS position'}</Popup>
           </Marker>
         )}
-        {destPoi && (
-          <Marker position={[destPoi.latitude, destPoi.longitude]}>
+        {destPoi && destination && (
+          <Marker position={[destination.latitude, destination.longitude]}>
             <Popup>{isVi ? `Điểm đến: ${destPoi.name}` : `Destination: ${destPoi.name}`}</Popup>
           </Marker>
         )}
@@ -435,7 +457,8 @@ export function UnifiedDirectionsView({
               <div className="umap-dir-pair">
                 <div className="umap-field">
                   <label htmlFor="umap-origin">{isVi ? 'Điểm đi' : 'From'}</label>
-                  <select id="umap-origin" value={originId} disabled={Boolean(gpsCoords)} onChange={(e) => setOriginId(e.target.value)}>
+                  <select id="umap-origin" value={gpsCoords ? '' : originId} disabled={Boolean(gpsCoords)} onChange={(e) => setOriginId(e.target.value)}>
+                    {gpsCoords && <option value="">{isVi ? 'Vị trí hiện tại' : 'Current location'}</option>}
                     {pois.map((p) => (
                       <option key={p.id} value={p.id}>
                         {p.name} ({areaLabel(p.district) || 'TP.HCM'})
@@ -448,6 +471,7 @@ export function UnifiedDirectionsView({
                 <button
                   type="button"
                   className="umap-swap-btn"
+                  disabled={Boolean(gpsCoords)}
                   onClick={swapOriginAndDest}
                   title={isVi ? 'Đổi điểm đi / điểm đến' : 'Swap origin & destination'}
                   aria-label={isVi ? 'Đổi điểm đi / điểm đến' : 'Swap origin & destination'}
@@ -475,13 +499,13 @@ export function UnifiedDirectionsView({
                     checked={gpsConsent}
                     onChange={(e) => {
                       setGpsConsent(e.target.checked)
-                      if (!e.target.checked) setGpsCoords(null)
+                      if (!e.target.checked) clearGps()
                     }}
                   />
                   <span>{isVi ? 'Dùng GPS hiện tại (không lưu)' : 'Use temporary GPS'}</span>
                 </label>
                 {gpsCoords ? (
-                  <button type="button" className="link-btn text-xs" onClick={() => setGpsCoords(null)}>
+                  <button type="button" className="link-btn text-xs" onClick={clearGps}>
                     {isVi ? 'Bỏ GPS' : 'Clear GPS'}
                   </button>
                 ) : (
@@ -515,7 +539,7 @@ export function UnifiedDirectionsView({
               <div className="umap-dir-meta-inputs">
                 <div className="umap-field">
                   <label htmlFor="umap-depart">{isVi ? 'Giờ xuất phát (GMT+7)' : 'Departure (GMT+7)'}</label>
-                  <input id="umap-depart" type="datetime-local" value={departureLocal} onChange={(e) => setDepartureLocal(e.target.value)} />
+                  <input id="umap-depart" type="datetime-local" required value={departureLocal} onChange={(e) => setDepartureLocal(e.target.value)} />
                 </div>
                 <label className="umap-check-inline">
                   <input type="checkbox" checked={requireWheelchair} onChange={(e) => setRequireWheelchair(e.target.checked)} />
@@ -526,11 +550,16 @@ export function UnifiedDirectionsView({
               <button
                 type="submit"
                 className="btn-plate w-full justify-center"
-                disabled={!canRoute || loading || (selectableModes.length === 0 && Boolean(capabilities))}
+                disabled={routeDisabled}
               >
                 {loading ? (isVi ? 'Đang tính tuyến đường...' : 'Calculating route...') : isVi ? 'Tìm đường ngay' : 'Find route'}
               </button>
 
+              {samePoint && <p role="alert">{isVi ? 'Hãy chọn điểm đến khác điểm đi.' : 'Choose a destination different from the origin.'}</p>}
+              {placesFailed && <p role="alert">{isVi ? 'Không đủ địa điểm để chỉ đường. Hãy tải lại trang.' : 'Too few places to route. Reload the page.'}</p>}
+              {canRoute && capabilities?.configured === false && <p role="status">{isVi ? 'Máy chủ chưa cấu hình dịch vụ chỉ đường.' : 'Routing has not been configured on the server.'}</p>}
+              {canRoute && capabilitiesError && <p role="alert">{isVi ? 'Chưa tải được phương tiện. Hãy tải lại trang.' : 'Travel modes unavailable. Reload the page.'}</p>}
+              {canRoute && capabilities?.configured && !selectableModes.length && <p role="status">{isVi ? 'Chưa có phương tiện khả dụng.' : 'No travel modes available.'}</p>}
               {error && <div role="alert" className="form-alert-3d">{error}</div>}
             </form>
 
@@ -538,9 +567,14 @@ export function UnifiedDirectionsView({
             {routeData && (
               <section className="umap-route-summary" aria-live="polite">
                 <div className="umap-route-kpi">
-                  <strong>{formatDurationSeconds(routeData.duration_sec)}</strong>
+                  <strong>{duration(routeData.duration_sec)}</strong>
                   <span>{formatDistanceMeters(routeData.distance_m)}</span>
                 </div>
+                {routeData.status !== 'ok' && (
+                  <p role="status">{routeData.status === 'fallback_haversine'
+                    ? (isVi ? 'Ước tính theo đường chim bay.' : 'Straight-line estimate.')
+                    : (isVi ? 'Chưa tìm được tuyến đường khả dụng.' : 'No usable route found.')}</p>
+                )}
                 {(detailed.stale || warnings.length > 0) && (
                   <div className="form-alert-3d text-xs">
                     {detailed.stale && <div>{isVi ? 'Dữ liệu đường đã cũ, nên tính lại.' : 'Network data stale.'}</div>}
@@ -554,7 +588,7 @@ export function UnifiedDirectionsView({
                       {detailed.maneuvers.map((step: any, idx: number) => (
                         <li key={idx}>
                           <span>{step.instruction}</span>
-                          <small>{formatDistanceMeters(step.distance_m)} · {formatDurationSeconds(step.duration_sec)}</small>
+                          <small>{formatDistanceMeters(step.distance_m)} · {duration(step.duration_sec)}</small>
                         </li>
                       ))}
                     </ol>
@@ -579,27 +613,30 @@ export function UnifiedDirectionsView({
                 <div className="umap-adv-body">
                   <div className="umap-field">
                     <label htmlFor="umap-cand">{isVi ? 'Điểm muốn ghé thêm' : 'Extra candidate stop'}</label>
-                    <select id="umap-cand" value={candidateId} onChange={(e) => setCandidateId(e.target.value)}>
+                    <select id="umap-cand" value={candidateId} disabled={busy} onChange={(e) => { setCandidateId(e.target.value); setInsertionResult(null); setError('') }}>
                       {pois.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                     </select>
                   </div>
                   <div className="umap-adv-btns">
-                    <button type="button" className="btn-line btn-sm" disabled={Boolean(toolBusy)} onClick={() => void runInsertion()}>
+                    <button type="button" className="btn-line btn-sm" disabled={routeDisabled || !candidatePoi || candidateId === origin?.id || candidateId === destination?.id} onClick={() => void runInsertion()}>
                       {toolBusy === 'insertion' ? '...' : isVi ? 'Tính độ trễ khi ghé' : 'Detour cost'}
                     </button>
-                    <button type="button" className="btn-line btn-sm" disabled={Boolean(toolBusy)} onClick={() => void runCorridor()}>
+                    <button type="button" className="btn-line btn-sm" disabled={routeDisabled} onClick={() => void runCorridor()}>
                       {toolBusy === 'corridor' ? '...' : isVi ? 'Gợi ý dọc tuyến' : 'Corridor stops'}
                     </button>
-                    <button type="button" className="btn-line btn-sm" disabled={Boolean(toolBusy)} onClick={() => void runDepartureGrid()}>
+                    <button type="button" className="btn-line btn-sm" disabled={routeDisabled} onClick={() => void runDepartureGrid()}>
                       {toolBusy === 'windows' ? '...' : isVi ? 'So sánh giờ đi' : 'Departure grid'}
                     </button>
                   </div>
 
-                  {insertionResult && (
+                  {insertionResult && insertionResult.status !== 'ok' && (
+                    <p role="status">{isVi ? 'Chưa tính được chi phí ghé thêm.' : 'Detour estimate unavailable.'}</p>
+                  )}
+                  {insertionResult?.status === 'ok' && (
                     <div className="umap-tool-result">
                       <strong>{isVi ? 'Ghé thêm điểm:' : 'Detour impact:'}</strong>{' '}
-                      +{formatDurationSeconds(insertionResult.delta_travel_sec)} ({isVi ? 'tổng trễ' : 'total'}{' '}
-                      {formatDurationSeconds(insertionResult.total_impact_sec)})
+                      +{duration(insertionResult.delta_travel_sec)} ({isVi ? 'tổng trễ' : 'total'}{' '}
+                      {duration(insertionResult.total_impact_sec)})
                     </div>
                   )}
 
@@ -613,7 +650,7 @@ export function UnifiedDirectionsView({
                           {corridorResult.candidates.map((c: any) => (
                             <li key={c.poi_id}>
                               <Link to={`/places/${encodeURIComponent(c.poi_id)}`}>{c.name}</Link>
-                              <span>+{formatDurationSeconds(c.detour_duration_sec)}</span>
+                              <span>+{duration(c.detour_duration_sec)}</span>
                             </li>
                           ))}
                         </ul>
@@ -627,8 +664,8 @@ export function UnifiedDirectionsView({
                       <ul className="umap-corridor-list">
                         {(windowsResult.candidates ?? []).map((w: any) => (
                           <li key={w.departure_at}>
-                            <strong>{String(w.departure_at).slice(11, 16)}</strong>
-                            <span>{w.feasible ? formatDurationSeconds(w.total_travel_sec) : w.reason_code}</span>
+                            <strong>{vietnamDeparture(w.departure_at)?.startTime ?? '—'}</strong>
+                            <span>{w.feasible ? duration(w.total_travel_sec) : w.reason_code}</span>
                           </li>
                         ))}
                       </ul>
@@ -638,14 +675,15 @@ export function UnifiedDirectionsView({
               </details>
             )}
 
-            <div className="umap-dir-footer">
+            {validLeg && <div className="umap-dir-footer">
               <Link
                 className="link-btn text-xs"
-                to={buildPlannerHref({ mode, originName: originPoi?.name, destinationName: destPoi?.name, departureIso })}
+                to={buildPlannerHref({ mode, originId: gpsCoords ? undefined : originPoi?.id, destinationId: destPoi?.id, departureIso })}
               >
                 {isVi ? 'Đưa chặng này sang Lập lịch trình →' : 'Send this leg to Trip Planner →'}
               </Link>
-            </div>
+              {gpsCoords && <small>{isVi ? 'GPS chỉ dùng tạm thời. Hãy chọn điểm đi trong Planner.' : 'GPS is temporary. Choose a start point in Planner.'}</small>}
+            </div>}
           </div>
         )}
       </aside>

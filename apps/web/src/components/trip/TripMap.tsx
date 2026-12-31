@@ -2,7 +2,7 @@ import { getTheme } from '../../theme'
 import { GOONG_STYLES } from '../map/GoongTileLayer'
 import { api } from '../../api/client'
 import { journeyLegs, journeyTotal, plannedMode, roadText, type Road, type RoadMode } from './journey'
-import { GOONG_MAPTILES_KEY } from '../map/goongConfig'
+import { useGoongMapKey } from '../map/goongConfig'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import axios from 'axios'
 import { createPortal } from 'react-dom'
@@ -34,6 +34,7 @@ export default function TripMap(props: Props) {
   const stage = useRef<HTMLDialogElement>(null)
   const container = useRef<HTMLDivElement>(null)
   const map = useRef<any>(null)
+  const key = useGoongMapKey()
   const [ready, setReady] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [waiting, setWaiting] = useState(0)
@@ -72,8 +73,11 @@ export default function TripMap(props: Props) {
   const refit = useRef(fit)
   refit.current = fit
   useEffect(() => {
-    const key = GOONG_MAPTILES_KEY
+    if (key === null) return
     if (!key) { setError(t('tripChat.goongApiKeyMissing')); return }
+    const unavailable = locale === 'en' ? 'Map unavailable. Chat and the itinerary still work.'
+      : 'Không mở được bản đồ. Bạn vẫn có thể trò chuyện và xem lịch trình.'
+    if (!goongjs.supported()) { setError(unavailable); return }
     let disposed = false
     goongjs.accessToken = key
     // The constructor can throw synchronously before Goong registers error events.
@@ -83,8 +87,7 @@ export default function TripMap(props: Props) {
         center: latest.current.center, zoom: 12.5, pitch: 45, attributionControl: true })
     } catch {
       container.current?.replaceChildren()
-      setError(locale === 'en' ? 'Map unavailable. Chat and the itinerary still work.'
-        : 'Không mở được bản đồ. Bạn vẫn có thể trò chuyện và xem lịch trình.')
+      setError(unavailable)
       return
     }
     map.current = m
@@ -109,7 +112,7 @@ export default function TripMap(props: Props) {
     })
     m.on('error', () => setError(t('tripChat.mapLoadError')))
     return () => { disposed = true; resizeObserver.disconnect(); removeMissingImageFallback(); m.remove(); map.current = null }
-  }, [t])
+  }, [key, t])
 
   useEffect(() => {
     if (!ready) return

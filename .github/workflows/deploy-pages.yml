@@ -3,7 +3,7 @@ name: Deploy docs site to GitHub Pages
 on:
   push:
     branches: [main, gh-page]
-    paths: ['docs-site/**', '.github/workflows/deploy-pages.yml']
+    paths: ['docs-site/**', 'docs/openapi.json', '.github/workflows/deploy-pages.yml']
   workflow_dispatch:
 
 permissions:
@@ -29,6 +29,7 @@ jobs:
           cache: npm
           cache-dependency-path: docs-site/package-lock.json
       - run: npm ci
+      - run: node --experimental-strip-types --test scripts/atlas.test.mjs
       - run: npm run build
       # Enable Pages once in repository Settings > Pages > Build and deployment
       # > Source: GitHub Actions. The default GITHUB_TOKEN cannot create the

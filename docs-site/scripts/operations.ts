@@ -1,4 +1,4 @@
-import snapshot from '../../docs/openapi.json'
+import snapshot from '../../docs/openapi.json' with { type: 'json' }
 
 type Schema = {
   $ref?: string
@@ -24,7 +24,7 @@ function name(schema?: Schema): string {
 
 function content(payload: Payload) {
   return Object.entries(payload.content ?? {})
-    .map(([mime, { schema }]) => name(schema) || mime)
+    .map(([mime, { schema }]) => mime === 'text/event-stream' ? mime : name(schema) || mime)
     .join(' | ')
 }
 

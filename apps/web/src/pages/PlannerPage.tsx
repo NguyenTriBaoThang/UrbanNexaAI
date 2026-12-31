@@ -1,3 +1,4 @@
+import { readPlannerLeg } from '../components/trip/directions'
 import { referenceHeading, referenceNote, referencePrice } from '../components/trip/stopFacts'
 import { dropClass, hasUnusableLock, inclusiveDays, keptSessions, matchChatStops, plannerInterests, slotLocks, unusedInDays } from '../components/trip/plannerTransfer'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
@@ -336,6 +337,25 @@ export function PlannerPage() {
   const chatContext = trip.chatContext
   const concierge = trip.concierge
   const fromChat = Boolean(chatContext || concierge || trip.fixedVisit)
+  const leg = useMemo(() => readPlannerLeg(searchParams), [searchParams])
+  const appliedLeg = useRef<string | null>(null)
+  const legUnavailable = leg && placeList === 'ready' && (
+    !pois.some((p) => p.id === leg.destinationId) ||
+    (leg.originId && !pois.some((p) => p.id === leg.originId)) ||
+    !visibleTransportModes.some((m) => m.id === leg.transport)
+  )
+  useEffect(() => {
+    // Do not overwrite a chat itinerary, slot lock, or subsequent manual edits.
+    if (!leg || fromChat || editSource || placeList !== 'ready' || legUnavailable || appliedLeg.current === location.key) return
+    appliedLeg.current = location.key
+    setOriginResolved(null)
+    setDestinationResolved(null)
+    setOriginGeocode(null)
+    setDestinationGeocode(null)
+    setOriginAddress('')
+    setDestinationAddress('')
+    setTrip((current) => ({ ...current, ...leg }))
+  }, [leg, fromChat, editSource, placeList, legUnavailable, location.key, setTrip])
   useEffect(() => {
     if (!concierge || editSource) return
     const point = (p: StructuredTripRequest['origin']) => ({
@@ -613,6 +633,20 @@ export function PlannerPage() {
         </p>
       </header>
 
+      {leg && !editSource && (
+        <div className="planner-from-chat" role="status">
+          {fromChat
+            ? (locale === 'en' ? 'Your existing plan is still active. Leave it below to load the map leg.' : 'Bạn đang giữ lịch trình trước đó. Chọn rời lịch trình bên dưới để dùng chặng từ bản đồ.')
+            : placeList !== 'ready' ? null
+            : legUnavailable
+              ? (locale === 'en' ? 'This place or mode is unavailable for the current plan. Select your route below.' : 'Điểm đi, điểm đến hoặc phương tiện không khả dụng cho lịch này. Hãy chọn lại bên dưới.')
+              : <>
+                {locale === 'en' ? 'Route imported from the map.' : 'Đã nhận chặng từ bản đồ.'}
+                {!leg.originId && !hasOrigin && (locale === 'en' ? ' Choose a start point. GPS was temporary.' : ' Vui lòng chọn điểm đi vì GPS chỉ dùng tạm thời.')}
+                {startTime >= endTime && durationDays === 1 && (locale === 'en' ? ' Set a return time after departure.' : ' Hãy chọn giờ về sau giờ đi.')}
+              </>}
+        </div>
+      )}
       {fromChat && <p className="planner-from-chat">{t('planner.fromChat')} <button type="button" className="link-btn" onClick={startOwnPlan}>{t('planner.leaveChat')}</button></p>}
       {trip.fixedVisit && (
         <div className="planner-standalone-summary">

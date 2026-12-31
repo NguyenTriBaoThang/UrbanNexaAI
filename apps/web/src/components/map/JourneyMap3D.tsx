@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import goongjs from '@goongmaps/goong-js'
 import '@goongmaps/goong-js/dist/goong-js.css'
-import { loadSiteConfig } from '../../api/siteConfig'
 import { useTranslation } from '../../i18n'
 import { useTheme } from '../../theme'
 import { DEFAULT_CALIBRATIONS } from '../3d/landmark/types'
 import { createLandmarkLayer } from '../trip/landmarkLayer'
-import { GOONG_MAPTILES_KEY } from './goongConfig'
+import { useGoongMapKey } from './goongConfig'
 import { GOONG_STYLES } from './GoongTileLayer'
 import { ROUTE_COLOR, type MapPoint, type MapRoute } from './MapAdapter'
 import { installMissingStyleImageFallback } from './missingStyleImages'
@@ -21,6 +20,7 @@ export function JourneyMap3D({ points, routes, selectedId, onSelect }: {
   onSelect?: (id: string) => void
 }) {
   const { locale } = useTranslation()
+  const mapKey = useGoongMapKey()
   const dark = useTheme() !== 'light'
   const box = useRef<HTMLDivElement>(null)
   const [map, setMap] = useState<any>(null)
@@ -34,29 +34,31 @@ export function JourneyMap3D({ points, routes, selectedId, onSelect }: {
     let cleanup = () => {}
     let active = true
     setFailed(false)
-    void loadSiteConfig().then((cfg) => {
-      if (!active || !box.current) return
-      try {
-        goongjs.accessToken = cfg.maptiles_key || GOONG_MAPTILES_KEY
-        m = new goongjs.Map({ container: box.current, style: dark ? GOONG_STYLES.dark : GOONG_STYLES.streets, center: [106.6996, 10.7756], zoom: 14, pitch: 58, bearing: -20 })
-      } catch {
-        setFailed(true)
-        return
-      }
-      const restoreImages = installMissingStyleImageFallback(m)
-      const resize = new ResizeObserver(() => m.resize())
-      resize.observe(box.current)
-      cleanup = () => { resize.disconnect(); restoreImages() }
-      m.on('error', () => { if (active && !m.loaded()) setFailed(true) })
-      m.on('load', () => {
-        if (!active) return
-        setFailed(false)
-        m.addLayer(createLandmarkLayer('journey-landmarks', landmarks))
-        setMap(m)
-      })
+    if (mapKey === null || !box.current) return
+    if (!mapKey || !goongjs.supported()) {
+      setFailed(true)
+      return
+    }
+    try {
+      goongjs.accessToken = mapKey
+      m = new goongjs.Map({ container: box.current, style: dark ? GOONG_STYLES.dark : GOONG_STYLES.streets, center: [106.6996, 10.7756], zoom: 14, pitch: 58, bearing: -20 })
+    } catch {
+      setFailed(true)
+      return
+    }
+    const restoreImages = installMissingStyleImageFallback(m)
+    const resize = new ResizeObserver(() => m.resize())
+    resize.observe(box.current)
+    cleanup = () => { resize.disconnect(); restoreImages() }
+    m.on('error', () => { if (active && !m.loaded()) setFailed(true) })
+    m.on('load', () => {
+      if (!active) return
+      setFailed(false)
+      m.addLayer(createLandmarkLayer('journey-landmarks', landmarks))
+      setMap(m)
     })
     return () => { active = false; setMap(null); cleanup(); m?.remove() }
-  }, [dark])
+  }, [dark, mapKey])
 
   useEffect(() => {
     if (!map) return

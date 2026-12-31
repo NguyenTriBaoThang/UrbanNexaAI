@@ -1,7 +1,6 @@
 from datetime import timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
-from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, ValidationError, field_validator
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -10,6 +9,7 @@ from app.adapters.llm.provider import StructuredOutputProvider
 from app.api.dependencies import get_llm_provider
 from app.api.guards import require_user
 from app.api.permissions import P
+from app.api.streaming import TripEventStream
 from app.core.client_ip import client_ip
 from app.core.config import settings
 from app.db.session import get_db
@@ -80,11 +80,6 @@ def _owned(db: Session, user: User, trip_id: int) -> TripRow:
     return row
 
 
-def _stream(events) -> StreamingResponse:
-    # The request's db session stays open until the stream ends (FastAPI runs yield-dependency teardown after the response).
-    return StreamingResponse(events, media_type="text/event-stream")
-
-
 def _invalid(e: ValidationError) -> HTTPException:
     return HTTPException(422, e.errors()[0]["msg"].removeprefix("Value error, "))
 
@@ -95,16 +90,16 @@ def list_trips(db: Session = Depends(get_db), user: User = Depends(require_user(
 
 
 # The web talks to /api/assistant. These three stay for older clients until the class-at-a-fixed-time edits exist there too.
-@router.post("/trips", deprecated=True)
+@router.post("/trips", deprecated=True, response_class=TripEventStream)
 def create_trip(body: NewTrip, db: Session = Depends(get_db),
                 provider: StructuredOutputProvider = Depends(get_llm_provider),
                 user: User = Depends(require_user(P.TRIP_USE))):
     if body.trip_id is not None:
         _owned(db, user, body.trip_id)
-    return _stream(flow.run_message(db, user, body.message, body.trip_id, provider))
+    return TripEventStream(flow.run_message(db, user, body.message, body.trip_id, provider))
 
 
-@router.post("/trips/{trip_id}/plan", deprecated=True)
+@router.post("/trips/{trip_id}/plan", deprecated=True, response_class=TripEventStream)
 def plan_trip(trip_id: int, answers: TripAnswers, db: Session = Depends(get_db),
               user: User = Depends(require_user(P.TRIP_USE))):
     row = _owned(db, user, trip_id)
@@ -114,10 +109,10 @@ def plan_trip(trip_id: int, answers: TripAnswers, db: Session = Depends(get_db),
         apply_answers(Trip.model_validate(row.spec), answers)
     except ValidationError as e:
         raise _invalid(e) from None
-    return _stream(flow.run_plan(db, user, trip_id, answers))
+    return TripEventStream(flow.run_plan(db, user, trip_id, answers))
 
 
-@router.post("/trips/{trip_id}/replan", deprecated=True)
+@router.post("/trips/{trip_id}/replan", deprecated=True, response_class=TripEventStream)
 def replan_trip(trip_id: int, body: Replan, db: Session = Depends(get_db),
                 user: User = Depends(require_user(P.TRIP_USE))):
     """Người dùng xác nhận đổi Trip (event confirm_replan) → lập lại, gửi kèm lịch cũ làm gợi ý."""
@@ -126,7 +121,7 @@ def replan_trip(trip_id: int, body: Replan, db: Session = Depends(get_db),
         changed_trip(Trip.model_validate(row.spec), body.changes)
     except ValidationError as e:
         raise _invalid(e) from None
-    return _stream(flow.run_replan(db, user, trip_id, body.changes, body.message))
+    return TripEventStream(flow.run_replan(db, user, trip_id, body.changes, body.message))
 
 
 GUEST_ROADS_PER_DAY = 200  # paid lookups for one address; roads already known are free
@@ -331,13 +326,13 @@ def apply_proposal(trip_id: int, proposal_id: int, body: ApplyIn, db: Session = 
             "trip_id": trip_id, "version": version}
 
 
-@router.post("/trips/{trip_id}/group-reviews")
+@router.post("/trips/{trip_id}/group-reviews", response_class=TripEventStream)
 def create_group_review(trip_id: int, body: GroupReviewIn, db: Session = Depends(get_db),
                         user: User = Depends(require_user(P.TRIP_USE))):
     _owned(db, user, trip_id)
     if not store.load_itinerary(db, trip_id, body.source_version):
         raise HTTPException(404, "Không tìm thấy phiên bản lịch trình")
-    return _stream(flow.run_group_review(db, user, trip_id, body.source_version, body.feedback))
+    return TripEventStream(flow.run_group_review(db, user, trip_id, body.source_version, body.feedback))
 
 
 @router.post("/trips/{trip_id}/group-reviews/{review_id}/apply")

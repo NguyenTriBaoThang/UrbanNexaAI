@@ -3,9 +3,7 @@ import { useMap } from 'react-leaflet'
 import goongjs from '@goongmaps/goong-js'
 import '@goongmaps/goong-js/dist/goong-js.css'
 
-const FALLBACK_GOONG_MAPTILES_KEY =
-  (import.meta as unknown as { env?: Record<string, string> }).env?.VITE_GOONG_MAPTILES_KEY ||
-  '7LMSzHRsHaOKryYjpUQ29NGQAcrSLFw8ho3tcpXU'
+const FALLBACK_GOONG_MAPTILES_KEY = import.meta.env.VITE_GOONG_MAPTILES_KEY?.trim() || ''
 
 export const GOONG_STYLES = {
   streets: 'https://tiles.goong.io/assets/goong_map_web.json',
@@ -38,7 +36,7 @@ export function GoongTileLayer({
   styleKey?: GoongStyleKey
 }) {
   const map = useMap()
-  const [mapKey, setMapKey] = useState<string>(FALLBACK_GOONG_MAPTILES_KEY)
+  const [mapKey, setMapKey] = useState('')
   const glMapRef = useRef<any>(null)
   const resolvedStyle = styleUrl || GOONG_STYLES[styleKey] || GOONG_STYLES.streets
 
@@ -54,7 +52,7 @@ export function GoongTileLayer({
 
   useEffect(() => {
     const parent = map.getContainer()
-    if (!parent || !mapKey) return
+    if (!parent || !mapKey || !goongjs.supported()) return
 
     const container = document.createElement('div')
     container.className = 'leaflet-goong-gl-basemap'

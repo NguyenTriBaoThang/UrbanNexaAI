@@ -13,8 +13,17 @@ body { margin: 0; padding: 0; }
 </head>
 <body>
 <div id='map'></div>
-<script>
-goongjs.accessToken = '7LMSzHRsHaOKryYjpUQ29NGQAcrSLFw8ho3tcpXU';
+<script type="module">
+const config = await fetch('/api/site-config').then(r => r.ok ? r.json() : null).catch(() => null);
+if (!config?.maptiles_key) {
+    document.getElementById('map').textContent = 'Goong Maptiles is not configured.';
+    document.getElementById('map').style.color = 'gray';
+} else {
+    startMap();
+}
+
+function startMap() {
+goongjs.accessToken = config.maptiles_key;
 var map = new goongjs.Map({
     container: 'map',
     style: 'https://tiles.goong.io/assets/goong_map_web.json',
@@ -113,6 +122,7 @@ var customLayer = {
 map.on('style.load', function () {
     map.addLayer(customLayer);
 });
+}
 </script>
 </body>
 </html>

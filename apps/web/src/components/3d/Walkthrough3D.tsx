@@ -1,3 +1,5 @@
+import { createRenderer } from './renderer'
+import { useTranslation } from '../../i18n'
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
@@ -130,6 +132,7 @@ export function Walkthrough3D({
   const levelEyeRef = useRef<(() => void) | null>(null)
 
   const [progress, setProgress] = useState(0)
+  const { locale } = useTranslation()
   const [error, setError] = useState('')
   const [activePresetId, setActivePresetId] = useState<string>(effectiveViewpoints[0]?.id ?? '')
   const [lightingId, setLightingId] = useState<InteriorLightingPresetId>('daylight')
@@ -167,7 +170,11 @@ export function Walkthrough3D({
     }
 
     const camera = new THREE.PerspectiveCamera(isOrbitRoom ? 52 : isInterior ? 65 : 72, 1, 0.05, isOrbitRoom ? 90 : 2000)
-    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
+    const renderer = createRenderer(document.createElement('canvas'))
+    if (!renderer) {
+      setError('webgl-unavailable')
+      return
+    }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, isOrbitRoom ? 1.5 : 2))
     renderer.outputColorSpace = THREE.SRGBColorSpace
     if (isInterior) {
@@ -1346,7 +1353,9 @@ export function Walkthrough3D({
       <div className="pointer-events-none absolute left-4 top-4 z-30 max-w-md rounded-xl border border-line bg-sheet/95 px-4 py-3 text-sm shadow-lg backdrop-blur">
         <strong className="block leading-snug">{effectiveTitle}</strong>
         <p className="mt-1 text-xs text-muted">
-          {error ||
+          {error === 'webgl-unavailable'
+            ? (locale === 'vi' ? 'Không thể mở mô hình 3D trên thiết bị này.' : 'The 3D model is unavailable on this device.')
+            : error ||
             (progress < 100
               ? `Đang tải mô hình nội thất ${progress}%…`
               : inspectingCat

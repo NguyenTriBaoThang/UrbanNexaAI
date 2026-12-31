@@ -3,8 +3,7 @@ import { useMap } from 'react-leaflet'
 import { useTranslation } from '../../i18n'
 import goongjs from '@goongmaps/goong-js'
 import '@goongmaps/goong-js/dist/goong-js.css'
-import { loadSiteConfig } from '../../api/siteConfig'
-import { GOONG_MAPTILES_KEY } from './goongConfig'
+import { useGoongMapKey } from './goongConfig'
 
 export const GOONG_STYLES = {
   streets: 'https://tiles.goong.io/assets/goong_map_web.json',
@@ -28,25 +27,14 @@ export function GoongTileLayer({ styleUrl, styleKey = 'streets' }: GoongTileLaye
   const map = useMap()
   const { locale } = useTranslation()
   const [offline, setOffline] = useState(false)
-  const [mapKey, setMapKey] = useState<string>(GOONG_MAPTILES_KEY)
+  const mapKey = useGoongMapKey()
   const glMapRef = useRef<any>(null)
   const resolvedStyle = styleUrl || GOONG_STYLES[styleKey] || GOONG_STYLES.streets
 
   useEffect(() => {
-    let active = true
-    loadSiteConfig().then((cfg) => {
-      if (active && cfg.maptiles_key) {
-        setMapKey(cfg.maptiles_key)
-      }
-    })
-    return () => {
-      active = false
-    }
-  }, [])
-
-  useEffect(() => {
+    if (mapKey === null) return
     const parent = map.getContainer()
-    if (!parent || !mapKey) { setOffline(true); return }
+    if (!parent || !mapKey || !goongjs.supported()) { setOffline(true); return }
     setOffline(false)
 
     const container = document.createElement('div')
