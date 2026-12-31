@@ -34,6 +34,7 @@ import {
   type InteriorSceneConfig,
 } from '../3d/interiorRegistry'
 import { Walkthrough3D } from '../3d/Walkthrough3D'
+import { leafletPolygons, type SurfaceGeometry } from '../trip/directions'
 import { GoongTileLayer, type GoongStyleKey } from './GoongTileLayer'
 import type { POI } from '../../types'
 
@@ -52,10 +53,7 @@ interface FootprintFeature {
     levels: number | null
     source_ref: string
   }
-  geometry: {
-    type: 'Polygon'
-    coordinates: number[][][]
-  }
+  geometry: SurfaceGeometry
 }
 
 interface PublicH3Cell {
@@ -182,37 +180,36 @@ export function UnifiedExplore2D({
   const layersPopoverRef = useRef<HTMLDivElement>(null)
   const searchBoxRef = useRef<HTMLDivElement>(null)
 
-  const fetchScene = useCallback(async () => {
-    setLoading(true)
-    const bbox = `${DEFAULT_BBOX.minLat},${DEFAULT_BBOX.minLon},${DEFAULT_BBOX.maxLat},${DEFAULT_BBOX.maxLon}`
-    const [sceneRes, fpRes, h3Res, ctxRes, allPoisRes] = await Promise.allSettled([
-      api.get<{ pois: TwinPOI[] }>('/digital-twin/scene', { params: { bbox, limit: 150 } }),
-      api.get<{ features: FootprintFeature[] }>('/digital-twin/footprints', { params: { bbox } }),
-      api.get<{ cells: PublicH3Cell[] }>('/digital-twin/h3/public', { params: { bbox, resolution: 8 } }),
-      getRoutingContext(SAIGON_CENTER[0], SAIGON_CENTER[1]),
-      getPOIs('citywide'),
-    ])
-    if (sceneRes.status === 'fulfilled' && Array.isArray(sceneRes.value.data?.pois)) {
-      setTwinPois(sceneRes.value.data.pois)
-    }
-    if (fpRes.status === 'fulfilled' && Array.isArray(fpRes.value.data?.features)) {
-      setFootprints(fpRes.value.data.features)
-    }
-    if (h3Res.status === 'fulfilled' && Array.isArray(h3Res.value.data?.cells)) {
-      setH3Cells(h3Res.value.data.cells)
-    }
-    if (ctxRes.status === 'fulfilled') {
-      setRoutingContext(ctxRes.value)
-    }
-    if (allPoisRes.status === 'fulfilled' && Array.isArray(allPoisRes.value)) {
-      setCatalogPois(allPoisRes.value)
-    }
-    setLoading(false)
-  }, [])
-
+  const [sceneError, setSceneError] = useState(false)
   useEffect(() => {
-    void fetchScene()
-  }, [fetchScene])
+    const controller = new AbortController()
+    const { signal } = controller
+    const bbox = `${DEFAULT_BBOX.minLat},${DEFAULT_BBOX.minLon},${DEFAULT_BBOX.maxLat},${DEFAULT_BBOX.maxLon}`
+    const scene = api.get<{
+      pois: TwinPOI[]
+      footprints: { features: FootprintFeature[] }
+      h3_cells: PublicH3Cell[]
+    }>('/digital-twin/scene', { params: { bbox, page_size: 150, include_h3: true }, signal })
+      .then(({ data }) => {
+        if (signal.aborted) return
+        setTwinPois(data.pois)
+        setFootprints(data.footprints.features)
+        setH3Cells(data.h3_cells)
+      })
+      .catch(() => { if (!signal.aborted) setSceneError(true) })
+
+    const catalog = getPOIs('citywide').then((pois) => {
+      if (!signal.aborted) setCatalogPois(pois)
+    })
+    void Promise.allSettled([scene, catalog]).then(() => {
+      if (!signal.aborted) setLoading(false)
+    })
+    // A slow weather provider should never block the map or the place search.
+    void getRoutingContext(SAIGON_CENTER[0], SAIGON_CENTER[1])
+      .then((context) => { if (!signal.aborted) setRoutingContext(context) })
+      .catch(() => { if (!signal.aborted) setRoutingContext(null) })
+    return () => controller.abort()
+  }, [])
 
   // Close popovers on outside click / Escape
   useEffect(() => {
@@ -245,9 +242,9 @@ export function UnifiedExplore2D({
   const glbByPoiId = useMemo(() => {
     const m = new Map<string, string>()
     for (const fp of footprints) {
-      if (fp.properties.glb_id && fp.properties.poi_id) {
-        m.set(fp.properties.poi_id, fp.properties.glb_id)
-      }
+      const { glb_id, poi_id, linked_poi_ids } = fp.properties
+      if (!glb_id) continue
+      for (const id of [poi_id, ...linked_poi_ids]) if (id) m.set(id, glb_id)
     }
     return m
   }, [footprints])
@@ -403,9 +400,7 @@ export function UnifiedExplore2D({
         {/* Public H3 Density Overlay */}
         {showH3Overlay &&
           h3Cells.map((cell) => {
-            const ring = (cell.boundary_geojson.coordinates[0] || []).map(
-              ([lon, lat]) => [lat, lon] as [number, number],
-            )
+            const ring = leafletPolygons(cell.boundary_geojson)
             return (
               <Polygon
                 key={cell.h3_cell}
@@ -429,9 +424,7 @@ export function UnifiedExplore2D({
         {/* Building Footprints */}
         {showFootprints &&
           footprints.map((fp) => {
-            const ring = (fp.geometry.coordinates[0] || []).map(
-              ([lon, lat]) => [lat, lon] as [number, number],
-            )
+            const ring = leafletPolygons(fp.geometry)
             const isSel = fp.properties.poi_id === selection.selectedPOIId
             return (
               <Polygon
@@ -738,6 +731,9 @@ export function UnifiedExplore2D({
                 ? `Hiển thị ${Math.min(filteredPois.length, 140)} / ${filteredPois.length} địa điểm`
                 : `Showing ${Math.min(filteredPois.length, 140)} / ${filteredPois.length} places`}
           </span>
+          {sceneError && (showH3Overlay || showFootprints) && (
+            <span role="status">{vi ? 'Chưa tải được lớp H3 và công trình.' : 'H3 and building layers unavailable.'}</span>
+          )}
           {showWeather && weatherText && (
             <>
               <span className="umap-dot-sep">·</span>

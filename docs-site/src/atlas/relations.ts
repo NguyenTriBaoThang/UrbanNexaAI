@@ -49,7 +49,7 @@ export const nodes = [
   ),
   node('trip', 'Hành trình', 'Itinerary', 0, web + 'pages/ItineraryPage.tsx', 'planning', 159, 122, -5),
   node('planui', 'Lập lịch', 'Planner UI', 0, web + 'pages/PlannerPage.tsx', 'planning', 271, 160, 42),
-  node('chatui', 'Hội thoại', 'Chat UI', 0, web + 'pages/ChatPage.tsx', 'concierge', -93, 74, 60),
+  node('chatui', 'Hội thoại', 'Chat UI', 0, web + 'pages/TripChatPage.tsx', 'concierge', -93, 74, 60),
   node('portal', 'Portal', 'Portal', 1, portal + 'App.tsx', 'platform', -278, 138, 15),
   node('client', 'Portal API', 'Portal API', 1, portal + 'lib/api.ts', 'api', -210, 62, -35),
   node(

@@ -7,13 +7,13 @@ from collections.abc import Iterator
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.guards import require_user
 from app.api.permissions import P
+from app.api.streaming import TripEventStream
 from app.core.client_ip import client_ip
 from app.core.config import settings
 from app.db.session import get_db
@@ -103,7 +103,7 @@ def _sse(event: dict) -> str:
     return f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
 
 
-@router.post("/messages")
+@router.post("/messages", response_class=TripEventStream)
 def send(body: TurnIn, request: Request, db: Session = Depends(get_db), user: User | None = Depends(require_user(P.TRIP_USE, optional=True))):
     if user is None and body.trip_id is not None:
         raise HTTPException(401, "Đăng nhập để mở chuyến đã lưu.")
@@ -153,7 +153,7 @@ def send(body: TurnIn, request: Request, db: Session = Depends(get_db), user: Us
         return saving.keep(db, row, body.message, steps) if saved else steps
 
     # The request's session stays open until the stream ends. No-buffering keeps proxies from holding the steps back.
-    return StreamingResponse(events(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+    return TripEventStream(events())
 
 
 @router.post("/trips")

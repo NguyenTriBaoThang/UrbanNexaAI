@@ -23,6 +23,36 @@ def test_openapi_snapshot_matches_live_paths():
     assert live["paths"].keys() == snapshot["paths"].keys()
     for path, operations in live["paths"].items():
         assert operations.keys() == snapshot["paths"][path].keys(), path
+        for method, operation in operations.items():
+            documented = snapshot["paths"][path][method]
+            for status, response in operation["responses"].items():
+                expected = documented["responses"][status].get("content", {})
+                assert response.get("content", {}).keys() == expected.keys(), (path, method, status)
+    for schema in ("ChatReply", "M3ConciergeResponse", "Brief", "TurnIn"):
+        assert live["components"]["schemas"][schema] == snapshot["components"]["schemas"][schema], schema
+
+
+def test_trip_streams_are_documented_as_sse():
+    for path in (
+        "/api/assistant/messages",
+        "/api/trips",
+        "/api/trips/{trip_id}/plan",
+        "/api/trips/{trip_id}/replan",
+        "/api/trips/{trip_id}/group-reviews",
+    ):
+        response = app.openapi()["paths"][path]["post"]["responses"]["200"]
+        assert set(response["content"]) == {"text/event-stream"}, path
+
+
+def test_module_hubs_reference_live_endpoints():
+    paths = app.openapi()["paths"]
+    for source in ("web/src/pages/ModulesHubPage.tsx", "portal/src/pages/admin/AdminModuleHubPage.tsx"):
+        page = (REPO_ROOT / "apps" / source).read_text(encoding="utf-8")
+        examples = re.findall(r"'(?:(GET|POST|PUT|PATCH|DELETE) )?(/api/[^']+)'", page)
+        assert examples, source
+        for verb, path in examples:
+            assert path in paths, (source, path)
+            assert not verb or verb.lower() in paths[path], (source, verb, path)
 
 
 def test_docs_site_endpoints_exist():

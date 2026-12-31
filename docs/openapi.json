@@ -9514,8 +9514,10 @@
           "200": {
             "description": "Successful Response",
             "content": {
-              "application/json": {
-                "schema": {}
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -12745,8 +12747,10 @@
           "200": {
             "description": "Successful Response",
             "content": {
-              "application/json": {
-                "schema": {}
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -12797,8 +12801,10 @@
           "200": {
             "description": "Successful Response",
             "content": {
-              "application/json": {
-                "schema": {}
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -12849,8 +12855,10 @@
           "200": {
             "description": "Successful Response",
             "content": {
-              "application/json": {
-                "schema": {}
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -13273,8 +13281,10 @@
           "200": {
             "description": "Successful Response",
             "content": {
-              "application/json": {
-                "schema": {}
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -17028,6 +17038,46 @@
             "title": "Vegetarian",
             "default": false
           },
+          "stay": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "need",
+                  "have"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stay"
+          },
+          "stay_areas": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 22,
+            "title": "Stay Areas",
+            "default": []
+          },
+          "stay_level": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "binh_dan",
+                  "vua",
+                  "thoai_mai"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stay Level"
+          },
           "interests": {
             "items": {
               "type": "string"
@@ -17617,6 +17667,7 @@
             "enum": [
               "openai_compatible",
               "gemini_compatible",
+              "qwen_compatible",
               "local_fallback",
               "unavailable"
             ],
@@ -23760,6 +23811,7 @@
             "enum": [
               "openai_compatible",
               "gemini_compatible",
+              "qwen_compatible",
               "local_fallback",
               "mock_offline"
             ],
@@ -34355,7 +34407,8 @@
               "message",
               "replan",
               "edit",
-              "redo_day"
+              "redo_day",
+              "stay"
             ],
             "title": "Action",
             "default": "message"
@@ -34432,6 +34485,22 @@
             "minimum": 0.0,
             "title": "Day",
             "default": 0
+          },
+          "stay": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "other",
+                  "none"
+                ]
+              }
+            ],
+            "title": "Stay",
+            "default": "other"
           },
           "language": {
             "type": "string",

@@ -187,7 +187,7 @@ const CURATED: EndpointGroup[] = [
       { method: 'POST', path: '/api/trips/{trip_id}/plan', summary: 'Stream the plan for an existing trip after clarification.', access: 'traveler', source: 'routes/trips.py' },
       { method: 'GET', path: '/api/trips/{trip_id}', summary: 'Get full trip details with stops, route legs, and total costs.', access: 'traveler', source: 'routes/trips.py' },
       { method: 'PATCH', path: '/api/trips/{trip_id}/pins', summary: 'Update pinned stops on the trip.', access: 'traveler', source: 'routes/trips.py' },
-      { method: 'POST', path: '/api/trips/{trip_id}/replan', summary: 'Replan remaining stops while preserving locked stops and time budget.', access: 'optional', source: 'routes/trips.py' },
+      { method: 'POST', path: '/api/trips/{trip_id}/replan', summary: 'Stream a revised trip after confirmation (legacy).', access: 'traveler', source: 'routes/trips.py' },
       { method: 'POST', path: '/api/trips/{trip_id}/restore/{version}', summary: 'Roll back an itinerary to a previous version snapshot, recomputing totals and conflicts.', access: 'traveler', source: 'routes/trips.py' },
       { method: 'GET', path: '/api/itineraries/{itinerary_id}', summary: 'A saved itinerary.', access: 'optional', source: 'routes/planner.py' },
       { method: 'GET', path: '/api/me/itineraries', summary: 'Itineraries of the signed-in traveler.', access: 'traveler', source: 'routes/planner.py' },
@@ -242,6 +242,11 @@ const CURATED: EndpointGroup[] = [
     id: 'ai',
     title: 'AI workflows',
     endpoints: [
+      { method: 'POST', path: '/api/assistant/messages', summary: 'Send a trip request and stream planning steps over SSE.', access: 'optional', source: 'routes/assistant.py',
+        request: JSON.stringify({ message: 'Sài Gòn 2 ngày, 3 triệu, 2 người, thích cà phê và lịch sử', language: 'vi' }, null, 2) },
+      { method: 'POST', path: '/api/assistant/trips', summary: 'Save a selected itinerary from the conversation.', access: 'traveler', source: 'routes/assistant.py' },
+      { method: 'GET', path: '/api/assistant/runs', summary: 'List assistant runs.', access: 'admin', source: 'routes/assistant.py' },
+      { method: 'GET', path: '/api/assistant/runs/{run_id}', summary: 'Inspect one assistant run.', access: 'admin', source: 'routes/assistant.py' },
       {
         method: 'POST',
         path: '/api/chat/message',
@@ -251,8 +256,8 @@ const CURATED: EndpointGroup[] = [
         request: chatRequest,
         response: `${chatResponse}\n\n// With no LLM key and LLM_FALLBACK_ENABLED:\n${chatFallback}`,
       },
-      { method: 'GET', path: '/api/chat/status', summary: 'Whether the concierge is LLM-backed or on the local fallback.', access: 'public', source: 'routes/chat.py' },
-      { method: 'GET', path: '/api/ai/prompts', summary: 'Prompt manifest (version 3.0.0, eight prompt ids).', access: 'public', source: 'routes/ai.py' },
+      { method: 'GET', path: '/api/chat/status', summary: 'Configured model provider and fallback availability. Use the admin connection test to verify inference.', access: 'public', source: 'routes/chat.py' },
+      { method: 'GET', path: '/api/ai/prompts', summary: 'Current prompt manifest and version.', access: 'public', source: 'routes/ai.py' },
       { method: 'POST', path: '/api/itineraries/{itinerary_id}/replan-advice', summary: 'Propose replacements after a cancelled slot or weather alert.', access: 'optional', source: 'routes/ai.py' },
       { method: 'POST', path: '/api/itineraries/{itinerary_id}/replan-advice/accept', summary: 'Accept a proposal and write a new itinerary version.', access: 'optional', source: 'routes/ai.py' },
       { method: 'POST', path: '/api/providers/{provider_id}/slot-assistant/preview', summary: 'Preview a slot change from natural language; returns a signed confirmation token. Authenticates by provider session or X-Provider-Access-Key.', access: 'provider', source: 'routes/ai.py' },
@@ -355,13 +360,13 @@ const CURATED: EndpointGroup[] = [
 // Keep the worked examples and add every remaining HTTP operation from OpenAPI.
 const sections: Record<string, string[]> = {
   auth: ['authentication', 'two-factor authentication', 'access control'],
-  catalog: ['catalog', 'geo-catalog', 'recommendations'],
+  catalog: ['catalog', 'geo-catalog', 'recommendations', 'poi-contributions'],
   routing: ['routing and geocoding'],
   planner: ['trips', 'planner', 'Itinerary collaboration'],
   operator: ['operator quotes', 'operator portal', 'operator rate cards', 'operator reconciliation', 'public quotes'],
   meshy: ['Meshy 3D', 'digital-twin', 'journey', '3D Models & Landmarks', 'admin-digital-twin'],
   reviews_stories: ['place-reviews', 'reviews', 'landmark stories'],
-  ai: ['chat', 'AI workflows'],
+  ai: ['chat', 'AI workflows', 'assistant'],
   ml: ['local ML models'],
   bookings: ['bookings and payments'],
   provider: ['provider portal'],
@@ -401,7 +406,7 @@ function buildReference(vi: boolean) {
   }))
   for (const [method, path, summary, tag, signature] of operations) {
     const example = examples.get(method + ' ' + path)
-    const group = groups.find((g) => (example ? g.id === example.id : sections[g.id]?.includes(tag)))
+    const group = groups.find((g) => (example ? g.id === example.id : sections[g.id]?.includes(tag) || g.id === tag))
     const vn = summaries[summary] ?? summary
     const en = example?.e.summary ?? summary
     const endpoint = {

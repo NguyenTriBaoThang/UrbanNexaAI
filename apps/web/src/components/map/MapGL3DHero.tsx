@@ -1,3 +1,4 @@
+import { createRenderer, disposeObject3D } from '../3d/renderer'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
@@ -6,13 +7,12 @@ import '@goongmaps/goong-js/dist/goong-js.css'
 import { Moon, Sun } from 'lucide-react'
 import { landmarkHue } from '../../categories'
 import { api, getPOIs } from '../../api/client'
-import { loadSiteConfig } from '../../api/siteConfig'
 import {
   DEFAULT_CALIBRATIONS,
   sanitizeCalibration,
   type ModelCalibration,
 } from '../3d/landmark/types'
-import { GOONG_MAPTILES_KEY } from './goongConfig'
+import { useGoongMapKey } from './goongConfig'
 import { installMissingStyleImageFallback } from './missingStyleImages'
 import type { POI } from '../../types'
 import { useTheme } from '../../theme'
@@ -138,25 +138,6 @@ function createPoiMarker(poi: POI, index: number): HTMLElement {
   return marker
 }
 
-function disposeObject3D(root: THREE.Object3D) {
-  root.traverse((node) => {
-    if ((node as THREE.Mesh).isMesh) {
-      const mesh = node as THREE.Mesh
-      mesh.geometry?.dispose()
-      const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
-      for (const mat of materials) {
-        if (!mat) continue
-        for (const value of Object.values(mat)) {
-          if (value && typeof (value as THREE.Texture).dispose === 'function' && (value as THREE.Texture).isTexture) {
-            ;(value as THREE.Texture).dispose()
-          }
-        }
-        mat.dispose()
-      }
-    }
-  })
-}
-
 function buildLandmarkScene(raw: THREE.Group): { scene: THREE.Scene; dispose: () => void } {
   raw.traverse((child) => {
     if ((child as THREE.Mesh).isMesh) {
@@ -218,7 +199,7 @@ export function MapGL3DHero() {
   const calibrationsRef = useRef<Record<string, ModelCalibration>>(DEFAULT_CALIBRATIONS)
 
   const [pois, setPois] = useState<POI[]>([])
-  const [mapKey, setMapKey] = useState<string | null>(null)
+  const mapKey = useGoongMapKey()
   const [calibrations, setCalibrations] = useState<Record<string, ModelCalibration>>(DEFAULT_CALIBRATIONS)
   const [loaded, setLoaded] = useState(false)
   const [mapError, setMapError] = useState(false)
@@ -236,12 +217,9 @@ export function MapGL3DHero() {
     setStyleMode(theme === 'light' ? 'day' : 'night')
   }, [theme])
 
-  // Load Goong maptiles key & saved 3D landmark calibrations from backend
+  // Load saved 3D landmark calibrations from backend
   useEffect(() => {
     let active = true
-    loadSiteConfig().then((cfg) => {
-      if (active) setMapKey(cfg.maptiles_key || GOONG_MAPTILES_KEY)
-    })
     api
       .get<Record<string, Partial<ModelCalibration>>>('/models-3d/calibration')
       .then(({ data }) => {
@@ -331,12 +309,11 @@ export function MapGL3DHero() {
     if (!canvas) return
 
     let cancelled = false
-    const renderer = new THREE.WebGLRenderer({
-      canvas,
-      alpha: true,
-      antialias: true,
-      powerPreference: 'high-performance',
-    })
+    const renderer = createRenderer(canvas, true)
+    if (!renderer) {
+      setMapError(true)
+      return
+    }
     renderer.autoClear = false
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
     renderer.setSize(canvas.clientWidth || 800, canvas.clientHeight || 520, false)
@@ -412,24 +389,34 @@ export function MapGL3DHero() {
   useEffect(() => {
     const container = containerRef.current
     if (!container || mapKey === null) return
+    if (!mapKey || !rendererRef.current) {
+      setMapError(true)
+      return
+    }
 
     let active = true
     setLoaded(false)
     setMapError(false)
     goongjs.accessToken = mapKey
 
-    const map = new goongjs.Map({
-      container,
-      style: MAP_STYLES[styleMode],
-      center: OVERVIEW_CAMERA.center,
-      zoom: OVERVIEW_CAMERA.zoom,
-      pitch: OVERVIEW_CAMERA.pitch,
-      bearing: OVERVIEW_CAMERA.bearing,
-      minZoom: 10,
-      maxZoom: 19,
-      attributionControl: true,
-      antialias: true,
-    })
+    let map: InstanceType<typeof goongjs.Map>
+    try {
+      map = new goongjs.Map({
+        container,
+        style: MAP_STYLES[styleMode],
+        center: OVERVIEW_CAMERA.center,
+        zoom: OVERVIEW_CAMERA.zoom,
+        pitch: OVERVIEW_CAMERA.pitch,
+        bearing: OVERVIEW_CAMERA.bearing,
+        minZoom: 10,
+        maxZoom: 19,
+        attributionControl: true,
+        antialias: true,
+      })
+    } catch {
+      setMapError(true)
+      return
+    }
     mapRef.current = map
     const removeMissingImageFallback = installMissingStyleImageFallback(map)
 

@@ -155,6 +155,7 @@ jobs:
         working-directory: docs-site
         run: |
           npm ci
+          node --experimental-strip-types --test scripts/atlas.test.mjs
           npm run build
 
   backend-lint-format-unit:

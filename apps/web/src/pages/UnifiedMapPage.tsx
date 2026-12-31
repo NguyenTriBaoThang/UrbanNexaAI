@@ -57,8 +57,6 @@ export function UnifiedMapPage({ defaultTab = 'explore' }: UnifiedMapPageProps) 
           : defaultTab
 
   const [basemapStyle, setBasemapStyle] = useState<GoongStyleKey>(() => (theme === 'dark' ? 'dark' : 'streets'))
-  const [dirOriginId, setDirOriginId] = useState(requestedOrigin)
-  const [dirDestId, setDirDestId] = useState(requestedDest)
   const [contribOpen, setContribOpen] = useState(false)
   const [contribCenter, setContribCenter] = useState<[number, number]>([10.7765, 106.6995])
 
@@ -86,11 +84,13 @@ export function UnifiedMapPage({ defaultTab = 'explore' }: UnifiedMapPageProps) 
 
   // 3D Landmarks state
   const [selectedLandmark, setSelectedLandmark] = useTripField('modelId')
-  const [landmarks, setLandmarks] = useState<Record<string, ModelCalibration>>(DEFAULT_CALIBRATIONS)
+  const [registry, setRegistry] = useState<Record<string, ModelCalibration> | null>(null)
+  const landmarks = registry ?? DEFAULT_CALIBRATIONS
   const [approvedAssets, setApprovedAssets] = useState<TwinAsset[]>([])
   const [walkOpen, setWalkOpen] = useState(false)
 
   useEffect(() => {
+    if (activeTab !== '3d' || previewJobId || registry) return
     let active = true
     Promise.allSettled([
       api.get<Record<string, ModelCalibration>>('/models-3d/calibration'),
@@ -122,21 +122,10 @@ export function UnifiedMapPage({ defaultTab = 'explore' }: UnifiedMapPageProps) 
           }
         }
       }
-      setLandmarks(next)
-      setSelectedLandmark((current) =>
-        requestedLandmark &&
-        !HIDDEN_LANDMARK_IDS.has(requestedLandmark) &&
-        Object.prototype.hasOwnProperty.call(next, requestedLandmark)
-          ? requestedLandmark
-          : current && !HIDDEN_LANDMARK_IDS.has(current) && next[current]
-            ? current
-            : 'nhathoducba',
-      )
+      setRegistry(next)
     })
-    return () => {
-      active = false
-    }
-  }, [setSelectedLandmark, requestedLandmark])
+    return () => { active = false }
+  }, [activeTab, previewJobId, registry])
 
   const landmarkIds = useMemo(
     () =>
@@ -152,7 +141,16 @@ export function UnifiedMapPage({ defaultTab = 'explore' }: UnifiedMapPageProps) 
     [approvedAssets],
   )
 
-  const safeSelectedLandmark = HIDDEN_LANDMARK_IDS.has(selectedLandmark) ? 'nhathoducba' : selectedLandmark
+  // Resolve a deep link before mounting the viewer, so it never downloads an unrelated GLB.
+  const safeSelectedLandmark = requestedLandmark && landmarkIds.includes(requestedLandmark)
+    ? requestedLandmark
+    : landmarkIds.includes(selectedLandmark) ? selectedLandmark : 'nhathoducba'
+  useEffect(() => {
+    if (registry && activeTab === '3d' && safeSelectedLandmark !== selectedLandmark) {
+      setWalkOpen(false)
+      setSelectedLandmark(safeSelectedLandmark)
+    }
+  }, [registry, activeTab, safeSelectedLandmark, selectedLandmark, setSelectedLandmark])
   const selectedAsset = linkedLandmarks.find((a) => a.glb_id === safeSelectedLandmark)
   const selectedCalibration = landmarks[safeSelectedLandmark] ?? DEFAULT_CALIBRATIONS.nhathoducba
   const activeInteriorScene = getInteriorSceneByLandmarkId(safeSelectedLandmark)
@@ -181,9 +179,7 @@ export function UnifiedMapPage({ defaultTab = 'explore' }: UnifiedMapPageProps) 
   }
 
   const handleNavigateDirections = (poiId: string) => {
-    setDirDestId(poiId)
-    setDirOriginId('')
-    switchTab('directions', { dest: poiId, landmark: null })
+    switchTab('directions', { dest: poiId, origin: null, landmark: null })
   }
 
   const handleOpenLandmark3D = (landmarkId: string, poiId?: string) => {
@@ -321,7 +317,10 @@ export function UnifiedMapPage({ defaultTab = 'explore' }: UnifiedMapPageProps) 
           />
         )}
 
-        {activeTab === '3d' && (
+        {activeTab === '3d' && !registry && (
+          <p role="status" className="p-5">{vi ? 'Đang tải danh sách địa danh…' : 'Loading landmarks…'}</p>
+        )}
+        {activeTab === '3d' && registry && (
           <div className="umap-3d-wrap">
             {/* Compact Floating Landmark Selector Strip */}
             <div className="umap-3d-bar" role="group" aria-label={t('map3d.landmarks')}>
@@ -337,7 +336,7 @@ export function UnifiedMapPage({ defaultTab = 'explore' }: UnifiedMapPageProps) 
                       className="plate umap-3d-chip"
                       data-hue={landmarkHue[id]}
                       aria-pressed={safeSelectedLandmark === id}
-                      onClick={() => handleChooseLandmark(id)}
+                      onClick={() => handleOpenLandmark3D(id)}
                     >
                       {hasInside && <Sparkles size={12} aria-hidden="true" />}
                       <span>{landmark.display_name}</span>
@@ -422,8 +421,9 @@ export function UnifiedMapPage({ defaultTab = 'explore' }: UnifiedMapPageProps) 
         {activeTab === 'directions' && (
           <UnifiedDirectionsView
             basemapStyle={basemapStyle}
-            initialOriginId={dirOriginId}
-            initialDestId={dirDestId}
+            key={JSON.stringify([requestedOrigin, requestedDest])}
+            initialOriginId={requestedOrigin}
+            initialDestId={requestedDest}
             onOpenExplore2D={() => switchTab('explore')}
           />
         )}

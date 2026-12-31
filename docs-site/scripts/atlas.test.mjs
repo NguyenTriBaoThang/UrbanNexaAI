@@ -5,6 +5,7 @@ import { contentFor } from '../src/data/content.ts'
 import { examplesFor } from '../src/data/extra.ts'
 import { normalize } from '../src/data/search.ts'
 import { edges, nodes, frame } from '../src/atlas/relations.ts'
+import { operations } from './operations.ts'
 
 const read = (relative) => readFileSync(new URL('../' + relative, import.meta.url))
 const json = (relative) => JSON.parse(read(relative))
@@ -105,6 +106,12 @@ test('Every documented API operation has a Vietnamese summary', () => {
       }
     }
   }
+})
+
+test('The assistant reference describes the actual stream and body', () => {
+  const send = operations().find(([verb, path]) => verb === 'POST' && path === '/api/assistant/messages')
+  assert.ok(send?.[4].includes('Body · TurnIn'))
+  assert.ok(send[4].includes('200 · text/event-stream'))
 })
 
 test('Language changes preserve selections and support unaccented Vietnamese searches', () => {

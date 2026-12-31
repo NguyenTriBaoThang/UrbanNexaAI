@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
-import { operations } from './scripts/operations'
+import { operations } from './scripts/operations.ts'
 
 // Relative URLs and hash routing keep project Pages independent of the hosting prefix.
 export default defineConfig({

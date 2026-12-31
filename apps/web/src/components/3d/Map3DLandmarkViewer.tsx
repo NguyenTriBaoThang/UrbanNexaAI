@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom'
+import { createRenderer, disposeObject3D } from './renderer'
 import { ModelLocationSearch } from './ModelLocationSearch'
 import { LandmarkDiscoveryPanel } from './LandmarkDiscoveryPanel'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -30,11 +32,10 @@ import {
   type ModelCalibration
 } from './landmark/types'
 import { offsetGeo } from './landmark/geo'
-import { loadSiteConfig } from '../../api/siteConfig'
 import { installMissingStyleImageFallback } from '../map/missingStyleImages'
 
 export type { ModelCalibration } from './landmark/types'
-import { GOONG_MAPTILES_KEY } from '../map/goongConfig'
+import { useGoongMapKey } from '../map/goongConfig'
 import { restorePalaceTexture } from './landmark/palaceMaterial'
 
 const GOONG_STYLES = {
@@ -174,11 +175,8 @@ export function Map3DLandmarkViewer({
   onEnterInside?: () => void
 }) {
   const { user } = useAuth()
-  const canEdit = !readOnly && (
-    user?.role === 'admin' ||
-    !user ||
-    (import.meta as unknown as { env?: Record<string, unknown> }).env?.DEV === true
-  )
+  const canEdit = !readOnly && user?.role === 'admin'
+  const [unavailable, setUnavailable] = useState(false)
 
   const fallbackCalibration = providedCalibration ?? getDefaultCalibration(modelId)
 
@@ -269,13 +267,14 @@ export function Map3DLandmarkViewer({
   // WebGL 1 map context, while current Three.js requires WebGL 2.
   useEffect(() => {
     const canvas = threeCanvasRef.current
-    if (!canvas) return
-    const renderer = new THREE.WebGLRenderer({
-      canvas,
-      alpha: true,
-      antialias: true,
-      powerPreference: 'high-performance',
-    })
+    if (!canvas || unavailable) return
+    const renderer = createRenderer(canvas, true)
+    if (!renderer) {
+      setUnavailable(true)
+      return
+    }
+    const onLoss = () => setUnavailable(true)
+    canvas.addEventListener('webglcontextlost', onLoss)
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
     // CSS owns layout; writing fixed inline pixels here breaks map alignment
     // after the viewport or parent resizes.
@@ -307,12 +306,13 @@ export function Map3DLandmarkViewer({
     scene.add(fillLight)
 
     return () => {
+      canvas.removeEventListener('webglcontextlost', onLoss)
       renderer.dispose()
       rendererRef.current = null
       sceneRef.current = null
       cameraRef.current = null
     }
-  }, [])
+  }, [unavailable])
 
   // 3. Render Three.js overlay synchronized with Goong Map
   const renderFrame = useCallback(() => {
@@ -354,27 +354,36 @@ export function Map3DLandmarkViewer({
   }, [])
 
   // The tile key is managed in the admin portal; the build-time key is only a fallback.
-  const [mapKey, setMapKey] = useState<string | null>(null)
-  useEffect(() => { loadSiteConfig().then((config) => setMapKey(config.maptiles_key || GOONG_MAPTILES_KEY)) }, [])
+  const mapKey = useGoongMapKey()
 
   // 4. Initialize Goong Map
   useEffect(() => {
     const container = mapContainerRef.current
-    if (!container || !calibrationReady || mapKey === null) return
+    if (unavailable || !rendererRef.current || !container || !calibrationReady || mapKey === null) return
+    if (!mapKey) {
+      setUnavailable(true)
+      return
+    }
 
     goongjs.accessToken = mapKey
 
     const initialLat = calibration.latitude || NOTRE_DAME_ORIGIN.lat
     const initialLng = calibration.longitude || NOTRE_DAME_ORIGIN.lng
 
-    const map = new goongjs.Map({
-      container,
-      style: GOONG_STYLES[styleMode],
-      center: [initialLng, initialLat],
-      zoom: calibration.scale > 350 ? 14.8 : calibration.scale > 150 ? 15.8 : 17.6,
-      pitch: 60,
-      bearing: 0,
-    })
+    let map: InstanceType<typeof goongjs.Map>
+    try {
+      map = new goongjs.Map({
+        container,
+        style: GOONG_STYLES[styleMode],
+        center: [initialLng, initialLat],
+        zoom: calibration.scale > 350 ? 14.8 : calibration.scale > 150 ? 15.8 : 17.6,
+        pitch: 60,
+        bearing: 0,
+      })
+    } catch {
+      setUnavailable(true)
+      return
+    }
     mapRef.current = map
     const removeMissingImageFallback = installMissingStyleImageFallback(map)
 
@@ -431,12 +440,12 @@ export function Map3DLandmarkViewer({
       map.remove()
       mapRef.current = null
     }
-  }, [calibrationReady, styleMode, renderFrame, mapKey])
+  }, [calibrationReady, styleMode, renderFrame, mapKey, unavailable])
 
-  // 5. Load 3D GLB Model of Notre Dame Cathedral
+  // 5. Load the selected landmark after the map is available.
   useEffect(() => {
     const scene = sceneRef.current
-    if (!scene || !calibrationReady) return
+    if (!scene || !calibrationReady || unavailable || !mapKey) return
 
     let cancelled = false
     setLoading(true)
@@ -448,7 +457,10 @@ export function Map3DLandmarkViewer({
     loader.load(
       calibrationRef.current.file_url,
       (gltf) => {
-        if (cancelled) return
+        if (cancelled) {
+          disposeObject3D(gltf.scene)
+          return
+        }
         const raw = gltf.scene
         if (modelId === 'gyeongbokgung') restorePalaceTexture(raw)
 
@@ -499,6 +511,7 @@ export function Map3DLandmarkViewer({
         mapRef.current?.triggerRepaint()
       },
       (xhr) => {
+        if (cancelled) return
         if (xhr.total > 0) {
           setLoadingProgress(Math.round((xhr.loaded / xhr.total) * 100))
         } else {
@@ -543,8 +556,14 @@ export function Map3DLandmarkViewer({
 
     return () => {
       cancelled = true
+      const anchor = modelAnchorRef.current
+      if (anchor) {
+        scene.remove(anchor)
+        disposeObject3D(anchor)
+        modelAnchorRef.current = null
+      }
     }
-  }, [calibrationReady, renderFrame])
+  }, [calibrationReady, renderFrame, unavailable, mapKey])
 
   // Ask Goong to render another frame after calibration changes.
   useEffect(() => {
@@ -660,6 +679,18 @@ export function Map3DLandmarkViewer({
         })
         break
     }
+  }
+
+  if (unavailable) {
+    return (
+      <section className={`flex flex-col items-center justify-center gap-4 p-5 text-center bg-sheet text-ink ${className}`}>
+        <p role="status">{isVi ? 'Không thể mở bản đồ 3D trên thiết bị này.' : 'The 3D map is unavailable on this device.'}</p>
+        <div className="flex flex-wrap justify-center gap-3">
+          <Link className="btn-plate" to="/map?tab=explore">{isVi ? 'Mở bản đồ 2D' : 'Open 2D map'}</Link>
+          <Link className="btn-line" to="/planner">{isVi ? 'Lập lịch trình' : 'Plan a trip'}</Link>
+        </div>
+      </section>
+    )
   }
 
   const btnNudge = 'px-2 py-1 bg-paper hover:bg-paper rounded text-ink font-bold transition-colors'
