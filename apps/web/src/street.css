@@ -636,8 +636,9 @@ body { font-size: 15px; line-height: 1.55; letter-spacing: 0; background-image: 
 .auth-hint-text { padding: 0; background: none; border: 0; color: var(--nx-muted); font-size: 14px; }
 a.auth-hint-text, button.auth-hint-text { min-height: 24px; color: var(--nx-accent); text-decoration: underline; text-underline-offset: 3px; }
 .auth-input-shell { display: flex; align-items: center; min-height: 48px; padding: 0 0 0 14px; background: var(--nx-sheet); border: 1px solid color-mix(in srgb, var(--nx-muted) 70%, transparent); border-radius: var(--nx-control); box-shadow: none; }
-.auth-input-shell:focus-within { border-color: var(--nx-accent); outline: 2px solid var(--nx-accent); outline-offset: 0; }
+.auth-input-shell:focus-within { border-color: var(--nx-accent); outline: 2px solid var(--nx-accent); outline-offset: 0; box-shadow: none; }
 .auth-input-shell input { flex: 1; min-width: 0; height: 46px; padding: 0 12px 0 0; background: none; border: 0; outline: 0; box-shadow: none; color: var(--nx-ink); font: 500 16px var(--nx-sans); }
+body .auth-input-shell input:is(:focus, :focus-visible) { border: 0; outline: 0; box-shadow: none; }
 .toggle-password-btn { position: static; display: grid; place-items: center; width: 44px; height: 44px; background: none; border: 0; color: var(--nx-muted); transform: none; }
 .btn-auth-submit { width: 100%; min-height: 48px; }
 .auth-divider-line { margin: 22px 0; color: var(--nx-muted); font-size: 14px; }
