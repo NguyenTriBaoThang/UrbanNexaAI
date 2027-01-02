@@ -15920,6 +15920,107 @@
           }
         }
       }
+    },
+    "/api/assistant/transcribe": {
+      "post": {
+        "tags": [
+          "assistant"
+        ],
+        "summary": "Transcribe",
+        "description": "Transcribe one utterance on the API host without submitting a chat message.",
+        "operationId": "transcribe_api_assistant_transcribe_post",
+        "parameters": [
+          {
+            "name": "language",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "vi",
+                "en"
+              ],
+              "type": "string",
+              "title": "Language"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Transcript"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "description": "Mono signed PCM16 little endian, 16 kHz, up to 20 seconds.",
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/assistant/speech": {
+      "post": {
+        "tags": [
+          "assistant"
+        ],
+        "summary": "Speak Vietnamese",
+        "description": "Read a short Vietnamese response locally.",
+        "operationId": "speak_vietnamese_api_assistant_speech_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpeechIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "audio/wav": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -35131,6 +35232,44 @@
           "destination"
         ],
         "title": "CorridorSearchRequest"
+      },
+      "Transcript": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "Transcript"
+      },
+      "SpeechIn": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 420,
+            "minLength": 1,
+            "pattern": "^[^\\[\\]<>\\x00-\\x1f]+$",
+            "title": "Text"
+          },
+          "voice": {
+            "type": "string",
+            "enum": [
+              "gentle",
+              "classic"
+            ],
+            "title": "Voice",
+            "default": "gentle"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "SpeechIn"
       }
     }
   }

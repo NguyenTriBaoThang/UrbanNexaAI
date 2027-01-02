@@ -103,7 +103,9 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-2.5-flash"
     gemini_embed_model: str = "gemini-embedding-001"
     llm_provider: Literal["openai", "gemini", "qwen"] = "openai"
+    voice_mode: Literal["fast", "accurate"] = "accurate"
     qwen_port: int = Field(default=11435, ge=1024, le=65535)
+    qwen_autostart: bool = True  # Installed runtime only, native Windows development.
     qwen_timeout_seconds: float = Field(default=180, gt=0, le=600)
     assistant_local_catalog: bool = False
     openai_timeout_seconds: float = 30.0

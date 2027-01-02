@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models.entities import IntegrationSecret
+from app.services.assistant import voice
 
 
 class IntegrationSecretConfigurationError(RuntimeError):
@@ -86,6 +87,9 @@ INTEGRATION_FIELDS: dict[str, dict[str, IntegrationField]] = {
         "goong_maptiles_key": IntegrationField("Goong Maptiles key (Hiển thị bản đồ nền & 3D)", secret=True, fallback_setting="goong_maptiles_api_key"),
         "goong_api_base_url": IntegrationField("Goong API base URL", fallback_setting="goong_api_base_url"),
     },
+    "voice": {
+        "mode": IntegrationField("Vietnamese speech recognition", fallback_setting="voice_mode"),
+    },
     "ai": {
         "provider": IntegrationField("Chat provider", fallback_setting="llm_provider"),
         "openai_api_key": IntegrationField("OpenAI-compatible API key", secret=True, fallback_setting="openai_api_key"),
@@ -141,6 +145,13 @@ INTEGRATION_CATALOG: dict[str, ServiceSpec] = {
             "goong": ProviderSpec("Goong", ("goong_api_key", "goong_maptiles_key", "goong_api_base_url"), ("goong_api_key",)),
             "mock": ProviderSpec("Mô phỏng (chỉ để phát triển)", ()),
         }),
+    "voice": ServiceSpec(
+        "Nhận dạng giọng nói", "Chuyển tiếng Việt thành văn bản trên máy chủ API.", provider_key="mode",
+        providers={
+            "accurate": ProviderSpec("PhoWhisper Small", ()),
+            "fast": ProviderSpec("PhoWhisper Base", ()),
+        },
+    ),
     "ai": ServiceSpec(
         "Trợ lý AI", "Mô hình ngôn ngữ cho chat và các quy trình AI.", provider_key="provider", testable=True,
         providers={
@@ -169,7 +180,9 @@ def _service_view(service: str, fields: list[dict[str, Any]], db: Session) -> di
     else:
         required = spec.required
     missing = [key for key in required if not configured.get(key)]
-    if not required:
+    if service == "voice" and active and not voice.installed(active):
+        status = "inactive"
+    elif not required:
         status = "active"      # e.g. the mock provider: nothing to supply
     elif not missing:
         status = "active"
@@ -236,6 +249,16 @@ def resolve_integration_value(db: Session | None, service: str, key: str) -> str
     return _fallback(service, key)
 
 
+def configured_voice_mode(db: Session, language: str) -> str:
+    if language != "vi":
+        return "whisper"
+    try:
+        selected = resolve_integration_value(db, "voice", "mode")
+    except IntegrationSecretConfigurationError:
+        selected = None
+    return voice.effective_mode(language, selected or settings.voice_mode)
+
+
 def list_integration_settings(db: Session) -> list[dict[str, Any]]:
     rows = db.scalars(select(IntegrationSecret)).all()
     by_name = {(row.service, row.config_key): row for row in rows}
@@ -283,12 +306,15 @@ def update_integration_settings(
         ("routing", "provider"): {"goong", "mock"},
         ("routing", "geocoding_provider"): {"goong"},
         ("ai", "provider"): set(INTEGRATION_CATALOG["ai"].providers),
+        ("voice", "mode"): set(INTEGRATION_CATALOG["voice"].providers),
     }
     for key, value in values.items():
         normalized = value.strip()
         allowed = enum_values.get((service, key))
         if allowed is not None and normalized.lower() not in allowed:
             raise ValueError(f"{key} must be one of: {', '.join(sorted(allowed))}.")
+        if service == "voice" and not voice.installed(normalized.lower()):
+            raise ValueError("Missing speech model. Run python -m scripts.setup_voice in apps/api.")
         if any(ord(character) < 32 for character in normalized):
             raise ValueError(f"{key} contains a control character.")
         if service == "routing" and key == "provider" and normalized.lower() == "mock" and settings.real_data_only:
@@ -309,7 +335,7 @@ def update_integration_settings(
     for key, value in values.items():
         if not isinstance(value, str) or len(value) > 2048 or not value.strip():
             raise ValueError(f"{key} must be a non-empty string of at most 2048 characters.")
-        value = value.strip().lower() if (service, key) == ("ai", "provider") else value.strip()
+        value = value.strip().lower() if (service, key) in {("ai", "provider"), ("voice", "mode")} else value.strip()
         encoded = encrypted.encrypt(value.encode("utf-8")).decode("ascii")
         row = db.scalar(select(IntegrationSecret).where(
             IntegrationSecret.service == service,

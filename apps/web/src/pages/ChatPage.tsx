@@ -1,6 +1,7 @@
 import { areaLabel } from '../categories'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Composer, Working } from '../components/agent/Composer'
+import { useVoice } from '../components/agent/useVoice'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { resolveClassSlot } from '../components/trip/plannerTransfer'
 import { api, apiErrorMessage, confirmItinerary, getExperiences, getRoutingCapabilities, previewItinerary, sendChatMessage } from '../api/client'
@@ -486,6 +487,7 @@ export function ChatPage() {
   }
 
   function startNewConversation() {
+    voice.stop()
     setTrip(current => ({ ...current, fixedVisit: null, concierge: null, lockedPois: [], selected: [] }))
     setConversationId(makeConversationId())
     setMessages([initialMessage])
@@ -620,6 +622,10 @@ export function ChatPage() {
     }
   }
 
+  const en = locale === 'en'
+  const lastMessage = messages[messages.length - 1]
+  const voice = useVoice({ en, busy: busy || creating, draft, onDraft: setDraft, max: 1000,
+    replay: lastMessage?.role === 'assistant' ? lastMessage.text : '' })
   const modeLabels: Record<ChatConstraints['travel_mode'], string> = {
     motorcycle: locale === 'en' ? 'Motorbike' : 'Xe máy',
     walking: locale === 'en' ? 'Walking' : 'Đi bộ',
@@ -627,7 +633,6 @@ export function ChatPage() {
     transit: locale === 'en' ? 'Bus / Transit' : 'Xe buýt / Công cộng',
   }
 
-  const en = locale === 'en'
   const intents = Object.entries(constraints?.intent_weights ?? {}).filter(([, weight]) => weight > 0).sort((a, b) => b[1] - a[1])
     .map(([key]) => intentLabels[key] ?? tagLabel(key, locale))
   const facts: Array<[string, string | null]> = [
@@ -676,7 +681,7 @@ export function ChatPage() {
             </div>
           )}
 
-          <Composer id="chat-message" value={draft} onChange={setDraft} onSubmit={() => void submitMessage()} busy={busy} disabled={creating}
+          <Composer id="chat-message" voice={voice.controls} capture={voice.capture} value={draft} onChange={setDraft} onSubmit={() => void submitMessage()} busy={busy} disabled={creating}
             label={t('chat.placeholder')} placeholder={t('chat.composerPlaceholder')} submit={t('chat.send')} maxLength={1000} />
           <button type="button" className="ask-restart" onClick={startNewConversation} disabled={busy || creating}>{t('chat.newChatBtn')}</button>
         </section>

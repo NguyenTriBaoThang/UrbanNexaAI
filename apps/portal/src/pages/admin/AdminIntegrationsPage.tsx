@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Activity, AlertCircle, CheckCircle2, CreditCard, Map as MapIcon, Plug, Save, Settings2, Sparkles, Star, Trash2, UserCheck } from 'lucide-react'
+import { Activity, AlertCircle, CheckCircle2, CreditCard, Map as MapIcon, Mic, Plug, Save, Settings2, Sparkles, Star, Trash2, UserCheck } from 'lucide-react'
 import { Alert, Badge, Button, Card, Drawer, EmptyState, Field, IconButton, Input, PageHeader, Select, Spinner, useToast } from '../../components/ui'
 import { errorMessage } from '../../lib/api'
 import { formatDate } from '../../lib/format'
 import { usePortalDisplay } from '../../components/PortalShell'
 import { integrationsApi, type IntegrationField, type IntegrationGroup, type IntegrationStatus } from '../../lib/adminOps'
 
-const ICONS: Record<string, typeof Plug> = { payments: CreditCard, routing: MapIcon, ai: Sparkles, google_oauth: UserCheck, google_places: Star }
+const ICONS: Record<string, typeof Plug> = { payments: CreditCard, routing: MapIcon, ai: Sparkles, voice: Mic, google_oauth: UserCheck, google_places: Star }
 const STATUS: Record<IntegrationStatus, { label: string; tone: 'green' | 'amber' | 'gray' }> = {
   active: { label: 'Đang hoạt động', tone: 'green' },
   incomplete: { label: 'Thiếu cấu hình', tone: 'amber' },
@@ -36,10 +36,13 @@ export function AdminIntegrationsPage() {
   const { locale } = usePortalDisplay()
   const en = locale === 'en'
   const tr = (vi: string, english: string) => en ? english : vi
-  const title = (item: IntegrationGroup) => item.service === 'ai' ? tr('Trợ lý AI', 'AI assistant') : item.title
+  const title = (item: IntegrationGroup) => item.service === 'voice' ? tr('Nhận dạng giọng nói', 'Speech recognition')
+    : item.service === 'ai' ? tr('Trợ lý AI', 'AI assistant') : item.title
   const description = (item: IntegrationGroup) => item.service === 'ai'
     ? tr('Chọn mô hình cho hội thoại và các tác vụ AI dùng chung.', 'Choose the model for chat and shared AI workflows.')
-    : item.description
+    : item.service === 'voice'
+      ? tr('Chọn mô hình chuyển lời nói tiếng Việt thành văn bản cho Chat.', 'Choose how Chat transcribes Vietnamese speech.')
+      : item.description
   const toast = useToast()
   const [groups, setGroups] = useState<IntegrationGroup[] | null>(null)
   const [loadError, setLoadError] = useState('')
@@ -168,8 +171,11 @@ export function AdminIntegrationsPage() {
           <div className="grid gap-4 lg:grid-cols-2">
             {groups.map((item) => {
               const Icon = ICONS[item.service] ?? Plug
-              const local = item.active_provider === 'qwen'
-              const status = item.service === 'ai'
+              const speech = item.service === 'voice'
+              const local = item.active_provider === 'qwen' || speech
+              const status = speech
+                ? { label: item.status === 'active' ? tr('Đã cài đặt', 'Installed') : tr('Chưa cài đặt', 'Not installed'), tone: STATUS[item.status].tone }
+                : item.service === 'ai'
                 ? { label: item.status === 'active' ? tr('Đã cấu hình', 'Configured') : tr('Thiếu cấu hình', 'Setup required'), tone: STATUS[item.status].tone }
                 : item.simulated && item.status === 'active' ? { label: 'Chế độ mô phỏng', tone: 'amber' as const } : STATUS[item.status]
               const providerLabel = item.providers.find((p) => p.id === item.active_provider)?.label
@@ -187,7 +193,7 @@ export function AdminIntegrationsPage() {
                       </div>
                       <p className="mt-0.5 text-sm text-slate-500">{description(item)}</p>
                       <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
-                        {providerLabel && <><dt className="text-slate-500">{tr('Nhà cung cấp', 'Provider')}</dt><dd className="break-words font-medium text-slate-900">{providerLabel}</dd></>}
+                        {providerLabel && <><dt className="text-slate-500">{speech ? tr('Mô hình', 'Model') : tr('Nhà cung cấp', 'Provider')}</dt><dd className="break-words font-medium text-slate-900">{providerLabel}</dd></>}
                         {local ? <>
                           <dt className="text-slate-500">{tr('Xử lý', 'Inference')}</dt><dd>{tr('Cục bộ trên máy API', 'Local on API host')}</dd>
                         </> : <>
@@ -224,7 +230,7 @@ export function AdminIntegrationsPage() {
       <Drawer
         open={!!group}
         onClose={() => !saving && setOpenService(null)}
-        title={group ? tr(`Cấu hình ${title(group)}`, `Configure ${title(group)}`) : ''}
+        title={group?.service === 'voice' ? title(group) : group ? tr(`Cấu hình ${title(group)}`, `Configure ${title(group)}`) : ''}
         subtitle={group ? description(group) : undefined}
         footer={group && (
           <>
@@ -236,7 +242,26 @@ export function AdminIntegrationsPage() {
         {group && (
           <form id="integration-form" onSubmit={(event) => void save(event)} className="space-y-5">
             <input type="text" name="username" autoComplete="username" className="hidden" aria-hidden="true" tabIndex={-1} readOnly />
-            {group.service === 'ai' ? (
+            {group.service === 'voice' ? (
+              <fieldset disabled={saving} className="space-y-3">
+                <legend className="mb-2 font-semibold">{tr('Nhận dạng tiếng Việt', 'Vietnamese speech recognition')}</legend>
+                {group.providers.map(({ id, label }) => (
+                  <label key={id} className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 focus-within:ring-2 focus-within:ring-brand-500 ${provider === id ? 'border-brand-600 bg-brand-50' : 'border-slate-200'}`}>
+                    <input type="radio" name="voice-mode" className="mt-1 shrink-0 accent-brand-700" value={id} checked={provider === id} onChange={() => setProvider(id)} />
+                    <span className="min-w-0 text-sm">
+                      <strong className="block">{id === 'fast' ? tr('Nhanh', 'Fast') : tr('Chính xác', 'Accurate')} · {label}</strong>
+                      {id === 'fast'
+                        ? tr('Phản hồi nhanh hơn khi dùng CPU. Phù hợp với lệnh ngắn.', 'Faster on CPU. Suitable for short commands.')
+                        : tr('Ưu tiên độ chính xác cho câu dài. Có thể cần thêm vài giây xử lý.', 'Prioritizes accuracy for longer sentences. May take a few extra seconds.')}
+                    </span>
+                  </label>
+                ))}
+                <p className="text-sm text-slate-600">{tr('Áp dụng cho mọi người từ lượt thu tiếp theo sau khi lưu. Tiếng Anh vẫn dùng Whisper Base. Mô hình trả lời Chat giữ nguyên.', 'Applies to everyone from the next recording after saving. English keeps using Whisper Base. The chat model stays the same.')}</p>
+                {group.status === 'inactive' && <Alert tone="brand">
+                  {tr('Trong apps/api, chạy', 'In apps/api, run')} <code className="break-all">python -m pip install -r requirements-voice.txt</code> {tr('rồi', 'then')} <code className="break-all">python -m scripts.setup_voice</code>.
+                </Alert>}
+              </fieldset>
+            ) : group.service === 'ai' ? (
               <fieldset disabled={saving} className="space-y-2">
                 <legend className="mb-2 font-semibold">{tr('Mô hình xử lý tin nhắn', 'Chat model')}</legend>
                 {group.providers.map((item) => (
@@ -262,7 +287,7 @@ export function AdminIntegrationsPage() {
                 </Select>
               </Field>
             )}
-            {shownKeys.length === 0 && group.service !== 'ai' && <p className="text-sm text-slate-500">Nhà cung cấp này không cần khóa nào.</p>}
+            {shownKeys.length === 0 && group.service !== 'ai' && group.service !== 'voice' && <p className="text-sm text-slate-500">Nhà cung cấp này không cần khóa nào.</p>}
             {shownKeys.map((key) => {
               const field = byKey.get(key)
               if (!field) return null

@@ -67,12 +67,16 @@ Mỗi lượt là một dòng trong `assistant_runs`, ghi từ trước khi gọ
 
 ### Qwen3-1.7B cục bộ
 
-1. Trên Windows x64, chạy API trực tiếp trên máy. Từ thư mục gốc, mở PowerShell và chạy `powershell -ExecutionPolicy Bypass -File .\scripts\start-qwen.ps1`. Giữ cửa sổ này mở trong lúc dùng Qwen. Dừng bằng Ctrl+C. Chạy lại lệnh sau khi khởi động lại máy.
+1. Trên Windows x64, chạy API trực tiếp trên máy. Lần đầu mở PowerShell tại thư mục gốc và chạy `.\scripts\start-qwen.ps1`. Có thể dùng Ctrl+C để dừng phiên chạy thủ công.
 2. Lần đầu, script tải [llama.cpp cho CPU](https://github.com/ggml-org/llama.cpp/releases/tag/b13810) và [Qwen3-1.7B Q4_K_M của Unsloth](https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/tree/d7f544eead698dbd1f15126ef60b45a1e1933222) vào `%LOCALAPPDATA%\UrbanNexaAI\qwen`. Script kiểm tra SHA-256 trước khi dùng. Trọng số khoảng 1,11 GB, được dùng lại ở các lần sau.
 3. Trong [Tích hợp & API keys](http://127.0.0.1:8081/admin/integrations), mở **Trợ lý AI**, chọn **Qwen3-1.7B**, lưu rồi bấm **Kiểm tra kết nối**. Kiểm tra gửi một yêu cầu JSON ngắn. `GET /api/chat/status` báo `qwen_compatible` khi đã chọn, kể cả khi máy chạy mô hình đang tắt.
 4. Chuyển lại **Google Gemini** bằng cùng cách. Chỉ tài khoản có quyền `admin:integrations` mới được đổi. Lựa chọn lưu trong cơ sở dữ liệu, ưu tiên hơn `LLM_PROVIDER`, áp dụng cho yêu cầu mới và giữ nguyên các khóa cũ. Các phiên đang mở có thể gửi lại lịch sử khi đổi sang dịch vụ đám mây.
 
-Máy chạy mô hình chỉ nghe tại `127.0.0.1:11435`. Khi đổi cổng, đặt `QWEN_PORT` cho API và truyền cùng số vào `-Port` của script. Nếu chạy API trong container, địa chỉ này thuộc container. Script Windows hỗ trợ API chạy trực tiếp trên máy. Không mở cổng suy luận ra mạng.
+Trong môi trường phát triển Windows, khi Chat hoặc nút kiểm tra kết nối cần gọi Qwen, API kiểm tra `http://127.0.0.1:11435/health`. Nếu dịch vụ đã dừng, API gọi script với `-InstalledOnly` để chạy lại bản đã cài cho tài khoản Windows hiện tại. Quá trình này không tải tệp mới. Lần đầu có thể cần thêm thời gian để nạp mô hình. Mã HTTP 503 trong lúc nạp sẽ được kiểm tra lại. Khi sẵn sàng, dịch vụ trả về `{"status":"ok"}`.
+
+Đặt `QWEN_AUTOSTART=false` nếu muốn tự quản lý tiến trình. Khi đó hãy giữ cửa sổ chạy mô hình mở trong lúc sử dụng. Chế độ tự khởi động chỉ áp dụng cho `APP_ENV=development` trên Windows. Tiến trình chạy nền có thể tiếp tục hoạt động sau khi dừng API.
+
+Máy chạy mô hình chỉ nghe tại `127.0.0.1:11435`. Khi đổi cổng, đặt `QWEN_PORT` cho API và truyền cùng số vào `-Port` khi chạy script thủ công. Nếu chạy API trong container, địa chỉ này thuộc container. Không mở cổng suy luận ra mạng.
 
 Qwen dùng văn bản. Bước đọc lấy JSON giới hạn theo lược đồ cho ý định và loại hoạt động. Bộ đọc tiếng Việt kiểm ngày, giờ, số người và tiền. Bộ ghép lịch chọn chỗ từ kho, tính đường và chi phí. Khi có lời từ chối, Qwen có thể gạch số thứ tự trong danh sách ứng viên. Khi không có điều cần tránh, máy giữ danh sách đã lọc. Khi sửa số người hoặc tổng tiền, trợ lý hỏi xác nhận trước khi xếp lại.
 
@@ -136,7 +140,70 @@ Chỗ chỉ có nhãn mức giá thì tiền được ước theo người, tron
 
 Chỗ ở nhập riêng bằng `python -m scripts.import_stays <file>`, cũng chạy thử trước bằng `--dry-run`. Mỗi gói là danh sách đầy đủ, chỗ vắng mặt không được đề xuất nữa. Giá là giá một phòng một đêm: có trang của khách sạn làm nguồn thì là giá niêm yết, chỉ biết hạng thì được ước theo `LEVEL_VND` trong script, không biết gì thì ghi "Chưa rõ giá". Màn hình luôn gọi đó là giá tham khảo.
 
+## Trò chuyện bằng giọng nói
+
+Ở [Chat](http://127.0.0.1:8080/chat), chọn VI hoặc EN theo ngôn ngữ sẽ nói. Khi ô nhập trống, nhấn **Nói với AI** và cho phép dùng micro. Tên mô hình ở dưới nút cho biết dịch vụ được cấu hình trong Admin. Đợi dòng **Đang nghe**, nói một câu rồi ngừng khoảng một giây hoặc bấm **Gửi ngay**. Trợ lý gửi bản chép lời vào Chat, đọc phản hồi và nghe câu tiếp theo. **Tắt giọng nói** hủy phần đang thu.
+
+- Muốn sửa lời trước khi gửi, mở **Cài đặt giọng nói** bên cạnh micro rồi chọn **Nhập vào bản nháp**. Khi ô đã có chữ, **Đọc để nhập** nối câu nói vào bản nháp. Nút loa đọc lại phản hồi.
+- Nếu vạch âm lượng không nhúc nhích, tắt phiên thu rồi mở **Cài đặt giọng nói** để chọn micro khác. Trình duyệt có thể ẩn tên thiết bị cho đến khi bạn cho phép dùng micro. Nếu từng chặn quyền, mở cài đặt trang bên cạnh thanh địa chỉ, cho phép micro và tải lại đúng địa chỉ đang dùng.
+- Trang chỉnh lịch mở từ Planner hỗ trợ đọc và nhập bản nháp. Để trò chuyện liên tục hãy vào Chat.
+
+| Câu tiếng Việt | English | Tác dụng |
+| --- | --- | --- |
+| Tôi muốn đi Sài Gòn một ngày, hai người, thích cà phê | Plan a day in Saigon for two, with coffee | Gửi văn bản qua hội thoại hiện tại đến mô hình đã chọn trong Admin |
+| Chọn phương án hai | Choose option two | Nghe tên phương án và chi phí nếu có đủ dữ liệu |
+| Tôi đồng ý / Hủy | I confirm / Cancel | Trả lời yêu cầu xác nhận vừa nghe. Yêu cầu hết hạn sau 60 giây hoặc khi kết thúc phiên thoại |
+| Đọc lịch trình / Điểm tiếp theo | Read my itinerary / Next stop | Đọc ngày đang chọn hoặc điểm kế tiếp theo giờ Việt Nam |
+| Thuyết minh | Audio guide | Đọc giới thiệu của điểm đã chọn khi có nội dung |
+| Ngân sách | Remaining budget | Đọc dự toán cả nhóm và phần chênh lệch khi đã có đủ giá |
+| Điểm gần tôi | Nearest stop | Xin vị trí một lần và so sánh với các điểm trong lịch ngay trên thiết bị. Khoảng cách theo đường thẳng |
+| Tôi đến trễ 30 phút / Trời mưa / Chỗ này đóng cửa / Đổi chỗ này | I am 30 minutes late / It's raining / This place is closed / Swap this stop | Xin phương án cho bản mới nhất của chuyến đã lưu. Phải chọn và xác nhận để áp dụng |
+| Dừng trò chuyện / Tắt giọng nói / Dừng nghe | Stop listening | Tắt phiên thoại. Cũng có thể dùng Esc hoặc nút tắt |
+
+Khi di chuyển, chọn điểm đang gặp sự cố trong lịch hoặc trên bản đồ. Nếu chưa chọn, trợ lý dùng điểm đang diễn ra hoặc sắp tới theo giờ Việt Nam, hoặc điểm đầu khi ngày chưa xác định. Tránh mưa áp dụng cho cả ngày. Thời gian trễ hợp lệ từ 5 đến 240 phút. API kiểm tra phiên bản, ghim, thời gian và tính khả thi. Với yêu cầu sửa lịch bằng lời tự do, trợ lý hỏi xác nhận trước khi gửi. Hãy kiểm tra lại tên riêng, giờ, số người và tiền vì có thể nhận dạng nhầm.
+
+Nếu máy nghe không rõ, phiên tự kết thúc để tránh gửi sai yêu cầu. Khi cần dừng ngay, dùng nút **Tắt giọng nói** hoặc phím Esc. Thao tác này dừng thu và phát âm thanh. Nếu đã gửi câu hỏi đến Chat, dùng nút **Dừng** ở ô nhập để ngắt phản hồi đang chạy.
+
+### Chọn giọng đọc
+
+Trong Chat, mở **Cài đặt giọng nói → Giọng đọc**. Chọn **Êm dịu** (mặc định) hoặc **Giọng cũ**, rồi bấm **Nghe thử**. Câu mẫu có sẵn nên không cần cấp quyền micro và không có tin nhắn nào được gửi vào hội thoại. Bấm **Dừng** để ngắt câu mẫu. Lựa chọn được lưu trong trình duyệt và áp dụng khi trợ lý trả lời hoặc khi bạn nghe lại.
+
+Tiếng Việt dùng [giọng Mai Phương của bộ Piper congchualong](https://huggingface.co/congchualong/piper-voices/blob/f792c6a4e0d8c628a109d7b0b54cc4c8ec1726d2/maiphuong.onnx) ở chế độ **Êm dịu**. Giọng có nhịp đọc chậm hơn thiết lập gốc của mô hình, ngắt thêm 0,12 giây giữa các câu và giảm biên độ âm thanh. **Giọng cũ** dùng VAIS 1000 với thông số mặc định. Nếu máy chủ chỉ cài VAIS 1000, chế độ **Êm dịu** vẫn điều chỉnh nhịp và âm lượng trên giọng cũ. Chạy lại lệnh cài đặt bên dưới để bổ sung giọng mới. Tiếng Anh sử dụng giọng có trên thiết bị, điều chỉnh tốc độ và âm lượng theo chế độ đã chọn.
+
+### Cài đặt âm thanh
+
+Chạy trong môi trường Python của API tại `apps/api`, dưới cùng tài khoản chạy máy chủ.
+
+```powershell
+python -m pip install -r requirements-voice.txt
+python -m scripts.setup_voice
+```
+
+Script kiểm tra SHA-256 và tải các tệp còn thiếu vào `~/.cache/urbannexa/voice` (khoảng 675 MB cho cả bộ). Nếu dùng container, cài các gói trong image và cung cấp thư mục này cho tài khoản API. Cài giọng tiếng Anh trên thiết bị để nghe phản hồi EN. Khi chưa cài phần âm thanh, chat bằng chữ vẫn hoạt động.
+
+### Chọn mô hình tiếng Việt
+
+Trong [Admin → Tích hợp & API keys](http://127.0.0.1:8081/admin/integrations), chọn **Nhận dạng giọng nói → Cấu hình**, chọn một chế độ rồi **Lưu cấu hình**. Thay đổi áp dụng cho mọi người từ lần nhận dạng tiếp theo. Mục **Trợ lý AI** vẫn quyết định mô hình trả lời. Nếu chưa lưu trong Admin, API đọc `VOICE_MODE` từ môi trường.
+
+| Chế độ | Biến môi trường | Mô hình | Khi nên dùng |
+| --- | --- | --- | --- |
+| Chính xác (mặc định) | `accurate` | [PhoWhisper Small, bản chuyển đổi CT2 của mrdoanit](https://huggingface.co/mrdoanit/PhoWhisper-small-ct2-int8) | Ưu tiên nhận đúng câu có nhiều chi tiết. Thường cần nhiều thời gian trên CPU hơn Base. |
+| Nhanh | `fast` | [PhoWhisper Base, bản chuyển đổi CT2 của quocphu](https://huggingface.co/quocphu/PhoWhisper-ct2-FasterWhisper/tree/main/PhoWhisper-base-ct2-fasterWhisper) | Ưu tiên thời gian phản hồi. Kiểm tra lại câu ngắn và tên địa danh. |
+
+Hai bản dùng trọng số chuyển đổi từ [PhoWhisper của VinAI](https://github.com/VinAIResearch/PhoWhisper). Tiếng Anh dùng [Whisper Base đa ngôn ngữ](https://huggingface.co/Systran/faster-whisper-base). Máy cũ thiếu tệp PhoWhisper đã chọn có thể tiếp tục nhận tiếng Việt bằng Whisper Base nếu đã cài. Nếu Admin báo chưa cài đặt, chạy lại hai lệnh trên. Sau khi thu, mở **Cài đặt giọng nói** trong Chat để xem tên mô hình thực sự xử lý lượt đó.
+
+Để thử mà chưa gửi đến mô hình Chat, chọn **Nhập vào bản nháp** và nói “Ngân sách ba triệu cho hai người”. Bản nháp sẽ hiển thị số theo dạng “3 triệu cho 2 người” nếu nhận đúng lời. Kiểm tra đặc biệt các cụm “mỗi người”, “cả nhóm”, giờ hẹn và phủ định trước khi gửi. Chất lượng phụ thuộc micro, giọng nói và tiếng ồn xung quanh.
+
+### Luồng xử lý
+
+- `POST /api/assistant/transcribe?language=vi` hoặc `en` nhận PCM16 mono 16 kHz, little-endian, kiểu `application/octet-stream`, tối đa 20 giây. [Faster-Whisper](https://github.com/SYSTRAN/faster-whisper) chạy trên CPU với INT8 và bộ lọc tiếng nói Silero. API trả `{"text":"…"}` kèm header `X-Speech-Model`. Chính ứng dụng Chat quyết định đưa văn bản vào bản nháp, xử lý lệnh hay gửi tin nhắn.
+- `POST /api/assistant/messages` tiếp tục dùng SSE, lịch sử hội thoại và cấu hình Admin như khi gõ. Qwen3-1.7B nhận văn bản trên máy chủ cục bộ. Nếu chọn Gemini hoặc OpenAI, văn bản và ngữ cảnh chat có thể được gửi đến dịch vụ tương ứng. Không gửi bản ghi micro đến mô hình chat. Các lệnh đọc lịch và đề xuất sự cố dùng trực tiếp dữ liệu lịch trình và API chuyến đi.
+- `POST /api/assistant/speech` nhận `text` tối đa 420 ký tự và trường tùy chọn `voice` chọn `gentle` (mặc định) hoặc `classic`, trả WAV. Tiếng Việt dùng [Piper](https://github.com/OHF-Voice/piper1-gpl). Nguồn giọng mới là [congchualong/piper-voices](https://huggingface.co/congchualong/piper-voices) (kho ghi Apache-2.0). [Giọng VAIS 1000](https://huggingface.co/rhasspy/piper-voices/blob/main/vi/vi_VN/vais1000/medium/MODEL_CARD) dùng dữ liệu [VAIS 1000 Vietnamese Speech Synthesis Corpus](https://ieee-dataport.org/documents/vais-1000-vietnamese-speech-synthesis-corpus), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Giọng cục bộ của trình duyệt dùng cho tiếng Anh và dự phòng cho tiếng Việt.
+- Trình duyệt cần HTTPS hoặc địa chỉ cục bộ như `127.0.0.1`, quyền micro và Web Audio. Ứng dụng ưu tiên AudioWorklet, có đường thu dự phòng nếu trình duyệt chặn mô-đun này. Mỗi lượt thu tối đa 18 giây. Micro tắt trong lúc suy luận và phát âm thanh. Phiên dừng khi im lặng khoảng 12 giây, chuyển thẻ, đổi ngôn ngữ hoặc rời trang. Chưa hỗ trợ chạy nền khi khóa màn hình.
+- Ứng dụng xử lý âm thanh trong bộ nhớ. Các tin nhắn đã gửi vẫn theo quy tắc lưu hội thoại của Chat. Mỗi tiến trình API xử lý một tác vụ âm thanh mỗi lúc. Mã 429 báo bận hoặc vượt hạn mức, 503 báo thành phần âm thanh chưa sẵn sàng.
+
 ## Chỗ để thử
 
 - `apps/api/tests/assistant/` dùng AI có kịch bản, không gọi ra ngoài.
 - `apps/web/src/components/trip/assistant.test.ts` kiểm cách trang ghép các sự kiện SSE thành trạng thái màn hình.
+- `apps/api/tests/assistant/test_voice.py` kiểm hợp đồng âm thanh và đường đi của văn bản qua mô hình thử. `apps/web/src/components/trip/voice.test.ts` kiểm lệnh song ngữ, chuyển ngày, giá chưa biết và xác nhận đổi lịch.

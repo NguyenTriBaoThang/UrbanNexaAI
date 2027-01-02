@@ -95,6 +95,7 @@
   --space-12: 48px;
   --space-16: 64px;
   --gutter: clamp(18px, 4.4vw, 72px);
+  --header-width: 1760px;
   --header: 64px;
 }
 /* These follow the colour of the section they sit in. */
@@ -185,7 +186,7 @@ body { font-size: 15px; line-height: 1.55; letter-spacing: 0; background-image: 
 /* ---------- Header ---------- */
 .header-outer-sticky { position: sticky; top: 0; z-index: 1100; padding: 0; background: var(--nx-sheet); border-bottom: 1px solid var(--nx-line); }
 .site-header-3d { position: static; width: 100%; max-width: none; height: auto; min-height: 0; margin: 0; padding: 0; background: none; border: 0; border-radius: 0; color: var(--nx-ink); }
-.header-inner { display: flex; align-items: stretch; gap: 28px; width: 100%; max-width: 1760px; height: var(--header); margin: auto; padding: 0 var(--gutter); }
+.header-inner { display: flex; align-items: stretch; gap: 28px; width: 100%; max-width: var(--header-width); height: var(--header); margin: auto; padding: 0 var(--gutter); }
 .brand-3d { display: inline-flex; align-items: center; gap: 9px; flex-shrink: 0; padding: 0; color: var(--nx-ink); transform: none; }
 .brand-gem-3d { display: grid; place-items: center; width: 32px; height: 34px; padding: 0; background: none; border: 0; color: var(--nx-accent); transform: none; }
 .brand-gem-3d svg { width: 100%; height: 100%; }
@@ -247,8 +248,27 @@ body { font-size: 15px; line-height: 1.55; letter-spacing: 0; background-image: 
 .nx-skeleton { min-height: 94px; background: linear-gradient(95deg, transparent 12%, color-mix(in srgb, var(--nx-muted) 18%, transparent), transparent 85%) 0 0 / 200% 100%; animation: nx-sheen 1.8s ease infinite; }
 .nx-route-load { height: 60vh; margin: 48px auto; max-width: 85vw; }
 @keyframes nx-sheen { to { background-position: 200% 0; } }
-.site-notice-editorial-wrap { padding: 0; margin: 0; }
-.site-notice-editorial { display: flex; align-items: center; gap: 12px; max-width: none; margin: 0; padding: 10px var(--gutter); border: 0; border-bottom: 1px solid var(--nx-line); border-radius: 0; background: var(--nx-sheet); color: var(--nx-ink); font-size: 14px; }
+.site-notice-editorial-wrap { width: 100%; grid-template-columns: minmax(0, 1fr); padding: 0; margin: 0; flex: none; }
+.site-notice-editorial {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding-block: 8px;
+  /* Align the notice with the navigation while its background spans the viewport. */
+  padding-inline: calc(var(--gutter) + max(0px, (100% - var(--header-width)) / 2));
+  border: 0;
+  border-bottom: 1px solid var(--nx-line);
+  border-radius: 0;
+  background: var(--nx-sheet);
+  color: var(--nx-ink);
+  font-size: 14px;
+}
+.site-notice-copy { overflow-wrap: anywhere; }
+.site-notice-dismiss { width: 32px; height: 32px; }
+@media (max-width: 640px) {
+  .site-notice-editorial { gap: 8px; font-size: 13px; }
+}
 .nx-notice-pending { height: 0; }
 
 /* ---------- Home ---------- */

@@ -74,10 +74,10 @@ The platform models each bookable stop in four layers.
 $$\text{Place and entrance} \longrightarrow \text{Experience} \longrightarrow \text{Time slot and seats} \longrightarrow \text{Itinerary}$$
 
 > **Example request**<br/>
-> “Sài Gòn 2 ngày, 3 triệu, 2 người, thích cà phê và lịch sử.”<br/>
-> *Two days in Saigon for two people, with a group budget of 3,000,000 VND and an interest in coffee and history.*
+> “Sài Gòn 2 ngày, 3 triệu, 2 người, thích cafe và lịch sử, ăn uống”<br/>
+> *Two days in Saigon for two people, with a group budget of 3,000,000 VND and an interest in coffee, history and food.*
 
-In the [itinerary shown below](./assets/screenshots/readme/ai-itinerary.png), the estimated group cost is **2,860,720 VND**, leaving **139,280 VND**. The estimate excludes travel to and from the city. Prices and availability depend on the selected dates and the catalog at planning time.
+In the [itinerary shown below](./assets/screenshots/readme/ai-itinerary.jpg), the estimated group cost is **2,796,000 VND**, leaving **204,000 VND** before accommodation. The estimate excludes lodging and travel to and from the city. Prices and availability depend on the selected dates and the catalog at planning time.
 
 ---
 
@@ -86,47 +86,67 @@ In the [itinerary shown below](./assets/screenshots/readme/ai-itinerary.png), th
 <table align="center" width="100%">
 <tr>
 <td align="center" width="33%" valign="top">
-  <a href="./assets/screenshots/readme/saigon-home.png">
-    <img src="./assets/screenshots/readme/saigon-home.png" width="100%" alt="Saigon at night with the AI trip search and Bitexco landmark"/>
+  <a href="./assets/screenshots/readme/saigon-home.jpg">
+    <img src="./assets/screenshots/readme/saigon-home.jpg" width="100%" alt="Saigon travel guide hero with the AI trip planner input and category strip"/>
   </a>
   <br/><b>Saigon Travel Guide</b>
 </td>
 <td align="center" width="33%" valign="top">
-  <a href="./assets/screenshots/readme/ai-itinerary.png">
-    <img src="./assets/screenshots/readme/ai-itinerary.png" width="100%" alt="Two-day group itinerary with a route map and remaining budget"/>
+  <a href="./assets/screenshots/readme/ai-itinerary.jpg">
+    <img src="./assets/screenshots/readme/ai-itinerary.jpg" width="100%" alt="Two-day Saigon group itinerary with daily timeline, route map and estimated budget"/>
   </a>
-  <br/><b>AI Concierge & Trip Budget</b>
+  <br/><b>AI Concierge &amp; Trip Budget</b>
 </td>
 <td align="center" width="33%" valign="top">
-  <a href="./assets/screenshots/readme/landmark-map.png">
-    <img src="./assets/screenshots/readme/landmark-map.png" width="100%" alt="Independence Palace in the 3D map and a simulated trip timeline"/>
+  <a href="./assets/screenshots/readme/landmark-map.jpg">
+    <img src="./assets/screenshots/readme/landmark-map.jpg" width="100%" alt="Independence Palace in the unified 3D urban map with landmark presets and camera angles"/>
   </a>
   <br/><b>3D Landmark Explorer</b>
 </td>
 </tr>
 <tr>
 <td align="center" width="33%" valign="top">
-  <a href="./assets/screenshots/readme/places.png">
-    <img src="./assets/screenshots/readme/places.png" width="100%" alt="Ho Chi Minh City place directory filtered by category and neighborhood"/>
+  <a href="./assets/screenshots/readme/places.jpg">
+    <img src="./assets/screenshots/readme/places.jpg" width="100%" alt="Ho Chi Minh City place directory with category, neighborhood and 3D interior filters"/>
   </a>
-  <br/><b>Places & Local Experiences</b>
+  <br/><b>Places &amp; Local Experiences</b>
 </td>
 <td align="center" width="33%" valign="top">
-  <a href="./assets/screenshots/readme/portal.png">
-    <img src="./assets/screenshots/readme/portal.png" width="100%" alt="Portal workspace selection with the access level for each role"/>
+  <a href="./assets/screenshots/readme/vietnamese-cuisine.jpg">
+    <img src="./assets/screenshots/readme/vietnamese-cuisine.jpg" width="100%" alt="Interactive 2.5D exploded-layer breakdown of Saigon beef pho and Vietnamese dishes"/>
   </a>
-  <br/><b>Partner, Operator & Admin Portal</b>
+  <br/><b>Vietnamese Cuisine 2.5D Explorer</b>
 </td>
 <td align="center" width="33%" valign="top">
-  <a href="./assets/screenshots/readme/spatial-catalog.png">
-    <img src="./assets/screenshots/readme/spatial-catalog.png" width="100%" alt="Ward boundaries, H3 cells and point locations in the administration map"/>
+  <a href="./assets/screenshots/readme/vietnam-34-provinces.jpg">
+    <img src="./assets/screenshots/readme/vietnam-34-provinces.jpg" width="100%" alt="Interactive 34-province Vietnam map showing 2025 merged administrative boundaries and POI coverage"/>
   </a>
-  <br/><b>H3 Spatial Quality Control</b>
+  <br/><b>Vietnam 34-Province Map</b>
+</td>
+</tr>
+<tr>
+<td align="center" width="33%" valign="top">
+  <a href="./assets/screenshots/readme/portal.jpg">
+    <img src="./assets/screenshots/readme/portal.jpg" width="100%" alt="Portal workspace switcher for administrator, partner and tour operator roles"/>
+  </a>
+  <br/><b>Partner, Operator &amp; Admin Portal</b>
+</td>
+<td align="center" width="33%" valign="top">
+  <a href="./assets/screenshots/readme/spatial-catalog.jpg">
+    <img src="./assets/screenshots/readme/spatial-catalog.jpg" width="100%" alt="H3 spatial POI management workspace showing District 1 density cells, POIs and road segments"/>
+  </a>
+  <br/><b>H3 Spatial POI Workspace</b>
+</td>
+<td align="center" width="33%" valign="top">
+  <a href="./assets/screenshots/readme/admin-analytics.jpg">
+    <img src="./assets/screenshots/readme/admin-analytics.jpg" width="100%" alt="Admin portal analytics overview with traffic trends, session metrics and hourly activity"/>
+  </a>
+  <br/><b>Admin Analytics &amp; Overview</b>
 </td>
 </tr>
 </table>
 
-*Select any screenshot to open the full-size image. The landmark map shows a simulation. Use Directions to calculate a route for a trip.*
+*Select any screenshot to open the full-size image. Switch between 2D exploration, 3D landmarks, turn-by-turn directions and the 34-province Vietnam map inside the unified urban map.*
 
 ---
 
@@ -490,8 +510,9 @@ UrbanNexaAI/
 ## ⚠️ Known Boundaries & Current Limitations
 
 - **Catalog coverage** — The screenshots reflect one installation in Ho Chi Minh City. Place counts, opening hours and available seats change as providers and administrators update the catalog.
-- **Local AI** — On Windows x64 with the native API, run `powershell -ExecutionPolicy Bypass -File .\scripts\start-qwen.ps1` from the repository root. Leave that terminal running. Choose Qwen3-1.7B in [Admin integrations](http://127.0.0.1:8081/admin/integrations), save and test the connection. The first start downloads the CPU runtime and quantized weights. See the [assistant guide](./docs/product/M3-tro-ly.md#qwen3-17b-cục-bộ).
+- **Local AI** — For the first installation on Windows x64, run `.\scripts\start-qwen.ps1` from the repository root to download the CPU runtime and quantized weights. Select Qwen3-1.7B in [Admin integrations](http://127.0.0.1:8081/admin/integrations), save and test the connection. The Windows development API starts the installed runtime on demand. To manage the process manually, set `QWEN_AUTOSTART=false`. See the [assistant guide](./docs/product/M3-tro-ly.md#qwen3-17b-cục-bộ).
 - **Cloud AI** — Select Gemini or OpenAI and configure the corresponding key. The saved provider overrides `LLM_PROVIDER`. [Chat status](http://localhost:8000/api/chat/status) reports configuration, not a live inference check.
+- **Voice in Chat** — In the API environment under `apps/api`, run `python -m pip install -r requirements-voice.txt` and `python -m scripts.setup_voice`. Open [Chat](http://127.0.0.1:8080/chat), press **Talk to AI** and allow microphone access. Pause or press **Send now**. The API transcribes speech locally, then the selected chat model processes the text. Use **Voice settings** to switch microphones or dictate into a draft. See [voice commands and privacy](./docs/product/M3-tro-ly.md#trò-chuyện-bằng-giọng-nói).
 - **Map coverage** — Goong directions use `GOONG_API_KEY`. A local API can read `GOONG_MAPTILES_API_KEY` for map display. Check [routing capabilities](http://localhost:8000/api/routing/capabilities) for supported modes and pedestrian graph availability. Travel times are estimates.
 - **Booking** — A trip estimate does not reserve seats or guarantee a price. Booking requires a signed-in account and current inventory. Configure SMTP for password-reset and booking emails, and follow the [payment setup guide](./docs/bookings-and-payments.md) before running sandbox transactions.
 - **Model evidence** — Weak and synthetic labels limit what the ranking and pricing experiments can establish. The flood research needs independently verified observations before it can support street-level routing decisions.

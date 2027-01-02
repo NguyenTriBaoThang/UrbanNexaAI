@@ -8,6 +8,9 @@ import {
 } from '../api/trips'
 import { saveTrip, streamTurn, type Action } from '../api/assistant'
 import { Composer } from '../components/agent/Composer'
+import { useVoice } from '../components/agent/useVoice'
+import { voiceTurn } from '../components/trip/voiceTurn'
+import { proposalVoice, replyVoice } from '../components/trip/voice'
 import { Conversation } from '../components/assistant/Conversation'
 import { OptionCards } from '../components/assistant/OptionCards'
 import { StartScreen } from '../components/assistant/StartScreen'
@@ -167,19 +170,20 @@ function Assistant({ owner }: { owner: string }) {
     if (yes && pending) return run({ action: 'replan', message: pending.message }, en ? 'Yes, plan it again.' : 'Ừ, lập lại lịch đi.')
     update((current) => ({ ...current, pending: null }))
   }
-  const choose = (option: Option) => {
+  const choose = async (option: Option) => {
     clearSide()
     update((current) => pick(current, option))
     focusOn('.plan-head h2')
-    if (!guest) void save()
+    if (!guest) await save()
   }
   const signInToSave = () => {
     withTabStore(askToSave)
     navigate('/login?next=/chat', { state: { from: '/chat' } })
   }
-  const newTrip = () => { clearSide(); setSaving('idle'); setTab('talk'); setDraft(''); setFeedback(''); update(emptySession) }
+  const newTrip = () => { voice.stop(); clearSide(); setSaving('idle'); setTab('talk'); setDraft(''); setFeedback(''); update(emptySession) }
 
   async function openTrip(id: number) {
+    voice.stop()
     const [view, messages] = await Promise.all([getTrip(id), getMessages(id)])
     clearSide()
     setSaving('idle')
@@ -187,6 +191,7 @@ function Assistant({ owner }: { owner: string }) {
     if (view.itinerary) setTab('plan')
   }
   const viewVersion = (version: number) => act(async () => {
+    voice.stop()
     const view = await getTrip(live.current.trip!.id, version)
     clearSide()
     update((current) => shownVersion(current, view))
@@ -207,7 +212,9 @@ function Assistant({ owner }: { owner: string }) {
   }
   const disrupt = (disruption: DisruptionReq) => act(async () => {
     const { trip } = live.current
-    setProposal(await reportDisruption(trip!.id, trip!.version, disruption))
+    const result = await reportDisruption(trip!.id, trip!.version, disruption)
+    setProposal(result)
+    return result
   })
   const swap = (day: number, stop: number) => {
     const { plan, trip } = live.current
@@ -223,6 +230,7 @@ function Assistant({ owner }: { owner: string }) {
     const done = await applyProposal(live.current.trip!.id, proposal!.proposal_id, index)
     clearSide()
     update((current) => changePlan(current, { ...done, changed: proposal!.options?.[index]?.changed }))
+    return true
   })
   const previewGroup = () => act(async () => {
     const { trip } = live.current
@@ -284,7 +292,15 @@ function Assistant({ owner }: { owner: string }) {
       <button type="button" className="chip" disabled={locked || held} onClick={() => { watch(false); setTab('plan'); void swap(day, stop) }}>{en ? 'Swap this place' : 'Đổi chỗ này'}</button>
     </>
   }
-  const composer = <Composer value={draft} onChange={setDraft} onSubmit={() => void send(draft)} onStop={() => stream.current?.abort()} busy={streaming}
+  const voice = useVoice({
+    en, busy, draft, onDraft: setDraft, context: proposal,
+    replay: proposal ? proposalVoice(proposal, en) : replyVoice(session, en),
+    onSpoken: text => voiceTurn(text, {
+      en, session, proposal, selected, current: () => live.current, send, confirm, choose,
+      disrupt, apply: applyOption, dismiss: () => setProposal(null),
+    }),
+  })
+  const composer = <Composer value={draft} voice={voice.controls} capture={voice.capture} onChange={setDraft} onSubmit={() => void send(draft)} onStop={() => { voice.stop(); stream.current?.abort() }} busy={streaming}
     disabled={acting || saving === 'saving'} autoFocus={isWide && streaming} label={en ? 'Message to the assistant' : 'Tin nhắn cho trợ lý'} submit={en ? 'Send' : 'Gửi'}
     placeholder={view === 'plan' && plan ? (en ? 'What should change?' : 'Bạn muốn đổi gì trong lịch này?') : (en ? 'Who is going, when, and what do you enjoy?' : 'Đi với ai, lúc nào, thích gì?')} />
   const myTrips = trips.length > 0 && <TripList trips={trips} current={session.trip?.id} busy={busy} onOpen={(id) => void act(() => openTrip(id))} />
@@ -298,6 +314,7 @@ function Assistant({ owner }: { owner: string }) {
       {hasStage && <nav className="talk-tabs" aria-label={en ? 'Views' : 'Khung xem'}>
         {([['talk', en ? 'Chat' : 'Trò chuyện'], ['plan', en ? 'Itinerary' : 'Lịch trình'], ['map', en ? 'Map' : 'Bản đồ']] as const).map(([id, label]) =>
           <button key={id} type="button" aria-pressed={currentTab === id} disabled={id === 'plan' && !hasPlan || id === 'map' && !onMap && !found.length} onClick={() => setTab(id)}>{label}</button>)}
+        {voice.active && currentTab !== 'talk' && <button type="button" className="voice-tab-stop" onClick={voice.stop}>{voice.end}</button>}
       </nav>}
       <section className="talk-main" aria-label={en ? 'Conversation' : 'Trò chuyện'}>
         <h1 className="sr-only">{en ? 'Trip assistant' : 'Trợ lý lên lịch'}</h1>

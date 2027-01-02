@@ -11,7 +11,7 @@ export function BriefText({ text }: { text: string }) {
 }
 
 /** One message box for every assistant. While you type it shows which details it can already read. */
-export function Composer({ value, onChange, onSubmit, onStop, busy = false, disabled = false, autoFocus = false, label, placeholder, submit, id, maxLength = 2000, children }: {
+export function Composer({ value, onChange, onSubmit, onStop, busy = false, disabled = false, autoFocus = false, label, placeholder, submit, id, maxLength = 2000, children, voice, capture }: {
   value: string
   onChange: (value: string) => void
   onSubmit: () => void
@@ -26,6 +26,8 @@ export function Composer({ value, onChange, onSubmit, onStop, busy = false, disa
   id?: string
   maxLength?: number
   children?: ReactNode
+  voice?: ReactNode
+  capture?: { finish: () => void; label: string }
 }) {
   const { locale } = useTranslation()
   const box = useRef<HTMLTextAreaElement>(null)
@@ -37,6 +39,7 @@ export function Composer({ value, onChange, onSubmit, onStop, busy = false, disa
   const send = (event: FormEvent) => {
     event.preventDefault()
     if (busy || disabled) return
+    if (capture) return capture.finish()
     if (value.trim()) onSubmit()
     else box.current?.focus()
   }
@@ -52,6 +55,7 @@ export function Composer({ value, onChange, onSubmit, onStop, busy = false, disa
     <form className={`composer ${busy ? 'is-busy' : ''}`} onSubmit={send}>
       <textarea ref={box} id={id} name="prompt" rows={2} maxLength={maxLength} aria-label={label} placeholder={placeholder}
         value={value} autoFocus={autoFocus} onChange={(event) => onChange(event.target.value)} onKeyDown={keys} />
+      {voice}
       <div className="composer-foot">
         <p className="composer-read" aria-live="polite">
           {read.length > 0 && <span className="sr-only">{locale === 'en' ? 'Recognised:' : 'Đã nhận ra:'} </span>}
@@ -60,7 +64,7 @@ export function Composer({ value, onChange, onSubmit, onStop, busy = false, disa
         </p>
         {busy && onStop
           ? <button type="button" className="btn-line" onClick={onStop}><Square size={15} aria-hidden="true" /> {locale === 'en' ? 'Stop' : 'Dừng'}</button>
-          : <button type="submit" className="btn-mark" disabled={busy || disabled}>{submit} <ArrowUp size={18} aria-hidden="true" /></button>}
+          : <button type="submit" className="btn-mark" disabled={busy || disabled}>{capture?.label ?? submit} <ArrowUp size={18} aria-hidden="true" /></button>}
       </div>
     </form>
   )

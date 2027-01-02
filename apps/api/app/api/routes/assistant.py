@@ -6,10 +6,11 @@ import json
 from collections.abc import Iterator
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from app.api.guards import require_user
 from app.api.permissions import P
@@ -19,7 +20,8 @@ from app.core.config import settings
 from app.db.session import get_db
 from app.models.entities import User
 from app.models.trip_entities import AssistantRun
-from app.services.assistant import pipeline, saving
+from app.services.assistant import pipeline, saving, voice
+from app.services.integration_config import configured_voice_mode
 from app.services.assistant.brief import Brief, Edits
 from app.services.assistant.llm import AssistantError, connect
 from app.services.assistant.runs import Run, guest_key
@@ -28,6 +30,60 @@ from app.services.trip.domain import Draft
 from app.services.trip.rules import InvalidDraft
 
 router = APIRouter(prefix="/api/assistant", tags=["assistant"])
+
+
+class Transcript(BaseModel):
+    text: str
+
+
+class SpeechIn(BaseModel):
+    text: str = Field(min_length=1, max_length=420, pattern=r"^[^\[\]<>\x00-\x1f]+$")
+    voice: Literal["gentle", "classic"] = "gentle"
+
+
+async def _speech_job(fn, *args):
+    try:
+        return await run_in_threadpool(voice.process, fn, *args)
+    except voice.VoiceBusy:
+        raise HTTPException(429, "Speech service busy") from None
+    except voice.VoiceUnavailable:
+        raise HTTPException(503, "Local speech unavailable") from None
+
+
+@router.post("/transcribe", response_model=Transcript, openapi_extra={"requestBody": {
+    "required": True, "description": "Mono signed PCM16 little endian, 16 kHz, up to 20 seconds.",
+    "content": {"application/octet-stream": {"schema": {"type": "string", "format": "binary"}}},
+}})
+async def transcribe(request: Request, response: Response, language: Literal["vi", "en"],
+                     db: Session = Depends(get_db),
+                     _: User | None = Depends(require_user(P.TRIP_USE, optional=True))) -> Transcript:
+    """Transcribe one utterance on the API host without submitting a chat message."""
+    if request.headers.get("content-type", "").split(";")[0].strip().lower() != "application/octet-stream":
+        raise HTTPException(415, "Expected PCM audio")
+    audio = bytearray()
+    async for chunk in request.stream():
+        if len(audio) + len(chunk) > voice.MAX_AUDIO:
+            raise HTTPException(413, "Audio too long")
+        audio.extend(chunk)
+    if len(audio) < 6400 or len(audio) % 2:
+        raise HTTPException(422, "Invalid audio length")
+    response.headers["Cache-Control"] = "no-store"
+    mode = await run_in_threadpool(configured_voice_mode, db, language)
+    response.headers["X-Speech-Model"] = voice.MODELS[mode]
+    return Transcript(text=await _speech_job(voice.transcribe, bytes(audio), language, mode))
+
+
+class SpeechAudio(Response):
+    media_type = "audio/wav"
+
+
+@router.post("/speech", response_class=SpeechAudio)
+async def speak_vietnamese(body: SpeechIn, _: User | None = Depends(require_user(P.TRIP_USE, optional=True))):
+    """Read a short Vietnamese response locally."""
+    if not body.text.strip():
+        raise HTTPException(422, "Empty speech")
+    audio = await _speech_job(voice.speak_vi, body.text, body.voice)
+    return SpeechAudio(audio, headers={"Cache-Control": "no-store"})
 
 
 class Line(BaseModel):

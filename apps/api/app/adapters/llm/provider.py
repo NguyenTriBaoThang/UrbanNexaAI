@@ -5,6 +5,8 @@ from typing import Any, Protocol
 
 import httpx
 
+from app.adapters.llm.local_qwen import qwen_client
+
 QWEN_MODEL = "qwen3-1.7b"
 
 
@@ -60,7 +62,7 @@ class OpenAICompatibleLLMProvider:
                 for mime, raw in attachments
             ]
         try:
-            with httpx.Client(timeout=self.timeout_seconds, trust_env=not self.local_qwen) as client:
+            with (qwen_client(self.timeout_seconds) if self.local_qwen else httpx.Client(timeout=self.timeout_seconds)) as client:
                 response = client.post(
                     f"{self.base_url}/chat/completions",
                     headers={} if self.local_qwen else {"Authorization": f"Bearer {self.api_key}"},

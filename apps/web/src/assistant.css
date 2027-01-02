@@ -6,8 +6,16 @@
 .link-btn:hover { text-decoration: underline; text-underline-offset: 3px; }
 .note-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 
+/* The announcement can wrap, include a maintenance notice, or be dismissed. */
+.main-content-3d:has(> .talk, > .talk-start) {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100dvh - var(--header) - 1px);
+}
+.main-content-3d:has(> .talk) { height: calc(100dvh - var(--header) - 1px); }
+
 /* ---------- Before the first message ---------- */
-.talk-start { display: grid; grid-template: auto 1fr / minmax(0, 11fr) minmax(0, 14fr); gap: 28px clamp(32px, 4vw, 64px); max-width: 1560px; min-height: calc(100dvh - var(--header) - 1px); margin-inline: auto; padding: 28px var(--gutter); }
+.talk-start { flex: 1 0 auto; width: 100%; display: grid; grid-template: auto 1fr / minmax(0, 11fr) minmax(0, 14fr); gap: 28px clamp(32px, 4vw, 64px); max-width: 1560px; margin-inline: auto; padding: 28px var(--gutter); }
 .start-ask { display: grid; gap: 18px; padding-top: clamp(0px, 6vh, 64px); }
 /* No trips yet: the question stands next to the middle of the photos. */
 .start-ask:has(+ .start-kinds:last-child) { grid-row: span 2; align-content: center; padding-top: 0; }
@@ -33,10 +41,62 @@
 .start-recent img[hidden] { display: none; }
 
 /* ---------- Panes ---------- */
-.talk { display: grid; grid-template-columns: minmax(0, 1fr); height: calc(100dvh - var(--header) - 1px); min-height: 480px; background: var(--nx-paper); }
+.talk { flex: 1 1 0; display: grid; grid-template-columns: minmax(0, 1fr); min-height: 0; background: var(--nx-paper); }
 .talk > section { min-width: 0; min-height: 0; }
 .talk-main { display: flex; flex-direction: column; gap: 10px; width: min(820px, 100%); margin-inline: auto; padding: 8px clamp(14px, 2vw, 24px) 14px; }
 .talk-main > .composer { flex: none; }
+.voice-tools { min-width: 0; color: var(--nx-ink); font: 500 14px/1.45 var(--nx-sans); }
+.voice-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding-block: 2px; }
+.voice-actions button, .voice-transcript button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 38px; min-height: 38px;
+  border: 0; border-radius: var(--nx-control); background: transparent; padding: 5px 8px;
+  font: 600 14px/1.25 var(--nx-sans); color: var(--nx-accent); cursor: pointer;
+}
+.voice-actions button:hover, .voice-actions [aria-expanded="true"], .voice-transcript button:hover { background: var(--nx-soft); }
+.voice-actions button:disabled { opacity: .6; cursor: default; }
+.voice-actions [role="status"] { min-width: 0; flex: 1 1 110px; font-size: 13px; color: var(--nx-muted); }
+.voice-actions [role="status"]:empty { display: none; }
+.voice-actions .voice-end { background: var(--nx-ink); color: var(--nx-sheet); }
+.voice-actions .voice-end:hover { background: var(--nx-accent); }
+.voice-actions .voice-start { background: var(--nx-soft); padding-inline: 10px; }
+.voice-actions .voice-start:hover { box-shadow: inset 0 0 0 1px currentColor; }
+.voice-input, .voice-help label { display: flex; align-items: center; gap: 8px; margin: 3px 0 7px; }
+.voice-input meter { width: min(118px, 36%); height: 16px; flex: none; }
+.voice-input span, .voice-caption { font-size: 12px; color: var(--nx-muted); }
+.voice-input span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.voice-caption { display: block; padding: 0 6px 3px; }
+.voice-help select { min-width: 0; flex: 1; font: inherit; color: var(--nx-ink); background: var(--nx-sheet); border-radius: var(--nx-control); padding: 6px; }
+.voice-picker { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 8px; }
+.voice-picker label { flex: 1 1 145px; margin: 0; min-width: 0; }
+.voice-picker button { display: inline-flex; align-items: center; gap: 5px; min-height: 36px; padding: 6px 9px; border: 1px solid currentColor; border-radius: var(--nx-control); background: transparent; color: var(--nx-accent); font: inherit; cursor: pointer; }
+.voice-picker button:hover { background: var(--nx-sheet); }
+.voice-picker button:disabled { opacity: .6; cursor: default; }
+.voice-tools[data-active] .voice-actions [role="status"] { flex-basis: 90px; }
+.composer:has(.voice-tools[data-active]) .voice-tools { grid-column: 1 / -1; }
+.composer:has(.voice-tools[data-active]):not(:has(.voice-input)) .composer-foot:has(.composer-read:empty) button[type=submit] { display: none; }
+.voice-help, .voice-transcript { max-height: min(31dvh, 245px); overflow: auto; margin: 4px 0 8px; padding: 9px 12px; border-radius: var(--nx-control); background: var(--nx-soft); overflow-wrap: anywhere; }
+.voice-help { max-height: min(40dvh, 320px); }
+.voice-tools p { margin: 0 0 5px; font-size: 14px; line-height: 1.45; }
+.voice-transcript button { float: right; }
+.voice-transcript [role="alert"] { font-weight: 650; }
+.talk-tabs .voice-tab-stop { grid-column: 1 / -1; color: var(--nx-accent); min-height: 36px; }
+.composer:has(.voice-tools) { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.composer:has(.voice-tools) textarea, .composer:has(.voice-tools) .composer-foot:has(.composer-read:not(:empty)),
+.voice-tools:has(.voice-help, .voice-transcript), .composer:has(.composer-read:not(:empty)) .voice-tools { grid-column: 1 / -1; }
+.composer:has(.voice-tools) .composer-foot:has(.composer-read:empty) { grid-column: 2; }
+.composer:has(.voice-tools) .composer-read:empty { display: none; }
+.composer:has(.voice-tools) .composer-read { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 450px), (max-height: 480px) {
+  .talk .composer:has(.voice-tools) { max-height: 55dvh; overflow: auto; }
+  .voice-actions button { font-size: 13px; padding-inline: 4px; }
+  .composer:has(.voice-tools) .composer-foot button { padding-inline: 12px; }
+}
+@media (max-height: 480px) {
+  .talk-main { overflow-y: auto; }
+  .talk .composer:has(.voice-tools) { flex-shrink: 1; min-height: 0; }
+  .talk .composer:has(.voice-help) { position: fixed; inset: auto 10px 10px; z-index: 50; width: auto; max-height: calc(100dvh - 20px); }
+  .talk .voice-help { max-height: 48dvh; }
+}
 .talk .composer textarea { min-height: 44px; font-size: 16px; }
 .talk-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex: none; }
 .talk-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 4px 12px; scrollbar-gutter: stable; }

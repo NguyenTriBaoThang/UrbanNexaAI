@@ -1,7 +1,8 @@
 # Local Windows x64 runtime for the native API. No global installation or cloud credentials.
 param(
     [ValidateRange(1024,65535)][int]$Port = $(if ($env:QWEN_PORT) { [int]$env:QWEN_PORT } else { 11435 }),
-    [string]$Directory = (Join-Path $env:LOCALAPPDATA 'UrbanNexaAI\qwen')
+    [string]$Directory = (Join-Path $env:LOCALAPPDATA 'UrbanNexaAI\qwen'),
+    [switch]$InstalledOnly
 )
 $ErrorActionPreference = 'Stop'
 if (Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction SilentlyContinue) {
@@ -11,11 +12,18 @@ $version = 'b13810'
 $archive = "llama-$version-bin-win-cpu-x64.zip"
 $model = 'Qwen3-1.7B-Q4_K_M.gguf'
 $runtime = Join-Path $Directory "llama-$version"
+if ($InstalledOnly -and (
+    !(Test-Path -LiteralPath (Join-Path $runtime 'llama-server.exe') -PathType Leaf) -or
+    !(Test-Path -LiteralPath (Join-Path $Directory $model) -PathType Leaf)
+)) {
+    throw 'Qwen is not installed. Run scripts/start-qwen.ps1 manually once to install it.'
+}
 New-Item -ItemType Directory -Force -Path $Directory | Out-Null
 
 function Get-VerifiedQwenFile([string]$Name, [string]$Url, [string]$Digest) {
     $file = Join-Path $Directory $Name
     if (-not (Test-Path -LiteralPath $file)) {
+        if ($InstalledOnly) { throw "Missing local Qwen file: $Name" }
         Write-Host "Downloading $Name ..."
         curl.exe --fail --location --retry 3 --continue-at - --output "$file.part" $Url
         if ($LASTEXITCODE -ne 0) { throw "Download failed for $Name. Run this script again to resume." }

@@ -1,10 +1,10 @@
 import logging
 import time
 
-import httpx
 import openai
 from sqlalchemy.orm import Session
 
+from app.adapters.llm.local_qwen import qwen_client
 from app.api.dependencies import resolve_llm_config
 from app.core.config import settings
 from app.services.integration_config import IntegrationSecretConfigurationError, resolve_integration_value
@@ -25,7 +25,7 @@ def chat_client(db: Session) -> tuple[openai.OpenAI, str] | None:
         return None
     if config.local_qwen:
         client = LocalQwen(api_key=config.api_key, base_url=config.base_url, timeout=settings.qwen_timeout_seconds,
-                           max_retries=0, http_client=httpx.Client(trust_env=False, follow_redirects=False))
+                           max_retries=0, http_client=qwen_client(settings.qwen_timeout_seconds))
         return client, config.model
     return openai.OpenAI(api_key=config.api_key, base_url=config.base_url, timeout=settings.trip_ai_timeout_seconds, max_retries=0), config.model
 

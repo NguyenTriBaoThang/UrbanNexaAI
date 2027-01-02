@@ -28,7 +28,7 @@ def test_openapi_snapshot_matches_live_paths():
             for status, response in operation["responses"].items():
                 expected = documented["responses"][status].get("content", {})
                 assert response.get("content", {}).keys() == expected.keys(), (path, method, status)
-    for schema in ("ChatReply", "M3ConciergeResponse", "Brief", "TurnIn"):
+    for schema in ("ChatReply", "M3ConciergeResponse", "Brief", "TurnIn", "SpeechIn"):
         assert live["components"]["schemas"][schema] == snapshot["components"]["schemas"][schema], schema
 
 
